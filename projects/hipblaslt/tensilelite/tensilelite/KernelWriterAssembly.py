@@ -76,7 +76,7 @@ from .ir import BranchInstruction, BufferLoadB128, BufferLoadB32, \
 from .Component import Component, TensorDataMover, GL2Prefetch
 from .Components.TensorDataMover import TensorDataMoverLoad
 from .Common.MxScaleLayout import mxFreePhase, mxFreeTile, mxIssueTpList, mxLdsKStride, mxReadVectorWidth, mxTdmTile0, mxTdmTileM, \
-  mxLraFreeShift, mxSegmentSplit, mxsbRotateSplit
+  mxLraFreeShift, mxSegmentSplit, mxsbRotateSplit, mxSubtileCompact
 from .Components.LraTileAssignment import mx2dFreeOffset
 from .Components.GL2Prefetch import GL2PrefetchLoad
 from .Components.ClusterLoad import ClusterLoadTDM
@@ -6060,6 +6060,10 @@ class KernelWriterAssembly(KernelWriter):
             # MX-swizzled scale path.  The dual-period MXFP8 scale path overrides
             # this below with full-tile (numLine+1)*span coverage (see comment there).
             extra_bytes = swizzleBlockSize * (kernel["DepthU"] // swizzleSize1)
+            # PROTOTYPE (compress): a compact 32x32 scale group row holds one
+            # byte per K block; the GR reads 16 bytes per group.
+            if mxSubtileCompact(kernel, tc):
+              extra_bytes = 16
 
             for i in range(0, numDim):
               idx = indices[i]
