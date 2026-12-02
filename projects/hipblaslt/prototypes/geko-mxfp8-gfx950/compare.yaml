@@ -1,0 +1,78 @@
+# geko: same-invocation comparison of the GEKO winners, the regenerated default
+# and tune's closest match.  Full production problem type (Bias/HA/SAB/SAV),
+# MXFP8 E4M3, UE8M0 1x32 scales host-preswizzled (MXScaleFormat 1), BF16 out.
+# hipBLASLt descriptor: m = H2 = 1152 (A = weight, op T), n = T = 32, k = H1 = 5120.
+GlobalParameters:
+  MinimumRequiredVersion: 5.0.0
+  PrintLevel: 1
+  Device: 0
+  CMakeBuildType: Release
+  KernelTime: True
+  KeepBuildTmp: True
+  NumElementsToValidate: -1
+  BoundsCheck: 0
+  DataInitTypeA: 3
+  DataInitTypeB: 3
+  DataInitTypeC: 0
+  DataInitTypeMXSA: 3
+  DataInitTypeMXSB: 3
+  DataInitTypeAlpha: 1
+  DataInitTypeBeta: 0
+  DataInitTypeScaleAlphaVec: 1
+  DataInitTypeBias: 0
+  MXScaleFormat: 1
+  SyncsPerBenchmark: 1
+  NumBenchmarks: 20
+  EnqueuesPerSync: 200
+  NumWarmups: 100
+  SleepPercent: 0
+  RotatingBufferSize: 512
+  PrintSolutionRejectionReason: True
+  CpuThreads: 48
+  LibraryFormat: msgpack
+
+BenchmarkProblems:
+  - # full production type
+    - OperationType: GEMM
+      DataType: F8
+      DestDataType: B
+      ComputeDataType: s
+      HighPrecisionAccumulate: True
+      MXBlockA: 32
+      MXBlockB: 32
+      TransposeA: True
+      TransposeB: False
+      UseBeta: True
+      Batched: True
+      UseScaleAlphaVec: 1
+      UseScaleAB: Scalar
+      UseBias: 1
+      Activation: True
+      ActivationHPA: True
+      ActivationType: hipblaslt_all
+
+    - InitialSolutionParameters:
+      BenchmarkCommonParameters:
+        - KernelLanguage: ["Assembly"]
+      ForkParameters:
+        - UseSubtileImpl: [True]
+        - Groups:
+          - # K0: regenerated default (solution 44755 parameters as used by tune)
+            - {MatrixInstruction: [16, 16, 128, 1, 1, 2, 2, 2, 2], DepthU: 256, PrefetchGlobalRead: 1, PrefetchLocalRead: 1, ScheduleIterAlg: 3, TransposeLDS: 1, DirectToLds: 1, StreamK: 3, NonTemporalA: 4, NonTemporalD: 4, WorkGroupMapping: 16, MaxOccupancy: 40, StaggerU: 0, InnerUnroll: 1}
+            # K1: default with PGR2 (pipeline's 13.26 us kernel)
+            - {MatrixInstruction: [16, 16, 128, 1, 1, 2, 2, 2, 2], DepthU: 256, PrefetchGlobalRead: 2, PrefetchLocalRead: 1, ScheduleIterAlg: 3, TransposeLDS: 1, DirectToLds: 1, StreamK: 3, NonTemporalA: 4, NonTemporalD: 4, WorkGroupMapping: 16, MaxOccupancy: 40, StaggerU: 0, InnerUnroll: 1}
+            # K2: tune's closest match MT32x32x256, 1 wave MIWT2x2, PGR2, NTA4, StreamK
+            - {MatrixInstruction: [16, 16, 128, 1, 1, 2, 2, 1, 1], DepthU: 256, PrefetchGlobalRead: 2, PrefetchLocalRead: 1, ScheduleIterAlg: 3, TransposeLDS: 1, DirectToLds: 1, StreamK: 3, NonTemporalA: 4, NonTemporalD: 4, WorkGroupMapping: 16, MaxOccupancy: 40, StaggerU: 0, InnerUnroll: 1}
+            # K3: GEKO winner (run4 GA best), parameters exactly as in its config
+            - {MatrixInstruction: [16, 16, 128, 1, 1, 2, 2, 2, 2], DepthU: 256, PrefetchGlobalRead: 2, DirectToLds: 0, UseSgprForGRO: 0, WorkGroupMapping: 0, WorkGroupMappingXCC: -1, TileProcessingStrategy: StreamK, WorkAssignment: StaticGrid, NonTemporalA: 4, NonTemporalB: 0, NonTemporalC: 0, NonTemporalD: 0}
+            # K4: steered GEKO winner (run6, MI_FILTER=0): MT32x32x512, 1 wave, PGR1, NTA4 NTD4
+            - {MatrixInstruction: [16, 16, 128, 1, 1, 2, 2, 1, 1], DepthU: 512, PrefetchGlobalRead: 1, DirectToLds: 0, UseSgprForGRO: 0, WorkGroupMapping: 0, WorkGroupMappingXCC: -1, TileProcessingStrategy: StreamK, WorkAssignment: StaticGrid, NonTemporalA: 4, NonTemporalB: 0, NonTemporalC: 0, NonTemporalD: 4}
+            # K5: run6-space point nearest the closest match: MT32x32x256, 1 wave, PGR2, NTA4 (GEKO defaults otherwise)
+            - {MatrixInstruction: [16, 16, 128, 1, 1, 2, 2, 1, 1], DepthU: 256, PrefetchGlobalRead: 2, DirectToLds: 0, UseSgprForGRO: 0, WorkGroupMapping: 0, WorkGroupMappingXCC: -1, TileProcessingStrategy: StreamK, WorkAssignment: StaticGrid, NonTemporalA: 4, NonTemporalB: 0, NonTemporalC: 0, NonTemporalD: 4}
+            # K6: steered GEKO winner at RotatingBufferSize 512 (run7): MT32x32x512, 1 wave, PGR2, NTA4
+            - {MatrixInstruction: [16, 16, 128, 1, 1, 2, 2, 1, 1], DepthU: 512, PrefetchGlobalRead: 2, DirectToLds: 0, UseSgprForGRO: 0, WorkGroupMapping: 0, WorkGroupMappingXCC: -1, TileProcessingStrategy: StreamK, WorkAssignment: StaticGrid, NonTemporalA: 4, NonTemporalB: 0, NonTemporalC: 0, NonTemporalD: 0}
+      BenchmarkJoinParameters:
+      BenchmarkFinalParameters:
+        - ProblemSizes:
+          - Exact: [1152, 32, 1, 5120]
+        - BiasTypeArgs: [S]
