@@ -328,6 +328,8 @@ class KernelWriterAssembly(KernelWriter):
             kernel["CUOccupancy"] = occ
       else:
         code = self._getKernelSource(kernel)
+        from .GenOverheadHook import apply_fastpath_hook
+        code = apply_fastpath_hook(code, kernel)
       errcode = 0
     except RuntimeError as e:
       printWarning(f"Failed to generate assembly source code for {kernel}: {e}")
