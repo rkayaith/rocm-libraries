@@ -8,8 +8,21 @@
 #include "origami/math.hpp"
 #include "origami/types.hpp"
 
+#include <cstdlib>
+
 namespace origami {
 namespace streamk {
+// mxfp8-proto streamk-min-iters: ORIGAMI_STREAMK_MIN_ITERS_PER_CU overrides the
+// k-split predictor's per-split iteration floor (default 8, minimum 1).
+static size_t k_split_min_iters_per_cu() {
+  static const size_t value = [] {
+    const char* env = std::getenv("ORIGAMI_STREAMK_MIN_ITERS_PER_CU");
+    const long  v   = env ? std::atol(env) : 8;
+    return static_cast<size_t>(v >= 1 ? v : 1);
+  }();
+  return value;
+}
+
 size_t compute_number_of_output_tiles(size_t mt_m, size_t mt_n, size_t m, size_t n, size_t batch) {
   size_t m_tiles = math::safe_ceil_div(m, mt_m);
   size_t n_tiles = math::safe_ceil_div(n, mt_n);
@@ -491,7 +504,7 @@ size_t grid_k_split_aware(const problem_t& problem,
     // TODO Benchmark to check if limits are correct
     // constexpr int MinItersForParallel = 64;
     // constexpr int MaxTilesForParallel = 16;
-    constexpr int MinItersPerCU = 8;
+    const size_t MinItersPerCU = k_split_min_iters_per_cu();
 
     if (config.reduction_strategy == reduction_t::parallel) {
       size_t virt_cu_count = cu_count;

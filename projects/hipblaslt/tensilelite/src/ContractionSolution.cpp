@@ -7520,7 +7520,13 @@ namespace TensileLite
                     const size_t I
                         = std::max(size_t{1}, problem.getItersPerTile(self.sizeMapping));
                     // Matches origami::streamk MinItersPerCU (streamk.cpp).
-                    constexpr size_t MinItersPerCU = 8;
+                    // mxfp8-proto streamk-min-iters: TENSILE_STREAMK_MIN_ITERS_PER_CU
+                    // overrides the floor (default 8, minimum 1).
+                    static const size_t MinItersPerCU = [] {
+                        const char* env = std::getenv("TENSILE_STREAMK_MIN_ITERS_PER_CU");
+                        const long  v   = env ? std::atol(env) : 8;
+                        return static_cast<size_t>(v >= 1 ? v : 1);
+                    }();
                     // "will RUN", not "is supported": the device branches on the
                     // packed uniform-summation-order bit, which the packer sets
                     // only when both terms hold. The mode term is redundant under

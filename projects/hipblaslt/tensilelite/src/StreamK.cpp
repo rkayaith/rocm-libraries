@@ -12,6 +12,7 @@
 #include <origami/streamk.hpp>
 
 #include <algorithm>
+#include <cstdlib>
 #include <iostream>
 #include <mutex>
 #include <string>
@@ -355,7 +356,28 @@ namespace TensileLite
         if(!solution.internalArgsSupport.perTileExtraIters)
             return false;
         if(problem.getParams().uniformSummationOrder())
+        {
+            // mxfp8-proto streamk-min-iters: TENSILE_STREAMK_USO_EXACT_GLOBAL=1 keeps the
+            // historical global mapping (bit 29 clear) when it already is the per-tile
+            // mapping: static tree split, grid = tiles * F (F >= 1), F | itersPerTile and
+            // each chunk a whole K unit. Then no workgroup has an extra iteration, both
+            // mappings assign identical ranges, and the device skips the per-tile path.
+            static const bool exactGlobal = [] {
+                const char* env = std::getenv("TENSILE_STREAMK_USO_EXACT_GLOBAL");
+                return env && std::atoi(env) != 0;
+            }();
+            if(exactGlobal && solution.sizeMapping.hasStaticAssignment()
+               && launch.reduction == origami::reduction_t::tree && tiles >= 1
+               && launch.grid >= tiles && launch.grid % tiles == 0)
+            {
+                const size_t factor = launch.grid / tiles;
+                const size_t kGran  = std::max(solution.skKGranularity(), size_t{1});
+                if(itersPerTile % factor == 0 && (itersPerTile / factor) % kGran == 0
+                   && !solution.usesStreamKSpatialCluster())
+                    return false;
+            }
             return true;
+        }
         // With an integral number of workers per tile, distribute the
         // remainder within each tile. Global first-E distribution otherwise
         // makes workers straddle tile boundaries and creates extra fixups.

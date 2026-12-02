@@ -5,6 +5,7 @@ Linear prototype collection based on ROCm develop `e20e1a01de21200e6f926f13deddd
 - [mx-scale-probe](mx-scale-probe/README.md)
 - [tuned-kernels](tuned-kernels/README.md)
 - [streamk-grid](streamk-grid/README.md)
+- [streamk-min-iters](streamk-min-iters/README.md)
 - [last-arrival-splitk](last-arrival-splitk/README.md)
 - [partial-exchange](partial-exchange/README.md)
 - [xcd-grouping](xcd-grouping/README.md)
