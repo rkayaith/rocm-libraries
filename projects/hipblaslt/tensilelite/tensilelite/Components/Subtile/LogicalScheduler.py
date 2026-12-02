@@ -386,7 +386,7 @@ class SchedulerConfig:
         return prefix
 
     def __post_init__(self):
-        assert self.pgr in (0, 1, 2), f"pgr must be 0, 1, or 2, got {self.pgr}"
+        assert self.pgr in (0, 1, 2, 3), f"pgr must be 0..3, got {self.pgr}"
 
         assert self.scaleReuse >= 1, f"scaleReuse must be >= 1, got {self.scaleReuse}"
         # Dual-period MXFP8: the scale epoch (256 K) spans scaleReuse data
