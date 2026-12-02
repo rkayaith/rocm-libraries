@@ -71,3 +71,11 @@ code runs. Partials keep the generator's slot layout and slot-order summation.
 StreamK split-init fast path take `final-p.s` from 13.49 to 12.60 µs (FlyDSL 12.05, same
 process); a FlyDSL-route chain on a generated no-split MT64×64×256 4-wave kernel (DTV
 preshuffled weights, XCD-local mapping, lean store) goes 18.26 → 14.84 µs.
+
+## tile48: FlyDSL's 48×64 tile
+
+[tile48/](tile48/README.md): FlyDSL's `t48x64` 4-wave tile as a TensileLite MT64×48×256 kernel
+(MIWaveTile [1,3], 198 WGs, no split), with hand fixes for the generator's missing K-partition-1 B
+loads and for mid-group B scales (`v_perm_b32` realignment). With the close512 route features
+(DTV weights, lean store, XCD mapping) it runs 13.82 µs vs 14.83 µs for MT64×64 and 12.03 µs for
+FlyDSL (same process).
