@@ -267,6 +267,8 @@ class Variant:
         stream = ctypes.c_void_p(torch.cuda.current_stream().cuda_stream)
         m = self.cap.meta
         g, b = m["grid"], m["block"]
+        if os.environ.get("ASMLAB_GRID"):  # launch-grid override (close128 XCD-local variants use 160)
+            g = [int(os.environ["ASMLAB_GRID"]), 1, 1]
         if m.get("params_launch") and m.get("args") and self.params_launch:
             # same path as the capture: kernelParams (one pointer per explicit argument)
             base = ctypes.addressof(buf)

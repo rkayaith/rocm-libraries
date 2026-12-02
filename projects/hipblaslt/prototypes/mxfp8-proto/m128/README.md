@@ -25,3 +25,5 @@ initialization. The stages use `xml`, `preduce`, lean stores, per-wave counters
 and loop-end exchange exactly as the source. Helpers live in their earlier
 optimization commits. The original `layout_replay.py`, `att_range.py` and
 `wave_trace.py` remain at their source paths. No new GPU results are claimed.
+
+Follow-up stages (fast prologue, XCD-local split placement, FlyDSL partial-exchange policy, rows 13-18): see [close128/README.md](close128/README.md).
