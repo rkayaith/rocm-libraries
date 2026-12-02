@@ -1,0 +1,107 @@
+# tune: hipBLASLt closest match to FlyDSL t32x32x256_w2x2_nb5_sk4_nt_xcd, plus default-like baseline.
+# MXFP8 (E4M3, E8M0 block 32, host-preswizzled 32x8 scales = MXScaleFormat 1) TN, BF16 out, gfx950.
+# hipBLASLt descriptor: m = H2 = 1152 (A = weight, op T), n = T = 32, k = H1 = 5120.
+# Derived from preshuffle/configs/tune2_mxfp8_t32_sk.yaml (plain-weight problem only).
+GlobalParameters:
+  MinimumRequiredVersion: 5.0.0
+  PrintLevel: 1
+  Device: 0
+  CMakeBuildType: Release
+  KernelTime: True
+  KeepBuildTmp: True
+  NumElementsToValidate: -1
+  BoundsCheck: 0
+  DataInitTypeA: 3
+  DataInitTypeB: 3
+  DataInitTypeC: 0
+  DataInitTypeMXSA: 3
+  DataInitTypeMXSB: 3
+  DataInitTypeAlpha: 1
+  DataInitTypeBeta: 0
+  MXScaleFormat: 1
+  SyncsPerBenchmark: 1
+  NumBenchmarks: 5
+  EnqueuesPerSync: 200
+  NumWarmups: 100
+  SleepPercent: 0
+  RotatingBufferSize: 512
+  PrintSolutionRejectionReason: True
+  CpuThreads: 64
+  LibraryFormat: msgpack
+
+BenchmarkProblems:
+  - # StreamK, subtile path
+    - OperationType: GEMM
+      DataType: F8
+      DestDataType: B
+      ComputeDataType: s
+      HighPrecisionAccumulate: True
+      MXBlockA: 32
+      MXBlockB: 32
+      TransposeA: True
+      TransposeB: False
+      UseBeta: True
+      Batched: True
+    - InitialSolutionParameters:
+      BenchmarkCommonParameters:
+        - KernelLanguage: ["Assembly"]
+      ForkParameters:
+        # [16, 16, 128, 1, 1, 1, 1, 2, 2] (MT 32x32, 4 waves, MIWT 1x1 = FlyDSL w2x2) is rejected:
+        # "UseSubtileImpl=1 with MX datatype requires even MIWaveTile, got [1, 1]" (results/tl-closest-r1.log)
+        - MatrixInstruction:
+          - [16, 16, 128, 1, 1, 2, 2, 1, 1]  # MT 32x32, 1 wave, MIWT 2x2
+          - [16, 16, 128, 1, 1, 2, 2, 2, 2]  # MT 64x64, 4 waves, MIWT 2x2 (production 44755)
+        - DepthU: [256]
+        - PrefetchGlobalRead: [1, 2]
+        - PrefetchLocalRead: [1]
+        - ScheduleIterAlg: [3]
+        - TransposeLDS: [1]
+        - DirectToLds: [1]
+        - StreamK: [3]
+        - NonTemporalA: [0, 4]
+        - NonTemporalD: [4]
+        - WorkGroupMapping: [16]
+        - WorkGroupMappingXCC: [1, 8]
+        - MaxOccupancy: [40]
+        - StaggerU: [0]
+        - InnerUnroll: [1]
+        - UseSubtileImpl: [True]
+      BenchmarkJoinParameters:
+      BenchmarkFinalParameters:
+        - ProblemSizes:
+          - Exact: [1152, 32, 1, 5120]
+  - # plain GSU split-K (no persistence): expected rejection on the subtile path
+    - OperationType: GEMM
+      DataType: F8
+      DestDataType: B
+      ComputeDataType: s
+      HighPrecisionAccumulate: True
+      MXBlockA: 32
+      MXBlockB: 32
+      TransposeA: True
+      TransposeB: False
+      UseBeta: True
+      Batched: True
+    - InitialSolutionParameters:
+      BenchmarkCommonParameters:
+        - KernelLanguage: ["Assembly"]
+      ForkParameters:
+        - MatrixInstruction:
+          - [16, 16, 128, 1, 1, 1, 1, 2, 2]
+        - DepthU: [256]
+        - PrefetchGlobalRead: [2]
+        - PrefetchLocalRead: [1]
+        - ScheduleIterAlg: [3]
+        - TransposeLDS: [1]
+        - DirectToLds: [1]
+        - StreamK: [0]
+        - GlobalSplitU: [4]
+        - GlobalSplitUAlgorithm: ["MultipleBuffer", "MultipleBufferSingleKernel"]
+        - NonTemporalA: [4]
+        - WorkGroupMapping: [16]
+        - StaggerU: [0]
+        - UseSubtileImpl: [True]
+      BenchmarkJoinParameters:
+      BenchmarkFinalParameters:
+        - ProblemSizes:
+          - Exact: [1152, 32, 1, 5120]
