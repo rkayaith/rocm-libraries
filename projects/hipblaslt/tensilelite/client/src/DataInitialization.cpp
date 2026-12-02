@@ -2420,6 +2420,9 @@ namespace TensileLite
                           if(mxBlockFree > 1 && unsignedExponentScale
                              && IsRandomLike(scaleInitMode))
                               varyMXScaleFreeTiles(scalePtr, tiledFree, compactKBlocks, kFast);
+                          if(mxBlockFree == 1 && unsignedExponentScale
+                             && std::getenv("TUNE_MX_PROBE"))
+                              tuneProbeMXScaleRows(scalePtr, tiledFree, compactKBlocks, kFast);
                           if(kFast)
                               restrideMXScaleBufferKFast(
                                   scalePtr, tiledFree, compactKBlocks, paddedKBlocks, scaleElemSize);

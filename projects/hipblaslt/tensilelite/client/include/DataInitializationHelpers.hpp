@@ -16,6 +16,7 @@
 #include <mxDataGenerator/ocp_e4m3_mxfp8.hpp>     // DGen::ocp_e4m3_mxfp8
 #include <mxDataGenerator/ocp_e5m2_mxfp8.hpp>     // DGen::ocp_e5m2_mxfp8
 #include <hip/hip_runtime.h>                      // HIP_R_*
+#include <cstdlib>                                 // std::getenv (compress probe)
 
 #include <algorithm>
 #include <cmath>                                  // std::ldexp
@@ -170,7 +171,41 @@ namespace TensileLite
                         if(b == 0x00 || b == 0xFF)
                             continue;
                         // Steps by 1 (mod 5) per free tile, so adjacent rows differ.
-                        int const delta = static_cast<int>((g + 2 * kb) % 5) - 2;
+                        int delta = static_cast<int>((g + 2 * kb) % 5) - 2;
+                        // PROTOTYPE (compress) indexing probe: exponent offset
+                        // 8 * (g % 4) + (kb % 8) - 16, unique per (row block mod 4,
+                        // K block mod 8), so a wrong row-group or K-block read
+                        // (including k vs k + 4) scales the product by 2^n.
+                        if(std::getenv("COMPRESS_PROBE"))
+                            delta = static_cast<int>((g % 4) * 8 + kb % 8) - 16;
+                        b = static_cast<uint8_t>(std::clamp(static_cast<int>(b) + delta, 1, 254));
+                    }
+                }
+            }
+            // ----------------------------------------------------------------
+            //  PROTOTYPE (tune) per-row MX scale probe, env TUNE_MX_PROBE.
+            // For MXBlockFree == 1 (per-row 1x32 scales, as production hipbmm) the
+            // compress probe above never runs and random data yields all-0x7F
+            // scales. Offset each E8 by 8 * h(row) + (kb % 8) - 16 with h a per-row
+            // hash in [0, 4), so reading the wrong row (any offset), the wrong
+            // K-block or k vs k + 4 scales the product by 2^n with high probability.
+            // ----------------------------------------------------------------
+            inline void tuneProbeMXScaleRows(uint8_t* scale,
+                                             size_t   rows,
+                                             size_t   kBlocks,
+                                             bool     kFast)
+            {
+                size_t const freeStride = kFast ? kBlocks : 1;
+                size_t const kStride    = kFast ? 1 : rows;
+                for(size_t g = 0; g < rows; g++)
+                {
+                    uint32_t const h = (static_cast<uint32_t>(g) * 2654435761u) >> 30;
+                    for(size_t kb = 0; kb < kBlocks; kb++)
+                    {
+                        uint8_t& b = scale[g * freeStride + kb * kStride];
+                        if(b == 0x00 || b == 0xFF)
+                            continue;
+                        int const delta = static_cast<int>(h * 8 + kb % 8) - 16;
                         b = static_cast<uint8_t>(std::clamp(static_cast<int>(b) + delta, 1, 254));
                     }
                 }
