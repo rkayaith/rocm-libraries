@@ -2161,7 +2161,9 @@ namespace TensileLite
                     {
                         auto const [kBlocksA, mnA]
                             = scaleDimsFor(problem.mxsa(), problem.boundIndices()[0].a);
-                        if(kBlocksA % tileK == 0 && mnA % swizzleTileMN == 0)
+                        // PROTOTYPE (compress): compact 32x32 scales have mnA = M/32.
+                        if(kBlocksA % tileK == 0
+                           && (mnA % swizzleTileMN == 0 || problem.mxBlockFreeA() == 32))
                             layoutA = MXScaleLayout::GFX950;
                     }
 
@@ -2431,12 +2433,26 @@ namespace TensileLite
                   // (generation is seeded, so this matches regenerating with the
                   // layout); the cpuInput.valid copy stays canonical for the CPU
                   // reference.
+                  if(std::getenv("COMPRESS_DEBUG"))
+                  {
+                      // PROTOTYPE (compress) debug: canonical scale head.
+                      auto const* cp = static_cast<uint8_t const*>(pristineScale.cpuInput.valid.get());
+                      std::cout << "COMPRESS_DEBUG scale isA=" << isMatrixA << " layout=" << int(swizzleLayout)
+                                << " free=" << mxBlockFree << " tiledFree=" << tiledFree
+                                << " kBlocks=" << compactKBlocks << "/" << paddedKBlocks << " kFast=" << kFast
+                                << " gpuValid=" << bool(pristineScale.gpuInput.valid) << " bytes:";
+                      for(int i = 0; i < 24; i++)
+                          std::cout << " " << std::hex << int(cp[i]) << std::dec;
+                      std::cout << std::endl;
+                  }
                   if(swizzleLayout != MXScaleLayout::None && pristineScale.gpuInput.valid)
                   {
                       // GFX950 2D has no defined in-device layout yet. gfx1250 2D
                       // is the 1D dimk permute on the compressed (tiledFree ×
                       // K/MXBlock) tensor, which TDM already consumes.
-                      if(mxBlockFree > 1 && swizzleLayout != MXScaleLayout::GFX1250)
+                      // PROTOTYPE (compress): gfx950 accepts compact 32x32 scales.
+                      if(mxBlockFree > 1 && swizzleLayout != MXScaleLayout::GFX1250
+                         && !(swizzleLayout == MXScaleLayout::GFX950 && mxBlockFree == 32))
                           throw std::runtime_error(
                               "MXScaleFormat pre-swizzle is not supported with "
                               "MXBlockFree > 1 except GFX1250 InMemorySwizzle.");
@@ -2474,7 +2490,8 @@ namespace TensileLite
                       }
 
                       size_t swizzledScaleElems = canonicalScaleElems;
-                      if(swizzleLayout == MXScaleLayout::GFX950)
+                      // PROTOTYPE (compress): compact 32x32 scales keep the canonical size.
+                      if(swizzleLayout == MXScaleLayout::GFX950 && mxBlockFree <= 1)
                       {
                           size_t const padded
                               = DGen::preSwizzleScalesGFX950PaddedSize(mnExtentSw, kBlocksSw)
@@ -2517,6 +2534,19 @@ namespace TensileLite
                                   ? scaleBatchStrideBytes
                                   : scaleDesc.totalAllocatedBytes();
                               std::memcpy(dst, src, std::min(srcBytes, batchFootprintBytes));
+                              if(swizzleLayout == MXScaleLayout::GFX950)
+                              {
+                                  // PROTOTYPE (compress): compact 32x32 scales are the
+                                  // plain row-major [ceil(free/32)][K blocks] tensor
+                                  // (FlyDSL / vLLM Sw); upload it unchanged.
+                                  if(!kFast || fastDim % 8 != 0 || eltSize != 1)
+                                      throw std::runtime_error(
+                                          "compact 32x32 MX scale prototype needs K-fast "
+                                          "UE8M0 scales with K blocks padded to 8");
+                                  std::cout << "compact 32x32 MX scales: rows=" << slowDim
+                                            << " kBlocks=" << fastDim << std::endl;
+                                  continue;
+                              }
                               applyMXScaleLayoutInPlace(dst,
                                                         slowDim * fastDim,
                                                         swizzleLayout,

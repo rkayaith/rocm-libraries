@@ -247,6 +247,12 @@ def _validateMXBlock128Arch(state, asmCaps, printRejectionReason):
     return True
   for tc in ("A", "B"):
     mxBlock = state["ProblemType"][f"MXBlock{tc}"]
+    # PROTOTYPE (compress): gfx950 subtile MXFP8 accepts compact 32x32 scales on
+    # A when every wave's M tile is exactly one 32-row scale group.
+    if tc == "A" and mxBlock == 32 and state["ProblemType"]["MXBlockFreeA"] == 32 \
+        and state.get("UseSubtileImpl") and state["ISA"][:2] == (9, 5) \
+        and state["MacroTile0"] // state["MIWaveGroup"][0] == 32:
+      continue
     if mxBlock == 128 or (mxBlock and state["ProblemType"][f"MXBlockFree{tc}"] > 1):
       reject(state, printRejectionReason,
              f"MXBlock{tc} 128 and 2D MX scales require WMMA_V3 (gfx1250)")
@@ -324,6 +330,10 @@ def _validateMX2DFreeTile(state, printRejectionReason):
   """
   for tc, tile01 in (("A", 0), ("B", 1)):
     mxTile = state["ProblemType"][f"MXBlockFree{tc}"]
+    # PROTOTYPE (compress): the gfx950 subtile compact-32 path does not use the
+    # gfx1250 TDM/LRA 2D addressing this validator protects.
+    if tc == "A" and mxTile == 32 and state.get("UseSubtileImpl") and state["ISA"][:2] == (9, 5):
+      continue
     # 1 is the 1D layout; 2D is validated for [128, 128] only.
     if state["ProblemType"][f"MXBlock{tc}"] and mxTile not in (1, 128):
       reject(state, printRejectionReason,

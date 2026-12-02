@@ -86,6 +86,9 @@ def initSubtileInfo(writer, kernel: dict, tc: str):
   else:
     geometry = selectMXScaleGeometry(kernel, tc)
   matrixInfo.tileInfo = TileInfo(geometry, tc, writer, kernel)
+  # PROTOTYPE (compress): compact 32x32 A scales use one VGPR per MFMA K step.
+  from ...Common.MxScaleLayout import mxSubtileCompact
+  matrixInfo.tileInfo.compactScale = mxSubtileCompact(kernel, tc)
 
 
 def initSubtileInfos(writer, kernel: dict):

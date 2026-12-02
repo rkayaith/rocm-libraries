@@ -48,6 +48,20 @@ def mxFreeTile(kernel: Mapping, tc: str) -> int:
     return max(1, int(pt.get(f"MXBlockFree{tc[-1]}", 1) or 1))
 
 
+# PROTOTYPE (compress worker): gfx950 subtile MXFP8 with compact 32x32 weight
+# scales, following FlyDSL bmm_a8w8_mxscale_gfx950: the scale tensor is the plain
+# row-major Sw[ceil(M/32), roundUp(ceil(K/32), 8)]; each 32-row group's K-step
+# bytes are staged in LDS and every lane picks its byte by K group.
+MX_COMPACT_FREE = 32
+
+
+def mxSubtileCompact(kernel: Mapping, tc: str) -> bool:
+    """True when tc is an MX scale read in the compact 32x32 subtile layout."""
+    if tc not in ("MXSA", "MXSB") or not kernel.get("UseSubtileImpl"):
+        return False
+    return mxFreeTile(kernel, tc) == MX_COMPACT_FREE
+
+
 def mxTdmTileM(mt: int, mxTile: int) -> int:
     """How many scale-rows one MacroTile can intersect.
 
