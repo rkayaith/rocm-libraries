@@ -117,7 +117,16 @@ def isSubtileSwizzledTensor(kernel) -> bool:
     than three, and it will not disturb the store and schedule work, which is
     genuinely MXF4-and-bf16 specific and stays on isMxf4SubtilePath.
     """
-    return isMxf4SubtilePath(kernel)
+    if isMxf4SubtilePath(kernel):
+        return True
+    # preshuffle prototype: widen to MXFP8 (8-bit A and B) on the TN subtile path.
+    try:
+        pt = kernel["ProblemType"]
+        tn = bool(pt["TransposeA"]) and not bool(pt["TransposeB"])
+        return bool(kernel.get("UseSubtileImpl")) and tn \
+            and pt["DataTypeA"].numBytes() == 1 and pt["DataTypeB"].numBytes() == 1
+    except (KeyError, TypeError, AttributeError):
+        return False
 
 
 def plsinBlockSchedTile(kernel) -> bool:

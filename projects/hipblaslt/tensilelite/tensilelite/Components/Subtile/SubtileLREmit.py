@@ -238,8 +238,16 @@ def _computeLROffsetLinear(module, kernel, writer, tileInfo):
                      comment="%s: laneId within wave" % tileInfo.tc))
   module.add(VLShiftLeftB32(dst=vgpr(laneId), shiftHex=hex(4), src=vgpr(laneId),
                             comment="%s: laneId * 16 bytes" % tileInfo.tc))
+  # preshuffle prototype: an MFMA tile needing several ds_read_b128 (FP8: 8 VGPRs,
+  # two reads) holds its second K half in the next 64-lane x 16-byte block of the
+  # host layout (COL16_4R16: [K/16][16 rows][16 B]), i.e. read r of a tile sits at
+  # r * mmaTileSize / numReads.  Entries are ordered tile-major then read, so the
+  # stride per entry is mmaTileSize / numReads.  FP4 has one read per tile.
+  regsPerDsRead = tileInfo.loadWidthLR // 4
+  numReadsForTile = max(1, tileInfo.geometry.lr.mmaLayout.vgprs // regsPerDsRead)
+  entryStride = tileInfo.mmaTileSize // numReadsForTile
   for i, lrOffset in enumerate(tileInfo.sharedVgprLROffset):
-    module.add(VAddU32(dst=vgpr(lrOffset), src0=hex(i * tileInfo.mmaTileSize),
+    module.add(VAddU32(dst=vgpr(lrOffset), src0=hex(i * entryStride),
                        src1=vgpr(laneId),
                        comment="%s: linear pre-shuffled LR offset %u" % (tileInfo.tc, i)))
   writer.vgprPool.checkIn(laneId)
@@ -382,6 +390,11 @@ def _lraTileAssignment_fp8_legacy(writer, kernel, module):
   module.add(VXorB32(dst=vgpr(colOffset1), src0=vgpr(colOffset0), src1=hex(4), comment="colOffset_1 = colOffset_0 ^ 4"))
   module.add(VLShiftLeftB32(dst=vgpr(rowOffset), shiftHex=hex(subIterKBytes.bit_length()-1), src=vgpr(lane16), comment=f"rowOffset = lane16 * {subIterKBytes}"))
   for tileInfo in [tileInfoA, tileInfoB]:
+    if tileInfo.isPreShuffled:
+      # preshuffle prototype: GR copied the host COL16_4R16 layout linearly (no
+      # wave rotation / block swap), so read it back linearly as the FP4 path does.
+      _computeLROffsetLinear(module, kernel, writer, tileInfo)
+      continue
     module.add(VLShiftLeftB32(dst=vgpr(tileInfo.sharedVgprLROffset[0]),
                shiftHex=hex(loadWidth.bit_length()-1), src=vgpr(colOffset0),
                comment=f"{tileInfo.tc}: col0 * {loadWidth}"))
