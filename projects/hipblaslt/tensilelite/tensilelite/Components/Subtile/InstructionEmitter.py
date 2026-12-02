@@ -21,13 +21,14 @@ from .SubtileScaleEmit import (
 )
 from rocisa.code import Module
 from rocisa.instruction import (
-    SWaitCnt, SBarrier, DSLoadB32, SCmpEQU32, SCmpLeU32,
+    SWaitCnt, SBarrier, DSLoadB32, DSLoadU8, SCmpEQU32, SCmpLeU32,
     SCBranchSCC1, SMovB32, VAddU32, VAndB32, VCmpGEI32, VCmpGTI32, VCmpLeI32,
     VCmpLtI32, VCndMaskB32, VLShiftLeftB32, VLShiftRightB32, VMovB32, VSubI32,
 )
 from rocisa.instruction import SWaitTensorcnt
 from rocisa.container import vgpr, sgpr, DSModifiers, ContinuousRegister
 from rocisa.code import Label
+from ...Common.MxScaleLayout import mxSubtileCompact
 
 
 class SWaitCntEx(SWaitCnt):
@@ -194,6 +195,17 @@ class InstructionEmitter:
                 kShapeB = self.tileInfoMap['SB'].lrSubtileShape[1]
                 sAsel = (a % mShapeA) + mShapeA * (scalePhase % kShapeA)
                 sBsel = (b % mShapeB) + mShapeB * (scalePhase % kShapeB)
+                # PROTOTYPE (compress): compact 32x32 A scales: one VGPR per
+                # MFMA K step holding that step's byte in byte 0 (as FlyDSL feeds
+                # one scale byte per MFMA with opsel 0); both 16-row halves share
+                # the 32-row group.
+                if mxSubtileCompact(self.kernel, 'MXSA'):
+                    kStep = scalePhase % kShapeA
+                    import os as _os
+                    if _os.environ.get("COMPRESS_NEG") == "2":
+                        kStep = 1 - kStep  # negative control: swapped K steps
+                    scaleAVgpr = scaleAVgpr + kStep
+                    sAsel = 0
             else:
                 scaleAVgpr = scaleBVgpr = -1
                 sAsel = sBsel = 0
@@ -269,6 +281,17 @@ class InstructionEmitter:
                 numKGroups = ti.lrLocalSubtileGrid[1]
                 dsOffset = int(ti.lrSubtileSize) * (scaleGroupIdx * numKGroups + kGroupIdx)
                 vdst = next(iter(vgprTilesScale[tile_map[groupKey]]))
+                if mxSubtileCompact(self.kernel, tc):
+                    assert dsOffset == 0, "compact scale prototype supports one scale group per wave"
+                    # FlyDSL-style: one byte per MFMA K step, each in its own VGPR
+                    # (block k_lo for K step 0, k_lo + 4 for K step 1).
+                    for kStep in range(2):
+                        module.add(DSLoadU8(
+                            dst=vgpr(vdst + kStep),
+                            src=vgpr(ti.sharedVgprLROffset[0]),
+                            ds=DSModifiers(offset=4 * kStep),
+                            comment=f"scale{tc}[compact,K={placement.tiles.subIterK_start}]: byte k_lo+{4*kStep}"))
+                    continue
                 module.add(DSLoadB32(
                     dst=vgpr(vdst),
                     src=vgpr(ti.sharedVgprLROffset[0]),

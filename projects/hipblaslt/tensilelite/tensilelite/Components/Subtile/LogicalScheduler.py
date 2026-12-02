@@ -6569,7 +6569,9 @@ class LogicalScheduler:
         cfg = self.config
 
         def _tile_vgpr_count(tileInfo, lrGran):
-            return int(math.ceil(tileInfo.mmaTileRegCount * lrGran.k * lrGran.mn))
+            n = int(math.ceil(tileInfo.mmaTileRegCount * lrGran.k * lrGran.mn))
+            # PROTOTYPE (compress): one scale VGPR per MFMA K step.
+            return max(n, 2) if getattr(tileInfo, 'compactScale', False) else n
 
         def _total_for(peaks):
             t = peaks.get('A', 0) * _tile_vgpr_count(tileInfoA, cfg.lrA) \
@@ -6611,7 +6613,9 @@ class LogicalScheduler:
         cfg = self.config
 
         def _tile_vgpr_count(tileInfo, lrGran):
-            return int(math.ceil(tileInfo.mmaTileRegCount * lrGran.k * lrGran.mn))
+            n = int(math.ceil(tileInfo.mmaTileRegCount * lrGran.k * lrGran.mn))
+            # PROTOTYPE (compress): one scale VGPR per MFMA K step.
+            return max(n, 2) if getattr(tileInfo, 'compactScale', False) else n
 
         def _alloc_tiles(count, numRegs):
             return [_checkout_tile(writer.vgprPool, numRegs, "allocVgprTiles_vstart")
@@ -6761,7 +6765,9 @@ class LogicalScheduler:
         info = self._alloc_tile_info
 
         def _tile_vgpr_count(tileInfo, lrGran):
-            return int(math.ceil(tileInfo.mmaTileRegCount * lrGran.k * lrGran.mn))
+            n = int(math.ceil(tileInfo.mmaTileRegCount * lrGran.k * lrGran.mn))
+            # PROTOTYPE (compress): one scale VGPR per MFMA K step.
+            return max(n, 2) if getattr(tileInfo, 'compactScale', False) else n
 
         def _dealloc_all(tiles):
             for tile in tiles:

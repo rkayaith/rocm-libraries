@@ -25,6 +25,7 @@
  *******************************************************************************/
 
 #pragma once
+#include <cstdlib>
 
 #include <Tensile/ContractionProblem.hpp>
 
@@ -108,8 +109,13 @@ namespace TensileLite
             float fa      = static_cast<float>(a);
             float fb      = static_cast<float>(b);
             float absDiff = std::fabs(fa - fb);
-            return fa == fb
-                   || absDiff < AlmostEqualTolerance_BFloat16 * (std::fabs(fa) + std::fabs(fb) + 1.0f);
+            // PROTOTYPE (compress): COMPRESS_BF16_TOL overrides the 0.1 tolerance so
+            // scale-indexing errors cannot hide inside it.
+            static float const tol = [] {
+                char const* e = std::getenv("COMPRESS_BF16_TOL");
+                return e ? std::strtof(e, nullptr) : AlmostEqualTolerance_BFloat16;
+            }();
+            return fa == fb || absDiff < tol * (std::fabs(fa) + std::fabs(fb) + 1.0f);
         }
 
         template <>

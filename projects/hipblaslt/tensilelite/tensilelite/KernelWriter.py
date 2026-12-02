@@ -74,7 +74,7 @@ from .Common import printWarning, roundUp, print2, DebugConfig, DataDirection, \
 from .Common.GlobalParameters import globalParameters
 from .Common.ScaleAlphaVec import scaleAlphaSupportsDeviceScalar, scaleAlphaVectorMode
 from .Common.Capabilities import archCapOverrides
-from .Common.MxScaleLayout import mxFreePhase, mxFreeTile, splatFirst
+from .Common.MxScaleLayout import mxFreePhase, mxFreeTile, splatFirst, mxSubtileCompact
 from .Common.ValidParameters import resolveSwInstructionPrefetch, \
   parseStinkyTofuRegisterAllocation, SW_INSTRUCTION_PREFETCH_AUTO
 from .SolutionStructs.Naming import getKernelFileBase, getKernelNameMin
@@ -5545,10 +5545,13 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
                            comment="+ %u - 1"%K_BLOCK_PAD))
         module.add(SLShiftRightB32(sgpr("Strides%s"%tc), K_BLOCK_PAD.bit_length() - 1, sgpr("Strides%s"%tc),
                                    comment="roundUp(K blocks, %u) / %u"%(K_BLOCK_PAD, K_BLOCK_PAD)))
+        # PROTOTYPE (compress): compact 32x32 scales hold one byte per 32-row
+        # group and K block, so the group span is the padded K-block count.
+        groupRowBytes = 1 if mxSubtileCompact(kernel, tc) else SWIZZLE_GROUP_ROWS
         module.add(SLShiftLeftB32(sgpr("Strides%s"%tc),
-                                  (K_BLOCK_PAD * SWIZZLE_GROUP_ROWS).bit_length() - 1,
+                                  (K_BLOCK_PAD * groupRowBytes).bit_length() - 1,
                                   sgpr("Strides%s"%tc),
-                                  comment="* %u blocks * %u bytes"%(K_BLOCK_PAD, SWIZZLE_GROUP_ROWS)))
+                                  comment="* %u blocks * %u bytes"%(K_BLOCK_PAD, groupRowBytes)))
 
     # Open persistent loop
     loopComponent = Component.PersistentLoop.find(self)
