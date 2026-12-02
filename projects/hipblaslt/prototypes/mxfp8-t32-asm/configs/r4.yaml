@@ -1,0 +1,76 @@
+# reduce r4: MT32x32x256 1-wave PGR2 NTA4 StreamK, full type; combination ladder (prologue fplc, pipeline ring3, reduce/ereduce), see tlc_table.py MO map (name-only copies)
+GlobalParameters:
+  MinimumRequiredVersion: 5.0.0
+  PrintLevel: 1
+  Device: 0
+  CMakeBuildType: Release
+  KernelTime: True
+  KeepBuildTmp: True
+  NumElementsToValidate: -1
+  BoundsCheck: 0
+  DataInitTypeA: 3
+  DataInitTypeB: 3
+  DataInitTypeC: 0
+  DataInitTypeMXSA: 3
+  DataInitTypeMXSB: 3
+  DataInitTypeAlpha: 1
+  DataInitTypeBeta: 0
+  DataInitTypeScaleAlphaVec: 1
+  DataInitTypeBias: 0
+  MXScaleFormat: 1
+  SyncsPerBenchmark: 1
+  NumBenchmarks: 5
+  EnqueuesPerSync: 200
+  NumWarmups: 100
+  SleepPercent: 0
+  RotatingBufferSize: 512
+  PrintSolutionRejectionReason: True
+  CpuThreads: 48
+  LibraryFormat: msgpack
+
+BenchmarkProblems:
+  - # full production type
+    - OperationType: GEMM
+      DataType: F8
+      DestDataType: B
+      ComputeDataType: s
+      HighPrecisionAccumulate: True
+      MXBlockA: 32
+      MXBlockB: 32
+      TransposeA: True
+      TransposeB: False
+      UseBeta: True
+      Batched: True
+      UseScaleAlphaVec: 1
+      UseScaleAB: Scalar
+      UseBias: 1
+      Activation: True
+      ActivationHPA: True
+      ActivationType: hipblaslt_all
+
+    - InitialSolutionParameters:
+      BenchmarkCommonParameters:
+        - KernelLanguage: ["Assembly"]
+      ForkParameters:
+        - MatrixInstruction:
+          - [16, 16, 128, 1, 1, 2, 2, 1, 1]  # mt32x32w1
+        - PrefetchLocalRead: [1]
+        - ScheduleIterAlg: [3]
+        - TransposeLDS: [1]
+        - DirectToLds: [1]
+        - StreamK: [3]
+        - NonTemporalD: [4]
+        - WorkGroupMapping: [1]
+        - MaxOccupancy: [40, 39, 31, 34, 28, 33, 30, 27, 26, 25, 24, 23]
+        - StaggerU: [0]
+        - InnerUnroll: [1]
+        - UseSubtileImpl: [True]
+        - DepthU: [256]
+        - PrefetchGlobalRead: [2]
+        - NonTemporalA: [4]
+        - PersistentXCCMapping: [0]
+      BenchmarkJoinParameters:
+      BenchmarkFinalParameters:
+        - ProblemSizes:
+          - Exact: [1152, 32, 1, 5120]
+        - BiasTypeArgs: [S]
