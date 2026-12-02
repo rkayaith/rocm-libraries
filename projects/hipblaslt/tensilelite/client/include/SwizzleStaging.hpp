@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <cstdlib>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -83,6 +84,19 @@ namespace TensileLite
                 }
 
                 PackK = 16 / MiKv / rocisa::GetElementSize(datatype);
+
+                // preshuffle prototype: override the 1-byte swizzle vector width to
+                // probe which host layout a generated kernel expects.
+                if(rocisa::GetElementSize(datatype) == 1)
+                {
+                    if(const char* v = std::getenv("PRESHUFFLE_F8_MIKV"))
+                    {
+                        MiKv  = std::strtoul(v, nullptr, 10);
+                        PackK = std::max<size_t>(1, 16 / MiKv);
+                        if(const char* p = std::getenv("PRESHUFFLE_F8_PACKK"))
+                            PackK = std::strtoul(p, nullptr, 10);
+                    }
+                }
             }
 
             // Whether the K of a swizzled tensor is padded to 64 bytes rather than to its swizzle K block.
