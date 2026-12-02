@@ -71,6 +71,10 @@ _rocblaslt_handle::_rocblaslt_handle()
     if(arch.find("gfx11") != std::string::npos || arch.find("gfx120") != std::string::npos
        || arch.find("gfx942") != std::string::npos)
         uniform_summation_order = 0;
+    // tune experiment hack: TUNE_HIPBLASLT_USO=0|1 overrides the handle default so callers
+    // without a uniform-summation-order API (AITER hipb_mm) can run StreamK grids > 2x tiles.
+    if(const char* uso = std::getenv("TUNE_HIPBLASLT_USO"))
+        uniform_summation_order = std::atoi(uso) != 0 ? 1 : 0;
 
 #ifdef HIPBLASLT_USE_ROCROLLER
     rocroller_create_handle(&rocroller_handle);
