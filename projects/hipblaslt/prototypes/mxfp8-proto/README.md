@@ -20,4 +20,4 @@ Linear prototype collection based on ROCm develop `e20e1a01de21200e6f926f13deddd
 - [m128](m128/README.md)
 - [m512](m512/README.md)
 
-The generator PGR3 experiment is still incorrect. The m512 case study is an in-progress snapshot. Use [asmlab](asmlab/README.md) for dependencies and capture/replay setup.
+The generator PGR3 experiment is still incorrect. Use [asmlab](asmlab/README.md) for dependencies and capture/replay setup.

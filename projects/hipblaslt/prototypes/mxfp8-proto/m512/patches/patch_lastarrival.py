@@ -23,6 +23,9 @@ This patch replaces that for F == 3 (guarded at run time; otherwise the stock pa
 import sys
 src, dst = sys.argv[1], sys.argv[2]
 mode = sys.argv[3] if len(sys.argv) > 3 else 'store-first'
+l2 = '-l2' in mode
+spec = '-spec' in mode
+mode = mode.replace('-l2', '').replace('-spec', '')
 lean = mode.endswith('-lean')
 mode = mode.removesuffix('-lean')
 t = open(src).read()
@@ -115,6 +118,35 @@ def early_blocks():
          's_cmp_eq_u32 s[sgprStreamKLocalEnd], s[sgprItersPerTile]', 's_cselect_b32 s77, 1, 0',
          's_and_b32 s76, s76, s77', 's_cmp_eq_u32 s76, 1', 's_cbranch_scc1 label_LAE_Skip',
          's_nop 15', 's_nop 15                                           // MFMA -> acc read']
+    if spec:
+        # Speculative check: if both peers already arrived (counter == 2) this WG is the last one
+        # without storing its partial or touching the counter: reload the two peers directly.
+        e += ['s_mul_hi_u32 s76, s[sgprPersistentWorkGroupIndex], 0xaaaaaaab', 's_lshr_b32 s76, s76, 1', 's_mul_i32 s76, s76, 3',
+              's_lshl_b32 s77, s76, 2',
+              's_mov_b64 s[92:93], s[sgprAddressFlags:sgprAddressFlags+1]', 's_mov_b32 s94, BufferOOB', 's_mov_b32 s95, Srd127_96',
+              'v_readfirstlane_b32 s78, v[vgprSerial]', 's_cmp_eq_u32 s78, 0', 's_cbranch_scc0 label_LAS_Bcast',
+              'v_mov_b32 v117, 0', 's_mov_b64 s[78:79], exec', 's_mov_b64 exec, 1',
+              'buffer_load_dword v118, v117, s[92:95], s77 offen offset:0 sc0 sc1   // peek counter', 's_waitcnt vmcnt(0)',
+              f'v_mov_b32 v117, {ldsx - 4}', 'ds_write_b32 v117, v118', 's_mov_b64 exec, s[78:79]',
+              'label_LAS_Bcast:', 's_waitcnt lgkmcnt(0)', 's_barrier',
+              f'v_mov_b32 v117, {ldsx - 4}', 'ds_read_b32 v118, v117', 's_waitcnt lgkmcnt(0)', 'v_readfirstlane_b32 s78, v118',
+              's_cmp_eq_u32 s78, 2', 's_cbranch_scc0 label_LAS_Slow',
+              'v_readfirstlane_b32 s79, v[vgprSerial]', 's_cmp_eq_u32 s79, 0', 's_cbranch_scc0 label_LAS_NoReset',
+              'v_mov_b32 v118, 0', 'v_mov_b32 v117, 0', 's_mov_b64 s[78:79], exec', 's_mov_b64 exec, 1',
+              'buffer_store_dword v118, v117, s[92:95], s77 offen offset:0 sc0 sc1   // reset counter', 's_mov_b64 exec, s[78:79]',
+              'label_LAS_NoReset:', 'v_lshlrev_b32 v119, 4, v[vgprSerial]',
+              's_sub_u32 s74, s[sgprPersistentWorkGroupIndex], s76',
+              's_cmp_eq_u32 s74, 0', 's_cselect_b32 s80, 1, 0', 's_cmp_eq_u32 s74, 2', 's_cselect_b32 s81, 1, 2']
+        for bank, reg in ((152, 's80'), (184, 's81')):
+            e += [f's_add_u32 s75, s76, {reg}'] + srd_slot('s75') + ['s_mov_b32 s77, 0']
+            for j in range(8):
+                b = bank + 4 * j
+                e += [f'buffer_load_dwordx4 v[{b}:{b + 3}], v119, s[sgprSrdWS:sgprSrdWS+3], s77 offen offset:0 sc0 sc1',
+                      's_add_u32 s77, s77, 4096']
+        e += [f'v_accvgpr_read_b32 v{120 + i}, acc{i}' for i in range(32)]
+        e += ['v_mov_b32 v116, 2', 'v_cmp_eq_u32 vcc, 2, v116', 's_cmp_eq_u32 s74, 2', 's_cselect_b32 s79, 3, 2',
+              'v_mov_b32 v116, s79                     // 2: own slot < 2, 3: own slot == 2',
+              's_branch label_LAE_Skip', 'label_LAS_Slow:']
     e += srd_slot('s[sgprPersistentWorkGroupIndex]')
     e += [f'v_accvgpr_read_b32 v{120 + i}, acc{i}' for i in range(32)]
     e += ['s_nop 1', 'v_lshlrev_b32 v119, 4, v[vgprSerial]', 's_mov_b32 s77, 0']
@@ -143,10 +175,17 @@ def early_blocks():
             e += [f'buffer_load_dwordx4 v[{b}:{b + 3}], v119, s[sgprSrdWS:sgprSrdWS+3], s77 offen offset:0 sc0 sc1',
                   's_add_u32 s77, s77, 4096']
     e += ['v_mov_b32 v116, 1', 'label_LAE_Skip:']
+    if l2:  # partials stay in the tile group's XCD L2 (WGMXCC grouping puts the 3 WGs on one XCD)
+        e = [x.replace(' offen offset:0 sc0 sc1', ' offen offset:0') if 'SrdWS' in x else x for x in e]
     late = ['/* early last-arrival: sum at the stock decision point */',
-            'v_readfirstlane_b32 s76, v116', 's_cmp_eq_u32 s76, 1', 's_cbranch_scc0 label_LAE_Stock', 's_waitcnt vmcnt(0)']
-    late += [f'v_add_f32 v{120 + i}, v{120 + i}, v{152 + i}' for i in range(32)]
-    late += [f'v_add_f32 v{120 + i}, v{120 + i}, v{184 + i}' for i in range(32)]
+            'v_readfirstlane_b32 s76, v116', 's_cmp_eq_u32 s76, 0', 's_cbranch_scc1 label_LAE_Stock', 's_waitcnt vmcnt(0)',
+            's_cmp_eq_u32 s76, 3', 's_cbranch_scc1 label_LAE_Own2']
+    late += [f'v_add_f32 v{120 + i}, v{120 + i}, v{152 + i}' for i in range(32)]   # p0+p1 | own+p_o1
+    late += [f'v_add_f32 v{120 + i}, v{120 + i}, v{184 + i}' for i in range(32)]   # + p2 | + p_o2
+    late += ['s_branch label_LAE_Summed', 'label_LAE_Own2:']
+    late += [f'v_add_f32 v{152 + i}, v{152 + i}, v{184 + i}' for i in range(32)]   # p0 + p1
+    late += [f'v_add_f32 v{120 + i}, v{152 + i}, v{120 + i}' for i in range(32)]   # + a2
+    late += ['label_LAE_Summed:']
     if lean:
         late += lean_store()
     late += [f'v_accvgpr_write_b32 acc{i}, v{120 + i}' for i in range(32)]
@@ -221,7 +260,7 @@ c += ['s_waitcnt vmcnt(0)                                 // release partial',
       's_cmp_eq_u32 s78, 0', 's_cbranch_scc0 label_LA_Bcast',
       'v_mov_b32 v118, 1', 'v_mov_b32 v117, 0',
       's_mov_b64 s[78:79], exec', 's_mov_b64 exec, 1',
-      'buffer_atomic_add_u32 v118, v117, s[92:95], s77 offen offset:0 sc0 sc1   // old = counter++',
+      'buffer_atomic_add v118, v117, s[92:95], s77 offen offset:0 sc0   // old = counter++ (returns pre-op)',
       's_waitcnt vmcnt(0)',
       f'v_mov_b32 v117, {ldsx}',
       'ds_write_b32 v117, v118',
