@@ -333,6 +333,8 @@ class KernelWriterAssembly(KernelWriter):
             kernel["CUOccupancy"] = occ
       else:
         code = self._getKernelSource(kernel)
+        from .GenOverheadHook import apply_fastpath_hook
+        code = apply_fastpath_hook(code, kernel)
       code = applyDebugDisableInstrMask(code, kernel.get("DebugDisableInstrMask", 0))
       errcode = 0
     except RuntimeError as e:
