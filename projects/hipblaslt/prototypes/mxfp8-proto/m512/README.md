@@ -64,3 +64,10 @@ the negative variants), `patch_prologue.py`, `patch_preshuffle_dev.py`, `patch_c
 The last-arrival path is guarded at run time (three splits per tile, per-tile mapping) and the
 lean store path (beta 0, no bias/scale vector/activation, no edge tiles); otherwise the stock
 code runs. Partials keep the generator's slot layout and slot-order summation.
+
+## close512 follow-up
+
+[close512/](close512/README.md): per-wave last-arrival reduction, permlane16_swap D store and a
+StreamK split-init fast path take `final-p.s` from 13.49 to 12.60 µs (FlyDSL 12.05, same
+process); a FlyDSL-route chain on a generated no-split MT64×64×256 4-wave kernel (DTV
+preshuffled weights, XCD-local mapping, lean store) goes 18.26 → 14.84 µs.

@@ -1,0 +1,187 @@
+diff --git a/tensilelite/Components/Subtile/InstructionEmitter.py b/tensilelite/Components/Subtile/InstructionEmitter.py
+index b4d04bc..7ba5140 100644
+--- a/tensilelite/Components/Subtile/InstructionEmitter.py
++++ b/tensilelite/Components/Subtile/InstructionEmitter.py
+@@ -16,6 +16,7 @@ from .SubtileGREmit import (
+ from .SubtileLREmit import (
+     emitSingleDsRead, localReadLDSBufferSwap,
+ )
++from .SubtileScaleEmit import emitScaleDwordRead  # PROTOTYPE (waves)
+ from .SubtileScaleEmit import (
+     globalReadDoScaleSubtile, globalReadScalePtrUpdates,
+ )
+@@ -273,11 +274,9 @@ class InstructionEmitter:
+                 numKGroups = ti.lrLocalSubtileGrid[1]
+                 dsOffset = int(ti.lrSubtileSize) * (scaleGroupIdx * numKGroups + kGroupIdx)
+                 vdst = next(iter(vgprTilesScale[tile_map[groupKey]]))
+-                module.add(DSLoadB32(
+-                    dst=vgpr(vdst),
+-                    src=vgpr(ti.sharedVgprLROffset[0]),
+-                    ds=DSModifiers(offset=dsOffset),
+-                    comment=f"scale{tc}[group{scaleGroupIdx},K={placement.tiles.subIterK_start}]: load 4B from LDS"))
++                module.add(emitScaleDwordRead(  # PROTOTYPE (waves)
++                    ti, vdst, ti.sharedVgprLROffset[0], dsOffset,
++                    f"scale{tc}[group{scaleGroupIdx},K={placement.tiles.subIterK_start}]: load 4B from LDS"))
+         return list(module.flatitems())
+ 
+     def emit_gr(self, placement, unroll_iter=0):
+diff --git a/tensilelite/Components/Subtile/Kernel.py b/tensilelite/Components/Subtile/Kernel.py
+index aff21c6..5a994d1 100644
+--- a/tensilelite/Components/Subtile/Kernel.py
++++ b/tensilelite/Components/Subtile/Kernel.py
+@@ -611,6 +611,14 @@ class TileInfo:
+       self.lrSubtileShape      = list(lr_cfg.subtileShape)
+       self.lrLocalSubtileGrid  = [int(self.localMMATileGrid[0] / lr_cfg.subtileShape[0]),
+                                    int(self.localMMATileGrid[1] / lr_cfg.subtileShape[1])]
++      # PROTOTYPE (waves): MIWaveTile 1 -> a wave owns one 16-row half of a
++      # 32-row scale group; it still reads one (shared) group per K group and
++      # takes its own byte via a wave-dependent LDS byte offset.
++      self.waveByteScale = (self.localMMATileGrid[0] < lr_cfg.subtileShape[0])
++      if self.waveByteScale:
++        assert self.localMMATileGrid[0] == 1 and self.waveGroupSize % 2 == 0, \
++          "waves prototype: wave-byte scale needs MIWaveTile 1 and an even wave group"
++        self.lrLocalSubtileGrid[0] = 1
+       self.loadRatioGR         = 0
+       self.numGRPerSubtile     = 1
+       self.numGRTotal          = 1  # one buffer_load covers the full scale tile grid
+diff --git a/tensilelite/Components/Subtile/SubtileScaleEmit.py b/tensilelite/Components/Subtile/SubtileScaleEmit.py
+index 3802b79..691a8ef 100644
+--- a/tensilelite/Components/Subtile/SubtileScaleEmit.py
++++ b/tensilelite/Components/Subtile/SubtileScaleEmit.py
+@@ -21,13 +21,42 @@ from rocisa.code import Module
+ from rocisa.container import DSModifiers, MUBUFModifiers, vgpr, sgpr, mgpr
+ from rocisa.instruction import (
+     BufferLoadB128,
+-    DSLoadB32,
++    DSLoadB32, DSLoadU8, DSLoadD16HIU8, DSLoadU16,
+     SAddCU32, SAddU32, SSubU32, SLShiftLeftB32, SMovB32, SNop, SXorB32,
+-    VAddU32, VAndB32, VMulLOU32, VReadfirstlaneB32, VXorB32,
++    VAddU32, VAndB32, VMovB32, VMulLOU32, VReadfirstlaneB32, VXorB32,
+     VLShiftLeftB32, VLShiftRightB32,
+ )
+ 
+ 
++# PROTOTYPE (waves): scale dword read.  With MIWaveTile 1 (ti.waveByteScale) a
++# wave needs only its own M-half of the 2-tile x 2-K-phase dword: the LR base
++# already carries the wave's byte offset (0/1), so read byte (m=wave, k0) into
++# byte 0 and byte (m=wave, k1) into byte 2; the MFMA op_sel/op_sel_hi select
++# (0 + 2*k) is then the same as for M tile 0 of the even-MIWaveTile layout.
++def emitScaleDwordRead(ti, vdst, srcVgpr, dsOffset, comment):
++  module = Module()
++  import os as _os
++  if getattr(ti, 'waveByteScale', False) and _os.environ.get("WAVES_LAYOUT", "U") == "U":
++    pass  # layout U: unaligned ds_read_b32 at lane*4 + waveByte -> bytes 0/2 = (m=wave, k0/k1); falls through to B32
++  elif getattr(ti, 'waveByteScale', False) and _os.environ.get("WAVES_SCALE_B32") == "1":
++    pass  # diagnostic: full dword read (use with WAVES_NEG=1), falls through to B32 below
++  elif getattr(ti, 'waveByteScale', False) and _os.environ.get("WAVES_LAYOUT", "U") == "B":
++    # Layout B: dword = [m0k0, m0k1, m1k0, m1k1]; the wave's 2 bytes are
++    # contiguous at 2*waveByte -> one ds_read_u16 into bytes 0 (k0) and 1 (k1).
++    module.add(DSLoadU16(dst=vgpr(vdst), src=vgpr(srcVgpr), ds=DSModifiers(offset=dsOffset),
++                         comment=comment + " (wave half, layout B: bytes k0,k1 at 2*wave; MFMA sel m=0 -> HW byte k)"))
++  elif getattr(ti, 'waveByteScale', False):
++    module.add(DSLoadU8(dst=vgpr(vdst), src=vgpr(srcVgpr), ds=DSModifiers(offset=dsOffset),
++                        comment=comment + " (wave byte, k0)"))
++    module.add(DSLoadD16HIU8(dst=vgpr(vdst), src=vgpr(srcVgpr), ds=DSModifiers(offset=dsOffset + 2),
++                             comment=comment + " (wave byte, k1 -> byte 2)"))
++  if not getattr(ti, 'waveByteScale', False) or _os.environ.get("WAVES_SCALE_B32") == "1" \
++     or _os.environ.get("WAVES_LAYOUT", "U") == "U":
++    module.add(DSLoadB32(dst=vgpr(vdst), src=vgpr(srcVgpr), ds=DSModifiers(offset=dsOffset),
++                         comment=comment))
++  return module
++
++
+ # ---------------------------------------------------------------------------
+ # Scale GR load (DTL)
+ # ---------------------------------------------------------------------------
+@@ -64,16 +93,14 @@ def emitScaleLRLoad(ti, writer, kernel):
+   if ti.mxBlock == 0:
+     return module
+ 
+-  numScaleGroups = (int(ti.lrGlobalSubtileGrid[0]) // ti.waveGroupSize) * int(ti.lrGlobalSubtileGrid[1])
++  numScaleGroups = max(1, int(ti.lrGlobalSubtileGrid[0]) // ti.waveGroupSize) * int(ti.lrGlobalSubtileGrid[1])  # PROTOTYPE (waves): max(1, .)
+   groupStride = int(ti.lrSubtileSize)
+ 
+   for gid in range(numScaleGroups):
+     dsOffset = groupStride * gid
+     vdst = ti.vgprTiles[4 * gid].regList.indices[0]
+-    module.add(DSLoadB32(dst=vgpr(vdst),
+-               src=vgpr(ti.sharedVgprLROffset[0]),
+-               ds=DSModifiers(offset=dsOffset),
+-               comment=f"scale{tc}[group{gid}]: 4B from LDS"))
++    module.add(emitScaleDwordRead(ti, vdst, ti.sharedVgprLROffset[0], dsOffset,
++               f"scale{tc}[group{gid}]: 4B from LDS"))
+ 
+   return module
+ 
+@@ -246,6 +273,26 @@ def _applyScaleWavePartitionLROffset(module, writer, kernel, ti_, waveId):
+   else:
+     module.add(VLShiftRightB32(dst=vgpr(tmp), shiftHex=int(math.log2(kernel["MIWaveGroup"][0])), src=vgpr(waveId), comment="scale%s: waveId / numWavesM"%tc))
+ 
++  if getattr(ti_, 'waveByteScale', False):
++    # PROTOTYPE (waves): wave pairs share one 32-row scale group;
++    # offset = (waveIdx >> 1) * groupBytes + (waveIdx & 1)  [byte select].
++    # WAVES_NEG=1: negative control, drop the byte select (every wave reads M half 0).
++    import os as _os
++    groupBytes = int(ti_.lrGlobalSubtileGrid[1]) * int(ti_.lrSubtileSize)
++    module.add(VLShiftRightB32(dst=vgpr(tmp+1), shiftHex=1, src=vgpr(tmp), comment="scale%s: wave pair"%tc))
++    module.add(SMovB32(dst=sgpr(tmpSgpr), src=groupBytes, comment="scale%s: group bytes"%tc))
++    module.add(VMulLOU32(dst=vgpr(tmp+1), src0=sgpr(tmpSgpr), src1=vgpr(tmp+1), comment="scale%s: group offset"%tc))
++    if _os.environ.get("WAVES_NEG") == "1":
++      module.add(VMovB32(dst=vgpr(ti_.sharedVgprLROffset[0]), src=vgpr(tmp+1), comment="scale%s: NEG no byte select"%tc))
++    else:
++      module.add(VAndB32(dst=vgpr(tmp), src0=1, src1=vgpr(tmp), comment="scale%s: wave byte"%tc))
++      if _os.environ.get("WAVES_LAYOUT", "U") == "B":
++        module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=1, src=vgpr(tmp), comment="scale%s: layout B: 2 bytes per M tile"%tc))
++      module.add(VAddU32(dst=vgpr(ti_.sharedVgprLROffset[0]), src0=vgpr(tmp+1), src1=vgpr(tmp), comment="scale%s: group + byte"%tc))
++    writer.vgprPool.checkIn(tmp)
++    writer.sgprPool.checkIn(tmpSgpr)
++    return
++
+   module.add(SMovB32(dst=sgpr(tmpSgpr), src=totalScaleBytes, comment="scale%s: scale region"%tc))
+   module.add(VMulLOU32(dst=vgpr(ti_.sharedVgprLROffset[0]), src0=sgpr(tmpSgpr), src1=vgpr(tmp), comment="scale%s: partition offset"%tc))
+ 
+@@ -377,10 +424,8 @@ def emitSubtileScaleDsRead(tc, writer, kernel, scaleGroupIdx):
+     groupStride = 2 * tileInfo.subtileSize
+   dsOffset = groupStride * scaleGroupIdx
+   vdst = tileInfo.vgprTiles[4 * scaleGroupIdx].regList.indices[0]
+-  module.add(DSLoadB32(dst=vgpr(vdst),
+-                       src=vgpr(tileInfo.sharedVgprLROffset[0]),
+-                       ds=DSModifiers(offset=dsOffset),
+-                       comment="scale%s[group%u]: load 4B from LDS" % (tc, scaleGroupIdx)))
++  module.add(emitScaleDwordRead(tileInfo, vdst, tileInfo.sharedVgprLROffset[0], dsOffset,
++                       "scale%s[group%u]: load 4B from LDS" % (tc, scaleGroupIdx)))
+   return module
+ 
+ def localReadDoScaleSubtile(tc, writer, kernel):
+diff --git a/tensilelite/SolutionStructs/Solution.py b/tensilelite/SolutionStructs/Solution.py
+index f416164..bb67349 100644
+--- a/tensilelite/SolutionStructs/Solution.py
++++ b/tensilelite/SolutionStructs/Solution.py
+@@ -3138,7 +3138,13 @@ class Solution(collections.abc.Mapping):
+                  f"{_name}={_val} must be a power of two (LraTileAssignment vectorStaticRemainder fast path)")
+           return
+       if state["UseSubtileImpl"] and (state["ProblemType"]["MXBlockA"] or state["ProblemType"]["MXBlockB"]):
+-        if state["MIWaveTile"][0] % 2 != 0 or state["MIWaveTile"][1] % 2 != 0:
++        # PROTOTYPE (waves): MIWaveTile 1 is allowed when an even number of waves
++        # share each 32-row scale group; each wave reads its own byte of the
++        # group (SubtileScaleEmit wave-byte path).
++        _wavesOk = all(state["MIWaveTile"][i] % 2 == 0 or
++                       (state["MIWaveTile"][i] == 1 and state["MIWaveGroup"][i] % 2 == 0)
++                       for i in range(2)) or __import__("os").environ.get("C512_ODD") == "1"  # PROTOTYPE (close512): odd MIWaveTile
++        if not _wavesOk:
+           reject(state, printRejectionReason,
+                  "UseSubtileImpl=1 with MX datatype requires even MIWaveTile, got [%d, %d]"
+                  % (state["MIWaveTile"][0], state["MIWaveTile"][1]))
+diff --git a/tensilelite/SolutionStructs/Validators/Subtile.py b/tensilelite/SolutionStructs/Validators/Subtile.py
+index 846c0e9..d4629d4 100644
+--- a/tensilelite/SolutionStructs/Validators/Subtile.py
++++ b/tensilelite/SolutionStructs/Validators/Subtile.py
+@@ -29,7 +29,7 @@ def _subtileGRKPartitionIsBuggy(loadRatioGR, localSubtileGrid):
+   # next K-partition's data, and the K>=1 representative subtile can be silently
+   # dropped. This only manifests when there is more than one K-partition
+   # (localSubtileGrid[1] > 1). Remove once the emit-side fix lands.
+-  return (loadRatioGR > 1
++  return __import__("os").environ.get("C512_KBUG") != "1" and (loadRatioGR > 1  # PROTOTYPE (close512): bypass
+           and localSubtileGrid[1] > 1
+           and localSubtileGrid[0] % int(loadRatioGR) != 0)
+ 
