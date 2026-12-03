@@ -85,7 +85,7 @@ New name for FlyDSL's activation copy ([#L536-L545](https://github.com/ROCm/aite
 
 ### `lds-read-prefetch`
 
-LDS reads of tile t+1 (16 `ds_read_b128` into the other of two AGPR sets) interleaved two per MFMA with the 16 MFMAs of tile t, one barrier per K tile; weight loads and activation copies issued right after the barrier. FlyDSL issues all 16 reads (and 9 `ds_read_u8` scale reads) after the barrier and waits `lgkmcnt(0)` before its MFMAs (lines 637–733 of [the dumped ISA](results/fly-t128x128x128_w1x4_nb5_sk1_bd2_nt.s)). −0.88 µs.
+LDS reads of tile t+1 (16 `ds_read_b128` into the other of two AGPR sets) interleaved two per MFMA with the 16 MFMAs of tile t, one barrier per K tile; weight loads and activation copies issued right after the barrier. FlyDSL issues all 16 reads (and 9 `ds_read_u8` scale reads) after the barrier and waits `lgkmcnt(0)` before its MFMAs (lines 637–733 of its final ISA, dumped with [fly_dump.py](patches/fly_dump.py)). −0.88 µs.
 
 ### `scale-preload`
 
@@ -156,4 +156,5 @@ What is left is not closable within this decomposition: the weight stream alone 
 
 - Base: base/prod.s (not committed; regenerate with base/prod.yaml) = develop `e20e1a01` TensileLite MT128x128x128 NTA4 PGR2 (round7/n2048 `tlsrc`/`tlbuild`, [cfg](base/prod.yaml)); it is the production solution's configuration (solution record [prod-sol.json](results/prod-sol.json)). Kernel hashes: [kernels/SHA256SUMS](kernels/SHA256SUMS) (final `c6-sp.s`).
 - Scripts: [gen.py](patches/gen.py) (generator; options documented in its header), [build_chain.sh](patches/build_chain.sh), [rt.py](patches/rt.py) (n512c runner + `prod` spec, `RT_DIAG`, slots/passes, l128 tstamp layout), [timed.sh](patches/timed.sh)/[gated.sh](patches/gated.sh)/[gate.py](patches/gate.py)/[idle.sh](patches/idle.sh) (gate), [att.sh](patches/att.sh) and decoders, [tsfly.py](patches/tsfly.py) (FlyDSL timestamps), [fly_dump.py](patches/fly_dump.py), [chainsum.py](patches/chainsum.py), exploration batches b1–b11.
+- Prototype commit: [`dceae011`](https://github.com/rkayaith/rocm-libraries/commit/dceae0111ba) "mxfp8-proto: l128" on `rkayaith/mxfp8-proto` (`projects/hipblaslt/prototypes/mxfp8-proto/s25600/l128/`: generator, harness, results; no `.s`).
 - Remote workspace: `/home/rkayaith/aiter-custom-hipblaslt-image/tmp/gap-prototype-20261201/round7/l128` (captures `results/cap/{hipbmm,flydsl}`, raw ATT).
