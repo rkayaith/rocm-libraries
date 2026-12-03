@@ -4,6 +4,8 @@ PyTorch `Y[T,H2] = X[T,H1] @ W[H2,H1].T`, MXFP8 E4M3 with UE8M0 scales (1x32 act
 
 Machine: `cv350-tnndh2-b04-2.tnn.dcgpu`, AMD Instinct MI350X (gfx950, 256 CUs, 1000 W cap). Timing on physical GPU 4 (PCI `0000:88:00.0`), development and checks on shared GPU 7 (`0000:f9:00.0`). Container `rkayaith-aiter-custom-hipblaslt-image-proto-r7-coverage` (round7/env image `df83b293…`): hipBLASLt develop `e20e1a01` TheRock CI artifacts (`libhipblaslt.so.1.5` `5a87cb01…`), AITER `78f41670`, vLLM `ef674770`, FlyDSL 0.4.0, PyTorch `2.13.0+git733fca1`, asmlab `62827327` with the round-7 shape fixture.
 
+Prototype commit: [`5dc9629fa93`](https://github.com/rkayaith/rocm-libraries/commit/5dc9629fa93) "mxfp8-proto: coverage" on `rkayaith/mxfp8-proto` (`projects/hipblaslt/prototypes/mxfp8-proto/coverage/`: harness, generator copies, build scripts, specs, results; no `.s`).
+
 ## Answer
 
 - Existing round-8 generators and case-study finals, with parameter-only changes, give a validated kernel for **all 48 shapes**. In three gated paired runs per shape, ours is faster than FlyDSL's best measured config on **38 shapes** (by more than 0.05 µs), within ±0.05 µs on **3** (M=8192 N=4 K=1280 +0.01, M=5120 N=4 K=2048 −0.02, M=5120 N=32 K=2048 −0.04) and slower on **7**. Ours is faster than hipbmm default on 46 shapes. Geometric means over the 48 shapes: hipbmm default 28.64 µs, FlyDSL tuned 21.54 µs, FlyDSL best 21.37 µs, ours 19.66 µs.
