@@ -1,0 +1,1571 @@
+{
+  "argv": [
+    "paired.py",
+    "../m10.json",
+    "--mode",
+    "time",
+    "--telemetry",
+    "--out",
+    "../results/sw8-r3.json"
+  ],
+  "pid": 16088,
+  "utc": "2026-12-03 03:42:31",
+  "host": "cv350-tnndh2-b04-2.tnn.dcgpu",
+  "container_hostname": "2f0afe13e9fd",
+  "gpu": 4,
+  "device": "_CudaDeviceProperties(name='', major=9, minor=5, gcnArchName='gfx950:sramecc+:xnack-', total_memory=294896MB, multi_processor_count=256, uuid=65636430-3432-6663-3036-323036393330, pci_bus_id=136, pci_device_id=0, pci_domain_id=0, L2_cache_size=4MB)",
+  "pci_bus": 136,
+  "descriptor_shape": [
+    1152,
+    128,
+    5120
+  ],
+  "torch": "2.13.0+git733fca1",
+  "slots": 72,
+  "rotation_fp8_bytes": 424673280,
+  "manifest": {
+    "m": 1152,
+    "n": 128,
+    "k": 5120,
+    "host": "cv350-tnndh2-b04-2.tnn.dcgpu",
+    "gpu": 4,
+    "pci_bus": "88",
+    "variants": [
+      {
+        "diag": false,
+        "neg": false,
+        "label": "pmwd",
+        "capture": "/workspace/results/cap/hipbmm-n128",
+        "code": "/workspace/kernels/m128b/sw8/pmwd.s",
+        "layout": "p",
+        "kind": "hand-patched assembly",
+        "launch": {
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid": [
+            192,
+            1,
+            1
+          ],
+          "args": {
+            "numWG": 144,
+            "kernel info1": 1073872912
+          },
+          "streamk": {
+            "m": 1152,
+            "n": 128,
+            "k": 5120,
+            "mt0": 64,
+            "mt1": 64,
+            "du": 256,
+            "grid": 144,
+            "uniform": false
+          }
+        }
+      },
+      {
+        "diag": false,
+        "neg": false,
+        "label": "red",
+        "capture": "/workspace/results/cap/hipbmm-n128",
+        "code": "/workspace/kernels/m128b/sw8/red.s",
+        "layout": "p",
+        "kind": "hand-patched assembly",
+        "launch": {
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid": [
+            192,
+            1,
+            1
+          ],
+          "args": {
+            "numWG": 144,
+            "kernel info1": 1073872912
+          },
+          "streamk": {
+            "m": 1152,
+            "n": 128,
+            "k": 5120,
+            "mt0": 64,
+            "mt1": 64,
+            "du": 256,
+            "grid": 144,
+            "uniform": false
+          }
+        }
+      },
+      {
+        "label": "flydsl",
+        "capture": "/workspace/results/cap/flydsl-n128",
+        "backend": "flydsl"
+      }
+    ]
+  },
+  "checks": {
+    "pmwd": {
+      "ok": true,
+      "rel_l2": 0.0016613980988040566,
+      "bad_elems": 0,
+      "max_err_over_bound": 0.4719499349594116,
+      "deterministic": true,
+      "repeat": 20,
+      "bitwise_equal_capture": false,
+      "out_sha256": "3c232e147b8d9941",
+      "negative": {
+        "ok": false,
+        "rel_l2": 1.0500191450119019,
+        "bad_elems": 73410,
+        "max_err_over_bound": 29423.890625
+      }
+    },
+    "red": {
+      "ok": true,
+      "rel_l2": 0.0016613980988040566,
+      "bad_elems": 0,
+      "max_err_over_bound": 0.4719499349594116,
+      "deterministic": true,
+      "repeat": 20,
+      "bitwise_equal_capture": false,
+      "out_sha256": "3c232e147b8d9941",
+      "negative": {
+        "ok": false,
+        "rel_l2": 1.0500191450119019,
+        "bad_elems": 73410,
+        "max_err_over_bound": 29423.890625
+      }
+    },
+    "flydsl": {
+      "ok": true,
+      "rel_l2": 0.0016613980988040566,
+      "bad_elems": 0,
+      "max_err_over_bound": 0.4719499349594116,
+      "deterministic": true,
+      "repeat": 20,
+      "bitwise_equal_capture": true,
+      "out_sha256": "3c232e147b8d9941",
+      "negative": {
+        "ok": false,
+        "rel_l2": 1.1658443212509155,
+        "bad_elems": 146799,
+        "max_err_over_bound": 3889.928955078125
+      }
+    }
+  },
+  "variants": {
+    "pmwd": {
+      "label": "pmwd",
+      "kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+      "hsaco": "/workspace/results/build/pmwd.6c1eb98e07421aad.hsaco",
+      "hsaco_sha256": "8903afd5fd14428c17deca724dc6f100c10755d1c27f86a1a1ab7dfc38edcf24",
+      "neg": null,
+      "temps": "percall",
+      "capture": {
+        "dir": "/workspace/results/cap/hipbmm-n128",
+        "cap": "61",
+        "kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+        "api": "ext",
+        "grid": [
+          192,
+          1,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "shmem": 0,
+        "code_object": "/workspace/results/cap/hipbmm-n128/co/8d2484cdab50df79.co",
+        "code_object_sha256": "b5d1889163fa0e547a8c1acc480d097070cfdd26ca9f2659f328602f970711a1",
+        "info": {
+          "backend": "hipbmm",
+          "data": "probe",
+          "class": "RocmHipbmmMxfp8LinearKernel",
+          "solution_index": -1,
+          "check": {
+            "ok": true,
+            "rel_l2": 0.0016608407022431493,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.47478994727134705
+          },
+          "repeat_bitwise": true,
+          "hipblaslt": {
+            "path": "/opt/rocm-7.2.3/lib/libhipblaslt.so.1.5",
+            "sha256": "5a87cb012928af4c2d2e089b860deffb256e825fd9a78004048dfe021cb80fdd"
+          },
+          "env": {
+            "ASMLAB_T": "128",
+            "LD_LIBRARY_PATH": "/usr/local/lib/python3.12/dist-packages/cv2/../../lib64:/opt/rocm/lib:/opt/rocm/lib:/opt/rocm/lib/rocm_sysdeps/lib:/opt/rocm/llvm/lib",
+            "ASMLAB_RE": "^Cijk_|^gemm_",
+            "ASMLAB_LIB": "/opt/rocm",
+            "ASMLAB_H2": "1152",
+            "ASMLAB_H1": "5120",
+            "ASMLAB_DIR": "results/cap/hipbmm-n128"
+          },
+          "flydsl": "0.4.0"
+        },
+        "pointer_words": [
+          [
+            32,
+            "role",
+            "W",
+            0
+          ],
+          [
+            40,
+            "role",
+            "SW",
+            0
+          ],
+          [
+            48,
+            "role",
+            "X",
+            0
+          ],
+          [
+            56,
+            "role",
+            "SX",
+            0
+          ],
+          [
+            96,
+            "buf",
+            "3",
+            0
+          ],
+          [
+            136,
+            "buf",
+            "4",
+            0
+          ],
+          [
+            144,
+            "role",
+            "Y",
+            0
+          ],
+          [
+            152,
+            "role",
+            "Y",
+            0
+          ]
+        ]
+      },
+      "input_ptrs": {
+        "X": 133242372169728,
+        "SX": 133243330320384,
+        "W": 133241774276608,
+        "SW": 133244055977984
+      },
+      "source": "/workspace/kernels/m128b/sw8/pmwd.s",
+      "source_sha256": "5e8b5df278ac0e6aa48f2e7366f366c4d6b53f31a81b7f856d3f4c03212821e7",
+      "layout": "p",
+      "kind": "hand-patched assembly",
+      "reconstructed_launch": {
+        "settings": {
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid": [
+            192,
+            1,
+            1
+          ],
+          "args": {
+            "numWG": 144,
+            "kernel info1": 1073872912
+          },
+          "streamk": {
+            "m": 1152,
+            "n": 128,
+            "k": 5120,
+            "mt0": 64,
+            "mt1": 64,
+            "du": 256,
+            "grid": 144,
+            "uniform": false
+          }
+        },
+        "argument_patches": {
+          "numWG": 144,
+          "kernel info1": 1073872912,
+          "ItersPerTile": 20,
+          "MagicNumberItersPerTile": 3435973837,
+          "MagicShiftItersPerTile": 4,
+          "SKItersPerWG": 5,
+          "skGrid": 144,
+          "skTiles": 36
+        },
+        "original_kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC0_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+        "prototype_kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0"
+      }
+    },
+    "red": {
+      "label": "red",
+      "kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+      "hsaco": "/workspace/results/build/red.cabac27453a055dc.hsaco",
+      "hsaco_sha256": "dd453abba818b9d7a710c590f8fc74087681f08aa84a0420effd47ec3150eae4",
+      "neg": null,
+      "temps": "percall",
+      "capture": {
+        "dir": "/workspace/results/cap/hipbmm-n128",
+        "cap": "61",
+        "kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+        "api": "ext",
+        "grid": [
+          192,
+          1,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "shmem": 0,
+        "code_object": "/workspace/results/cap/hipbmm-n128/co/8d2484cdab50df79.co",
+        "code_object_sha256": "b5d1889163fa0e547a8c1acc480d097070cfdd26ca9f2659f328602f970711a1",
+        "info": {
+          "backend": "hipbmm",
+          "data": "probe",
+          "class": "RocmHipbmmMxfp8LinearKernel",
+          "solution_index": -1,
+          "check": {
+            "ok": true,
+            "rel_l2": 0.0016608407022431493,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.47478994727134705
+          },
+          "repeat_bitwise": true,
+          "hipblaslt": {
+            "path": "/opt/rocm-7.2.3/lib/libhipblaslt.so.1.5",
+            "sha256": "5a87cb012928af4c2d2e089b860deffb256e825fd9a78004048dfe021cb80fdd"
+          },
+          "env": {
+            "ASMLAB_T": "128",
+            "LD_LIBRARY_PATH": "/usr/local/lib/python3.12/dist-packages/cv2/../../lib64:/opt/rocm/lib:/opt/rocm/lib:/opt/rocm/lib/rocm_sysdeps/lib:/opt/rocm/llvm/lib",
+            "ASMLAB_RE": "^Cijk_|^gemm_",
+            "ASMLAB_LIB": "/opt/rocm",
+            "ASMLAB_H2": "1152",
+            "ASMLAB_H1": "5120",
+            "ASMLAB_DIR": "results/cap/hipbmm-n128"
+          },
+          "flydsl": "0.4.0"
+        },
+        "pointer_words": [
+          [
+            32,
+            "role",
+            "W",
+            0
+          ],
+          [
+            40,
+            "role",
+            "SW",
+            0
+          ],
+          [
+            48,
+            "role",
+            "X",
+            0
+          ],
+          [
+            56,
+            "role",
+            "SX",
+            0
+          ],
+          [
+            96,
+            "buf",
+            "3",
+            0
+          ],
+          [
+            136,
+            "buf",
+            "4",
+            0
+          ],
+          [
+            144,
+            "role",
+            "Y",
+            0
+          ],
+          [
+            152,
+            "role",
+            "Y",
+            0
+          ]
+        ]
+      },
+      "input_ptrs": {
+        "X": 133242372169728,
+        "SX": 133243330320384,
+        "W": 133241774276608,
+        "SW": 133244055977984
+      },
+      "source": "/workspace/kernels/m128b/sw8/red.s",
+      "source_sha256": "e245f7cd91576730f96edd7c4b876075dda26430df2c88e666330358caad0d88",
+      "layout": "p",
+      "kind": "hand-patched assembly",
+      "reconstructed_launch": {
+        "settings": {
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid": [
+            192,
+            1,
+            1
+          ],
+          "args": {
+            "numWG": 144,
+            "kernel info1": 1073872912
+          },
+          "streamk": {
+            "m": 1152,
+            "n": 128,
+            "k": 5120,
+            "mt0": 64,
+            "mt1": 64,
+            "du": 256,
+            "grid": 144,
+            "uniform": false
+          }
+        },
+        "argument_patches": {
+          "numWG": 144,
+          "kernel info1": 1073872912,
+          "ItersPerTile": 20,
+          "MagicNumberItersPerTile": 3435973837,
+          "MagicShiftItersPerTile": 4,
+          "SKItersPerWG": 5,
+          "skGrid": 144,
+          "skTiles": 36
+        },
+        "original_kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC0_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+        "prototype_kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0"
+      }
+    },
+    "flydsl": {
+      "label": "flydsl",
+      "kernel": "bmm_a8w8_mxscale_t64x64x256_w2x2_nb4_sk4_b1_s32_32x32",
+      "hsaco": "/workspace/results/cap/flydsl-n128/co/363f7d7e7fdcdbac.co",
+      "hsaco_sha256": "242d730a0c8652a1e03539449c2998166ff8f3db5b0eca6d0e9feff3ed6494cd",
+      "neg": null,
+      "temps": "percall",
+      "capture": {
+        "dir": "/workspace/results/cap/flydsl-n128",
+        "cap": "60",
+        "kernel": "bmm_a8w8_mxscale_t64x64x256_w2x2_nb4_sk4_b1_s32_32x32",
+        "api": "module",
+        "grid": [
+          160,
+          1,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "shmem": 0,
+        "code_object": "/workspace/results/cap/flydsl-n128/co/363f7d7e7fdcdbac.co",
+        "code_object_sha256": "242d730a0c8652a1e03539449c2998166ff8f3db5b0eca6d0e9feff3ed6494cd",
+        "info": {
+          "backend": "flydsl",
+          "data": "probe",
+          "class": "RocmDotScaledMxfp8LinearKernel",
+          "solution_index": -1,
+          "check": {
+            "ok": true,
+            "rel_l2": 0.0016613980988040566,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.4719499349594116
+          },
+          "repeat_bitwise": true,
+          "hipblaslt": {
+            "path": "/opt/rocm-7.2.3/lib/libhipblaslt.so.1.5",
+            "sha256": "5a87cb012928af4c2d2e089b860deffb256e825fd9a78004048dfe021cb80fdd"
+          },
+          "env": {
+            "ASMLAB_T": "128",
+            "LD_LIBRARY_PATH": "/usr/local/lib/python3.12/dist-packages/cv2/../../lib64:/opt/rocm/lib:/opt/rocm/lib:/opt/rocm/lib/rocm_sysdeps/lib:/opt/rocm/llvm/lib",
+            "ASMLAB_RE": "mxscale|flydsl",
+            "ASMLAB_LIB": "/opt/rocm",
+            "ASMLAB_H2": "1152",
+            "ASMLAB_H1": "5120",
+            "ASMLAB_DIR": "results/cap/flydsl-n128"
+          },
+          "flydsl": "0.4.0"
+        },
+        "pointer_words": [
+          [
+            0,
+            "role",
+            "Y",
+            0
+          ],
+          [
+            8,
+            "role",
+            "X",
+            0
+          ],
+          [
+            16,
+            "role",
+            "W",
+            0
+          ],
+          [
+            24,
+            "role",
+            "SX",
+            0
+          ],
+          [
+            32,
+            "role",
+            "SW",
+            0
+          ],
+          [
+            40,
+            "role",
+            "TMP0",
+            0
+          ],
+          [
+            48,
+            "buf",
+            "3",
+            0
+          ]
+        ]
+      },
+      "input_ptrs": {
+        "X": 133242372169728,
+        "SX": 133242373900288,
+        "W": 133241774276608,
+        "SW": 133242373414912
+      },
+      "layout": "plain",
+      "kind": null
+    }
+  },
+  "paired_buffers": {
+    "X_shared": true,
+    "SX_shared_across_hipbmm": true,
+    "SX_flydsl_layout": "row-major, separate from shuffled hipbmm SX",
+    "weights_shared_across_equal_layouts": true,
+    "compact_SW_shared_with_flydsl": true,
+    "hip_shared": {
+      "X": 133242372169728,
+      "SX": 133243330320384
+    },
+    "fly_shared": {
+      "X": 133242372169728,
+      "SX": 133242373900288
+    },
+    "plain": [
+      {
+        "W": 133244041297920,
+        "SW": 133244055977984
+      },
+      {
+        "W": 133244047196160,
+        "SW": 133244176105472
+      },
+      {
+        "W": 133244583280640,
+        "SW": 133244056182784
+      },
+      {
+        "W": 133244589178880,
+        "SW": 133244056387584
+      },
+      {
+        "W": 133244139864064,
+        "SW": 133244056592384
+      },
+      {
+        "W": 133244145762304,
+        "SW": 133244056797184
+      },
+      {
+        "W": 133244151660544,
+        "SW": 133244057001984
+      },
+      {
+        "W": 133244157558784,
+        "SW": 133244057206784
+      },
+      {
+        "W": 133244112601088,
+        "SW": 133244057411584
+      },
+      {
+        "W": 133244118499328,
+        "SW": 133244057616384
+      },
+      {
+        "W": 133244124397568,
+        "SW": 133244057821184
+      },
+      {
+        "W": 133244130295808,
+        "SW": 133243873525760
+      },
+      {
+        "W": 133242376159232,
+        "SW": 133243873730560
+      },
+      {
+        "W": 133242382057472,
+        "SW": 133243873935360
+      },
+      {
+        "W": 133242387955712,
+        "SW": 133243874140160
+      },
+      {
+        "W": 133242277593088,
+        "SW": 133243874344960
+      },
+      {
+        "W": 133242283491328,
+        "SW": 133243874549760
+      },
+      {
+        "W": 133242289389568,
+        "SW": 133243874754560
+      },
+      {
+        "W": 133242254524416,
+        "SW": 133243874959360
+      },
+      {
+        "W": 133242260422656,
+        "SW": 133243875164160
+      },
+      {
+        "W": 133242266320896,
+        "SW": 133243875368960
+      },
+      {
+        "W": 133242231455744,
+        "SW": 133243869331456
+      },
+      {
+        "W": 133242237353984,
+        "SW": 133243869536256
+      },
+      {
+        "W": 133242243252224,
+        "SW": 133243869741056
+      },
+      {
+        "W": 133242208387072,
+        "SW": 133243869945856
+      },
+      {
+        "W": 133242214285312,
+        "SW": 133243870150656
+      },
+      {
+        "W": 133242220183552,
+        "SW": 133243870355456
+      },
+      {
+        "W": 133242185318400,
+        "SW": 133243870560256
+      },
+      {
+        "W": 133242191216640,
+        "SW": 133243870765056
+      },
+      {
+        "W": 133242197114880,
+        "SW": 133243870969856
+      },
+      {
+        "W": 133242162249728,
+        "SW": 133243871174656
+      },
+      {
+        "W": 133242168147968,
+        "SW": 133243340849152
+      },
+      {
+        "W": 133242174046208,
+        "SW": 133243341053952
+      },
+      {
+        "W": 133242139181056,
+        "SW": 133243341258752
+      },
+      {
+        "W": 133242145079296,
+        "SW": 133243341463552
+      },
+      {
+        "W": 133242150977536,
+        "SW": 133243341668352
+      },
+      {
+        "W": 133242116112384,
+        "SW": 133243341873152
+      },
+      {
+        "W": 133242122010624,
+        "SW": 133243342077952
+      },
+      {
+        "W": 133242127908864,
+        "SW": 133243342282752
+      },
+      {
+        "W": 133242093043712,
+        "SW": 133243342487552
+      },
+      {
+        "W": 133242098941952,
+        "SW": 133243342692352
+      },
+      {
+        "W": 133242104840192,
+        "SW": 133243336654848
+      },
+      {
+        "W": 133242069975040,
+        "SW": 133243336859648
+      },
+      {
+        "W": 133242075873280,
+        "SW": 133243337064448
+      },
+      {
+        "W": 133242081771520,
+        "SW": 133243337269248
+      },
+      {
+        "W": 133242046906368,
+        "SW": 133243337474048
+      },
+      {
+        "W": 133242052804608,
+        "SW": 133243337678848
+      },
+      {
+        "W": 133242058702848,
+        "SW": 133243337883648
+      },
+      {
+        "W": 133242023837696,
+        "SW": 133243338088448
+      },
+      {
+        "W": 133242029735936,
+        "SW": 133243338293248
+      },
+      {
+        "W": 133242035634176,
+        "SW": 133243338498048
+      },
+      {
+        "W": 133242000769024,
+        "SW": 133243332460544
+      },
+      {
+        "W": 133242006667264,
+        "SW": 133243332665344
+      },
+      {
+        "W": 133242012565504,
+        "SW": 133243332870144
+      },
+      {
+        "W": 133241977700352,
+        "SW": 133243333074944
+      },
+      {
+        "W": 133241983598592,
+        "SW": 133243333279744
+      },
+      {
+        "W": 133241989496832,
+        "SW": 133243333484544
+      },
+      {
+        "W": 133241954631680,
+        "SW": 133243333689344
+      },
+      {
+        "W": 133241960529920,
+        "SW": 133243333894144
+      },
+      {
+        "W": 133241966428160,
+        "SW": 133243334098944
+      },
+      {
+        "W": 133241931563008,
+        "SW": 133243334303744
+      },
+      {
+        "W": 133241937461248,
+        "SW": 133243328266240
+      },
+      {
+        "W": 133241943359488,
+        "SW": 133243328471040
+      },
+      {
+        "W": 133241908494336,
+        "SW": 133243328675840
+      },
+      {
+        "W": 133241914392576,
+        "SW": 133243328880640
+      },
+      {
+        "W": 133241920290816,
+        "SW": 133243329085440
+      },
+      {
+        "W": 133241885425664,
+        "SW": 133243329290240
+      },
+      {
+        "W": 133241891323904,
+        "SW": 133243329495040
+      },
+      {
+        "W": 133241897222144,
+        "SW": 133243329699840
+      },
+      {
+        "W": 133241862356992,
+        "SW": 133243329904640
+      },
+      {
+        "W": 133241868255232,
+        "SW": 133243330109440
+      },
+      {
+        "W": 133241874153472,
+        "SW": 133242371964928
+      }
+    ],
+    "pre": [
+      {
+        "W": 133241774276608,
+        "SW": 133244055977984
+      },
+      {
+        "W": 133241780174848,
+        "SW": 133244176105472
+      },
+      {
+        "W": 133241826312192,
+        "SW": 133244056182784
+      },
+      {
+        "W": 133241838108672,
+        "SW": 133244056387584
+      },
+      {
+        "W": 133241794854912,
+        "SW": 133244056592384
+      },
+      {
+        "W": 133241806651392,
+        "SW": 133244056797184
+      },
+      {
+        "W": 133241757106176,
+        "SW": 133244057001984
+      },
+      {
+        "W": 133241728139264,
+        "SW": 133244057206784
+      },
+      {
+        "W": 133241739935744,
+        "SW": 133244057411584
+      },
+      {
+        "W": 133241710968832,
+        "SW": 133244057616384
+      },
+      {
+        "W": 133241682001920,
+        "SW": 133244057821184
+      },
+      {
+        "W": 133241693798400,
+        "SW": 133243873525760
+      },
+      {
+        "W": 133241664831488,
+        "SW": 133243873730560
+      },
+      {
+        "W": 133241635864576,
+        "SW": 133243873935360
+      },
+      {
+        "W": 133241647661056,
+        "SW": 133243874140160
+      },
+      {
+        "W": 133241618694144,
+        "SW": 133243874344960
+      },
+      {
+        "W": 133241589727232,
+        "SW": 133243874549760
+      },
+      {
+        "W": 133241601523712,
+        "SW": 133243874754560
+      },
+      {
+        "W": 133241572556800,
+        "SW": 133243874959360
+      },
+      {
+        "W": 133241543589888,
+        "SW": 133243875164160
+      },
+      {
+        "W": 133241555386368,
+        "SW": 133243875368960
+      },
+      {
+        "W": 133241526419456,
+        "SW": 133243869331456
+      },
+      {
+        "W": 133241497452544,
+        "SW": 133243869536256
+      },
+      {
+        "W": 133241509249024,
+        "SW": 133243869741056
+      },
+      {
+        "W": 133241480282112,
+        "SW": 133243869945856
+      },
+      {
+        "W": 133241451315200,
+        "SW": 133243870150656
+      },
+      {
+        "W": 133241463111680,
+        "SW": 133243870355456
+      },
+      {
+        "W": 133241434144768,
+        "SW": 133243870560256
+      },
+      {
+        "W": 133241405177856,
+        "SW": 133243870765056
+      },
+      {
+        "W": 133241416974336,
+        "SW": 133243870969856
+      },
+      {
+        "W": 133241388007424,
+        "SW": 133243871174656
+      },
+      {
+        "W": 133241359040512,
+        "SW": 133243340849152
+      },
+      {
+        "W": 133241370836992,
+        "SW": 133243341053952
+      },
+      {
+        "W": 133241341870080,
+        "SW": 133243341258752
+      },
+      {
+        "W": 133241312903168,
+        "SW": 133243341463552
+      },
+      {
+        "W": 133241324699648,
+        "SW": 133243341668352
+      },
+      {
+        "W": 133241295732736,
+        "SW": 133243341873152
+      },
+      {
+        "W": 133241266765824,
+        "SW": 133243342077952
+      },
+      {
+        "W": 133241278562304,
+        "SW": 133243342282752
+      },
+      {
+        "W": 133241249595392,
+        "SW": 133243342487552
+      },
+      {
+        "W": 133241220628480,
+        "SW": 133243342692352
+      },
+      {
+        "W": 133241232424960,
+        "SW": 133243336654848
+      },
+      {
+        "W": 133241203458048,
+        "SW": 133243336859648
+      },
+      {
+        "W": 133241174491136,
+        "SW": 133243337064448
+      },
+      {
+        "W": 133241186287616,
+        "SW": 133243337269248
+      },
+      {
+        "W": 133241157320704,
+        "SW": 133243337474048
+      },
+      {
+        "W": 133241128353792,
+        "SW": 133243337678848
+      },
+      {
+        "W": 133241140150272,
+        "SW": 133243337883648
+      },
+      {
+        "W": 133241111183360,
+        "SW": 133243338088448
+      },
+      {
+        "W": 133241082216448,
+        "SW": 133243338293248
+      },
+      {
+        "W": 133241094012928,
+        "SW": 133243338498048
+      },
+      {
+        "W": 133241065046016,
+        "SW": 133243332460544
+      },
+      {
+        "W": 133241036079104,
+        "SW": 133243332665344
+      },
+      {
+        "W": 133241047875584,
+        "SW": 133243332870144
+      },
+      {
+        "W": 133241018908672,
+        "SW": 133243333074944
+      },
+      {
+        "W": 133240989941760,
+        "SW": 133243333279744
+      },
+      {
+        "W": 133241001738240,
+        "SW": 133243333484544
+      },
+      {
+        "W": 133240972771328,
+        "SW": 133243333689344
+      },
+      {
+        "W": 133240943804416,
+        "SW": 133243333894144
+      },
+      {
+        "W": 133240955600896,
+        "SW": 133243334098944
+      },
+      {
+        "W": 133240926633984,
+        "SW": 133243334303744
+      },
+      {
+        "W": 133240897667072,
+        "SW": 133243328266240
+      },
+      {
+        "W": 133240909463552,
+        "SW": 133243328471040
+      },
+      {
+        "W": 133240880496640,
+        "SW": 133243328675840
+      },
+      {
+        "W": 133240851529728,
+        "SW": 133243328880640
+      },
+      {
+        "W": 133240863326208,
+        "SW": 133243329085440
+      },
+      {
+        "W": 133240834359296,
+        "SW": 133243329290240
+      },
+      {
+        "W": 133240805392384,
+        "SW": 133243329495040
+      },
+      {
+        "W": 133240817188864,
+        "SW": 133243329699840
+      },
+      {
+        "W": 133240788221952,
+        "SW": 133243329904640
+      },
+      {
+        "W": 133240759255040,
+        "SW": 133243330109440
+      },
+      {
+        "W": 133240771051520,
+        "SW": 133242371964928
+      }
+    ],
+    "compact_SW": [
+      133242373414912,
+      133243330340864,
+      133243330347008,
+      133243330353152,
+      133244176377856,
+      133244176384000,
+      133244176390144,
+      133244176396288,
+      133244176402432,
+      133244176408576,
+      133244176414720,
+      133244176420864,
+      133244176427008,
+      133244176433152,
+      133244176439296,
+      133244176445440,
+      133244176451584,
+      133244176457728,
+      133244176463872,
+      133244176470016,
+      133244176476160,
+      133244176482304,
+      133244176488448,
+      133242373599232,
+      133242373605376,
+      133242373611520,
+      133242373617664,
+      133242373623808,
+      133242373629952,
+      133242373636096,
+      133242373642240,
+      133242373648384,
+      133242373654528,
+      133242373660672,
+      133242373666816,
+      133242373672960,
+      133242373679104,
+      133242373685248,
+      133242373691392,
+      133242373697536,
+      133242373703680,
+      133242373709824,
+      133242373715968,
+      133242373722112,
+      133242373728256,
+      133242373734400,
+      133242373740544,
+      133242373746688,
+      133242373752832,
+      133242373758976,
+      133242373765120,
+      133242373771264,
+      133242373777408,
+      133242373783552,
+      133242373789696,
+      133242373795840,
+      133242373801984,
+      133242373808128,
+      133242373814272,
+      133242373820416,
+      133242373826560,
+      133242373832704,
+      133242373838848,
+      133242373844992,
+      133242373851136,
+      133242373857280,
+      133242373863424,
+      133242373869568,
+      133242373875712,
+      133242373881856,
+      133242373888000,
+      133242373894144
+    ]
+  },
+  "hipblaslt": {
+    "path": "/opt/rocm-7.2.3/lib/libhipblaslt.so.1.5",
+    "sha256": "5a87cb012928af4c2d2e089b860deffb256e825fd9a78004048dfe021cb80fdd"
+  },
+  "epochs": [
+    {
+      "pmwd": {
+        "median_us": 6.4379120866457615,
+        "pass_median_us": [
+          6.42760694026947,
+          6.448217233022054
+        ],
+        "order_spread_pct": 0.3206526619333072
+      },
+      "red": {
+        "median_us": 7.997466623783112,
+        "pass_median_us": [
+          7.9784803920322,
+          8.016452855534023
+        ],
+        "order_spread_pct": 0.4759360383932876
+      },
+      "flydsl": {
+        "median_us": 7.7971771359443665,
+        "pass_median_us": [
+          7.7924271424611415,
+          7.801927129427592
+        ],
+        "order_spread_pct": 0.12191306755613418
+      }
+    }
+  ],
+  "telemetry": [
+    {
+      "monotonic": 5540366.827745984,
+      "utc": 1796269355.7569442,
+      "power_uw": 303000000,
+      "power_cap_uw": 1000000000,
+      "sclk_hz": 2187000000,
+      "mclk_hz": 1900000000,
+      "gpu_busy_pct": 31
+    },
+    {
+      "monotonic": 5540367.028217316,
+      "utc": 1796269355.9574149,
+      "power_uw": 391000000,
+      "power_cap_uw": 1000000000,
+      "sclk_hz": 2190000000,
+      "mclk_hz": 1900000000,
+      "gpu_busy_pct": 87
+    },
+    {
+      "monotonic": 5540367.228795198,
+      "utc": 1796269356.157993,
+      "power_uw": 525000000,
+      "power_cap_uw": 1000000000,
+      "sclk_hz": 2195000000,
+      "mclk_hz": 1900000000,
+      "gpu_busy_pct": 98
+    },
+    {
+      "monotonic": 5540367.429067441,
+      "utc": 1796269356.3582652,
+      "power_uw": 562000000,
+      "power_cap_uw": 1000000000,
+      "sclk_hz": 2197000000,
+      "mclk_hz": 1900000000,
+      "gpu_busy_pct": 100
+    },
+    {
+      "monotonic": 5540367.629347376,
+      "utc": 1796269356.5585449,
+      "power_uw": 581000000,
+      "power_cap_uw": 1000000000,
+      "sclk_hz": 2200000000,
+      "mclk_hz": 1900000000,
+      "gpu_busy_pct": 100
+    },
+    {
+      "monotonic": 5540367.829827101,
+      "utc": 1796269356.7590246,
+      "power_uw": 531000000,
+      "power_cap_uw": 1000000000,
+      "sclk_hz": 2178000000,
+      "mclk_hz": 1900000000,
+      "gpu_busy_pct": 100
+    }
+  ],
+  "timing": {
+    "pmwd": {
+      "median_us": 6.4379120866457615,
+      "pass_median_us": [
+        6.42760694026947,
+        6.448217233022054
+      ],
+      "order_spread_pct": 0.3206526619333072,
+      "sample_min_us": 6.416773796081543,
+      "sample_max_us": 6.4681609471639,
+      "sample_p10_us": 6.423938936657375,
+      "sample_p90_us": 6.456605593363444
+    },
+    "red": {
+      "median_us": 7.997466623783112,
+      "pass_median_us": [
+        7.9784803920322,
+        8.016452855534023
+      ],
+      "order_spread_pct": 0.4759360383932876,
+      "sample_min_us": 7.9441474543677435,
+      "sample_max_us": 8.056366443634033,
+      "sample_p10_us": 7.963369290033976,
+      "sample_p90_us": 8.039647340774536
+    },
+    "flydsl": {
+      "median_us": 7.7971771359443665,
+      "pass_median_us": [
+        7.7924271424611415,
+        7.801927129427592
+      ],
+      "order_spread_pct": 0.12191306755613418,
+      "sample_min_us": 7.769483327865601,
+      "sample_max_us": 7.822483115726047,
+      "sample_p10_us": 7.7830930550893145,
+      "sample_p90_us": 7.817926671769884
+    }
+  },
+  "raw": [
+    {
+      "pmwd": [
+        0.0064420514636569556,
+        0.006422327624426948,
+        0.006427773502137926,
+        0.006433327992757161,
+        0.00643677380349901,
+        0.006440550088882446,
+        0.006429884831110636,
+        0.0064322723282708065,
+        0.006439718272950914,
+        0.006427272160847982,
+        0.006434051195780436,
+        0.006439494424396091,
+        0.006433162424299452,
+        0.006418829494052463,
+        0.006430829233593411,
+        0.006422551472981771,
+        0.006426439020368788,
+        0.006425884697172377,
+        0.006430994139777289,
+        0.0064254946178860135,
+        0.00642449590894911,
+        0.006426717837651571,
+        0.006435439984003703,
+        0.006416773796081543,
+        0.006425773435168796,
+        0.0064239389366573755,
+        0.006427440378401015,
+        0.006422273317972819,
+        0.006434051195780436,
+        0.006420162651273939
+      ],
+      "red": [
+        0.007976147201326158,
+        0.00803236961364746,
+        0.007966758145226373,
+        0.007971980836656359,
+        0.007985036240683661,
+        0.007944147454367743,
+        0.007947646909289889,
+        0.007987146907382541,
+        0.007946315076616075,
+        0.007960815562142266,
+        0.007954370975494385,
+        0.007971092727449206,
+        0.008001924885643854,
+        0.00798675815264384,
+        0.008013758394453261,
+        0.00799914730919732,
+        0.007969758245680067,
+        0.007980813582738241,
+        0.007963369290033976,
+        0.007983036173714531,
+        0.007985980643166437,
+        0.008023756742477416,
+        0.007958537340164185,
+        0.007975257105297513,
+        0.007975202798843384,
+        0.008006925053066678,
+        0.007974702782101101,
+        0.007981147368748982,
+        0.007986536290910508,
+        0.00803020265367296
+      ],
+      "flydsl": [
+        0.007794759670893351,
+        0.007798649867375692,
+        0.007820705572764078,
+        0.007817926671769884,
+        0.0078007042407989505,
+        0.007792927821477254,
+        0.007780648602379693,
+        0.007790483368767633,
+        0.0077897608280181885,
+        0.007793592744403415,
+        0.007787316375308566,
+        0.007791926463445027,
+        0.007805927594502767,
+        0.007799205515119765,
+        0.007803981833987766,
+        0.007786371972825792,
+        0.0077845387988620335,
+        0.007787593205769857,
+        0.007787094513575236,
+        0.007791593339708116,
+        0.007784150044123332,
+        0.0077766497929890955,
+        0.0077897608280181885,
+        0.007808872063954671,
+        0.00779653721385532,
+        0.007804091771443685,
+        0.007808038923475477,
+        0.0077736483679877386,
+        0.007795539167192247,
+        0.007769483327865601
+      ]
+    },
+    {
+      "flydsl": [
+        0.007786371972825792,
+        0.0078019817670186365,
+        0.007807370689180162,
+        0.007796594169404772,
+        0.007805816994773017,
+        0.00781925982899136,
+        0.007820315493477715,
+        0.00777764982647366,
+        0.0077976498338911265,
+        0.007795482211642795,
+        0.00781537095705668,
+        0.007803538772794935,
+        0.007795983552932739,
+        0.007790037658479479,
+        0.007802261246575249,
+        0.007803483141793145,
+        0.007786426279279921,
+        0.00779242648018731,
+        0.007801872491836548,
+        0.007783093055089315,
+        0.007779928048451742,
+        0.007784983184602526,
+        0.007801537381278144,
+        0.00780059297879537,
+        0.007805094454023573,
+        0.007805760039223565,
+        0.007811759577857124,
+        0.007819759845733642,
+        0.00781742533047994,
+        0.007822483115726047
+      ],
+      "red": [
+        0.008022480540805392,
+        0.008004869355095758,
+        0.008046758174896241,
+        0.00802792509396871,
+        0.008010536432266235,
+        0.008011925220489501,
+        0.008041758007473416,
+        0.008019147316614787,
+        0.008026480674743652,
+        0.008007813824547662,
+        0.008014258411195543,
+        0.007984313699934218,
+        0.008005925019582113,
+        0.007983926269743178,
+        0.008045368062125312,
+        0.007992258336808946,
+        0.008037869135538738,
+        0.008030591408411662,
+        0.008011091417736477,
+        0.008043256733152601,
+        0.007991535796059502,
+        0.00800959136750963,
+        0.008018591668870714,
+        0.008039647340774536,
+        0.00800736943880717,
+        0.008001704348458184,
+        0.008014314042197334,
+        0.008020591735839844,
+        0.008033147123124864,
+        0.008056366443634033
+      ],
+      "pmwd": [
+        0.0064530511697133384,
+        0.006456605593363444,
+        0.006447996033562554,
+        0.006445607211854723,
+        0.006442938910590278,
+        0.006451995505226983,
+        0.0064603845278422035,
+        0.006449272235234578,
+        0.006439440117941962,
+        0.006451994180679321,
+        0.0064394387933943,
+        0.006457218196656969,
+        0.006439771917131212,
+        0.006449105342229208,
+        0.006459162632624308,
+        0.0064408832126193576,
+        0.006448272201750014,
+        0.006446495983335707,
+        0.0064681609471639,
+        0.0064254946178860135,
+        0.006450496117273967,
+        0.006447716554005941,
+        0.006459216939078437,
+        0.006448162264294095,
+        0.006445216470294528,
+        0.006442105770111084,
+        0.006450661023457845,
+        0.006446883413526747,
+        0.006444605853822496,
+        0.006449551714791192
+      ]
+    }
+  ],
+  "spread_above_5pct": false
+}

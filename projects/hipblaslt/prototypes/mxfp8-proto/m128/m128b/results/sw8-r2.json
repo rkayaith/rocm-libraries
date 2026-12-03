@@ -1,0 +1,1571 @@
+{
+  "argv": [
+    "paired.py",
+    "../m10.json",
+    "--mode",
+    "time",
+    "--telemetry",
+    "--out",
+    "../results/sw8-r2.json"
+  ],
+  "pid": 15795,
+  "utc": "2026-12-03 03:42:17",
+  "host": "cv350-tnndh2-b04-2.tnn.dcgpu",
+  "container_hostname": "2f0afe13e9fd",
+  "gpu": 4,
+  "device": "_CudaDeviceProperties(name='', major=9, minor=5, gcnArchName='gfx950:sramecc+:xnack-', total_memory=294896MB, multi_processor_count=256, uuid=65636430-3432-6663-3036-323036393330, pci_bus_id=136, pci_device_id=0, pci_domain_id=0, L2_cache_size=4MB)",
+  "pci_bus": 136,
+  "descriptor_shape": [
+    1152,
+    128,
+    5120
+  ],
+  "torch": "2.13.0+git733fca1",
+  "slots": 72,
+  "rotation_fp8_bytes": 424673280,
+  "manifest": {
+    "m": 1152,
+    "n": 128,
+    "k": 5120,
+    "host": "cv350-tnndh2-b04-2.tnn.dcgpu",
+    "gpu": 4,
+    "pci_bus": "88",
+    "variants": [
+      {
+        "diag": false,
+        "neg": false,
+        "label": "pmwd",
+        "capture": "/workspace/results/cap/hipbmm-n128",
+        "code": "/workspace/kernels/m128b/sw8/pmwd.s",
+        "layout": "p",
+        "kind": "hand-patched assembly",
+        "launch": {
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid": [
+            192,
+            1,
+            1
+          ],
+          "args": {
+            "numWG": 144,
+            "kernel info1": 1073872912
+          },
+          "streamk": {
+            "m": 1152,
+            "n": 128,
+            "k": 5120,
+            "mt0": 64,
+            "mt1": 64,
+            "du": 256,
+            "grid": 144,
+            "uniform": false
+          }
+        }
+      },
+      {
+        "diag": false,
+        "neg": false,
+        "label": "red",
+        "capture": "/workspace/results/cap/hipbmm-n128",
+        "code": "/workspace/kernels/m128b/sw8/red.s",
+        "layout": "p",
+        "kind": "hand-patched assembly",
+        "launch": {
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid": [
+            192,
+            1,
+            1
+          ],
+          "args": {
+            "numWG": 144,
+            "kernel info1": 1073872912
+          },
+          "streamk": {
+            "m": 1152,
+            "n": 128,
+            "k": 5120,
+            "mt0": 64,
+            "mt1": 64,
+            "du": 256,
+            "grid": 144,
+            "uniform": false
+          }
+        }
+      },
+      {
+        "label": "flydsl",
+        "capture": "/workspace/results/cap/flydsl-n128",
+        "backend": "flydsl"
+      }
+    ]
+  },
+  "checks": {
+    "pmwd": {
+      "ok": true,
+      "rel_l2": 0.0016613980988040566,
+      "bad_elems": 0,
+      "max_err_over_bound": 0.4719499349594116,
+      "deterministic": true,
+      "repeat": 20,
+      "bitwise_equal_capture": false,
+      "out_sha256": "3c232e147b8d9941",
+      "negative": {
+        "ok": false,
+        "rel_l2": 1.0500191450119019,
+        "bad_elems": 73410,
+        "max_err_over_bound": 29423.890625
+      }
+    },
+    "red": {
+      "ok": true,
+      "rel_l2": 0.0016613980988040566,
+      "bad_elems": 0,
+      "max_err_over_bound": 0.4719499349594116,
+      "deterministic": true,
+      "repeat": 20,
+      "bitwise_equal_capture": false,
+      "out_sha256": "3c232e147b8d9941",
+      "negative": {
+        "ok": false,
+        "rel_l2": 1.0500191450119019,
+        "bad_elems": 73410,
+        "max_err_over_bound": 29423.890625
+      }
+    },
+    "flydsl": {
+      "ok": true,
+      "rel_l2": 0.0016613980988040566,
+      "bad_elems": 0,
+      "max_err_over_bound": 0.4719499349594116,
+      "deterministic": true,
+      "repeat": 20,
+      "bitwise_equal_capture": true,
+      "out_sha256": "3c232e147b8d9941",
+      "negative": {
+        "ok": false,
+        "rel_l2": 1.1658443212509155,
+        "bad_elems": 146799,
+        "max_err_over_bound": 3889.928955078125
+      }
+    }
+  },
+  "variants": {
+    "pmwd": {
+      "label": "pmwd",
+      "kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+      "hsaco": "/workspace/results/build/pmwd.6c1eb98e07421aad.hsaco",
+      "hsaco_sha256": "8903afd5fd14428c17deca724dc6f100c10755d1c27f86a1a1ab7dfc38edcf24",
+      "neg": null,
+      "temps": "percall",
+      "capture": {
+        "dir": "/workspace/results/cap/hipbmm-n128",
+        "cap": "61",
+        "kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+        "api": "ext",
+        "grid": [
+          192,
+          1,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "shmem": 0,
+        "code_object": "/workspace/results/cap/hipbmm-n128/co/8d2484cdab50df79.co",
+        "code_object_sha256": "b5d1889163fa0e547a8c1acc480d097070cfdd26ca9f2659f328602f970711a1",
+        "info": {
+          "backend": "hipbmm",
+          "data": "probe",
+          "class": "RocmHipbmmMxfp8LinearKernel",
+          "solution_index": -1,
+          "check": {
+            "ok": true,
+            "rel_l2": 0.0016608407022431493,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.47478994727134705
+          },
+          "repeat_bitwise": true,
+          "hipblaslt": {
+            "path": "/opt/rocm-7.2.3/lib/libhipblaslt.so.1.5",
+            "sha256": "5a87cb012928af4c2d2e089b860deffb256e825fd9a78004048dfe021cb80fdd"
+          },
+          "env": {
+            "ASMLAB_T": "128",
+            "LD_LIBRARY_PATH": "/usr/local/lib/python3.12/dist-packages/cv2/../../lib64:/opt/rocm/lib:/opt/rocm/lib:/opt/rocm/lib/rocm_sysdeps/lib:/opt/rocm/llvm/lib",
+            "ASMLAB_RE": "^Cijk_|^gemm_",
+            "ASMLAB_LIB": "/opt/rocm",
+            "ASMLAB_H2": "1152",
+            "ASMLAB_H1": "5120",
+            "ASMLAB_DIR": "results/cap/hipbmm-n128"
+          },
+          "flydsl": "0.4.0"
+        },
+        "pointer_words": [
+          [
+            32,
+            "role",
+            "W",
+            0
+          ],
+          [
+            40,
+            "role",
+            "SW",
+            0
+          ],
+          [
+            48,
+            "role",
+            "X",
+            0
+          ],
+          [
+            56,
+            "role",
+            "SX",
+            0
+          ],
+          [
+            96,
+            "buf",
+            "3",
+            0
+          ],
+          [
+            136,
+            "buf",
+            "4",
+            0
+          ],
+          [
+            144,
+            "role",
+            "Y",
+            0
+          ],
+          [
+            152,
+            "role",
+            "Y",
+            0
+          ]
+        ]
+      },
+      "input_ptrs": {
+        "X": 135219739041792,
+        "SX": 135220720261120,
+        "W": 135219166314496,
+        "SW": 135221445918720
+      },
+      "source": "/workspace/kernels/m128b/sw8/pmwd.s",
+      "source_sha256": "5e8b5df278ac0e6aa48f2e7366f366c4d6b53f31a81b7f856d3f4c03212821e7",
+      "layout": "p",
+      "kind": "hand-patched assembly",
+      "reconstructed_launch": {
+        "settings": {
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid": [
+            192,
+            1,
+            1
+          ],
+          "args": {
+            "numWG": 144,
+            "kernel info1": 1073872912
+          },
+          "streamk": {
+            "m": 1152,
+            "n": 128,
+            "k": 5120,
+            "mt0": 64,
+            "mt1": 64,
+            "du": 256,
+            "grid": 144,
+            "uniform": false
+          }
+        },
+        "argument_patches": {
+          "numWG": 144,
+          "kernel info1": 1073872912,
+          "ItersPerTile": 20,
+          "MagicNumberItersPerTile": 3435973837,
+          "MagicShiftItersPerTile": 4,
+          "SKItersPerWG": 5,
+          "skGrid": 144,
+          "skTiles": 36
+        },
+        "original_kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC0_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+        "prototype_kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0"
+      }
+    },
+    "red": {
+      "label": "red",
+      "kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+      "hsaco": "/workspace/results/build/red.cabac27453a055dc.hsaco",
+      "hsaco_sha256": "dd453abba818b9d7a710c590f8fc74087681f08aa84a0420effd47ec3150eae4",
+      "neg": null,
+      "temps": "percall",
+      "capture": {
+        "dir": "/workspace/results/cap/hipbmm-n128",
+        "cap": "61",
+        "kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+        "api": "ext",
+        "grid": [
+          192,
+          1,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "shmem": 0,
+        "code_object": "/workspace/results/cap/hipbmm-n128/co/8d2484cdab50df79.co",
+        "code_object_sha256": "b5d1889163fa0e547a8c1acc480d097070cfdd26ca9f2659f328602f970711a1",
+        "info": {
+          "backend": "hipbmm",
+          "data": "probe",
+          "class": "RocmHipbmmMxfp8LinearKernel",
+          "solution_index": -1,
+          "check": {
+            "ok": true,
+            "rel_l2": 0.0016608407022431493,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.47478994727134705
+          },
+          "repeat_bitwise": true,
+          "hipblaslt": {
+            "path": "/opt/rocm-7.2.3/lib/libhipblaslt.so.1.5",
+            "sha256": "5a87cb012928af4c2d2e089b860deffb256e825fd9a78004048dfe021cb80fdd"
+          },
+          "env": {
+            "ASMLAB_T": "128",
+            "LD_LIBRARY_PATH": "/usr/local/lib/python3.12/dist-packages/cv2/../../lib64:/opt/rocm/lib:/opt/rocm/lib:/opt/rocm/lib/rocm_sysdeps/lib:/opt/rocm/llvm/lib",
+            "ASMLAB_RE": "^Cijk_|^gemm_",
+            "ASMLAB_LIB": "/opt/rocm",
+            "ASMLAB_H2": "1152",
+            "ASMLAB_H1": "5120",
+            "ASMLAB_DIR": "results/cap/hipbmm-n128"
+          },
+          "flydsl": "0.4.0"
+        },
+        "pointer_words": [
+          [
+            32,
+            "role",
+            "W",
+            0
+          ],
+          [
+            40,
+            "role",
+            "SW",
+            0
+          ],
+          [
+            48,
+            "role",
+            "X",
+            0
+          ],
+          [
+            56,
+            "role",
+            "SX",
+            0
+          ],
+          [
+            96,
+            "buf",
+            "3",
+            0
+          ],
+          [
+            136,
+            "buf",
+            "4",
+            0
+          ],
+          [
+            144,
+            "role",
+            "Y",
+            0
+          ],
+          [
+            152,
+            "role",
+            "Y",
+            0
+          ]
+        ]
+      },
+      "input_ptrs": {
+        "X": 135219739041792,
+        "SX": 135220720261120,
+        "W": 135219166314496,
+        "SW": 135221445918720
+      },
+      "source": "/workspace/kernels/m128b/sw8/red.s",
+      "source_sha256": "e245f7cd91576730f96edd7c4b876075dda26430df2c88e666330358caad0d88",
+      "layout": "p",
+      "kind": "hand-patched assembly",
+      "reconstructed_launch": {
+        "settings": {
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid": [
+            192,
+            1,
+            1
+          ],
+          "args": {
+            "numWG": 144,
+            "kernel info1": 1073872912
+          },
+          "streamk": {
+            "m": 1152,
+            "n": 128,
+            "k": 5120,
+            "mt0": 64,
+            "mt1": 64,
+            "du": 256,
+            "grid": 144,
+            "uniform": false
+          }
+        },
+        "argument_patches": {
+          "numWG": 144,
+          "kernel info1": 1073872912,
+          "ItersPerTile": 20,
+          "MagicNumberItersPerTile": 3435973837,
+          "MagicShiftItersPerTile": 4,
+          "SKItersPerWG": 5,
+          "skGrid": 144,
+          "skTiles": 36
+        },
+        "original_kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC0_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+        "prototype_kernel": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0"
+      }
+    },
+    "flydsl": {
+      "label": "flydsl",
+      "kernel": "bmm_a8w8_mxscale_t64x64x256_w2x2_nb4_sk4_b1_s32_32x32",
+      "hsaco": "/workspace/results/cap/flydsl-n128/co/363f7d7e7fdcdbac.co",
+      "hsaco_sha256": "242d730a0c8652a1e03539449c2998166ff8f3db5b0eca6d0e9feff3ed6494cd",
+      "neg": null,
+      "temps": "percall",
+      "capture": {
+        "dir": "/workspace/results/cap/flydsl-n128",
+        "cap": "60",
+        "kernel": "bmm_a8w8_mxscale_t64x64x256_w2x2_nb4_sk4_b1_s32_32x32",
+        "api": "module",
+        "grid": [
+          160,
+          1,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "shmem": 0,
+        "code_object": "/workspace/results/cap/flydsl-n128/co/363f7d7e7fdcdbac.co",
+        "code_object_sha256": "242d730a0c8652a1e03539449c2998166ff8f3db5b0eca6d0e9feff3ed6494cd",
+        "info": {
+          "backend": "flydsl",
+          "data": "probe",
+          "class": "RocmDotScaledMxfp8LinearKernel",
+          "solution_index": -1,
+          "check": {
+            "ok": true,
+            "rel_l2": 0.0016613980988040566,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.4719499349594116
+          },
+          "repeat_bitwise": true,
+          "hipblaslt": {
+            "path": "/opt/rocm-7.2.3/lib/libhipblaslt.so.1.5",
+            "sha256": "5a87cb012928af4c2d2e089b860deffb256e825fd9a78004048dfe021cb80fdd"
+          },
+          "env": {
+            "ASMLAB_T": "128",
+            "LD_LIBRARY_PATH": "/usr/local/lib/python3.12/dist-packages/cv2/../../lib64:/opt/rocm/lib:/opt/rocm/lib:/opt/rocm/lib/rocm_sysdeps/lib:/opt/rocm/llvm/lib",
+            "ASMLAB_RE": "mxscale|flydsl",
+            "ASMLAB_LIB": "/opt/rocm",
+            "ASMLAB_H2": "1152",
+            "ASMLAB_H1": "5120",
+            "ASMLAB_DIR": "results/cap/flydsl-n128"
+          },
+          "flydsl": "0.4.0"
+        },
+        "pointer_words": [
+          [
+            0,
+            "role",
+            "Y",
+            0
+          ],
+          [
+            8,
+            "role",
+            "X",
+            0
+          ],
+          [
+            16,
+            "role",
+            "W",
+            0
+          ],
+          [
+            24,
+            "role",
+            "SX",
+            0
+          ],
+          [
+            32,
+            "role",
+            "SW",
+            0
+          ],
+          [
+            40,
+            "role",
+            "TMP0",
+            0
+          ],
+          [
+            48,
+            "buf",
+            "3",
+            0
+          ]
+        ]
+      },
+      "input_ptrs": {
+        "X": 135219739041792,
+        "SX": 135219740772352,
+        "W": 135219166314496,
+        "SW": 135219740286976
+      },
+      "layout": "plain",
+      "kind": null
+    }
+  },
+  "paired_buffers": {
+    "X_shared": true,
+    "SX_shared_across_hipbmm": true,
+    "SX_flydsl_layout": "row-major, separate from shuffled hipbmm SX",
+    "weights_shared_across_equal_layouts": true,
+    "compact_SW_shared_with_flydsl": true,
+    "hip_shared": {
+      "X": 135219739041792,
+      "SX": 135220720261120
+    },
+    "fly_shared": {
+      "X": 135219739041792,
+      "SX": 135219740772352
+    },
+    "plain": [
+      {
+        "W": 135221431238656,
+        "SW": 135221445918720
+      },
+      {
+        "W": 135221437136896,
+        "SW": 135221566046208
+      },
+      {
+        "W": 135221973221376,
+        "SW": 135221446123520
+      },
+      {
+        "W": 135221979119616,
+        "SW": 135221446328320
+      },
+      {
+        "W": 135221529804800,
+        "SW": 135221446533120
+      },
+      {
+        "W": 135221535703040,
+        "SW": 135221446737920
+      },
+      {
+        "W": 135221541601280,
+        "SW": 135221446942720
+      },
+      {
+        "W": 135221547499520,
+        "SW": 135221447147520
+      },
+      {
+        "W": 135221502541824,
+        "SW": 135221447352320
+      },
+      {
+        "W": 135221508440064,
+        "SW": 135221447557120
+      },
+      {
+        "W": 135221514338304,
+        "SW": 135221447761920
+      },
+      {
+        "W": 135221520236544,
+        "SW": 135221263466496
+      },
+      {
+        "W": 135219766099968,
+        "SW": 135221263671296
+      },
+      {
+        "W": 135219771998208,
+        "SW": 135221263876096
+      },
+      {
+        "W": 135219777896448,
+        "SW": 135221264080896
+      },
+      {
+        "W": 135219743031296,
+        "SW": 135221264285696
+      },
+      {
+        "W": 135219748929536,
+        "SW": 135221264490496
+      },
+      {
+        "W": 135219754827776,
+        "SW": 135221264695296
+      },
+      {
+        "W": 135219640270848,
+        "SW": 135221264900096
+      },
+      {
+        "W": 135219646169088,
+        "SW": 135221265104896
+      },
+      {
+        "W": 135219652067328,
+        "SW": 135221265309696
+      },
+      {
+        "W": 135219617202176,
+        "SW": 135221259272192
+      },
+      {
+        "W": 135219623100416,
+        "SW": 135221259476992
+      },
+      {
+        "W": 135219628998656,
+        "SW": 135221259681792
+      },
+      {
+        "W": 135219594133504,
+        "SW": 135221259886592
+      },
+      {
+        "W": 135219600031744,
+        "SW": 135221260091392
+      },
+      {
+        "W": 135219605929984,
+        "SW": 135221260296192
+      },
+      {
+        "W": 135219571064832,
+        "SW": 135221260500992
+      },
+      {
+        "W": 135219576963072,
+        "SW": 135221260705792
+      },
+      {
+        "W": 135219582861312,
+        "SW": 135221260910592
+      },
+      {
+        "W": 135219547996160,
+        "SW": 135221261115392
+      },
+      {
+        "W": 135219553894400,
+        "SW": 135220730789888
+      },
+      {
+        "W": 135219559792640,
+        "SW": 135220730994688
+      },
+      {
+        "W": 135219524927488,
+        "SW": 135220731199488
+      },
+      {
+        "W": 135219530825728,
+        "SW": 135220731404288
+      },
+      {
+        "W": 135219536723968,
+        "SW": 135220731609088
+      },
+      {
+        "W": 135219501858816,
+        "SW": 135220731813888
+      },
+      {
+        "W": 135219507757056,
+        "SW": 135220732018688
+      },
+      {
+        "W": 135219513655296,
+        "SW": 135220732223488
+      },
+      {
+        "W": 135219478790144,
+        "SW": 135220732428288
+      },
+      {
+        "W": 135219484688384,
+        "SW": 135220732633088
+      },
+      {
+        "W": 135219490586624,
+        "SW": 135220726595584
+      },
+      {
+        "W": 135219455721472,
+        "SW": 135220726800384
+      },
+      {
+        "W": 135219461619712,
+        "SW": 135220727005184
+      },
+      {
+        "W": 135219467517952,
+        "SW": 135220727209984
+      },
+      {
+        "W": 135219432652800,
+        "SW": 135220727414784
+      },
+      {
+        "W": 135219438551040,
+        "SW": 135220727619584
+      },
+      {
+        "W": 135219444449280,
+        "SW": 135220727824384
+      },
+      {
+        "W": 135219409584128,
+        "SW": 135220728029184
+      },
+      {
+        "W": 135219415482368,
+        "SW": 135220728233984
+      },
+      {
+        "W": 135219421380608,
+        "SW": 135220728438784
+      },
+      {
+        "W": 135219386515456,
+        "SW": 135220722401280
+      },
+      {
+        "W": 135219392413696,
+        "SW": 135220722606080
+      },
+      {
+        "W": 135219398311936,
+        "SW": 135220722810880
+      },
+      {
+        "W": 135219363446784,
+        "SW": 135220723015680
+      },
+      {
+        "W": 135219369345024,
+        "SW": 135220723220480
+      },
+      {
+        "W": 135219375243264,
+        "SW": 135220723425280
+      },
+      {
+        "W": 135219340378112,
+        "SW": 135220723630080
+      },
+      {
+        "W": 135219346276352,
+        "SW": 135220723834880
+      },
+      {
+        "W": 135219352174592,
+        "SW": 135220724039680
+      },
+      {
+        "W": 135219317309440,
+        "SW": 135220724244480
+      },
+      {
+        "W": 135219323207680,
+        "SW": 135220718206976
+      },
+      {
+        "W": 135219329105920,
+        "SW": 135220718411776
+      },
+      {
+        "W": 135219294240768,
+        "SW": 135220718616576
+      },
+      {
+        "W": 135219300139008,
+        "SW": 135220718821376
+      },
+      {
+        "W": 135219306037248,
+        "SW": 135220719026176
+      },
+      {
+        "W": 135219271172096,
+        "SW": 135220719230976
+      },
+      {
+        "W": 135219277070336,
+        "SW": 135220719435776
+      },
+      {
+        "W": 135219282968576,
+        "SW": 135220719640576
+      },
+      {
+        "W": 135219248103424,
+        "SW": 135220719845376
+      },
+      {
+        "W": 135219254001664,
+        "SW": 135220720050176
+      },
+      {
+        "W": 135219259899904,
+        "SW": 135219738836992
+      }
+    ],
+    "pre": [
+      {
+        "W": 135219166314496,
+        "SW": 135221445918720
+      },
+      {
+        "W": 135219172212736,
+        "SW": 135221566046208
+      },
+      {
+        "W": 135219218350080,
+        "SW": 135221446123520
+      },
+      {
+        "W": 135219230146560,
+        "SW": 135221446328320
+      },
+      {
+        "W": 135219186892800,
+        "SW": 135221446533120
+      },
+      {
+        "W": 135219198689280,
+        "SW": 135221446737920
+      },
+      {
+        "W": 135219149144064,
+        "SW": 135221446942720
+      },
+      {
+        "W": 135219120177152,
+        "SW": 135221447147520
+      },
+      {
+        "W": 135219131973632,
+        "SW": 135221447352320
+      },
+      {
+        "W": 135219103006720,
+        "SW": 135221447557120
+      },
+      {
+        "W": 135219074039808,
+        "SW": 135221447761920
+      },
+      {
+        "W": 135219085836288,
+        "SW": 135221263466496
+      },
+      {
+        "W": 135219056869376,
+        "SW": 135221263671296
+      },
+      {
+        "W": 135219027902464,
+        "SW": 135221263876096
+      },
+      {
+        "W": 135219039698944,
+        "SW": 135221264080896
+      },
+      {
+        "W": 135219010732032,
+        "SW": 135221264285696
+      },
+      {
+        "W": 135218981765120,
+        "SW": 135221264490496
+      },
+      {
+        "W": 135218993561600,
+        "SW": 135221264695296
+      },
+      {
+        "W": 135218964594688,
+        "SW": 135221264900096
+      },
+      {
+        "W": 135218935627776,
+        "SW": 135221265104896
+      },
+      {
+        "W": 135218947424256,
+        "SW": 135221265309696
+      },
+      {
+        "W": 135218918457344,
+        "SW": 135221259272192
+      },
+      {
+        "W": 135218889490432,
+        "SW": 135221259476992
+      },
+      {
+        "W": 135218901286912,
+        "SW": 135221259681792
+      },
+      {
+        "W": 135218872320000,
+        "SW": 135221259886592
+      },
+      {
+        "W": 135218843353088,
+        "SW": 135221260091392
+      },
+      {
+        "W": 135218855149568,
+        "SW": 135221260296192
+      },
+      {
+        "W": 135218826182656,
+        "SW": 135221260500992
+      },
+      {
+        "W": 135218797215744,
+        "SW": 135221260705792
+      },
+      {
+        "W": 135218809012224,
+        "SW": 135221260910592
+      },
+      {
+        "W": 135218780045312,
+        "SW": 135221261115392
+      },
+      {
+        "W": 135218751078400,
+        "SW": 135220730789888
+      },
+      {
+        "W": 135218762874880,
+        "SW": 135220730994688
+      },
+      {
+        "W": 135218733907968,
+        "SW": 135220731199488
+      },
+      {
+        "W": 135218704941056,
+        "SW": 135220731404288
+      },
+      {
+        "W": 135218716737536,
+        "SW": 135220731609088
+      },
+      {
+        "W": 135218687770624,
+        "SW": 135220731813888
+      },
+      {
+        "W": 135218658803712,
+        "SW": 135220732018688
+      },
+      {
+        "W": 135218670600192,
+        "SW": 135220732223488
+      },
+      {
+        "W": 135218641633280,
+        "SW": 135220732428288
+      },
+      {
+        "W": 135218612666368,
+        "SW": 135220732633088
+      },
+      {
+        "W": 135218624462848,
+        "SW": 135220726595584
+      },
+      {
+        "W": 135218595495936,
+        "SW": 135220726800384
+      },
+      {
+        "W": 135218566529024,
+        "SW": 135220727005184
+      },
+      {
+        "W": 135218578325504,
+        "SW": 135220727209984
+      },
+      {
+        "W": 135218549358592,
+        "SW": 135220727414784
+      },
+      {
+        "W": 135218520391680,
+        "SW": 135220727619584
+      },
+      {
+        "W": 135218532188160,
+        "SW": 135220727824384
+      },
+      {
+        "W": 135218503221248,
+        "SW": 135220728029184
+      },
+      {
+        "W": 135218474254336,
+        "SW": 135220728233984
+      },
+      {
+        "W": 135218486050816,
+        "SW": 135220728438784
+      },
+      {
+        "W": 135218457083904,
+        "SW": 135220722401280
+      },
+      {
+        "W": 135218428116992,
+        "SW": 135220722606080
+      },
+      {
+        "W": 135218439913472,
+        "SW": 135220722810880
+      },
+      {
+        "W": 135218410946560,
+        "SW": 135220723015680
+      },
+      {
+        "W": 135218381979648,
+        "SW": 135220723220480
+      },
+      {
+        "W": 135218393776128,
+        "SW": 135220723425280
+      },
+      {
+        "W": 135218364809216,
+        "SW": 135220723630080
+      },
+      {
+        "W": 135218335842304,
+        "SW": 135220723834880
+      },
+      {
+        "W": 135218347638784,
+        "SW": 135220724039680
+      },
+      {
+        "W": 135218318671872,
+        "SW": 135220724244480
+      },
+      {
+        "W": 135218289704960,
+        "SW": 135220718206976
+      },
+      {
+        "W": 135218301501440,
+        "SW": 135220718411776
+      },
+      {
+        "W": 135218272534528,
+        "SW": 135220718616576
+      },
+      {
+        "W": 135218243567616,
+        "SW": 135220718821376
+      },
+      {
+        "W": 135218255364096,
+        "SW": 135220719026176
+      },
+      {
+        "W": 135218226397184,
+        "SW": 135220719230976
+      },
+      {
+        "W": 135218197430272,
+        "SW": 135220719435776
+      },
+      {
+        "W": 135218209226752,
+        "SW": 135220719640576
+      },
+      {
+        "W": 135218180259840,
+        "SW": 135220719845376
+      },
+      {
+        "W": 135218151292928,
+        "SW": 135220720050176
+      },
+      {
+        "W": 135218163089408,
+        "SW": 135219738836992
+      }
+    ],
+    "compact_SW": [
+      135219740286976,
+      135220720281600,
+      135220720287744,
+      135220720293888,
+      135221566318592,
+      135221566324736,
+      135221566330880,
+      135221566337024,
+      135221566343168,
+      135221566349312,
+      135221566355456,
+      135221566361600,
+      135221566367744,
+      135221566373888,
+      135221566380032,
+      135221566386176,
+      135221566392320,
+      135221566398464,
+      135221566404608,
+      135221566410752,
+      135221566416896,
+      135221566423040,
+      135221566429184,
+      135219740471296,
+      135219740477440,
+      135219740483584,
+      135219740489728,
+      135219740495872,
+      135219740502016,
+      135219740508160,
+      135219740514304,
+      135219740520448,
+      135219740526592,
+      135219740532736,
+      135219740538880,
+      135219740545024,
+      135219740551168,
+      135219740557312,
+      135219740563456,
+      135219740569600,
+      135219740575744,
+      135219740581888,
+      135219740588032,
+      135219740594176,
+      135219740600320,
+      135219740606464,
+      135219740612608,
+      135219740618752,
+      135219740624896,
+      135219740631040,
+      135219740637184,
+      135219740643328,
+      135219740649472,
+      135219740655616,
+      135219740661760,
+      135219740667904,
+      135219740674048,
+      135219740680192,
+      135219740686336,
+      135219740692480,
+      135219740698624,
+      135219740704768,
+      135219740710912,
+      135219740717056,
+      135219740723200,
+      135219740729344,
+      135219740735488,
+      135219740741632,
+      135219740747776,
+      135219740753920,
+      135219740760064,
+      135219740766208
+    ]
+  },
+  "hipblaslt": {
+    "path": "/opt/rocm-7.2.3/lib/libhipblaslt.so.1.5",
+    "sha256": "5a87cb012928af4c2d2e089b860deffb256e825fd9a78004048dfe021cb80fdd"
+  },
+  "epochs": [
+    {
+      "pmwd": {
+        "median_us": 6.438078151808845,
+        "pass_median_us": [
+          6.430244445800781,
+          6.445911857816908
+        ],
+        "order_spread_pct": 0.2436518883253136
+      },
+      "red": {
+        "median_us": 8.009007904264662,
+        "pass_median_us": [
+          7.999618517027961,
+          8.018397291501364
+        ],
+        "order_spread_pct": 0.23474587486178589
+      },
+      "flydsl": {
+        "median_us": 7.846841878361172,
+        "pass_median_us": [
+          7.845758067237005,
+          7.847925689485337
+        ],
+        "order_spread_pct": 0.02762795168747001
+      }
+    }
+  ],
+  "telemetry": [
+    {
+      "monotonic": 5540352.224236478,
+      "utc": 1796269341.1534352,
+      "power_uw": 300000000,
+      "power_cap_uw": 1000000000,
+      "sclk_hz": 2186000000,
+      "mclk_hz": 1900000000,
+      "gpu_busy_pct": 31
+    },
+    {
+      "monotonic": 5540352.424690124,
+      "utc": 1796269341.353888,
+      "power_uw": 395000000,
+      "power_cap_uw": 1000000000,
+      "sclk_hz": 2191000000,
+      "mclk_hz": 1900000000,
+      "gpu_busy_pct": 87
+    },
+    {
+      "monotonic": 5540352.625061646,
+      "utc": 1796269341.5542593,
+      "power_uw": 525000000,
+      "power_cap_uw": 1000000000,
+      "sclk_hz": 2194000000,
+      "mclk_hz": 1900000000,
+      "gpu_busy_pct": 98
+    },
+    {
+      "monotonic": 5540352.825542773,
+      "utc": 1796269341.7547407,
+      "power_uw": 559000000,
+      "power_cap_uw": 1000000000,
+      "sclk_hz": 2195000000,
+      "mclk_hz": 1900000000,
+      "gpu_busy_pct": 100
+    },
+    {
+      "monotonic": 5540353.025879092,
+      "utc": 1796269341.9550767,
+      "power_uw": 568000000,
+      "power_cap_uw": 1000000000,
+      "sclk_hz": 2196000000,
+      "mclk_hz": 1900000000,
+      "gpu_busy_pct": 100
+    },
+    {
+      "monotonic": 5540353.22636751,
+      "utc": 1796269342.155565,
+      "power_uw": 517000000,
+      "power_cap_uw": 1000000000,
+      "sclk_hz": 2188000000,
+      "mclk_hz": 1900000000,
+      "gpu_busy_pct": 100
+    }
+  ],
+  "timing": {
+    "pmwd": {
+      "median_us": 6.438078151808845,
+      "pass_median_us": [
+        6.430244445800781,
+        6.445911857816908
+      ],
+      "order_spread_pct": 0.2436518883253136,
+      "sample_min_us": 6.413716740078396,
+      "sample_max_us": 6.489882204267714,
+      "sample_p10_us": 6.420383188459608,
+      "sample_p90_us": 6.45732945866055
+    },
+    "red": {
+      "median_us": 8.009007904264662,
+      "pass_median_us": [
+        7.999618517027961,
+        8.018397291501364
+      ],
+      "order_spread_pct": 0.23474587486178589,
+      "sample_min_us": 7.973702748616536,
+      "sample_max_us": 8.049813906351726,
+      "sample_p10_us": 7.984313699934218,
+      "sample_p90_us": 8.037314150068495
+    },
+    "flydsl": {
+      "median_us": 7.846841878361172,
+      "pass_median_us": [
+        7.845758067237005,
+        7.847925689485337
+      ],
+      "order_spread_pct": 0.02762795168747001,
+      "sample_min_us": 7.807593213187324,
+      "sample_max_us": 7.868148883183797,
+      "sample_p10_us": 7.833259635501438,
+      "sample_p90_us": 7.86064863204956
+    }
+  },
+  "raw": [
+    {
+      "pmwd": [
+        0.00644116136762831,
+        0.006413716740078396,
+        0.006422216362423367,
+        0.006419327523973253,
+        0.006429716613557603,
+        0.0064352167977227105,
+        0.00642044014400906,
+        0.006430940495596992,
+        0.006439994441138373,
+        0.006419216924243503,
+        0.0064194387859768335,
+        0.006426272127363417,
+        0.006424438953399658,
+        0.006427440378401015,
+        0.006429606676101684,
+        0.006433272361755371,
+        0.006418772538503011,
+        0.006444272067811754,
+        0.006420383188459608,
+        0.006419215599695841,
+        0.00644566085603502,
+        0.006430772278043959,
+        0.006432162390814887,
+        0.0064557181464301215,
+        0.006427162223392063,
+        0.00643093917104933,
+        0.006437661250432333,
+        0.006436661216947768,
+        0.006452994214163886,
+        0.006447994709014892
+      ],
+      "red": [
+        0.00801364713244968,
+        0.007998367812898423,
+        0.008012591467963324,
+        0.007984313699934218,
+        0.007992757029003567,
+        0.008019536071353488,
+        0.008029868205388388,
+        0.008001147376166449,
+        0.007989369498358833,
+        0.007982701063156128,
+        0.007995535929997763,
+        0.007989591360092163,
+        0.008020923535029093,
+        0.00798086921374003,
+        0.007981313599480523,
+        0.00799325704574585,
+        0.008000869221157498,
+        0.008004813724093967,
+        0.007987480693393284,
+        0.008016980356640287,
+        0.008015257120132447,
+        0.00798870258861118,
+        0.008015534612867567,
+        0.00803459021780226,
+        0.007987869448131985,
+        0.007973702748616536,
+        0.007997591627968682,
+        0.00800109174516466,
+        0.008030090067121718,
+        0.008008146948284573
+      ],
+      "flydsl": [
+        0.007825314998626709,
+        0.007827537589603,
+        0.007850593328475952,
+        0.007845313681496515,
+        0.007857426669862536,
+        0.00784209304385715,
+        0.007852537764443291,
+        0.00786064863204956,
+        0.007841924826304117,
+        0.007835592826207478,
+        0.007846204439798991,
+        0.007846202452977498,
+        0.007841204272376166,
+        0.007847815089755588,
+        0.007848982016245525,
+        0.007844648758570353,
+        0.007857369714313084,
+        0.007865370644463434,
+        0.007855202754338582,
+        0.007835259702470567,
+        0.007849093278249104,
+        0.007855147123336792,
+        0.007867148849699232,
+        0.007843369245529174,
+        0.007835204071468777,
+        0.007818924718432957,
+        0.007836704121695624,
+        0.007837092876434327,
+        0.007843870586819119,
+        0.007849313815434774
+      ]
+    },
+    {
+      "flydsl": [
+        0.00785242650243971,
+        0.007849813832177057,
+        0.007868148883183797,
+        0.007857591576046414,
+        0.007858926057815551,
+        0.00783187084727817,
+        0.00784231358104282,
+        0.007844704389572143,
+        0.007867981990178427,
+        0.007865815030203924,
+        0.00785653723610772,
+        0.007849036322699652,
+        0.007849093278249104,
+        0.00785437093840705,
+        0.007833259635501438,
+        0.00784414874182807,
+        0.00784426000383165,
+        0.007853704028659397,
+        0.007852482133441502,
+        0.007845036188761393,
+        0.007841315534379747,
+        0.00784198178185357,
+        0.007843036121792263,
+        0.00781714850001865,
+        0.0078075932131873235,
+        0.007856648498111301,
+        0.007855702771080865,
+        0.007845148775312635,
+        0.007845480574501885,
+        0.007846815056271023
+      ],
+      "red": [
+        0.007990147007836236,
+        0.007981202999750773,
+        0.008008646965026855,
+        0.008019036054611206,
+        0.008041091759999593,
+        0.008024647500779894,
+        0.008014869689941407,
+        0.008022869295544095,
+        0.00804053611225552,
+        0.0080157028304206,
+        0.008016980356640287,
+        0.008037314150068494,
+        0.00804481241438124,
+        0.008034925328360663,
+        0.00799953473938836,
+        0.008049813906351726,
+        0.008009701304965549,
+        0.007981202999750773,
+        0.00802403622203403,
+        0.007993978924221462,
+        0.00801775852839152,
+        0.00804509056939019,
+        0.008036647240320842,
+        0.008026589949925741,
+        0.007998924785190159,
+        0.00803036822213067,
+        0.008032480875651041,
+        0.00801014569070604,
+        0.00801342527071635,
+        0.008005644215477838
+      ],
+      "pmwd": [
+        0.006435495615005493,
+        0.0064427163865831165,
+        0.006438938776652018,
+        0.006431939204533895,
+        0.0064576612578498,
+        0.00645732945866055,
+        0.006426107221179539,
+        0.006425438986884223,
+        0.006447327799267239,
+        0.006439771917131212,
+        0.006446829107072618,
+        0.006483827696906196,
+        0.0064449959331088595,
+        0.006447827816009522,
+        0.00643938316239251,
+        0.006451272302203708,
+        0.0064341055022345646,
+        0.006452938583162096,
+        0.006452218029234145,
+        0.006423384613460965,
+        0.006472938590579563,
+        0.006436605585945977,
+        0.006441271967358059,
+        0.006450105375713772,
+        0.006446827782524957,
+        0.006464550230238173,
+        0.006489882204267714,
+        0.006443161434597439,
+        0.00643471810552809,
+        0.006451494163937039
+      ]
+    }
+  ],
+  "spread_above_5pct": false
+}
