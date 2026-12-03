@@ -1,0 +1,1 @@
+--v dgg_noW=pc:kernels/dgg_noW.s:224:0 --v dgg_noB=pc:kernels/dgg_noB.s:224:0 --v dgg_noL=pc:kernels/dgg_noL.s:224:0 --v dgg_noM=pc:kernels/dgg_noM.s:224:0 --v dgg_noST=pc:kernels/dgg_noST.s:224:0 --v dgg_empty=pc:kernels/dgg_empty.s:224:0

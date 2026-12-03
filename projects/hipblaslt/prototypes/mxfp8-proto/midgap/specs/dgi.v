@@ -1,0 +1,1 @@
+--v dgi_noW=p:kernels/dgi_noW.s:160:0 --v dgi_noB=p:kernels/dgi_noB.s:160:0 --v dgi_noL=p:kernels/dgi_noL.s:160:0 --v dgi_noM=p:kernels/dgi_noM.s:160:0 --v dgi_noST=p:kernels/dgi_noST.s:160:0 --v dgi_empty=p:kernels/dgi_empty.s:160:0

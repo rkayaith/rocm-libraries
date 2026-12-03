@@ -1,0 +1,2 @@
+--v f1=p:kernels/f1.s:224:0 --v f2=p:kernels/f2.s:224:0 --v f4=p:kernels/f4.s:224:0 --v f6=p:kernels/f6.s:224:0 --v f9=p:kernels/f9.s:224:0 --v f10=p:kernels/f10.s:224:0 --v f11=p:kernels/f11.s:224:0 --v f12=p:kernels/f12.s:224:0
+ --v e7=p:kernels/e7.s:224:0 --v c2=p:kernels/c2.s:224:0

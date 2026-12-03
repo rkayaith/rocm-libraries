@@ -1,0 +1,1 @@
+--v dg_zx=p:kernels/dg_zx.s:256:0:block=320 --v z2=p:kernels/z2.s:256:0:block=320,ws=4 --v h4=p:kernels/h4.s:160:0 --v dg_k4=p:kernels/dg_k4.s:160:0

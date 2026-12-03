@@ -1,0 +1,1 @@
+--v k1=p:kernels/k1.s:224:0 --v k2=p:kernels/k2.s:224:0 --v k3=pc:kernels/k3.s:224:0 --v k4=pc:kernels/k4.s:224:0 --v k5=pc:kernels/k5.s:224:0

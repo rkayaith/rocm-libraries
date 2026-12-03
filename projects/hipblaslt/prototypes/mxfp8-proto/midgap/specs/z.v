@@ -1,0 +1,1 @@
+--v z1=p:kernels/z1.s:256:0:block=320,ws=4 --v z2=p:kernels/z2.s:256:0:block=320,ws=4 --v z3=p:kernels/z3.s:256:0:block=320,ws=4 --v z4=p:kernels/z4.s:128:0:block=320

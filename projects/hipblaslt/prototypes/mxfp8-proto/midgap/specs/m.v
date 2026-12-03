@@ -1,0 +1,2 @@
+--v m1=pc:kernels/m1.s:224:0 --v m2=pc:kernels/m2.s:224:0 --v m3=pc:kernels/m3.s:224:0 --v m4=pc:kernels/m4.s:224:0 --v m5=pc:kernels/m5.s:224:0 --v m6=pc:kernels/m6.s:224:0
+ --v k3=pc:kernels/k3.s:224:0 --v f1=p:kernels/f1.s:224:0

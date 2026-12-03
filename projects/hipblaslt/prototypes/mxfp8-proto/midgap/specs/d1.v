@@ -1,0 +1,1 @@
+--v b0=p:kernels/b0.s:224:0 --v r64a=p:kernels/r64a.s:112:0 --v r64b=p:kernels/r64b.s:112:0 --v b0nt=p:kernels/b0nt.s:224:0 --v b0pw=p:kernels/b0pw.s:224:0 --v b0t=p:kernels/b0t.s:224:0 --v dg_half=p:kernels/b0.s:112:0 --v dg_r64h=p:kernels/r64a.s:56:0 --v dg_ks2=p:kernels/dg_ks2.s:224:0 --v dg_ks2d1=p:kernels/dg_ks2d1.s:224:0

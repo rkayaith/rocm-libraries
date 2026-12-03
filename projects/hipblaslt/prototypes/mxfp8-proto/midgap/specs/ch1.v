@@ -1,0 +1,1 @@
+--v b0=p:kernels/b0.s:224:0 --v b0pw=p:kernels/b0pw.s:224:0 --v c1=p:kernels/c1.s:224:0 --v c2=p:kernels/c2.s:224:0 --v e7=p:kernels/e7.s:224:0 --v f1=p:kernels/f1.s:224:0 --v f12=p:kernels/f12.s:224:0 --v lo_w=p:kernels/lo_w.s:224:0 --v lo_nt=p:kernels/lo_nt.s:224:0 --v lo_bp=p:kernels/lo_bp.s:224:0 --v lo_sp=p:kernels/lo_sp.s:224:0

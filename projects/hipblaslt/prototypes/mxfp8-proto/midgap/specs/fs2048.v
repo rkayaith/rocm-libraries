@@ -1,0 +1,1 @@
+--flyk fs0=flydsl_bmm_mxfp8_mfma_t128x128x128_w4x2_nb4_sk1 --flyk fs1=flydsl_bmm_mxfp8_mfma_t128x128x128_w4x2_nb2_sk1 --flyk fs2=flydsl_bmm_mxfp8_mfma_t128x128x128_w4x2_nb5_sk1 --flyk fs3=flydsl_bmm_mxfp8_mfma_t128x128x128_w4x2_nb3_sk1_xcd --flyk fs4=flydsl_bmm_mxfp8_mfma_t128x128x128_w4x2_nb3_sk1_nt --flyk fs5=flydsl_bmm_mxfp8_mfma_t128x128x128_w4x2_nb3_sk1_sps

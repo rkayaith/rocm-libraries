@@ -1,0 +1,1 @@
+--v c0=p:kernels/c0.s:160:0 --v g7=p:kernels/g7.s:160:0 --v h1=p:kernels/h1.s:160:0 --v h4=p:kernels/h4.s:160:0 --v i1=p:kernels/i1.s:160:0 --v lo4_w=p:kernels/lo4_w.s:160:0 --v lo4_d=p:kernels/lo4_d.s:160:0 --v lo4_s=p:kernels/lo4_s.s:160:0  --v i7=p:kernels/i7.s:160:0 --v z2=p:kernels/z2.s:256:0:block=320,ws=4

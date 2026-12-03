@@ -1,0 +1,1 @@
+--v b0=p:kernels/b0.s:224:0 --v b0pw=p:kernels/b0pw.s:224:0 --v x1d1=p:kernels/x1d1.s:224:0:ws=16 --v x2b=p:kernels/x2b.s:224:0:ws=16 --v x2c=p:kernels/x2c.s:224:0:ws=16 --v dg_xnp=p:kernels/dg_xnp.s:224:0:ws=16 --v dg_ks2=p:kernels/dg_ks2.s:224:0

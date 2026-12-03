@@ -1,0 +1,2 @@
+--v i1=p:kernels/i1.s:160:0 --v i2=p:kernels/i2.s:160:0 --v i3=p:kernels/i3.s:160:0 --v i4=p:kernels/i4.s:160:0 --v i5=p:kernels/i5.s:160:0 --v i6=p:kernels/i6.s:160:0 --v i7=p:kernels/i7.s:160:0 --v i8=p:kernels/i8.s:160:0
+ --v h4=p:kernels/h4.s:160:0

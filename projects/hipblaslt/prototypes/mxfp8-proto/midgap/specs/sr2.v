@@ -1,0 +1,1 @@
+--v r2a=pc:kernels/r2a.s:224:0 --v r2b=pc:kernels/r2b.s:224:0 --v r2c=pc:kernels/r2c.s:224:0 --v r2g=pc:kernels/r2g.s:224:0 --v r2h=pc:kernels/r2h.s:224:0 --v k3=pc:kernels/k3.s:224:0 --v m1=pc:kernels/m1.s:224:0
