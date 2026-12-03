@@ -224,7 +224,7 @@ asmlab graph replay through the retime48/coverage `rt.py` ([patches/rt.py](patch
 
 ## Commit
 
-[`1295c7ccf32`](https://github.com/rkayaith/rocm-libraries/commit/1295c7ccf32) "mxfp8-proto: shortk2" on `rkayaith/mxfp8-proto` (`projects/hipblaslt/prototypes/mxfp8-proto/shortk2/`: generators, harness, results, kernel hashes; no `.s` except the FlyDSL ISA dump), follow-up "mxfp8-proto: shortk2: follow-ups" (split-accumulator / xmask results, diagnostics at every final, thread traces).
+[`1295c7ccf32`](https://github.com/rkayaith/rocm-libraries/commit/1295c7ccf32) "mxfp8-proto: shortk2" on `rkayaith/mxfp8-proto` (`projects/hipblaslt/prototypes/mxfp8-proto/shortk2/`: generators, harness, results, kernel hashes; no `.s` except the FlyDSL ISA dump), follow-up [`66052fcad18`](https://github.com/rkayaith/rocm-libraries/commit/66052fcad18) "mxfp8-proto: shortk2: follow-ups" (split-accumulator / xmask results, diagnostics at every final, thread traces).
 
 ## Files
 
