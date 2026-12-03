@@ -18,3 +18,4 @@ Shapes: M=1152 N=8192 K=5120 and M=1152 N=16384 K=5120 (hipBLASLt descriptor; Py
 - NOTE: pkill -f 'shape.sh time' at ~11:52 host time could have hit other agents' runs (reported to coordinator).
 - Final chain runs u1..u3 (gated PASS, 424/565/753 MiB at N=8192, 442/1060/1413 MiB at N=16384): N=8192 prod 64.48, base 69.66, + whole-row 60.10, final c8_q 56.38; FlyDSL best 67.60 -> -11.22 (-11.49..-11.18). N=16384 prod 127.38, 144x256 118.54, persistent 117.87, 288x256 105.70, final c16_q 102.11; FlyDSL best 123.31 -> -20.85 (-21.21..-20.64). Validation chk/neg (strict, 20x det, bitwise, 300-launch stress 0 mismatches, negatives fail) for all chain rows. ptime pf8/pf16. ATT c8_q, c16_q.
 - RESULTS.md written.
+- Pushed 09ff92fdffa "mxfp8-proto: m1152big" (+ README commit link) on rkayaith/mxfp8-proto. Container stopped at the end.
