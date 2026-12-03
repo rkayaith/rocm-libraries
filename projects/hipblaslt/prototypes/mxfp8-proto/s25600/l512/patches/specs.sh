@@ -1,0 +1,5 @@
+# source: kernel spec shorthands (label=layout:code:grid:wgmword)
+K224=kernels/prod-MT224x256x128_MI16x16x1_MIWT14_4_PGR2_PLR0_WG16_16_1.s
+K88=kernels/sweep-MT256x256x128_MI16x16x1_MIWT8_8_PGR2_PLR0_WG32_8_1.s
+K416=kernels/sweep-MT256x256x128_MI16x16x1_MIWT4_16_PGR2_PLR0_WG64_4_1.s
+K164=kernels/sweep-MT256x256x128_MI16x16x1_MIWT16_4_PGR2_PLR0_WG16_16_1.s
