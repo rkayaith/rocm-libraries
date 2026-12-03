@@ -1,0 +1,298 @@
+---
+name: m0_smov_ldsdma
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $m0 = S_MOV_B32 0
+    BUFFER_LOAD_DWORDX4_LDS_OFFEN $vgpr16, $sgpr8_sgpr9_sgpr10_sgpr11, 0, 0, 0, 0, implicit $exec, implicit $m0
+    S_ENDPGM 0
+---
+name: m0_sadd_ldsdma
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $m0 = S_ADD_U32 $m0, 1024, implicit-def $scc
+    BUFFER_LOAD_DWORD_LDS_OFFEN $vgpr16, $sgpr8_sgpr9_sgpr10_sgpr11, 0, 0, 0, 0, implicit $exec, implicit $m0
+    S_ENDPGM 0
+---
+name: m0_smov_salu_ldsdma
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $m0 = S_MOV_B32 0
+    $sgpr30 = S_MOV_B32 1
+    BUFFER_LOAD_DWORDX4_LDS_OFFEN $vgpr16, $sgpr8_sgpr9_sgpr10_sgpr11, 0, 0, 0, 0, implicit $exec, implicit $m0
+    S_ENDPGM 0
+---
+name: m0_smov_valu_ldsdma
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $m0 = S_MOV_B32 0
+    $vgpr30 = V_MOV_B32_e32 1, implicit $exec
+    BUFFER_LOAD_DWORDX4_LDS_OFFEN $vgpr16, $sgpr8_sgpr9_sgpr10_sgpr11, 0, 0, 0, 0, implicit $exec, implicit $m0
+    S_ENDPGM 0
+---
+name: readfirstlane_sgpr_vmem_soffset
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $sgpr20 = V_READFIRSTLANE_B32 $vgpr1, implicit $exec
+    $vgpr50 = BUFFER_LOAD_DWORD_OFFEN $vgpr16, $sgpr8_sgpr9_sgpr10_sgpr11, $sgpr20, 0, 0, 0, implicit $exec
+    S_ENDPGM 0
+---
+name: readfirstlane_sgpr_vmem_rsrc
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $sgpr8 = V_READFIRSTLANE_B32 $vgpr1, implicit $exec
+    $vgpr50 = BUFFER_LOAD_DWORD_OFFEN $vgpr16, $sgpr8_sgpr9_sgpr10_sgpr11, 0, 0, 0, 0, implicit $exec
+    S_ENDPGM 0
+---
+name: readfirstlane_sgpr_ldsdma_soffset
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $sgpr20 = V_READFIRSTLANE_B32 $vgpr1, implicit $exec
+    BUFFER_LOAD_DWORDX4_LDS_OFFEN $vgpr16, $sgpr8_sgpr9_sgpr10_sgpr11, $sgpr20, 0, 0, 0, implicit $exec, implicit $m0
+    S_ENDPGM 0
+---
+name: valu_vgpr_readfirstlane
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vgpr1 = V_ADD_U32_e32 1, $vgpr2, implicit $exec
+    $sgpr20 = V_READFIRSTLANE_B32 $vgpr1, implicit $exec
+    S_ENDPGM 0
+---
+name: readfirstlane_sgpr_valu_read
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $sgpr20 = V_READFIRSTLANE_B32 $vgpr1, implicit $exec
+    $vgpr3 = V_ADD_U32_e64 $sgpr20, $vgpr2, 0, implicit $exec
+    S_ENDPGM 0
+---
+name: readfirstlane_sgpr_salu_read
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $sgpr20 = V_READFIRSTLANE_B32 $vgpr1, implicit $exec
+    $sgpr21 = S_ADD_U32 $sgpr20, 1, implicit-def $scc
+    S_ENDPGM 0
+---
+name: readfirstlane_sgpr_readlane_sel
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $sgpr20 = V_READFIRSTLANE_B32 $vgpr1, implicit $exec
+    $sgpr21 = V_READLANE_B32 $vgpr2, $sgpr20
+    S_ENDPGM 0
+---
+name: mfma16_acc_accvgpr_read
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $agpr0_agpr1_agpr2_agpr3 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $agpr0_agpr1_agpr2_agpr3, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    $vgpr60 = V_ACCVGPR_READ_B32_e64 $agpr0, implicit $exec
+    S_ENDPGM 0
+---
+name: mfma32_acc_accvgpr_read
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $agpr0_agpr1_agpr2_agpr3_agpr4_agpr5_agpr6_agpr7_agpr8_agpr9_agpr10_agpr11_agpr12_agpr13_agpr14_agpr15 = V_MFMA_SCALE_F32_32X32X64_F8F6F4_f8_f8_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $agpr0_agpr1_agpr2_agpr3_agpr4_agpr5_agpr6_agpr7_agpr8_agpr9_agpr10_agpr11_agpr12_agpr13_agpr14_agpr15, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    $vgpr60 = V_ACCVGPR_READ_B32_e64 $agpr0, implicit $exec
+    S_ENDPGM 0
+---
+name: mfma16_vgpr_valu_read
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vgpr40_vgpr41_vgpr42_vgpr43 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_vgprcd_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $vgpr40_vgpr41_vgpr42_vgpr43, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    $vgpr60 = V_MOV_B32_e32 $vgpr40, implicit $exec
+    S_ENDPGM 0
+---
+name: mfma16_vgpr_store_data
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vgpr40_vgpr41_vgpr42_vgpr43 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_vgprcd_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $vgpr40_vgpr41_vgpr42_vgpr43, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    BUFFER_STORE_DWORDX4_OFFEN $vgpr40_vgpr41_vgpr42_vgpr43, $vgpr16, $sgpr8_sgpr9_sgpr10_sgpr11, 0, 0, 0, 0, implicit $exec
+    S_ENDPGM 0
+---
+name: mfma16_vgpr_ds_write
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vgpr40_vgpr41_vgpr42_vgpr43 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_vgprcd_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $vgpr40_vgpr41_vgpr42_vgpr43, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    DS_WRITE_B32_gfx9 $vgpr16, $vgpr40, 0, 0, implicit $exec
+    S_ENDPGM 0
+---
+name: mfma16_vgpr_valu_waw
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vgpr40_vgpr41_vgpr42_vgpr43 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_vgprcd_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $vgpr40_vgpr41_vgpr42_vgpr43, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    $vgpr40 = V_MOV_B32_e32 0, implicit $exec
+    S_ENDPGM 0
+---
+name: mfma16_srcc_valu_war
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vgpr44_vgpr45_vgpr46_vgpr47 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_vgprcd_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $vgpr40_vgpr41_vgpr42_vgpr43, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    $vgpr40 = V_MOV_B32_e32 0, implicit $exec
+    S_ENDPGM 0
+---
+name: mfma16_same_acc_chain
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $agpr0_agpr1_agpr2_agpr3 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $agpr0_agpr1_agpr2_agpr3, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    $agpr0_agpr1_agpr2_agpr3 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $agpr0_agpr1_agpr2_agpr3, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    S_ENDPGM 0
+---
+name: mfma16_acc_to_other_mfma_srcc_overlap
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $agpr0_agpr1_agpr2_agpr3 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $agpr0_agpr1_agpr2_agpr3, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    $agpr4_agpr5_agpr6_agpr7 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $agpr0_agpr1_agpr2_agpr3, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    S_ENDPGM 0
+---
+name: mfma16_dst_to_mfma_srcA
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vgpr0_vgpr1_vgpr2_vgpr3 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_vgprcd_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $vgpr0_vgpr1_vgpr2_vgpr3, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    $vgpr40_vgpr41_vgpr42_vgpr43 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_vgprcd_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $vgpr40_vgpr41_vgpr42_vgpr43, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    S_ENDPGM 0
+---
+name: valu_vgpr_mfma_srcA
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vgpr0 = V_MOV_B32_e32 0, implicit $exec
+    $agpr0_agpr1_agpr2_agpr3 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $agpr0_agpr1_agpr2_agpr3, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    S_ENDPGM 0
+---
+name: valu_vgpr_mfma_scale
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vgpr17 = V_LSHRREV_B32_e32 8, $vgpr19, implicit $exec
+    $agpr0_agpr1_agpr2_agpr3 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $agpr0_agpr1_agpr2_agpr3, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    S_ENDPGM 0
+---
+name: accvgpr_write_mfma_srcc
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $agpr0 = V_ACCVGPR_WRITE_B32_e64 0, implicit $exec
+    $agpr0_agpr1_agpr2_agpr3 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $agpr0_agpr1_agpr2_agpr3, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    S_ENDPGM 0
+---
+name: store_x4_sgpr_soffset_valu_overwrite
+tracksRegLiveness: false
+body: |
+  bb.0:
+    BUFFER_STORE_DWORDX4_OFFEN $vgpr40_vgpr41_vgpr42_vgpr43, $vgpr16, $sgpr8_sgpr9_sgpr10_sgpr11, $sgpr20, 0, 0, 0, implicit $exec
+    $vgpr40 = V_MOV_B32_e32 0, implicit $exec
+    S_ENDPGM 0
+---
+name: store_x4_imm_soffset_valu_overwrite
+tracksRegLiveness: false
+body: |
+  bb.0:
+    BUFFER_STORE_DWORDX4_OFFEN $vgpr40_vgpr41_vgpr42_vgpr43, $vgpr16, $sgpr8_sgpr9_sgpr10_sgpr11, 0, 0, 0, 0, implicit $exec
+    $vgpr40 = V_MOV_B32_e32 0, implicit $exec
+    S_ENDPGM 0
+---
+name: store_x2_valu_overwrite
+tracksRegLiveness: false
+body: |
+  bb.0:
+    BUFFER_STORE_DWORDX2_OFFEN $vgpr40_vgpr41, $vgpr16, $sgpr8_sgpr9_sgpr10_sgpr11, 0, 0, 0, 0, implicit $exec
+    $vgpr40 = V_MOV_B32_e32 0, implicit $exec
+    S_ENDPGM 0
+---
+name: global_store_x4_valu_overwrite
+tracksRegLiveness: false
+body: |
+  bb.0:
+    GLOBAL_STORE_DWORDX4 $vgpr16_vgpr17, $vgpr40_vgpr41_vgpr42_vgpr43, 0, 0, implicit $exec
+    $vgpr40 = V_MOV_B32_e32 0, implicit $exec
+    S_ENDPGM 0
+---
+name: valu_vgpr_permlane16_swap
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vgpr1 = V_ADD_U32_e32 1, $vgpr2, implicit $exec
+    $vgpr1, $vgpr3 = V_PERMLANE16_SWAP_B32_e32 $vgpr1, $vgpr3, implicit $exec
+    S_ENDPGM 0
+---
+name: valu_vgpr_permlane32_swap
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vgpr1 = V_ADD_U32_e32 1, $vgpr2, implicit $exec
+    $vgpr1, $vgpr3 = V_PERMLANE32_SWAP_B32_e32 $vgpr1, $vgpr3, implicit $exec
+    S_ENDPGM 0
+---
+name: vcmp_vcc_valu_read
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vcc = V_CMP_EQ_U32_e64 $vgpr1, $vgpr2, implicit $exec
+    $vgpr3 = V_CNDMASK_B32_e32 $vgpr4, $vgpr5, implicit $vcc, implicit $exec
+    S_ENDPGM 0
+---
+name: vcmp_sgpr_vmem
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $sgpr20_sgpr21 = V_CMP_EQ_U32_e64 $vgpr1, $vgpr2, implicit $exec
+    $vgpr50 = BUFFER_LOAD_DWORD_OFFEN $vgpr16, $sgpr8_sgpr9_sgpr10_sgpr11, $sgpr20, 0, 0, 0, implicit $exec
+    S_ENDPGM 0
+---
+name: cvt_pk_bf16_valu_read
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vgpr3 = V_CVT_PK_BF16_F32_e64 0, $vgpr1, 0, $vgpr2, 0, 0, implicit $mode, implicit $exec
+    $vgpr4 = V_MOV_B32_e32 $vgpr3, implicit $exec
+    S_ENDPGM 0
+---
+name: sdwa_word1_valu_read
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vgpr3 = V_MOV_B32_sdwa 0, $vgpr1, 0, 5, 2, 4, implicit $exec, implicit $vgpr3(tied-def 0)
+    $vgpr4 = V_MOV_B32_e32 $vgpr3, implicit $exec
+    S_ENDPGM 0
+---
+name: valu_exec_readfirstlane
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $exec = V_CMP_EQ_U32_e64 $vgpr1, $vgpr2, implicit $exec
+    $sgpr20 = V_READFIRSTLANE_B32 $vgpr1, implicit $exec
+    S_ENDPGM 0
+---
+name: salu_sgpr_vmem_soffset
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $sgpr20 = S_MOV_B32 0
+    $vgpr50 = BUFFER_LOAD_DWORD_OFFEN $vgpr16, $sgpr8_sgpr9_sgpr10_sgpr11, $sgpr20, 0, 0, 0, implicit $exec
+    S_ENDPGM 0
+---
+name: ds_read_mfma
+tracksRegLiveness: false
+body: |
+  bb.0:
+    $vgpr0_vgpr1 = DS_READ_B64_gfx9 $vgpr16, 0, 0, implicit $exec
+    $agpr0_agpr1_agpr2_agpr3 = V_MFMA_SCALE_F32_16X16X128_F8F6F4_f8_f8_e64 $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, $agpr0_agpr1_agpr2_agpr3, 0, 0, $vgpr17, $vgpr18, 0, 0, implicit $mode, implicit $exec
+    S_ENDPGM 0
