@@ -8,4 +8,4 @@ DONE (2026-12-03). Results in [RESULTS.md](RESULTS.md).
 - Not kept (measured): 256×128 tiles with a 2-way K split and workspace exchange at N=2048 (+4.76; exchange ~4.3 µs), a new 80-row tile with a 2-way split filling all 256 CUs at N=128 (+0.51; exchange 0.76 µs vs loop −0.33), wide-row copies at N=128 (diagnostic +0.03), knob sweeps (±0.1).
 - Container `rkayaith-aiter-custom-hipblaslt-image-proto-r7-midgap` (remote round7/midgap, `round7/env/start_container.sh midgap 5 7`); stopped at the end. Local mirror round8/midgap: `./sync.sh` / `./sync.sh pull`, `./rx.sh CMD` (container) / `./rx.sh -h CMD` (host).
 - Incident: one memory-access fault on shared GPU 7 at ~17:19Z from an unvalidated split-exchange check (flag SRD base off by the slot offset; NOTE sent); afterwards every unvalidated/diagnostic kernel ran on GPU 5 only.
-- Prototype commit: see the last line.
+- Prototype commit: [`5d1363b848e`](https://github.com/rkayaith/rocm-libraries/commit/5d1363b848e9fb8a4336e8cdb389c57f170d5364) "mxfp8-proto: midgap" on `rkayaith/mxfp8-proto` (`projects/hipblaslt/prototypes/mxfp8-proto/midgap/`; no `.s`).

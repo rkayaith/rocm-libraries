@@ -4,7 +4,7 @@ hipBLASLt problem dimensions throughout: M = H2 (weight rows, A), N = T (tokens,
 
 Machine: `cv350-tnndh2-b04-2.tnn.dcgpu`, AMD Instinct MI350X (gfx950, 256 CUs, 1000 W cap). Timing, power, timestamps, counters and thread traces on physical GPU 5 (PCI `0000:98:00.0`); validation of validated kernels on shared dev GPU 7 (`0000:f9:00.0`); every unvalidated or diagnostic kernel ran on GPU 5 only (after one fault on GPU 7 at ~17:19Z, reported). Container `rkayaith-aiter-custom-hipblaslt-image-proto-r7-midgap` (round7 env image `df83b293…`): hipBLASLt develop `e20e1a01` TheRock CI artifacts (`libhipblaslt.so.1.5` `5a87cb01…`), AITER `78f41670`, vLLM `ef674770`, FlyDSL 0.4.0, PyTorch `2.13.0+git733fca1`, asmlab `62827327` with the round-7 shape fixture.
 
-Prototype commit: see [STATUS.md](STATUS.md) ("mxfp8-proto: midgap" on `rkayaith/mxfp8-proto`, `projects/hipblaslt/prototypes/mxfp8-proto/midgap/`: generators, harness, build lists, specs, results; no `.s`).
+Prototype commit: [`5d1363b848e`](https://github.com/rkayaith/rocm-libraries/commit/5d1363b848e9fb8a4336e8cdb389c57f170d5364) ("mxfp8-proto: midgap" on `rkayaith/mxfp8-proto`, `projects/hipblaslt/prototypes/mxfp8-proto/midgap/`: generators, harness, build lists, specs, results; no `.s`).
 
 ## Answer
 
