@@ -13,6 +13,6 @@ for r in rows:
         line += ' |'
     print(line)
     prev = r
-for r in ('spro', 'x8'):
+for r in [k for k in ("spro", "x8", "spread") if k in runs[0]]:
     d = [x[r]['median_us'] - x['fly']['median_us'] for x in runs]
     print(f'{r} - fly: median {statistics.median(d):+.2f} ({", ".join(f"{v:+.2f}" for v in d)})')

@@ -186,6 +186,10 @@ with torch.inference_mode():
         elif res['ok'] and res['deterministic']:
             functions[v.label] = v.calls()
             validators[v.label] = (lambda r: (lambda o: replay._assert(fixture.strict_check(o, r))))(v.cap.ref)
+        elif v.label in os.environ.get('PAIR_DIAG', '').split(','):   # diagnostic kernels (wrong output by design): timed without validation
+            functions[v.label] = v.calls()
+            validators[v.label] = lambda o: None
+            rec['check'][v.label]['diagnostic_timed_without_validation'] = True
     if a.mode == 'time' and not a.negative:
         passes = replay.graph_timer(functions, validators, a.num, a.passes)
         rec['summary'] = replay.summarize(passes)

@@ -31,11 +31,15 @@ ORD, PRO = kv.get('ord', 'ours'), kv.get('pro', 'ours')
 SPRE, EARLY, FINE, NEG = 'spre' in fl, 'early' in fl, 'fine' in fl, 'neg' in fl
 XCD8, FORD = 'xcd8' in fl, 'ford' in fl
 SPRO = 'spro' in fl
-NONOP = 'nonop' in fl
-BMID = 'bmid' in fl   # activation copies of tile i+A between the K-half-0 and K-half-1 MFMAs (ord=fly)   # no s_nop padding after the MFMAs (VMEM/LDS overwrite only SrcA/B registers, read at MFMA issue)
+NONOP = 'nonop' in fl   # no s_nop padding after the MFMAs (VMEM/LDS overwrite only SrcA/B registers, read at MFMA issue)
+BMID = 'bmid' in fl     # activation copies of tile i+A between the K-half-0 and K-half-1 MFMAs (ord=fly)
+WSP = int(kv['wsp']) if 'wsp' in kv else None   # load-spread: K weight loads after the barrier, the rest one after each MFMA (ord=fly)
+SPK = int(kv.get('wsk', 4))   # wsplit: loads issued after the barrier (rest after the K-half-0 MFMAs)
+WSPLIT = 'wsplit' in fl # weight refill: K-half-0 loads after the barrier, K-half-1 loads between the MFMA halves (ord=fly)
 assert not SPRO or EARLY
 NT = 24
-NB, NS, STG = P + 1, A + 1, 8192
+BAR2 = 'bar2' in fl   # one barrier per 2 K tiles (even tiles publish tiles i and i+1); A+2 LDS stages keep the write-after-read safe
+NB, NS, STG = P + 1, A + (2 if 'bar2' in fl else 1), 8192
 assert 96 + 32 * NB <= 224 and NS * STG <= 65536 and NS <= 8
 PAN = 65536            # compact weight-scale panel (4 waves x 192 B)
 SPAN = PAN + 1024      # activation-scale panel (24 tiles x 256 B)
@@ -94,13 +98,15 @@ def wait(tags, why):
     return [f's_waitcnt vmcnt({min(n, 63)}) // {why}{" (needs " + str(n) + ", clamped)" if n > 63 else ""}']
 
 
-def wtile(t):
+def wtile(t, part=None):
     b = t % NB
     r0 = 96 + 32 * b
-    o = [f'/* W tile {t} -> VGPR buffer {b} */']
-    for j, (d, so, imm) in enumerate(ALD):
+    o = [f'/* W tile {t} -> VGPR buffer {b}{"" if part is None else f" part {part}"} */']
+    js = range(8) if part is None else (range(SPK) if part == 0 else range(SPK, 8))
+    for j in js:
+        d, so, imm = ALD[j]
         o += issue(('W', t, j), f'buffer_load_dwordx4 v[{r0 + d}:{r0 + d + 3}], {WREG}, {WSRD}, {so} offen offset:{imm} nt // W')
-    return o + wadv
+    return o + (wadv if part in (None, 1) else [])
 
 
 def btile(t):
@@ -141,8 +147,13 @@ def panels():
 def body(i):
     b, st = i % NB, (i % NS) * STG
     need = [('B', i, 0), ('B', i, 1)] + ([('MXSA',)] + [('SP', j) for j in range(6)] if i == 0 else [])
-    o = [f'/* DTV iteration {i} */'] + wait(need, f'tile {i} activations landed (own loads)') + \
-        ['s_barrier // tile i activations landed in every wave; tile i-1 consumed']
+    if BAR2 and i + 1 < NT:
+        need += [('B', i + 1, 0), ('B', i + 1, 1)]
+    if BAR2 and i % 2:
+        o = [f'/* DTV iteration {i} (tile {i} activations published by the barrier of iteration {i - 1}) */']
+    else:
+        o = [f'/* DTV iteration {i} */'] + wait(need, f'tile {i}{" and " + str(i + 1) if BAR2 and i + 1 < NT else ""} activations landed (own loads)') + \
+            ['s_barrier // activations landed in every wave; earlier stages consumed']
     lds = [f'v_add_u32 v88, {st}, v8', f'v_add_u32 v89, {st}, v10',
            f'ds_read_u8 v92, v86 offset:{i * 8} // compact MXSA, K-half 0', f'ds_read_u8 v93, v86 offset:{i * 8 + 4} // K-half 1',
            *([f'ds_read_b32 v84, v91 offset:{i * 256} // activation-scale panel'] if SPRE else []),
@@ -150,7 +161,36 @@ def body(i):
            'ds_read_b128 v[60:63], v88 offset:2048', 'ds_read_b128 v[64:67], v89 offset:2048',
            'ds_read_b128 v[68:71], v88 offset:4096', 'ds_read_b128 v[72:75], v89 offset:4096',
            'ds_read_b128 v[76:79], v88 offset:6144', 'ds_read_b128 v[80:83], v89 offset:6144']
-    if ORD == 'fly' and BMID:
+    if WSP is not None:
+        assert ORD == 'fly' and not (WSPLIT or BMID or FINE)
+        r = i + P < NT
+        b2 = 96 + 32 * ((i + P) % NB)
+
+        def wl(j):
+            d, so, imm = ALD[j]
+            return issue(('W', i + P, j), f'buffer_load_dwordx4 v[{b2 + d}:{b2 + d + 3}], {WREG}, {WSRD}, {so} offen offset:{imm} nt // W tile {i + P} (spread)')
+        if r:
+            o += [f'/* W tile {i + P} -> VGPR buffer {(i + P) % NB}: {WSP} loads here, the rest between the MFMAs */']
+            for j in range(WSP):
+                o += wl(j)
+        o += lds + (btile(i + A) if i + A < NT else [])
+        o += wait([('W', i, j) for j in range(8)], f'tile {i} weights (own wave)')
+        o += ['s_waitcnt lgkmcnt(4)', 'v_mul_u32_u24 v92, 0x101, v92', 'v_mul_u32_u24 v93, 0x101, v93',
+              'v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b]']
+        rest = list(range(WSP, 8)) if r else []
+        seq = [mfma(l, b, i) for l in k0] + ['s_waitcnt lgkmcnt(0)'] + [mfma(l, b, i) for l in k1]
+        for x in seq:
+            o.append(x)
+            if x.startswith('v_mfma') and rest:
+                o += wl(rest.pop(0))
+        for j in rest:
+            o += wl(j)
+        if r:
+            o += wadv
+        return o + ([] if NONOP else ['s_nop 7', 's_nop 7 // WAR: MFMA source reads before the next refill / LR'])
+    if ORD == 'fly' and WSPLIT:
+        o += (wtile(i + P, 0) if i + P < NT else []) + lds + ([] if BMID else (btile(i + A) if i + A < NT else []))
+    elif ORD == 'fly' and BMID:
         o += (wtile(i + P) if i + P < NT else []) + lds
     elif ORD == 'fly':
         o += (wtile(i + P) if i + P < NT else []) + lds + (btile(i + A) if i + A < NT else [])
@@ -164,6 +204,8 @@ def body(i):
     o += ['s_waitcnt lgkmcnt(4)', 'v_mul_u32_u24 v92, 0x101, v92', 'v_mul_u32_u24 v93, 0x101, v93',
           'v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b]']
     o += [mfma(l, b, i) for l in k0] + ['s_waitcnt lgkmcnt(0)']
+    if ORD == 'fly' and WSPLIT and i + P < NT:
+        o += wtile(i + P, 1)
     if ORD == 'fly' and BMID and i + A < NT:
         o += btile(i + A)
     if FINE:
