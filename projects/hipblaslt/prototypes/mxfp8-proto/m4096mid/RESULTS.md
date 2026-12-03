@@ -4,7 +4,7 @@ PyTorch `Y[T,4096] = X[T,1280] @ W[4096,1280].T` for T=512 and T=2048 (H1=1280, 
 
 Machine: `cv350-tnndh2-b04-2.tnn.dcgpu`, AMD Instinct MI350X (gfx950, 256 CUs, 1000 W cap). Timing, power and profiling on physical GPU 6 (PCI `0000:e8:00.0`), development and checks on shared GPU 7 (`0000:f9:00.0`). Container `rkayaith-aiter-custom-hipblaslt-image-proto-r7-m4096mid` (round7 env image `df83b293…`): hipBLASLt develop `e20e1a01` TheRock CI artifacts (`libhipblaslt.so.1.5` `5a87cb01…`), AITER `78f41670`, vLLM `ef674770`, FlyDSL 0.4.0, PyTorch `2.13.0+git733fca1`, asmlab `62827327` with the round-7 shape fixture. Harness: round8/coverage's `rt.py` (full rotation) and build/timing scripts, retargeted to GPU 6.
 
-Prototype commit: see [STATUS.md](STATUS.md) ("mxfp8-proto: m4096mid" on `rkayaith/mxfp8-proto`, `projects/hipblaslt/prototypes/mxfp8-proto/m4096mid/`: generator, harness, build lists, specs, results; no `.s`).
+Prototype commit: [`dca99afd320`](https://github.com/rkayaith/rocm-libraries/commit/dca99afd32042dd3672dfdb195ece94daeaf4aa1) ("mxfp8-proto: m4096mid" on `rkayaith/mxfp8-proto`, `projects/hipblaslt/prototypes/mxfp8-proto/m4096mid/`: generator, harness, build lists, specs, results; no `.s`).
 
 ## Answer
 
