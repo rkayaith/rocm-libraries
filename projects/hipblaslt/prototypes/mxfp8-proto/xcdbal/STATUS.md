@@ -25,3 +25,4 @@ Per-XCD clock imbalance at the 1000 W cap. Shapes: M=25600 N=16384/8192 K=6144 f
 - XMAP now uses wg % 8 (XMAPXCC = physical XCC diagnostic); xm8u and x256 rebuilt and re-checked (bitwise), timed in val5.
 - val6: dp16, dp8, x256, xm8u, st16k 300-launch stress 0 mismatches, negatives fail. ss3/ss4: DYNP sustained capped stress with steals 0 mismatches.
 - Finals: dp8 (M=25600 N=8192), dp16 (M=25600 N=16384), p_x256_8192_2048_5120 (M=5120 N=8192 K=2048); o_st_16384_2048_5120 (M=5120 N=16384 K=2048, emitter by-product).
+- 2026-12-03T20:36:54Z pushed df1d19b239 'mxfp8-proto: xcdbal'; container stopped; GPU 4 idle.
