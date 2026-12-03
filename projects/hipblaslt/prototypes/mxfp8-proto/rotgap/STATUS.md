@@ -7,4 +7,4 @@ Done (2026-12-03). Results in [RESULTS.md](RESULTS.md).
 - Validated (strict, 20× det, bitwise = production, 300-launch stress, negatives fail); 9 paired runs per binding per shape, gates PASS.
 - Remaining n512c full-vs-shared 0.89 µs is the fill's first fetch of the fresh activations (≈ unique bytes at the achieved rate); low value.
 - l512 / l128: our kernels are not slower with fresh activations (power-capped shapes); grouped prefetch hurts l128; l512 variant not completed.
-- Commit: see RESULTS / coordinator report. Container `rkayaith-aiter-custom-hipblaslt-image-proto-r7-rotgap` stopped (retained).
+- Committed: `b5132675431` "mxfp8-proto: rotgap" on `rkayaith/mxfp8-proto` (`projects/hipblaslt/prototypes/mxfp8-proto/rotgap/`, no `.s`). Container `rkayaith-aiter-custom-hipblaslt-image-proto-r7-rotgap` stopped (retained).
