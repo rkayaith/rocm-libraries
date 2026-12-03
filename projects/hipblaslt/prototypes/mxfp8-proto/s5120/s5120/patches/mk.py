@@ -43,6 +43,8 @@ for spec in args:
     for f in flags:  # gNNN: 2-wave launch with grid NNN (numWG = skGrid = skTiles = NNN)
         if f[0] == 'g' and f[1:].isdigit():
             g = int(f[1:]); v['launch'] = dict(block=[128, 1, 1], grid=[g, 1, 1], args={'numWG': g, 'skGrid': g, 'skTiles': g})
+    if 'ldw' in flags:  # 4-wave launch (2 compute + 2 activation-loader waves), grid 160
+        v['launch'] = dict(block=[256, 1, 1], grid=[160, 1, 1], args={})
     if 'w1' in flags:
         v['launch'] = dict(block=[64, 1, 1], grid=[1, 320, 1] if 'fly' in flags else [320, 1, 1],
                            args={} if 'fly' in flags else {'numWG': 320, 'skGrid': 320, 'skTiles': 320})

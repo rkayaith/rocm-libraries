@@ -77,7 +77,7 @@ import sys
 src, dst = sys.argv[1:3]
 O = dict(waves='2', pre='0', la='3', post='a', strict='1', force='0', neg='', nops='1', aw='pre', empty='0', lds='', vg='',
          preload='1', cs='0', sp='0', st='nt', a1='0', vacc='0', wnt='1', bpre='0', bfirst='0', wpol='nt', bpol='', pa='0', ord='', dno='',
-         m='5120', k='2048', nb='', lb='', bo='post', stamp='0', ppre='0', pord='', brot='0', lrp='0', lgp='0', xpf='0', xpfs='1', units='', grid='', help='', hpol='', xchg='0', bvg='0')
+         m='5120', k='2048', nb='', lb='', bo='post', stamp='0', ppre='0', pord='', brot='0', lrp='0', lgp='0', xpf='0', xpfs='1', units='', grid='', help='', hpol='', xchg='0', bvg='0', agate='0', agsel='all', bramp='', prio='', wprio='', early='', ldw='0', ldla='')
 for kv in sys.argv[3:]:
     k, v = kv.split('=', 1)
     assert k in O, k
@@ -134,8 +134,18 @@ def wait_for(tags):
 # ---------------- entry: guards on preloaded kernargs, nothing issued yet ----------------
 FB = 'label_FP_Fallback'
 e(f'/* ===== s5120 fast path: {" ".join(f"{k}={v}" for k, v in O.items())} ===== */')
+LDW, IN_LOADER = O['ldw'] == '1', False
+if LDW:  # activation-loader waves (beyond FlyDSL): waves 2-3 of a 4-wave WG load all activations and scale panels
+    assert WAVES == 2 and CS and SP and not PL12 and not PL14
+    e('v_lshrrev_b32 v5, 6, v0')
+    e('s_nop 1')
+    e('v_readfirstlane_b32 s95, v5')
+    e('s_cmp_ge_u32 s95, 2')
+    e('s_cbranch_scc1 label_loader // waves 2-3: activation loaders')
 if O['empty'] == '1':
     e('s_endpgm // diagnostic: empty kernel')
+if O['prio']:
+    e(f"s_setprio {O['prio']} // weight-issuing path at high priority")
 e('s_mov_b32 s92, 0')
 EG = (('s2', MM), ('s3', 32), ('s4', 1), ('s5', KB)) if PL12 else \
     (('s2', 1), ('s6', MM), ('s7', 32), ('s8', 1), ('s9', KB), ('s4', '0x40010001'), ('s5', NWG))
@@ -218,6 +228,10 @@ if PL12:
                         'buffer_load_dword v5, v6, s[84:87], 0 offen // L2 warm-up: token scales', 'label_xpf_skip:'])
         out.append('s_mov_b64 exec, -1')
         issued.append((('X',), n))
+EARLY_AT = None
+if O['early'] == 'pre':  # scale panels issued at entry, ahead of the early weight tiles (inserted below)
+    assert PL12
+    EARLY_AT = (len(out), len(issued))
 if O['preload'] != '0':
     out.extend(KLOADS)
 # weight SRD s[88:91] from the preloaded A address: base + wg*ROWS*K, bounded by SizeI*K
@@ -255,6 +269,9 @@ def dtv(t):
 if O['bfirst'] != '1':
     for t in range(PRE):
         out.extend(dtv(t))
+if O['early'] == 'post':  # scale panels issued right after the early weight tiles, before the per-lane setup
+    assert PL12
+    EARLY_AT = (len(out), len(issued))
 
 # ---------------- per-lane setup (independent of kernargs once strides are guarded constants) ----------------
 # B global-read offsets for wave role w (2 waves: own wave; 1 wave: both roles):
@@ -357,7 +374,7 @@ e('s_add_u32 s64, s93, 0x4800 // LWB MXSB')
 
 def bs(t):
     """B + scales of K tile t into stage t (generated DTL loads; one wave role or both)."""
-    if 'B' in O['dno']:
+    if 'B' in O['dno'] or (LDW and not IN_LOADER):
         return [f'/* diagnostic: activations K tile {t} not loaded */']
     body = [f'/* B + scales K tile {t} -> stage {t} */']
     n = 0
@@ -398,7 +415,7 @@ PANEL = set()
 
 def panels():
     global PANEL
-    if not (CS or SP) or 'B' in O['dno']:
+    if not (CS or SP) or 'B' in O['dno'] or (LDW and not IN_LOADER):
         return []
     o, n = [], 0
     if CS:
@@ -415,10 +432,37 @@ def panels():
     return o
 
 
+EARLY_DONE = False
+if EARLY_AT:  # early-scale-panels: SRDs, wave LDS base and lane offsets computed inline, then both panel loads
+    o0, i0 = EARLY_AT
+    sv_out, sv_iss = out[o0:], issued[i0:]
+    del out[o0:], issued[i0:]
+    e(f's_lshr_b32 s94, {WG}, {0 if WAVES == 2 else 1}')
+    e(f's_mul_i32 s94, s94, {KB // 32} // compact row (K/32 bytes)')
+    e('s_add_u32 s80, s80, s94')
+    e('s_addc_u32 s81, s81, 0')
+    e(f's_mov_b32 s82, {KB // 32}')
+    e('s_mov_b32 s83, Srd127_96')
+    e(f's_mov_b32 s86, {KB}')
+    e('s_mov_b32 s87, Srd127_96')
+    if WAVES == 2:
+        e('v_lshrrev_b32 v5, 6, v0')
+        e('s_nop 1')
+        e('v_readfirstlane_b32 s93, v5')
+        e('s_lshl_b32 s93, s93, 10 // 1024*wave')
+    else:
+        e('s_mov_b32 s93, 0')
+    e('v_and_b32 v14, 63, v0')
+    e('v_lshlrev_b32 v15, 4, v14 // MXSB panel GR offset 16*lane')
+    e('v_lshlrev_b32 v14, 2, v14 // compact MXSA GR offset 4*lane')
+    out.extend(panels())
+    out.extend(sv_out); issued.extend(sv_iss)
+    EARLY_DONE = True
 if PL12:  # all SRDs from the preloaded addresses, before the kernarg wait
     e(f's_mov_b32 s78, {31 * KB + 256} // 31*K + 256')
     e('s_mov_b32 s79, Srd127_96')
     e(f's_mov_b32 s56, {16 * KB} // B +16 rows soffset')
+if PL12 and not EARLY_DONE:
     e(f's_lshr_b32 s94, {WG}, {0 if WAVES == 2 else 1}')
     e(f's_mul_i32 s94, s94, {KB // 32} // compact row (K/32 bytes)')
     e('s_add_u32 s80, s80, s94')
@@ -513,18 +557,43 @@ if not VACC:
 # ---------------- prologue issue order ----------------
 assert O['post'] == 'a'
 ORD = [x for x in O['ord'].split('+') if x]
+RAMP = [int(x) for x in O['bramp'].split('+') if x]  # activation-ramp: tiles issued in the prologue, then at each K-tile wait
+if RAMP:
+    assert sum(RAMP) == NT and not O['lb']
 DONE_A = set(range(PRE + PA))
 if not ORD:
     for t in range(PRE + PA, LA):
         out.extend(dtv(t))
         DONE_A.add(t)
-    ORD = ['P'] + [f'B{t}' for t in range(BPRE, LB)]
+    ORD = ['P'] + [f'B{t}' for t in range(BPRE, RAMP[0] if RAMP else LB)]
 
 
 done_b = set(range(BPRE))
+AGATE = int(O['agate'])
+GATED = False
+
+
+def gate():
+    """weights strictly first: hold the panel/activation issue until weight tiles 0..agate-1 have landed"""
+    n = wait_for({('A', t) for t in range(AGATE)})
+    g = [f's_waitcnt vmcnt({n}) // weights first: weight tiles 0-{AGATE - 1} landed before the activation/scale issue']
+    if O['stamp'] == '3':  # diagnostic: gate release = weight tile arrival without activation traffic (slot 0)
+        g.append('s_memrealtime s[10:11] // tstamp gate released')
+    if O['agsel'] == 'w1':  # only wave 1 holds back (activation fill split across the two waves in time)
+        g = ['s_cmp_eq_u32 s93, 0 // wave 0 skips the gate', 's_cbranch_scc1 label_agate_skip'] + g + ['label_agate_skip:']
+    elif O['agsel'] == 'odd':  # only odd workgroups hold back (fill split across workgroups in time)
+        g = [f's_bitcmp0_b32 {WG}, 0 // even WGs skip the gate', 's_cbranch_scc1 label_agate_skip'] + g + ['label_agate_skip:']
+    return g
+
+
 for tok in ORD:
+    if AGATE and not GATED and tok[0] != 'A':
+        out.extend(gate()); GATED = True
+    if O['prio'] and tok[0] != 'A' and not out[-1].startswith('s_setprio 0'):
+        if not any(l.startswith('s_setprio 0') for l in out):
+            out.append('s_setprio 0 // activation/scale issue at normal priority')
     if tok == 'P':
-        if not PPRE:
+        if not PPRE and not EARLY_DONE:
             out.extend(panels())
     elif tok[0] == 'B':
         t = int(tok[1:]); assert t not in done_b; done_b.add(t); out.extend(bs(t))
@@ -533,6 +602,8 @@ for tok in ORD:
     else:
         raise SystemExit(tok)
 assert done_b == set(range(max(done_b) + 1)), done_b
+if O['stamp'] == '2':  # diagnostic: time at which the wave has issued all prologue loads (slot 0), no wait
+    out.append('s_memrealtime s[10:11] // tstamp prologue issue done')
 
 
 LQ = []  # LDS reads in issue order: (tile, part) with part 'S' (scales) or j (activation K quarter j)
@@ -613,24 +684,34 @@ def waitlr(t):
 
 
 # ---------------- K loop (straight line), LDS-read prefetch ----------------
+def wdtv(n):
+    o = dtv(n)
+    return ([f"s_setprio {O['wprio']}"] + o + ['s_setprio 0']) if O['wprio'] else o
+
+
 def step(t):
     """wait for K tile t, issue the weight tile la ahead (before or after the wait), LDS reads of tile t"""
     n = t + LA
     due = n < NT and n not in DONE_A
     if due:
         DONE_A.add(n)
-    a = dtv(n) if due and O['aw'] == 'pre' else []
-    nb_ = t + LB  # activation tile lb ahead (lb < NT: activations not all issued in the prologue)
-    bdue = nb_ < NT and nb_ not in done_b
-    if bdue:
-        done_b.add(nb_)
-    bb = bs(nb_) if bdue and O['bo'] == 'pre' else []
+    a = wdtv(n) if due and O['aw'] == 'pre' else []
+    if RAMP:  # activation-ramp: RAMP[t+1] more activation tiles at K tile t's wait
+        nbs = [x for x in range(NT) if x not in done_b][:RAMP[t + 1] if t + 1 < len(RAMP) else 0]
+    else:
+        nb_ = t + LB  # activation tile lb ahead (lb < NT: activations not all issued in the prologue)
+        nbs = [nb_] if nb_ < NT and nb_ not in done_b else []
+    done_b.update(nbs)
+    bb = [x for u in nbs for x in bs(u)] if O['bo'] == 'pre' else []
     w = waitlr(t)
-    b = dtv(n) if due and O['aw'] == 'post' else []
-    b2 = bs(nb_) if bdue and O['bo'] == 'post' else []
+    b = wdtv(n) if due and O['aw'] == 'post' else []
+    b2 = [x for u in nbs for x in bs(u)] if O['bo'] == 'post' else []
     return a + bb + w + b + b2 + lr(t, t % 2)
 
 
+if O['stamp'] in ('2', '3'):  # slots 2/3: scale panels / activation tile 0 landed
+    for tag, reg in ((('P',), 's[4:5]'), (('BS', 0), 's[6:7]')):
+        out.extend([f's_waitcnt vmcnt({wait_for({tag})}) // stamp {tag}', f's_memrealtime {reg} // tstamp'])
 if O['stamp'] == '1':  # diagnostic (tstamp_asm.py ours8): arrival of weight tile 0, scale panels, activation tile 0
     for tag, reg in ((('A', 0), 's[10:11]'), (('P',), 's[4:5]'), (('BS', 0), 's[6:7]')):
         if any(t == tag for t, _ in issued):
@@ -731,6 +812,46 @@ else:
     e(f'buffer_store_dwordx2 v[34:35], v{VST}, s[60:63], 0 offen offset:0{NTS} // tokens 16-31')
 e('s_endpgm')
 # ---------------- fallback ----------------
+if LDW:
+    IN_LOADER = True
+    issued.clear()
+    e('label_loader:')
+    e('s_sub_u32 s95, s95, 2 // loader role = compute wave it fills for')
+    e('s_lshl_b32 s93, s95, 10')
+    out.extend(KLOADS)
+    e('s_waitcnt lgkmcnt(0)')
+    e('s_mov_b64 s[76:77], s[24:25]')
+    e(f's_mov_b32 s78, {31 * KB + 256}')
+    e('s_mov_b32 s79, Srd127_96')
+    e(f's_mov_b32 s56, {16 * KB}')
+    e(f's_mul_i32 s94, {WG}, {KB // 32}')
+    e('s_add_u32 s80, s12, s94')
+    e('s_addc_u32 s81, s23, 0')
+    e(f's_mov_b32 s82, {KB // 32}')
+    e('s_mov_b32 s83, Srd127_96')
+    e('s_mov_b64 s[84:85], s[26:27]')
+    e(f's_mov_b32 s86, {KB}')
+    e('s_mov_b32 s87, Srd127_96')
+    e('v_and_b32 v14, 63, v0')
+    e('v_lshlrev_b32 v15, 4, v14')
+    e('v_lshlrev_b32 v14, 2, v14')
+    # B GR offset of wave role r (generated formula, as the compute setup with wave = r)
+    e('v_and_b32 v100, 63, v0'); e('v_and_b32 v101, 7, v100'); e('v_lshrrev_b32 v102, 3, v100')
+    e('v_bfe_u32 v103, v100, 4, 1'); e('v_lshlrev_b32 v103, 2, v103'); e('v_xor_b32 v101, v101, v103'); e('v_and_b32 v103, 4, v101')
+    e('v_mov_b32 v104, s95'); e('v_and_b32 v105, 1, v104'); e('v_lshlrev_b32 v105, 1, v105'); e('v_and_b32 v106, 3, v101')
+    e('v_add_u32 v106, v106, v105'); e('v_and_b32 v106, 3, v106'); e('v_add_u32 v106, v106, v103')
+    e('v_lshl_add_u32 v105, v104, 3, v102'); e(f'v_mul_u32_u24 v105, {KB}, v105'); e('v_lshl_add_u32 v7, v106, 4, v105')
+    e('s_add_u32 s66, s93, 0x2000')
+    out.extend(panels())
+    LDLA = int(O['ldla'] or NT)
+    for t in range(min(LDLA, NT)):
+        out.extend(bs(t))
+    for t in range(NT):
+        if t + LDLA < NT:
+            out.extend(bs(t + LDLA))
+        e(f's_waitcnt vmcnt({wait_for({("BS", t), ("P",)})}) // activations of K tile {t}')
+        e(f's_barrier // K tile {t} filled')
+    e('s_endpgm')
 e(f'{FB}:')
 # no generic fallback for the 1-wave launch geometry or for compact weight scales (the generic d3 path reads the
 # expanded layout): those builds trap, so a passing run proves the fast path ran
@@ -765,6 +886,9 @@ for pat, val in ((r'(\.amdhsa_group_segment_fixed_size )\d+', lds), (r'(\.group_
                  (r'(\.vgpr_count:\s+)\d+', vg)):
     txt, k = re.subn(pat, rf'\g<1>{val}', txt)
     assert k == 1, pat
+if LDW:
+    txt, k = re.subn(r'(\.max_flat_workgroup_size:\s+)\d+', r'\g<1>256', txt)
+    assert k == 1
 if WAVES == 1:
     txt, k = re.subn(r'(\.max_flat_workgroup_size:\s+)\d+', r'\g<1>64', txt)
     assert k == 1
