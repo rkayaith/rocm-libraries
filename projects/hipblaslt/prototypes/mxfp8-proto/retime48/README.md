@@ -120,3 +120,5 @@ The original full-chain base rows and some FlyDSL rows can still be order-sensit
 | 1152 | 16384 | 5120 | m1152big/c16_q | 98.777 | 121.602 | -22.826 (-23.051 to -22.156) | 3 / 5 |
 
 Artifacts: [table.csv](results/table.csv), [summary.json](results/summary.json), [aggregate.json](results/aggregate.json), per-run raw JSON and [patches](patches). No kernel files or device-library installation changes are part of this prototype.
+
+Prototype data commit: [`114c83a2023`](https://github.com/rkayaith/rocm-libraries/commit/114c83a2023f3034cf5813342fda47962597ba58) on `rkayaith/mxfp8-proto`, under `projects/hipblaslt/prototypes/mxfp8-proto/retime48/`.
