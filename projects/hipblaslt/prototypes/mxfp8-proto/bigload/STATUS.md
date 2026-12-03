@@ -19,3 +19,4 @@ Shape first: M=8192 N=8192 K=1280 (hipBLASLt descriptor; PyTorch Y[8192,8192] = 
 - M=1152 N=8192/16384 K=5120 EPQ: +0.04 / -0.06 (3 paired runs each), not kept.
 - Validation (val.sh, GPU 4): b3 and the 10 kept x_new kernels: 300-launch stress 0 mismatches, negatives fail (rel L2 0.823-0.834). pt10: b3 132.7-132.9k cycles vs c6 136.5-137.1k, FlyDSL mxpsh w0_x4 185.6k.
 - Microbenchmarks re-run into results/lb/*.txt. RESULTS.md written.
+- 2026-12-03T18:28:07Z pushed d898e85f63 'mxfp8-proto: bigload' + README commit link; container stopped; GPU 4 idle.
