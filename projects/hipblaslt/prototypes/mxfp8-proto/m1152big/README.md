@@ -11,7 +11,7 @@ Machine: `cv350-tnndh2-b04-2.tnn.dcgpu`, AMD Instinct MI350X (gfx950, 256 CUs, 1
 - Both kernels are hand-written assembly from new emitters ([emitq.py](patches/emitq.py); the chain rows from [emitm.py](patches/emitm.py) and [emitn.py](patches/emitn.py)), spliced into a generated TensileLite kernel's argument layout. Coverage lost here (+18.4 / +26.4 µs) because big8k's MT256x256 persistent design needs M % 256 == 0; M=1152 = 4.5 × 256.
 - The design that wins: a **288-row weight tile** (M = 4 × 288) with **2 × 2 waves of 144 rows × (TT/2) tokens**, both operands shared through LDS by LDS-DMA (each weight row block and each token row is read from L2 once per workgroup and by two waves from LDS). N=8192: 288 × 128 tiles (4 × 64 = 256 workgroups, one per CU), 3 LDS stages of 52 KB. N=16384: 288 × 256 tiles (256 workgroups), 2 stages of 68 KB, 288 accumulators per wave (256 AGPRs + 32 VGPRs).
 - Every kernel, including hipbmm and FlyDSL, runs at the 1000 W cap. Under the cap the time is set by energy per call, and the energy follows the bytes moved from L2 and through LDS per MFMA: the 288-row tiles move 32 % fewer L2 bytes per MFMA than the balanced 144 × 256 tile. Sustained, the finals take 89k (N=8192) and 169k (N=16384) cycles per call against FlyDSL's 130k and 190k.
-- What is left: per wave ~23 % (N=8192) and ~18 % (N=16384) of the time is LDS-DMA instructions waiting for an issue slot in the memory pipeline (per CU ~24 B/clk from L2 at N=8192, ~17 B/clk at N=16384, where two 68 KB stages limit the data in flight); the rest is MFMA. Ideas tried and their Δ are in the table at the end.
+- What is left: the LDS-DMA copies. Bounded at the cap in cycles and energy ([follow-up](#follow-up-copy-cost-bound-preshuffle-to-registers-3-stages-stores-leave-one-out)): half the copies would save 18–19 % of the cycles and of the energy per call, so they are not a small cost. But the copy bytes per CU are fixed by the tile, and every way found to move fewer or cheaper bytes loses when measured: preshuffled weights straight to registers +2.9 / +3.1 µs; 3 stages at N=16384 (288 × 128 tiles) +7.7; token copies a K tile earlier +5.5; 8 waves +2.2; tail-overlapped stores +0.5. Leave-one-out at the finals: every kept step costs 2.2–16 µs to remove. Ideas tried and their Δ are in the table at the end.
 
 ## Method
 
@@ -147,7 +147,56 @@ Open lead (not built): at N=16384 more data in flight needs LDS stages smaller t
 | Token copies one K tile earlier (into the token half of the stage freed after the token reads) | N=16384 288 × 256 | +5.5 (copy-issue stalls 30k → 53k cycles per wave, `vmcnt` waits 24k → 6k) | t13 |
 | Copies 2 / 3 / 17 per MFMA slot; one copy every 2 / 3 slots | N=16384 288 × 256 | −0.4 / +1.0 / +1.7; −1.0 / +2.3 | t15, t16, t20 |
 | 8 waves (2 per SIMD, 144 × 64 each, 256 registers per wave, FlyDSL 8w's arrangement; [emitw.py](patches/emitw.py)) | N=16384 final | +2.18 / +2.26 (10 % fewer cycles in the eager trace, but 1.56 GHz instead of 1.70 under the cap: more LDS bytes per MFMA) | w8p1, w8p2 |
-| Split K into halves for N=8192 with the 288 × 256 tile | not built | estimated ≤ −2 µs: needs a workspace reduction of 37.7 MB and is not bitwise equal | — |
+| Preshuffled weights straight to registers (each wave its own 9 row blocks; diagnostic without the register plan) | N=8192 / N=16384 final | +2.9 / +3.1 | pd8c, pd16c |
+| Best case of the above (same bytes, only the weight LDS round trip removed; diagnostic) | N=8192 / N=16384 final | −2.2 / −2.0 (upper bound) | pd8b, pd16c |
+| 288 × 128 tiles with 3 stages at N=16384 (512 workgroups) | N=16384 final | +7.7 | pd16 |
+| Last K tile by token halves, half-0 store under the half-1 MFMAs (`TAILH=1`) | N=8192 / N=16384 final | +0.47 / +0.51; +0.45 / +0.68 | th8_1/2, th16_1/2 |
+| Split K into halves for N=8192 with the 288 × 256 tile | not built | copy bytes per CU −35 % (−10k cycles by the half-copy bound) against 37.7 MB of fp32 partials through L2, flag synchronisation in the hipBLASLt workspace, not bitwise equal | — |
+
+## Follow-up: copy-cost bound, preshuffle-to-registers, 3 stages, stores, leave-one-out
+
+### Bound of the copy cost (diagnostics, wrong output)
+
+Every kernel here is at the 1000 W cap, so removing loads raises the clock and the µs mislead. The table compares cycles per call (µs × sustained GFX clock) and energy per call (µs × W) in sustained replay ([pd8](results/pd8.json), [pd16](results/pd16.json), [pd8c](results/pd8c.json), [pd16c](results/pd16c.json); two passes each, ranges over the passes).
+
+| Variant of the final | N=8192 cycles | N=8192 mJ | N=16384 cycles | N=16384 mJ |
+|---|---:|---:|---:|---:|
+| final | 88.0–89.2k | 55.8–56.7 | 166.4–169.5k | 102.4–104.0 |
+| half of the LDS-DMA copies (every other piece) | 72.2–72.6k | 46.1–46.5 | 136.4k | 83.4–83.9 |
+| no weight copies | 70.9k | 40.9–41.6 | 153.4–156.1k | 80.6–81.8 |
+| no token copies | 78.0–78.4k | 47.0–48.1 | 139.8k | 82.3–83.4 |
+| no copies (below the cap: 861–883 W) | 69.2–69.3k | 31.7–32.6 | 127.2–127.7k | 58.3–59.0 |
+| no output stores | 80.8–81.0k | 52.4–52.5 | 157.3–157.8k | 95.2–95.9 |
+| weights: the same bytes from L2 into VGPRs, no weight LDS write or read | 88.3–88.9k | 54.0–54.3 | 168.0–168.2k | 99.5–99.7 |
+| weights: each wave loads its own 9 row blocks into VGPRs, no weight LDS | 100.6–100.7k | 59.2 | 183.2–183.7k | 105.2–105.3 |
+
+Reading: the copies cost 19k (N=8192) and 40k (N=16384) cycles per call and 24 / 44 mJ; half of the bytes is already −16k / −32k cycles. At N=16384 the token copies cost more than the weight copies (28k against 14k cycles), at N=8192 the reverse (11k against 18k): at N=16384 the two 68 KB stages limit the data in flight, and the token rows are first touches from HBM.
+
+### Preshuffle-to-registers (big8k emit8 / FlyDSL `bd`)
+
+With M=1152 the 288-row tile is split 2 × 2, so each weight row block is used by two waves. Weights straight to registers then means each wave loads its own 9 row blocks (18 KB per K tile, the weights read twice per CU): measured as the last diagnostic above, +2.9 µs (N=8192) and +3.1 µs (N=16384) against the final, before any register plan. The best case — the same bytes as now, only the LDS write and read removed (the second-to-last row) — is −2.2 / −2.0 µs, and no real kernel reaches it. A 4 × 1 split without duplicated weights gives the waves 5, 5, 4 and 4 of the 18 row blocks (11 % of the MFMA slots idle on two SIMDs; at N=8192 the MFMA pipe is busy ~52 % of the time) and at N=16384 needs 320 accumulators per wave; the N=16384 2 × 2 kernel already uses 238 of 256 VGPRs in the K loop, so weights in registers there would need 72 more per K tile in flight. Not built: the measured bound is below the measured duplication cost.
+
+### 3 stages at N=16384
+
+A 288 × 256 stage is 68 KB (36 KB weights + 32 KB tokens); 3 stages need 204 KB of the 160 KB LDS, and 3 token stages with 2 weight stages 168 KB. Smaller token stage = 288 × 128 tiles, 512 workgroups with 3 stages (the N=8192 kernel at N=16384): 110.1 µs sustained, +7.7 against the final (fewer cycles, 162k, but 1.47 GHz: more bytes per MFMA). Weights out of LDS: see above (+3.1 before the freed space is used).
+
+### Output stores
+
+Stores cost 8k (N=8192) and 10k (N=16384) cycles per call (no-store diagnostic). The kept `whole-line-output-store` is worth 2.6 / 8.0 µs (leave-one-out below). Store-load overlap: the last K tile computed token half by token half with the half-0 store (staged in the freed stage of K tile KT−2) under the half-1 MFMAs ([emitq.py](patches/emitq.py) `TAILH=1`, bitwise = production): +0.47 / +0.51 µs at N=8192 and +0.45 / +0.68 µs at N=16384 in two paired runs ([th8_1](results/th8_1.json), [th8_2](results/th8_2.json), [th16_1](results/th16_1.json), [th16_2](results/th16_2.json)); at the cap the overlap does not save energy and the half-1 pass re-reads the weight row blocks.
+
+### Leave-one-out at the finals
+
+Three paired runs per shape (slot counts auto / 12 / 16, gate PASS, every variant validated in the run; [lo1](results/lo1-8192_5120_1152.json), [lo2](results/lo2-8192_5120_1152.json), [lo3](results/lo3-8192_5120_1152.json); [lo1](results/lo1-16384_5120_1152.json), [lo2](results/lo2-16384_5120_1152.json), [lo3](results/lo3-16384_5120_1152.json)). Final N=8192 56.02 µs, FlyDSL best 66.86 (−10.86, −11.52 to −10.82); N=16384 100.94 µs, FlyDSL best 122.71 (−21.77, −21.80 to −21.58).
+
+| Step left out | N=8192: Δ µs | N=16384: Δ µs |
+|---|---:|---:|
+| `weight-sharing-xcd-map` (linear map) | +2.20 (+2.09 to +2.36) | +10.08 (+9.76 to +10.79) |
+| `lds-ring` third stage (2 stages) | +11.65 (+11.41 to +11.85) | n/a (2 stages) |
+| `whole-line-output-store` (8-byte stores from the accumulators) | +2.64 (+2.47 to +2.71) | +7.96 (+7.91 to +7.97) |
+| `late-second-barrier` (weight read-ahead 3, barrier at block 6) | −0.04 (−0.13 to +0.01): not part of the N=8192 final (read-ahead 2, barrier at block 7 is neutral) | +3.74 (+3.48 to +3.77) |
+| `operand-sharing-2x2` (back to the 144 × 256 kernel; at N=16384 the persistent one) | +3.59 (+3.56 to +3.69) | +16.04 (+15.89 to +16.91) |
+
+`whole-row-activation-copies` and `balanced-tile-m1152` cannot be left out of the 2 × 2 kernels (shared tokens must be whole-row copies in LDS; the tile is the decomposition); their chain Δs are −9.55 and the base row.
 
 ## Notes and pitfalls
 
@@ -155,6 +204,7 @@ Open lead (not built): at N=16384 more data in flight needs LDS stages smaller t
 - Two interleaved copy streams must not split an `s_add_u32 m0` from its LDS-DMA load (each copy is one emitter item).
 - The scale group of a 144-row tile at an odd row tile starts mid group: realigned with `v_perm_b32` (selector per tile or per wave).
 - vmcnt counts the stores too; the emitters simulate the issue order of each wave for every `vmcnt` / `lgkmcnt`.
+- The finals were built before the follow-up; the current emitq.py sets up the staging addresses before the K loop (needed for `TAILH`). Rebuilt finals (`re8b`, `re16b`, bitwise = production) measured −0.16 / +0.32 and +0.11 / −0.29 µs against the finals in the same runs.
 - Coordinator NOTE: hazsweep's fault window on GPU 7 (10:00–10:45 UTC): every GPU-7 check from that window was re-run (c4…c20 and the final chk/neg logs are after it).
 
 ## Artifacts

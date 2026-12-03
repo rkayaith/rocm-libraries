@@ -34,7 +34,7 @@ GRID = int(opt.get('GRID', MT_N * NT_N)); assert GRID == MT_N * NT_N, 'one tile 
 assert NS >= R + 2 and R <= 4 and KT % 2 == 0
 POL = lambda k, d: {'': '', 'nt': ' nt', 'sc0': ' sc0', 'sc1': ' sc1', 'sc01': ' sc0 sc1', 'ntsc1': ' nt sc1'}[opt.get(k, d)]
 TPOL, WPOL, STPOL = POL('TPOL', ''), POL('WPOL', ''), POL('STPOL', '')
-DG = set(x for x in ('DGNOMF', 'DGNOW', 'DGNOST', 'DGNOWR', 'DGNOTR', 'DGNOSC', 'DGSAME') if x in opt)
+DG = set(x for x in ('DGNOMF', 'DGNOW', 'DGNOST', 'DGNOWR', 'DGNOTR', 'DGNOSC', 'DGSAME', 'DGNOWC', 'DGNOTC', 'DGHC', 'DGWV', 'DGWV2') if x in opt)
 WST, TST = 36864, TT * 128
 STG = WST + TST                              # 68 KB (TT=256) / 52 KB (TT=128) per stage
 LDS = S * STG
@@ -67,9 +67,13 @@ class Sim:
 
 
 vm, lg = Sim(), Sim()
-SEQ = [(t, i) for t in range(KT) for i in range(RB)]
-FIRST = {t: RB * t for t in range(KT)}
+TAILH = int(opt.get('TAILH', 0)); assert TAILH in (0, 1)
+SEQ = [(t, i, None) for t in range(KT - TAILH) for i in range(RB)] + [(KT - 1, i, hf) for hf in range(2) for i in range(RB) if TAILH]
+FIRST = {}
+for p_, b_ in enumerate(SEQ):
+    FIRST.setdefault(b_[0], p_)
 NP = len(SEQ)
+JS = {None: range(JB), 0: range(JB // 2), 1: range(JB // 2, JB)}
 
 
 def wcopies(u):
@@ -77,9 +81,14 @@ def wcopies(u):
     out = []
     st = u % S
     for k in range(9):
-        if 'DGNOW' not in DG:
-            out += [(f's_add_u32 m0, s{82 + k}, {st * STG}\ns_nop 0\n'   # one item: M0 and its LDS-DMA load stay together
-                     f'buffer_load_dwordx4 v4, s[12:15], s{48 + k} offen offset:0{WPOL} lds   // W({u}) piece {k}', 'vm', ('W', u))]
+        if not ({'DGNOW', 'DGNOWC'} & DG) and not ('DGHC' in DG and k % 2):   # diagnostics: no / half the weight copies
+            if 'DGWV2' in DG:   # diagnostic: every wave loads its own 9 row blocks (18 KB) into VGPRs (2 x 2 waves without LDS weights)
+                out += [(f'buffer_load_dwordx4 v[{VE}:{VE + 3}], v4, s[12:15], s{48 + k} offen offset:{1024 * h}   // W({u}) own block {k} h{h}', 'vm', ('W', u)) for h in range(2)]
+            elif 'DGWV' in DG:   # diagnostic: the same weight bytes from L2 into VGPRs (no LDS write); weight reads skipped
+                out += [(f'buffer_load_dwordx4 v[{VE}:{VE + 3}], v4, s[12:15], s{48 + k} offen offset:0   // W({u}) piece {k} -> VGPR', 'vm', ('W', u))]
+            else:
+                out += [(f's_add_u32 m0, s{82 + k}, {st * STG}\ns_nop 0\n'   # one item: M0 and its LDS-DMA load stay together
+                         f'buffer_load_dwordx4 v4, s[12:15], s{48 + k} offen offset:0{WPOL} lds   // W({u}) piece {k}', 'vm', ('W', u))]
     return out + [('s_add_u32 s12, s12, 2048', None, None), ('s_addc_u32 s13, s13, 0', None, None)]
 
 
@@ -89,7 +98,7 @@ def tcopies(u):
     out = []
     st = u % S
     for q in range(NQ):
-        if 'DGNOW' not in DG:
+        if not ({'DGNOW', 'DGNOTC'} & DG) and not ('DGHC' in DG and q % 2):
             out += [(f's_add_u32 m0, s{91 + q}, {st * STG + WST}\ns_nop 0\n'
                      f'buffer_load_dwordx4 v{2 + (q & 1)}, s[8:11], s{40 + q} offen offset:0{TPOL} lds   // T({u}) copy {q}', 'vm', ('T', u))]
     return out + [('s_add_u32 s8, s8, 128', None, None), ('s_addc_u32 s9, s9, 0', None, None)]
@@ -110,8 +119,8 @@ def sc_load(pr, k):
 
 
 def reads(p):
-    t, i = SEQ[p]; sl = VT + 8 * (p % NS)
-    if 'DGNOWR' in DG:
+    t, i = SEQ[p][:2]; sl = VT + 8 * (p % NS)
+    if {'DGNOWR', 'DGWV', 'DGWV2'} & DG:
         return
     for h in range(2):
         e(f'ds_read_b128 v[{sl + 4 * h}:{sl + 4 * h + 3}], v{VRB + t % S} offset:{2048 * i + 1024 * h}   // A({t},{i}) h{h}')
@@ -132,7 +141,7 @@ def acc(i, j):
 
 
 def mfma(p, j):
-    t, i = SEQ[p]; pp = (t // 2) % 2
+    t, i = SEQ[p][:2]; pp = (t // 2) % 2
     sl = VT + 8 * (p % NS); tb = VTB + 8 * JB * (t % 2) + 8 * j
     c = '0' if t == 0 else acc(i, j)
     if 'DGNOMF' in DG:
@@ -191,6 +200,9 @@ for k in range(9):   # weight pieces P = 4k + w: global (P>>1) 16K + 1024 (P&1),
     e(f's_add_u32 s{48 + k}, s65, s66')
 for g in range(5):
     e(f's_mov_b32 s{57 + g}, {g * K}')
+if 'DGWV2' in DG:   # own blocks: (9 wr + k) 16 K
+    for k in range(9):
+        e(f's_mul_i32 s{48 + k}, s6, {9 * 16 * K}'); e(f's_add_u32 s{48 + k}, s{48 + k}, {k * 16 * K}')
 e('s_cmp_eq_u32 s6, 0'); e('s_mov_b32 s64, 0x06030401'); e('s_cselect_b32 s67, 0x03020100, s64   // scale selector (wr = 1: mid group)')
 # tile: XCD x = wg % 8, r = wg / 8: row tile i = r % 4, token tile n = x NT/8 + r / 4
 e('s_and_b32 s65, s2, 7'); e('s_lshr_b32 s64, s2, 3'); e('s_and_b32 s62, s64, 3                  // i')
@@ -225,8 +237,51 @@ NXR = R                                       # next weight block to read
 # ------------------------------------------------------------------ main loop (unrolled)
 B2 = int(opt.get('B2', RB - R))               # block of the second barrier (> RB - R: the reads that cross into the next K tile wait for it)
 pend = []
+# staging addresses (store rounds): write 288 (l&15) + 8 (l>>4) + 9216 w, read 16 l + 9216 w
+e('v_lshrrev_b32 v6, 4, v1'); e('v_and_b32 v7, 15, v1')
+e('s_mul_i32 s64, s5, 9216'); e('v_mov_b32 v12, 288'); e('v_mul_u32_u24 v12, v12, v7'); e('v_lshl_add_u32 v12, v6, 3, v12'); e('v_add_u32 v12, s64, v12')
+e('v_add_u32 v13, s64, v4                              // staging read: wave base + 16 l')
+TA = 6
+
+
+def store_round(rnd, vw, vr):
+    """items of one 32-token store round (token blocks 2 rnd, 2 rnd + 1) through the staging area at v{vw} / v{vr}"""
+    out = [('s_nop 7', None, None)]
+    for i in range(RB):
+        for jj in range(2):
+            j = 2 * rnd + jj
+            if 4 * JB * i + 4 * j < 256:
+                out += [(f'v_accvgpr_read_b32 v{TA + r}, a{4 * JB * i + 4 * j + r}', None, None) for r in range(4)]
+                src_ = TA
+            else:
+                src_ = VACC8 + 4 * j
+            out += [(f'v_cvt_pk_bf16_f32 v{TA + 4}, v{src_}, v{src_ + 1}', None, None), (f'v_cvt_pk_bf16_f32 v{TA + 5}, v{src_ + 2}, v{src_ + 3}', None, None),
+                    (f'ds_write_b64 v{vw}, v[{TA + 4}:{TA + 5}] offset:{4608 * jj + 32 * i}', 'lg', ('E',))]
+    out.append(('s_waitcnt lgkmcnt(0)', None, None))
+    for r0 in range(0, 9, 3):
+        out += [(f'ds_read_b128 v[{VE + 4 * (s - r0)}:{VE + 4 * (s - r0) + 3}], v{vr} offset:{1024 * s}', 'lg', ('E',)) for s in range(r0, r0 + 3)]
+        for s in range(r0, r0 + 3):
+            o = VE + 12 + 2 * (s - r0)
+            out += [(f'v_add_u32 v{o}, {10 * s}, v1', None, None), (f'v_mul_u32_u24 v{o + 1}, 3641, v{o}', None, None), (f'v_lshrrev_b32 v{o + 1}, 16, v{o + 1}', None, None),
+                    (f'v_lshlrev_b32 v{o}, 4, v{o}', None, None), (f's_mov_b32 s65, {2 * M - 288}', None, None), (f'v_mad_u32_u24 v{o}, v{o + 1}, s65, v{o}', None, None)]
+        out.append(('s_waitcnt lgkmcnt(0)', None, None))
+        for s in range(r0, r0 + 3):
+            out.append((f's_mov_b32 s65, {(32 * rnd + 3 * s) * 2 * M}', None, None))
+            if 'DGNOST' not in DG:
+                out.append((f'buffer_store_dwordx4 v[{VE + 4 * (s - r0)}:{VE + 4 * (s - r0) + 3}], v{VE + 12 + 2 * (s - r0)}, s[24:27], s65 offen offset:0{STPOL}', 'vm', ('S',)))
+    return out
+
+
+spend = []; EPK = 1
 for p in range(NP):
-    t, i = SEQ[p]
+    t, i, hf = SEQ[p]
+    if TAILH and p == FIRST[t] and t == KT - 1:   # every wave finished K tile KT-2: its stage holds the half-0 staging
+        e('s_barrier')
+        tb = ((KT - 2) % S) * STG
+        if tb:
+            assert JB == 4 and VRB + S <= 24   # v24/v25 free when JB == 4 (no VGPR accumulators)
+            e(f'v_add_u32 v24, {tb}, v12'); e(f'v_add_u32 v25, {tb}, v13')
+        TW, TR = (24, 25) if tb else (12, 13)
     if p == FIRST[t]:
         e(f'/* K tile {t} */')
         e(f's_waitcnt lgkmcnt({min(15, lg.cnt(lambda o, t=t: o[0] == "B" and o[1] == t))})')
@@ -244,37 +299,39 @@ for p in range(NP):
     e(f's_waitcnt lgkmcnt({min(15, lg.cnt(lambda o, p=p: o[0] == "A" and o[1] == p))})')
     sc = [(lambda pr=t // 2 + 1, k_=k_: sc_load(pr, k_)) for k_ in range(5 + JB // 2)] if (t % 2 == 0 and i == 1 and t // 2 + 1 < KT // 2) else []
     CPS = int(opt.get('CPS', 1)); CPE = int(opt.get('CPE', 1))
-    for j in range(JB):
+    for n_j, j in enumerate(JS[hf]):
         mfma(p, j)
-        if j == 0:
+        if n_j == 0:
             tgt = min(p + R, NP - 1)
             if i < B2 and SEQ[tgt][0] != t:
                 tgt = FIRST[t] + RB - 1
             while NXR <= tgt:
                 reads(NXR); NXR += 1
-        if sc and j >= 1:
+        if sc and n_j >= 1:
             sc.pop(0)()
+        if spend:
+            emit_items(spend[:EPK]); del spend[:EPK]
         slot = i * JB + j
         if pend and (i >= B2 or slot % CPE == 0):
             n_ = CPS if i < B2 else max(2, 16 // JB)
             emit_items(pend[:n_]); del pend[:n_]
     for f in sc:
         f()
-assert not pend
+    if hf == 0 and i == RB - 1:   # half 0 done: its store over the half-1 MFMAs
+        spend = sum((store_round(r_, TW, TR) for r_ in range(JB // 4)), [])
+        EPK = -(-len(spend) // (RB * JB // 2 - 1))
+assert not pend and not spend
 
-# ------------------------------------------------------------------ epilogue: 4 rounds of 32 tokens per wave through the ring
-TA = 6
+# ------------------------------------------------------------------ epilogue: rounds of 32 tokens per wave through the ring
 e('s_waitcnt vmcnt(0)'); e('s_barrier                                  // ring free')
-e('v_lshrrev_b32 v6, 4, v1'); e('v_and_b32 v7, 15, v1')
-e('s_mul_i32 s64, s5, 9216'); e('v_mov_b32 v12, 288'); e('v_mul_u32_u24 v12, v12, v7'); e('v_lshl_add_u32 v12, v6, 3, v12'); e('v_add_u32 v12, s64, v12')
-e('v_add_u32 v13, s64, v4                              // staging read: wave base + 16 l')
-e('s_nop 7'); e('s_nop 7')
 for x in range(144):
     assert (x * 3641) >> 16 == x // 18
-for rnd in range(JB // 2):
+if opt.get('STO', 'stage') == 'direct':   # leave-one-out of whole-line-output-store: 8-byte stores straight from the accumulators
+    assert not TAILH
+    e('v_mov_b32 v12, ' + str(2 * M)); e('v_mul_u32_u24 v12, v12, v7'); e('v_lshl_add_u32 v12, v6, 3, v12   // (l&15) 2M + 8 (l>>4)')
+    e('s_nop 7'); e('s_nop 7')
     for i in range(RB):
-        for jj in range(2):
-            j = 2 * rnd + jj
+        for j in range(JB):
             if 4 * JB * i + 4 * j < 256:
                 for r in range(4):
                     e(f'v_accvgpr_read_b32 v{TA + r}, a{4 * JB * i + 4 * j + r}')
@@ -282,20 +339,10 @@ for rnd in range(JB // 2):
             else:
                 src_ = VACC8 + 4 * j
             e(f'v_cvt_pk_bf16_f32 v{TA + 4}, v{src_}, v{src_ + 1}'); e(f'v_cvt_pk_bf16_f32 v{TA + 5}, v{src_ + 2}, v{src_ + 3}')
-            e(f'ds_write_b64 v12, v[{TA + 4}:{TA + 5}] offset:{4608 * jj + 32 * i}')
-    e('s_waitcnt lgkmcnt(0)')
-    for r0 in range(0, 9, 3):
-        for s in range(r0, r0 + 3):
-            e(f'ds_read_b128 v[{VE + 4 * (s - r0)}:{VE + 4 * (s - r0) + 3}], v13 offset:{1024 * s}')
-        for s in range(r0, r0 + 3):
-            o = VE + 12 + 2 * (s - r0)
-            e(f'v_add_u32 v{o}, {10 * s}, v1'); e(f'v_mul_u32_u24 v{o + 1}, 3641, v{o}'); e(f'v_lshrrev_b32 v{o + 1}, 16, v{o + 1}')
-            e(f'v_lshlrev_b32 v{o}, 4, v{o}'); e(f's_mov_b32 s65, {2 * M - 288}'); e(f'v_mad_u32_u24 v{o}, v{o + 1}, s65, v{o}')
-        e('s_waitcnt lgkmcnt(0)')
-        for s in range(r0, r0 + 3):
-            e(f's_mov_b32 s65, {(32 * rnd + 3 * s) * 2 * M}')
-            if 'DGNOST' not in DG:
-                e(f'buffer_store_dwordx4 v[{VE + 4 * (s - r0)}:{VE + 4 * (s - r0) + 3}], v{VE + 12 + 2 * (s - r0)}, s[24:27], s65 offen offset:0{STPOL}')
+            e(f's_mov_b32 s65, {16 * j * 2 * M + 32 * i}')
+            e(f'buffer_store_dwordx2 v[{TA + 4}:{TA + 5}], v12, s[24:27], s65 offen offset:0')
+else:
+    emit_items(sum((store_round(r_, 12, 13) for r_ in range(JB // 4 if TAILH else 0, JB // 2)), []))
 e('s_endpgm')
 
 # ------------------------------------------------------------------ splice

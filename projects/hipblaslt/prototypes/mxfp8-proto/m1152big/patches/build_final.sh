@@ -14,3 +14,11 @@ m c16_n3p emitn.py N=16384 GRID=256              # + persistent (2 tiles per wor
 m c16_q1 emitq.py R=3 NS=5                       # 288x256 tile, 2x2 waves of 144x128, both operands LDS-DMA (S=2)
 m c16_q emitq.py R=1 NS=3                        # + late second barrier (weight read-ahead 1 block)
 m a16_qlin emitq.py R=1 NS=3 MAP=lin
+# follow-up diagnostics (wrong output unless noted) and leave-one-out variants
+Q8="TT=128 N=8192 R=2 NS=4"; Q16="R=1 NS=3"
+for d in NOWC NOTC HC NOW NOST WV WV2; do l=$(echo $d | tr A-Z a-z); m dg8_$l emitq.py $Q8 DG$d; m dg16_$l emitq.py $Q16 DG$d; done
+m l8_sto emitq.py $Q8 STO=direct                 # correct: 8-byte stores straight from the accumulators
+m l16_sto emitq.py $Q16 STO=direct
+m s16_q8 emitq.py TT=128 N=16384 R=2 NS=4 GRID=512   # correct: 288x128 tiles with 3 stages at N=16384
+m t8_th emitq.py $Q8 TAILH=1                     # correct: last K tile by token halves, half-0 store under half-1 MFMAs
+m t16_th emitq.py $Q16 TAILH=1
