@@ -22,5 +22,6 @@ Linear prototype collection based on ROCm develop `e20e1a01de21200e6f926f13deddd
 - [m512](m512/README.md)
 - [s25600](s25600/README.md)
 - [n2048](n2048/README.md)
+- [s4096](s4096/README.md)
 
 The generator PGR3 experiment is still incorrect. Use [asmlab](asmlab/README.md) for dependencies and capture/replay setup.

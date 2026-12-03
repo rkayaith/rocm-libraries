@@ -1,0 +1,64 @@
+--- a/asmlab/scripts/fixture.py
++++ b/asmlab/scripts/fixture.py
+@@ -23,7 +23,10 @@
+ 
+ import torch
+ 
+-T, H1, H2 = 32, 5120, 1152
++# s4096: shape from the environment (defaults are the original T=32 H1=5120 H2=1152 case).
++T = int(os.environ.get("ASMLAB_T", "32"))
++H1 = int(os.environ.get("ASMLAB_H1", "5120"))
++H2 = int(os.environ.get("ASMLAB_H2", "1152"))
+ ROTATION_BYTES = 400 * 1024**2
+ 
+ 
+@@ -50,6 +53,7 @@
+     torch.set_default_dtype(torch.bfloat16)
+     torch.set_num_threads(1)
+     torch.backends.cuda.matmul.allow_tf32 = False
++    torch.backends.cuda.preferred_blas_library('hipblas')
+ 
+ 
+ def _quant_blocks(w: torch.Tensor, block_rows: int):
+--- a/asmlab/scripts/lab.py
++++ b/asmlab/scripts/lab.py
+@@ -32,6 +32,7 @@
+ 
+ ROT_ROLES = ("W", "SW")
+ SHARED_ROLES = ("X", "SX")
++_SHARED_INPUTS: dict = {}  # s4096: content-keyed input sets shared across captures
+ BUILD_DIR = Path(os.environ.get("ASMLAB_BUILD", "/workspace/results/build"))
+ LLVM = "/opt/rocm/llvm/bin"
+ 
+@@ -208,11 +209,19 @@
+                 self.bufs[key] = dev[pad:]
+         # Read-only inputs (X, SX and the rotating W, SW copies) are allocated once per capture
+         # and shared by all its variants, so an A/B of two code objects reads the same memory.
++        # s4096: captures whose input roles are byte-identical (all row-major hipb_mm captures of
++        # this shape) also share one set of device inputs, so A/Bs across captures (different
++        # kernels/kernargs) read the same X/SX/W/SW memory (round5/variance rule).
+         if getattr(cap, "inputs", None) is None or len(cap.inputs[1]) != nslots:
+-            shared = {r: cap.role_bytes(r).cuda() for r in SHARED_ROLES if r in cap.roles}
+-            slots = [{r: cap.role_bytes(r).cuda() for r in ROT_ROLES if r in cap.roles}
+-                     for _ in range(nslots)]
+-            cap.inputs = (shared, slots)
++            key = (nslots,) + tuple(
++                (r, cap.roles[r]["nbytes"], hashlib.sha256(cap.role_bytes(r).numpy().tobytes()).hexdigest())
++                for r in (*SHARED_ROLES, *ROT_ROLES) if r in cap.roles)
++            if key not in _SHARED_INPUTS:
++                shared = {r: cap.role_bytes(r).cuda() for r in SHARED_ROLES if r in cap.roles}
++                slots = [{r: cap.role_bytes(r).cuda() for r in ROT_ROLES if r in cap.roles}
++                         for _ in range(nslots)]
++                _SHARED_INPUTS[key] = (shared, slots)
++            cap.inputs = _SHARED_INPUTS[key]
+         self.shared = dict(cap.inputs[0])
+         self.slots = [dict(s) for s in cap.inputs[1]]
+         if neg == "scale":
+@@ -230,6 +239,7 @@
+     def info(self) -> dict:
+         d = {"label": self.label, "kernel": self.kernel, "hsaco": str(self.hsaco),
+              "hsaco_sha256": sha256(self.hsaco), "neg": self.neg, "temps": self.temps, "capture": self.cap.describe()}
++        d["input_ptrs"] = {k: v.data_ptr() for k, v in {**self.shared, **self.slots[0]}.items()}  # s4096
+         if self.source:
+             d.update(source=str(self.source), source_sha256=sha256(self.source))
+         return d
