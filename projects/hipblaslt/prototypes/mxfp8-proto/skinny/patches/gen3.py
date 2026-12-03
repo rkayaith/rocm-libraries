@@ -1,0 +1,396 @@
+"""Generate the balanced row-slice MFMA skinny kernel (hand-written assembly, gfx950), version 2.
+
+usage: gen2.py OUT.s [key=value ...]
+
+One single-wave workgroup per CU (grid G, normally 256): workgroup w computes the weight rows w, w + G, w + 2G, ...
+(hipBLASLt A rows, M), so every workgroup has floor or ceil of M / G rows (4 or 5 at M=1152) without a division,
+over the whole K and for up to NT tokens (hipBLASLt N). No split-K reduction.
+
+Row-slice packing (generalises gen.py): the 16 A rows of the 16x16x128 scaled MFMA are (row r, K slice q), i = S r + q,
+the 16 B columns are (token t, slice q'), j = S t + q'. At step s, hardware 32-K block jj of row/column i holds MX block
+b = 4 S s + S jj + q (gfx950 layout: lane g holds 16 bytes of hardware block g/2 and 16 of block 2 + g/2, and its scale
+covers block g). The wanted dot products are the diagonal q = q'; the 16x16 result goes through LDS and each output
+lane sums its S diagonal entries in slice order.
+
+Weights: global -> AGPRs (all steps issued at entry). Activations and their scales: LDS-DMA (a few 1 KB loads, OOB
+zero padding) then ds_read. Weight scales: one dword per lane per step.
+Keys: R (max rows per WG), S (slices, R*S <= 16), NT (max tokens), K, xpos (weight steps issued before the
+activation loads), name.
+"""
+import sys
+
+out = sys.argv[1]
+cfg = dict(R='5', S='3', NT='1', K='5120', name='skinny_rs2', xpos='0', nt='0', store='plain', waves='1', rows='s', RC='4')
+for a in sys.argv[2:]:
+    k, v = a.split('=', 1)
+    cfg[k] = v
+R, S, NT, K = int(cfg['R']), int(cfg['S']), int(cfg['NT']), int(cfg['K'])
+NAME = cfg['name']
+assert R * S <= 16 and NT * S <= 16 and K % 256 == 0
+KB = K // 32                       # MX blocks per row
+BPS = 4 * S                        # blocks per row per MFMA step
+NST = -(-KB // BPS)                # MFMA steps
+PART = KB % BPS != 0               # last step partial
+PER = 1 if BPS % 8 == 0 else 2     # scale-address period in steps
+C8 = K // 256
+DSTEP = BPS * PER // 8 * 256       # scale address delta per period
+RP = 8 if R <= 8 else 16           # output lane split: r = l % RP, t = l / RP
+assert NT <= 64 // RP
+# magic for r = i / S, i < 16
+MAG, SH = next((m, 5) for m in range(1, 64) if all((i * m) >> 5 == i // S for i in range(16)))
+
+L = []
+e = L.append
+# LDS layout
+XLDS = 0
+XBYTES = NT * K + 256              # activations (+ zero pad for the partial last step)
+NXL = -(-XBYTES // 1024)
+SBLDS = NXL * 1024
+SBBYTES = (-(-(NST * BPS) // 8)) * 256
+NSBL = -(-SBBYTES // 1024)
+CXLDS = SBLDS + NSBL * 1024
+SAP = cfg.get('sap') == '1'
+PANEL = CXLDS + 1024
+EXTRA = PANEL + 2048
+LDS = EXTRA + 512 if SAP else CXLDS + 1024
+
+# SGPRs: s[0:1] kernarg; preloaded A s[2:3], B s[4:5], SA s[6:7], SB s[8:9], m s10, n s11, nwg s12; wg s13
+WAVES = int(cfg['waves'])
+if WAVES > 1:  # extra idle waves (dispatch experiment): only wave 0 works
+    e('v_cmp_gt_u32 vcc, 64, v0')
+    e('s_cbranch_vccz .Lidle')
+e('s_load_dwordx2 s[20:21], s[0:1], 48')   # D
+e('s_load_dword s22, s[0:1], 72')          # ldD
+e('s_load_dword s23, s[0:1], 88')          # alpha
+e('v_lshrrev_b32 v1, 4, v0')               # g
+e('v_and_b32 v2, 15, v0')                  # i
+e(f'v_mul_u32_u24 v3, {MAG}, v2')
+e(f'v_lshrrev_b32 v3, {SH}, v3')           # r = i / S (= t for B)
+e(f'v_mul_u32_u24 v4, {S}, v3')
+e('v_sub_u32 v4, v2, v4')                  # q
+RC = int(cfg['RC'])
+WGR = 's13'
+if cfg.get('xcd') == '1':  # XCD-local row groups: gidx = (wg % 8) * (nwg / 8) + wg / 8 (nwg % 8 == 0)
+    e('s_and_b32 s73, s13, 7'); e('s_lshr_b32 s74, s12, 3'); e('s_mul_i32 s73, s73, s74')
+    e('s_lshr_b32 s74, s13, 3'); e('s_add_u32 s73, s73, s74')
+    WGR = 's73'
+def rowcalc(dst, rv, tmp):
+    if cfg['rows'] == 's':
+        e(f'v_mul_u32_u24 {dst}, s12, {rv}')
+        e(f'v_add_u32 {dst}, {WGR}, {dst}')          # row = wg + r * nwg
+    else:  # contiguous RC rows at wg*RC, extra row r == RC at RC*nwg + wg
+        e(f's_mul_i32 s69, {WGR}, {RC}')
+        e(f'v_add_u32 {dst}, s69, {rv}')
+        if R > RC:
+            e(f's_mul_i32 s70, s12, {RC}'); e(f's_add_u32 s70, s70, {WGR}')
+            e(f'v_mov_b32 {tmp}, s70')
+            e(f'v_cmp_eq_u32 vcc, {RC}, {rv}')
+            e(f'v_cndmask_b32 {dst}, {dst}, {tmp}, vcc')
+rowcalc('v5', 'v3', 'v6')
+e('s_mov_b32 s68, ' + str(K))
+# lane K offset inside a row: q*32 + (g>>1)*S*32 + (g&1)*16
+e('v_lshrrev_b32 v7, 1, v1')
+e(f'v_mul_u32_u24 v7, {S * 32}, v7')
+e('v_and_b32 v8, 1, v1')
+e('v_lshl_add_u32 v7, v8, 4, v7')
+e('v_lshl_add_u32 v7, v4, 5, v7')          # v7 = K byte offset (A and B)
+e('v_mul_u32_u24 v6, s68, v5')
+e('v_add_u32 v6, v6, v7')                  # A lane offset
+# SRDs A s[28:31], B s[32:35], SA s[36:39], SB s[40:43]
+def srd(base, dst, rec):
+    e(f's_mov_b32 s{dst}, s{base}')
+    e(f's_and_b32 s{dst+1}, s{base+1}, 0xffff')
+    e(f's_mov_b32 s{dst+2}, {rec}')
+    e(f's_mov_b32 s{dst+3}, 0x20000')
+e(f's_mul_i32 s48, s10, {K}')
+srd(2, 28, 's48')
+# valid A lanes: i < R*S and row < m
+e(f'v_cmp_gt_u32 s[60:61], {R * S}, v2')
+e('v_cmp_gt_u32 s[62:63], s10, v5')
+e('s_and_b64 s[60:61], s[60:61], s[62:63]')
+e('s_mov_b64 s[58:59], exec')
+e('s_mov_b64 exec, s[60:61]')
+e('s_mov_b32 s55, 4096'); e('s_mov_b32 s54, 8192'); e('s_mov_b32 s53, 12288')
+def off(o):
+    so = {0: '0', 1: 's55', 2: 's54', 3: 's53'}[o // 4096]
+    return so, o % 4096
+NTX = {'0': '', '1': ' nt', 'sc1': ' sc1 nt', 'sc0': ' sc0 nt', 'sc01': ' sc0 sc1 nt'}[cfg['nt']]
+NTS = ' nt' if cfg.get('ntall') == '1' else ''
+
+issue = []  # tags in issue order
+def emit_A(s):
+    if 'noa' in cfg.get('diag', '') and s > 0: return
+    for h in range(2):
+        if PART and s == NST - 1:
+            e(f's_mov_b64 exec, s[{64+2*h}:{65+2*h}]')
+        so, im = off(s * 128 * S + h * 64 * S)
+        ntx = NTX if cfg.get('nth', '11')[h] == '1' else ''
+        e(f'buffer_load_dwordx4 a[{8*s+4*h}:{8*s+4*h+3}], v6, s[28:31], {so} offen offset:{im}{ntx}')
+        issue.append(('A', s))
+    if PART and s == NST - 1:
+        e('s_mov_b64 exec, s[60:61]')
+def emit_SA(s):
+    if 'nosa' in cfg.get('diag', '') or SAP: return
+    so, im = off((s // PER) * DSTEP)
+    e(f'buffer_load_dword v{SAREG + s}, v{SAADDR[s % PER]}, s[36:39], {so} offen offset:{im}{NTS}')
+    issue.append(('SA', s))
+XP = int(cfg['xpos'])
+for s in range(min(XP, NST)):
+    emit_A(s)
+# last-step partial masks (per half h): block 4S(NST-1) + S(2h + g>>1) + q < KB
+if PART:
+    e('v_lshrrev_b32 v9, 1, v1')
+    e(f'v_mul_u32_u24 v9, {S}, v9')
+    e('v_add_u32 v9, v9, v4')              # S*(g>>1) + q
+    for h in range(2):
+        lim = KB - BPS * (NST - 1) - 2 * h * S
+        e(f'v_cmp_gt_i32 s[{64+2*h}:{65+2*h}], {lim}, v9' if lim <= 64 else f'XX')
+        e(f's_and_b64 s[{64+2*h}:{65+2*h}], s[{64+2*h}:{65+2*h}], s[60:61]')
+    for j in range(8):
+        e(f'v_accvgpr_write_b32 a{8*(NST-1)+j}, 0')
+
+# scale addresses (weights) per period p: b = p*4S + g*S + q
+SAADDR = [10, 11]; SASH = [12, 13]; SBADDR = [14, 15]; SBSH = [16, 17]
+e('v_lshrrev_b32 v18, 5, v5')              # d0
+e(f'v_mul_u32_u24 v18, {C8 * 256}, v18')
+e('v_and_b32 v19, 15, v5')
+e('v_lshl_add_u32 v18, v19, 2, v18')       # d0*C8*256 + d2*4 (weights)
+e('v_bfe_u32 v20, v5, 4, 1')               # d1
+e('v_lshlrev_b32 v19, 2, v3')
+e(f'v_add_u32 v19, {SBLDS}, v19')          # SB LDS base + t*4
+e(f'v_mul_u32_u24 v21, {S}, v1')
+e('v_add_u32 v21, v21, v4')                # g*S + q
+for p in range(PER):
+    e(f'v_add_u32 v22, {p * BPS}, v21')    # b
+    e('v_lshrrev_b32 v23, 3, v22')         # d3
+    e('v_and_b32 v24, 3, v22')             # d5
+    e('v_lshl_add_u32 v23, v23, 2, v24')   # d3*4 + d5
+    e('v_lshlrev_b32 v23, 6, v23')         # d3*256 + d5*64
+    e(f'v_add_u32 v{SAADDR[p]}, v18, v23')
+    e(f'v_add_u32 v{SBADDR[p]}, v19, v23')
+    e('v_bfe_u32 v24, v22, 2, 1')          # d4
+    e(f'v_lshlrev_b32 v{SBSH[p]}, 4, v24')  # 16*d4
+    e(f'v_lshl_add_u32 v{SASH[p]}, v20, 3, v{SBSH[p]}')  # 16*d4 + 8*d1
+if SAP:
+    assert cfg['rows'] == 'c' and int(cfg['RC']) == 4 and R in (4, 5) and PER == 1
+    # main rows (r < 4): PANEL + (d3*4 + d5)*16 + r*4; extra row (r == 4): EXTRA + (d3*4 + d5)*4; b0 = g*S + q
+    e('v_lshrrev_b32 v22, 3, v21'); e('v_and_b32 v23, 3, v21'); e('v_lshl_add_u32 v22, v22, 2, v23')   # d3*4 + d5
+    e('v_lshlrev_b32 v23, 4, v22'); e('v_lshl_add_u32 v23, v3, 2, v23'); e(f'v_add_u32 v23, {PANEL}, v23')
+    e('v_lshlrev_b32 v24, 2, v22'); e(f'v_add_u32 v24, {EXTRA}, v24')
+    e('v_cmp_gt_u32 vcc, 4, v3')
+    e('v_cndmask_b32 v22, v24, v23, vcc')   # address (stored below once TMP is known)
+    e(f'v_mov_b32 v23, {BPS // 8 * 16}'); e(f'v_mov_b32 v24, {BPS // 8 * 64}')
+    e('v_cndmask_b32 v23, v23, v24, vcc')   # stride per step
+# register files
+SAREG = 32
+BREG = (SAREG + NST + 3) // 4 * 4
+SBREG = BREG + 8 * NST
+ACC = (SBREG + NST + 3) // 4 * 4
+TMP = ACC + 4
+NV = max((TMP + 8 + 7) // 8 * 8, 40)
+NA = 8 * NST
+SAL, SAS = TMP + 6, TMP + 7
+
+if SAP:
+    e(f'v_mov_b32 v{SAL}, v22'); e(f'v_mov_b32 v{SAS}, v23')
+e(f's_mul_i32 s49, s11, {K}')              # n*K
+srd(4, 32, 's49')
+e(f's_add_u32 s50, s10, 31'); e('s_lshr_b32 s50, s50, 5'); e(f's_mul_i32 s50, s50, {K}')
+srd(6, 36, 's50')
+e(f's_add_u32 s51, s11, 31'); e('s_lshr_b32 s51, s51, 5'); e(f's_mul_i32 s51, s51, {K}')
+srd(8, 40, 's51')
+e('s_mov_b64 exec, s[58:59]')
+e('v_lshlrev_b32 v25, 4, v0')              # lane*16 for LDS-DMA
+# zero pads (activations past n*K, scale groups past K/256) in case OOB LDS-DMA lanes do not write
+e('v_mov_b32 v28, 0')
+e('v_lshlrev_b32 v27, 2, v0')
+e('v_add_u32 v27, s49, v27')
+e(f'ds_write_b32 v27, v28 offset:{XLDS}')
+if SBBYTES > C8 * 256:
+    e('v_lshlrev_b32 v27, 2, v0')
+    e(f'ds_write_b32 v27, v28 offset:{SBLDS + C8 * 256}')
+
+def emit_panel_loads():
+    # weight-scale panel of this WG's rows: 4 contiguous rows -> 16 B per (d3, d5); extra row -> 4 B per (d3, d5)
+    e('s_lshr_b32 s71, s69, 5'); e(f's_mul_i32 s71, s71, {C8 * 256}'); e('s_and_b32 s72, s69, 15'); e('s_lshl_b32 s72, s72, 2'); e('s_add_u32 s71, s71, s72')
+    e('v_lshrrev_b32 v27, 2, v0'); e('v_lshlrev_b32 v27, 8, v27'); e('v_and_b32 v28, 3, v0'); e('v_lshl_add_u32 v27, v28, 6, v27')
+    e('v_mov_b32 v28, v27')
+    e('v_add_u32 v27, s71, v27')
+    e('s_lshr_b32 s71, s70, 5'); e(f's_mul_i32 s71, s71, {C8 * 256}'); e('s_and_b32 s72, s70, 15'); e('s_lshl_b32 s72, s72, 2'); e('s_add_u32 s71, s71, s72')
+    e('v_add_u32 v28, s71, v28')
+    ne = 4 * C8
+    for c in range(-(-ne // 64)):
+        so = '0' if c == 0 else 's55'
+        assert c < 2
+        e(f's_mov_b32 m0, {PANEL + c * 1024}'); e('s_nop 0')
+        e(f'buffer_load_dwordx4 v27, s[36:39], {so} offen offset:0 lds'); issue.append(('SAP', c))
+    if R > 4:
+        for c in range(-(-ne // 64)):
+            so = '0' if c == 0 else 's55'
+            e(f's_mov_b32 m0, {EXTRA + c * 256}'); e('s_nop 0')
+            e(f'buffer_load_dword v28, s[36:39], {so} offen offset:0 lds'); issue.append(('SAP', 10 + c))
+def emit_lds_loads():
+    if SAP:
+        emit_panel_loads()
+    if 'nolds' in cfg.get('diag', ''):
+        issue.append(('X', 0)); e('buffer_load_dword v25, v25, s[40:43], 0 offen offset:0'); return
+    for c in range(NXL):
+        e(f's_mov_b32 m0, {XLDS + c * 1024}'); e(f's_mov_b32 s67, {c * 1024}'); e('s_nop 0')
+        e('buffer_load_dwordx4 v25, s[32:35], s67 offen offset:0 lds')
+        issue.append(('X', c))
+    for c in range(NSBL):
+        e(f's_mov_b32 m0, {SBLDS + c * 1024}'); e(f's_mov_b32 s67, {c * 1024}'); e('s_nop 0')
+        e('buffer_load_dwordx4 v25, s[40:43], s67 offen offset:0 lds')
+        issue.append(('SB', c))
+
+emit_lds_loads()
+e('s_mov_b64 exec, s[60:61]')
+for s in range(min(XP, NST)):
+    emit_SA(s)
+for s in range(XP, NST):
+    emit_A(s)
+    emit_SA(s)
+NL = len(issue)
+def after(idx):
+    return NL - 1 - idx
+last_lds = max(i for i, t in enumerate(issue) if t[0] in ('X', 'SB', 'SAP'))
+
+for j in range(4):
+    e(f'v_mov_b32 v{ACC + j}, 0')
+# B LDS address: t*K + v7
+e('v_mul_u32_u24 v26, s68, v3')
+e(f'v_add_u32 v26, v26, v7')
+if XLDS:
+    e(f'v_add_u32 v26, {XLDS}, v26')
+e(f's_waitcnt vmcnt({min(after(last_lds), 63)}) lgkmcnt(0)')
+e('s_mov_b64 exec, s[58:59]')
+e(f'v_and_b32 v28, {RP - 1}, v0')          # output lane: r
+e(f'v_lshrrev_b32 v29, {RP.bit_length() - 1}, v0')  # t
+e(f'v_mul_u32_u24 v30, {S * 16}, v29')
+e(f'v_mul_u32_u24 v31, {S}, v28')
+e('v_add_u32 v30, v30, v31')
+e('v_lshlrev_b32 v30, 2, v30')             # (tS*16 + rS)*4
+rowcalc('v31', 'v28', f'v{TMP+5}')
+e(f'v_cmp_gt_u32 s[56:57], {R}, v28')
+e('v_cmp_gt_u32 s[62:63], s10, v31')
+e('s_and_b64 s[56:57], s[56:57], s[62:63]')
+e('v_cmp_gt_u32 s[62:63], s11, v29')
+e('s_and_b64 s[56:57], s[56:57], s[62:63]')
+e(f'v_mul_lo_u32 v{TMP+4}, v29, s22')
+e(f'v_lshl_add_u32 v{TMP+4}, v31, 1, v{TMP+4}')       # t*ldD + 2*row
+e('s_add_u32 s71, s11, -1'); e('s_mul_i32 s71, s71, s22'); e('s_lshl_b32 s72, s10, 1'); e('s_add_u32 s71, s71, s72')
+srd(20, 44, 's71')
+LB = int(cfg.get('lb', NST))
+BM = cfg.get('bmask') == '1'
+if BM:
+    e(f'v_cmp_gt_u32 s[52:53], s11, v3')     # B lanes of real tokens (t < n)
+DG = cfg.get('diag', '')
+def emit_ds(s):
+    if 'nods' in DG: return
+    if BM: e('s_mov_b64 exec, s[52:53]')
+    for h in range(2):
+        e(f'ds_read_b128 v[{BREG + 8*s + 4*h}:{BREG + 8*s + 4*h + 3}], v26 offset:{s * 128 * S + h * 64 * S}')
+    e(f'ds_read_b32 v{SBREG + s}, v{SBADDR[s % PER]} offset:{(s // PER) * DSTEP}')
+    if BM: e('s_mov_b64 exec, s[58:59]')
+    if SAP:
+        e(f'ds_read_b32 v{SAREG + s}, v{SAL}'); e(f'v_add_u32 v{SAL}, v{SAS}, v{SAL}')
+for s in range(min(LB, NST)):
+    emit_ds(s)
+for s in range(NST):
+    if LB < NST and s + LB < NST:
+        emit_ds(s + LB)
+    need = max([i for i, t in enumerate(issue) if t[1] == s and t[0] in ('A', 'SA')] + [0])
+    need = max(need, last_lds)
+    pend = (4 if SAP else 3) * (min(s + LB, NST - 1) - s)
+    e(f's_waitcnt vmcnt({min(after(need), 63)}) lgkmcnt({min(pend, 15)})')
+    e(f'v_lshrrev_b32 v{SAREG + s}, v{SASH[s % PER]}, v{SAREG + s}')
+    e(f'v_lshrrev_b32 v{SBREG + s}, v{SBSH[s % PER]}, v{SBREG + s}')
+    e('s_nop 4')
+    if 'nomfma' in DG: continue
+    e(f'v_mfma_scale_f32_16x16x128_f8f6f4 v[{ACC}:{ACC+3}], a[{8*s}:{8*s+7}], v[{BREG+8*s}:{BREG+8*s+7}], v[{ACC}:{ACC+3}], v{SAREG+s}, v{SBREG+s} op_sel:[0,0,0] op_sel_hi:[0,0,0] cbsz:0 blgp:0')
+e('s_nop 15')
+e('v_lshlrev_b32 v27, 6, v2')              # j*64
+e('v_lshl_add_u32 v27, v1, 4, v27')        # + 4*(l/16)*4
+e(f'ds_write_b128 v27, v[{ACC}:{ACC+3}] offset:{CXLDS}')
+e('s_waitcnt lgkmcnt(0)')
+for q in range(S):
+    e(f'ds_read_b32 v{TMP + q}, v30 offset:{CXLDS + q * 68}')
+e('s_waitcnt lgkmcnt(0)')
+for q in range(1, S):
+    e(f'v_add_f32 v{TMP}, v{TMP}, v{TMP + q}')
+e(f'v_mul_f32 v{TMP}, s23, v{TMP}')
+e(f'v_cvt_pk_bf16_f32 v{TMP}, v{TMP}, v{TMP}')
+e('s_mov_b64 exec, s[56:57]')
+e(f'buffer_store_short v{TMP}, v{TMP+4}, s[44:47], 0 offen offset:0' + (' nt' if cfg['store'] == 'nt' else ''))
+e('s_endpgm')
+if WAVES > 1:
+    e('.Lidle:'); e('s_endpgm')
+
+L = [x for x in L if x is not None]
+pre = [f's_load_dwordx2 s[{2+2*i}:{3+2*i}], s[0:1], {8*i}' for i in range(5)] + [
+    's_load_dword s12, s[0:1], 40', 's_waitcnt lgkmcnt(0)', 's_branch .Lmain', '.p2align 8', '.Lmain:']
+body = '\n'.join(pre + L)
+NTOT = NV + NA
+src = f'''// relayout: v2
+.amdgcn_target "amdgcn-amd-amdhsa--gfx950"
+.amdhsa_code_object_version 4
+.text
+.protected {NAME}
+.globl {NAME}
+.p2align 8
+.type {NAME},@function
+{NAME}:
+{body}
+.L{NAME}_end:
+.size {NAME}, .L{NAME}_end - {NAME}
+.rodata
+.p2align 6
+.amdhsa_kernel {NAME}
+  .amdhsa_user_sgpr_kernarg_segment_ptr 1
+  .amdhsa_kernarg_size 96
+  .amdhsa_accum_offset {NV}
+  .amdhsa_next_free_vgpr {NTOT}
+  .amdhsa_next_free_sgpr 80
+  .amdhsa_group_segment_fixed_size {LDS}
+  .amdhsa_private_segment_fixed_size 0
+  .amdhsa_system_sgpr_workgroup_id_x 1
+  .amdhsa_system_vgpr_workitem_id 0
+  .amdhsa_float_denorm_mode_32 3
+  .amdhsa_float_denorm_mode_16_64 3
+  .amdhsa_user_sgpr_count 13
+  .amdhsa_user_sgpr_kernarg_preload_length 11
+  .amdhsa_user_sgpr_kernarg_preload_offset 0
+.end_amdhsa_kernel
+.amdgpu_metadata
+---
+amdhsa.version: [1, 1]
+amdhsa.target: amdgcn-amd-amdhsa--gfx950
+amdhsa.kernels:
+  - .name: {NAME}
+    .symbol: {NAME}.kd
+    .kernarg_segment_size: 96
+    .kernarg_segment_align: 8
+    .group_segment_fixed_size: {LDS}
+    .private_segment_fixed_size: 0
+    .max_flat_workgroup_size: {64 * WAVES}
+    .wavefront_size: 64
+    .sgpr_count: 80
+    .vgpr_count: {NTOT}
+    .agpr_count: {NA}
+    .sgpr_spill_count: 0
+    .vgpr_spill_count: 0
+    .args:
+'''
+args = [('A', 8, 0, 'global_buffer'), ('B', 8, 8, 'global_buffer'), ('scalesA', 8, 16, 'global_buffer'),
+        ('scalesB', 8, 24, 'global_buffer'), ('m_size', 4, 32, 'by_value'), ('n_size', 4, 36, 'by_value'),
+        ('numWorkGroupsX', 4, 40, 'by_value'), ('k_size', 4, 44, 'by_value'), ('D', 8, 48, 'global_buffer'),
+        ('C', 8, 56, 'global_buffer'), ('ws', 8, 64, 'global_buffer'), ('ldD', 4, 72, 'by_value'),
+        ('ldA', 4, 76, 'by_value'), ('ldB', 4, 80, 'by_value'), ('ldC', 4, 84, 'by_value'),
+        ('alpha', 4, 88, 'by_value'), ('beta', 4, 92, 'by_value')]
+for n_, sz, o, kind in args:
+    src += f'      - .name: {n_}\n        .size: {sz}\n        .offset: {o}\n        .value_kind: {kind}\n'
+    if kind == 'global_buffer':
+        src += '        .address_space: global\n'
+src += '...\n.end_amdgpu_metadata\n'
+open(out, 'w').write(src)
+print(out, f'R={R} S={S} NT={NT} steps={NST} partial={PART} loads={NL} vgpr={NV} agpr={NA} lds={LDS}')
