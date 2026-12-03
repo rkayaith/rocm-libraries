@@ -1,6 +1,6 @@
 # shortk2 status (decode N=1/N=4 at M=1152, 1792, 4096, 5120, 8192; N=32 K=1280 at M=4096, 8192; timing GPU 6 PCI 0000:e8:00.0)
 
-Finals DONE (frozen, validated, three paired runs in three orders each; [RESULTS.md](RESULTS.md)). Every listed shape's lead vs the FlyDSL best (including a new wide FlyDSL sweep) is wider than in retime48:
+DONE. Finals (frozen, validated, three paired runs in three orders each; [RESULTS.md](RESULTS.md)). Every listed shape's lead vs the FlyDSL best (including a new wide FlyDSL sweep) is wider than in retime48:
 
 | M | N | K | Final µs | FlyDSL best | Δ (range) |
 |---:|---:|---:|---:|---:|---:|
@@ -19,10 +19,10 @@ Finals DONE (frozen, validated, three paired runs in three orders each; [RESULTS
 
 Steps: AIHPBLAS-5999-compact-scales (generalized), register-epilogue with the store setup before the MFMA loop, activation-registers (new; N=4 K=5120), load-order re-tune (M=1152 N=4, M=1792 N=1, M=5120 N=1, N=32 prologue order), activation-lookahead + cross-tile-lds-prefetch (N=32). NOTEs sent: gen3 stale-weight-lane bug (now an assert), FlyDSL wide-sweep configs, foreign GPU 6 use, LDS-DMA finding for bigload.
 
-Open (follow-up, validated, not yet timed because another user's job occupies GPU 6 in bursts): split-accumulator (`acc2=1`) at every decode final and `xmask=1` at N=4 K=5120 (patches/batch8.sh, running with an idle wait). Discarded diagnostics of the K ≤ 2048 and N=32 finals are re-queued in the same batch.
+Follow-ups done after the first commit: split-accumulator (`acc2=1`) +0.03 to +0.05 and `xmask=1` +0.00 to +0.02 (rejected); diagnostics of every final re-run with the gate; thread traces (ATT) of the M=1792 N=4 and M=8192 N=32 finals and FlyDSL's best: what is left is vector-memory / LDS-DMA load issue (stalls 1000–1150 cycles per wave), judged low value (RESULTS: What is left).
 
 Working notes:
 
-- Container `rkayaith-aiter-custom-hipblaslt-image-proto-r7-shortk2` (GPU 6 timing = HIP 0, GPU 7 dev = HIP 1; GPU 7 used once for a FlyDSL ISA dump), remote workspace round7/shortk2, results/cap -> /prototypes/round7/retime48/results/cap. Local mirror round8/shortk2 (`./sync.sh` push patches, `./sync.sh pull` results).
+- Container stopped 2026-12-03T23:36:52Z (Running=false, OOMKilled=false); GPU 6 afterwards 0% busy, 297,766,912 B VRAM (baseline). Container `rkayaith-aiter-custom-hipblaslt-image-proto-r7-shortk2` (GPU 6 timing = HIP 0, GPU 7 dev = HIP 1; GPU 7 used once for a FlyDSL ISA dump), remote workspace round7/shortk2, results/cap -> /prototypes/round7/retime48/results/cap. Local mirror round8/shortk2 (`./sync.sh` push patches, `./sync.sh pull` results).
 - Helpers (local /tmp, recreate if lost): /tmp/sk2_x.sh (stdin bash script in the container), /tmp/sk2_c.sh MODE TAG SHAPE args. Host side: patches/tx.py TAG SHAPE ORDNO SAC VARIANTS; patches/fin.sh (final runs from patches/final.txt); summaries patches/finsum_all.sh, fintab.py, chaintab.py, diagtab.py.
-- Commit: see below.
+- Commits on rkayaith/mxfp8-proto: [`1295c7ccf32`](https://github.com/rkayaith/rocm-libraries/commit/1295c7ccf32) "mxfp8-proto: shortk2" (finals), follow-up below.

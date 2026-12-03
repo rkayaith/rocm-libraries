@@ -134,7 +134,7 @@ From round8/shortk (s5120 kernel), added to the s4096b emitter (`fast4k.py lb=`,
 
 Load- and compute-removal diagnostics (wrong output; one paired run each, same gate; [patches/bdg2.sh](patches/bdg2.sh), [patches/bdg.sh](patches/bdg.sh), [patches/diagtab.py](patches/diagtab.py)). Columns: `empty` = `s_endpgm` at entry (launch + graph gap); `one weight step` = all activation/scale loads but only weight step 0; `weights only` = weights + compact-scale panel, no activation or token-scale loads, no LDS reads, no MFMAs; `loads, no compute` = every load, no LDS reads / MFMAs; `no activation loads` = compute kept, activation and token-scale loads removed.
 
-At the finals (K=5120, [results/dfin-*](results)):
+At the finals ([results/dfin-*](results); the M=8192 rows lie within its instance bands):
 
 | M | N | K | kernel | empty | one weight step | weights only | loads, no compute | no activation loads | kernel | kernel − weights only |
 |---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
@@ -142,23 +142,31 @@ At the finals (K=5120, [results/dfin-*](results)):
 | 1152 | 4 | 5120 | x4r | 1.839 | 2.719 | 2.803 | 3.149 | 2.881 | 3.163 | +0.359 |
 | 1792 | 1 | 5120 | x5 | 1.880 | 2.759 | 3.157 | 3.190 | 3.177 | 3.205 | +0.048 |
 | 1792 | 4 | 5120 | 3r | 1.877 | 2.876 | 3.224 | 3.479 | 3.244 | 3.533 | +0.310 |
-
-At `csa + repi` (the K ≤ 2048 finals except M=5120 N=1, whose final additionally has load-order xpos 1; [results/d1-*](results)):
-
-| M | N | K | kernel | empty | one weight step | weights only | loads, no compute | no activation loads | kernel | kernel − weights only |
-|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| 4096 | 1 | 1280 | 3 | 1.860 | 2.346 | 2.595 | 2.621 | 2.676 | 2.692 | +0.097 |
-| 4096 | 4 | 1280 | 3 | 1.847 | 2.428 | 2.623 | 2.690 | 2.710 | 2.774 | +0.151 |
-| 5120 | 4 | 2048 | 3 | 1.901 | 2.875 | 3.526 | 3.594 | 3.644 | 3.652 | +0.126 |
-| 8192 | 1 | 1280 | 3 | 1.921 | 2.587 | 3.340 | 3.341 | 3.430 | 3.495 | +0.156 |
-| 8192 | 4 | 1280 | 3 | 1.910 | 2.797 | 3.402 | 3.365 | 3.439 | 3.439 | +0.036 |
+| 4096 | 1 | 1280 | 3 | 1.855 | 2.339 | 2.593 | 2.611 | 2.671 | 2.695 | +0.102 |
+| 4096 | 4 | 1280 | 3 | 1.861 | 2.421 | 2.625 | 2.692 | 2.712 | 2.780 | +0.156 |
+| 5120 | 1 | 2048 | x1 | 1.894 | 2.579 | 3.465 | 3.506 | 3.536 | 3.543 | +0.078 |
+| 5120 | 4 | 2048 | 3 | 1.923 | 2.882 | 3.533 | 3.596 | 3.646 | 3.652 | +0.119 |
+| 8192 | 1 | 1280 | 3 | 1.916 | 2.655 | 3.341 | 3.347 | 3.486 | 3.419 | +0.077 |
+| 8192 | 4 | 1280 | 3 | 1.915 | 2.800 | 3.354 | 3.361 | 3.452 | 3.518 | +0.164 |
 
 Reading:
 
-- N=1 at K=5120: the finals are 0.05 (M=1792) and 0.11 (M=1152) µs above the weights-only stream. At M=1152 the stream is latency-bound: one weight step needs 2.758 and all 5.9 MB 2.803. At M=1792 the 9.2 MB take 1.28 µs above the empty kernel (7.2 TB/s including the first DRAM latency).
-- N=4 at K=5120: 0.31 (M=1792) / 0.36 (M=1152) remain, all in the activation loads. With every load issued and no compute the kernel already takes 3.479 / 3.149, while removing only the activation and token-scale loads gives 3.244 / 2.881, i.e. weights only + 0.02 / 0.08. Per workgroup the activations are 20 KB (4 tokens × 5120 B) against 36 KB / 23 KB of weights; every one of the 256 workgroups reads the same 20 KB. Neither fewer bytes (token-scale gather: ±0.01) nor dropping the LDS path (activation-registers: −0.04 / −0.18, included) removes this. What is left is the cost of 40 more vector-memory instructions per wave. Two further experiments are queued below (split-accumulator, xmask).
-- K ≤ 2048: 0.04–0.16 above weights only, split into activation loads (`no activation loads` vs kernel: 0.00–0.07) and compute (`loads, no compute` vs kernel: 0.01–0.15, the M=8192 values within the instance bands). The weights-only streams move 5.2–10.5 MB at 6.5–7.4 TB/s measured above the empty kernel (M=4096: 5.2 MB in 0.74 µs; M=8192: 10.5 MB in 1.42 µs; M=5120: 10.5 MB in 1.63 µs).
-- N=32 (diagnostics at the `lb=3 lrp=1` kernels, [results/d1-32_*](results)): M=8192 weights only 3.748, activations only 2.722, empty 1.895, both together (lb3x) 4.205, final 4.092. M=4096: weights only 2.884, activations only 2.771, empty 1.841, lb3x 3.323, final 3.297. The two streams still add about 0.35–0.45 over the weights alone. Per CU the M=8192 kernel moves 40 KB of weights and 40 KB of activations, and shortk's thread trace of the same kernel family showed the waves stalled issuing LDS-DMA loads; fewer bytes per CU would need a split-K exchange (shortk: no net gain at M=5120 N=32).
+- N=1 at K=5120: the finals are 0.05 (M=1792) and 0.11 (M=1152) µs above the weights-only stream. At M=1152 the stream is latency-bound: with only one weight step (activations kept) the kernel takes 2.758, with all 5.9 MB of weights and no activations 2.803. At M=1792 the 9.2 MB take 1.28 µs above the empty kernel (7.2 TB/s including the first DRAM latency).
+- N=4 at K=5120: 0.31 (M=1792) / 0.36 (M=1152) remain, all in the activation loads. With every load issued and no compute the kernel already takes 3.479 / 3.149, while removing only the activation and token-scale loads gives 3.244 / 2.881, i.e. weights only + 0.02 / 0.08. Per workgroup the activations are 20 KB (4 tokens × 5120 B) against 36 KB / 23 KB of weights; every one of the 256 workgroups reads the same 20 KB. Neither fewer bytes (token-scale gather: ±0.01) nor dropping the LDS path (activation-registers: −0.04 / −0.18, included) removes this. What is left is the cost of 40 more vector-memory instructions per wave. Issuing the activation-register loads only for the real-token lanes (`xmask`) changes nothing (+0.00 to +0.02), so it is not TA lane work either.
+- K ≤ 2048: 0.08–0.16 above weights only. The activation loads account for 0.01–0.09 (`no activation loads` vs `kernel`), the LDS reads, MFMAs and epilogue for 0.04–0.09 (`loads, no compute` vs `kernel`); M=8192 values lie within its instance bands. Halving the dependent MFMA chain (split-accumulator, below) did not reduce the compute part. The weights-only streams move 5.2–10.5 MB at 6.5–7.4 TB/s measured above the empty kernel (M=4096: 5.2 MB in 0.74 µs; M=8192: 10.5 MB in 1.43 µs; M=5120: 10.5 MB in 1.57–1.61 µs).
+- N=32 (diagnostics at the finals, [results/dfin-32_*](results), fast4k `dno=`/`empty=1`): M=8192 empty 1.887, no loads 2.380, activations only 2.729, weights only 3.746, final 4.079. M=4096: empty 1.833, no loads 2.160, activations only 2.793, weights only 2.896, final 3.296. Over the weights alone the activations still add 0.33 (M=8192) / 0.40 (M=4096); load-order and the prefetch took 0.12 / 0.03 of that since retime48. Per CU the M=8192 kernel moves 40 KB of weights and 40 KB of activations, and shortk's thread trace of the same kernel family showed the waves stalled issuing LDS-DMA loads; fewer bytes per CU would need a split-K exchange (shortk: no net gain at M=5120 N=32).
+
+Thread trace (rocprofv3 ATT, one dispatch under full rotation, per-wave medians; tracing staggers the wave starts over ~15k cycles, so only the instruction-class split is used; [patches/batch9.sh](patches/batch9.sh), [results/att](results/att)):
+
+| Kernel | wave ns | issuing vector-memory loads (stall cycles) | issuing LDS-DMA loads (stall cycles) | waiting for data (`vmcnt`) | waiting for LDS (`lgkmcnt`) | SALU | LDS | MFMA |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ours, M=1792 N=4 final (activation-registers) | 2140 | 34% (1134) | 1% | 16% | 0% | 23% | 4% | 3% |
+| ours, same without activation-registers | 2420 | 23% (989) | 4% | 20% | – | 20% | 14% | 3% |
+| FlyDSL `t16x16x512_w1x1_nb8_bd3`, M=1792 N=4 | 3728 | 5% | 18% (1035) | 14% | 9% | 18% | 11% | 6% |
+| ours, M=8192 N=32 final | 2990 | 13% (768) | 18% (997) | 26% | 4% | 11% | 4% | 8% |
+| FlyDSL `t32x32x128_w1x2_nb9`, M=8192 N=32 | 2704 | – | 29% (1442) | 15% | 12% | 13% | 8% | 4% |
+
+At both shapes what is left is load issue: a wave can add a load only as earlier ones drain, and our kernels already issue all of a workgroup's bytes with the widest per-lane loads (16 B). The SALU share at M=1792 N=4 (142 instructions per wave: exec switches around the activation loads, hazard padding, address setup) is mostly hidden behind those stalls (492 stall cycles). Fewer issue cycles per CU would need fewer bytes per CU, i.e. a split-K exchange, which round8/shortk measured as no net gain at N=32 M=5120. The activation-register loads already skip the LDS write and read; restricting them to real-token lanes (`xmask`) changed nothing. Remaining ideas (grouping the activation loads of two steps to halve the exec switches, split-K at N=4) are each bounded by the SALU or exchange cost and judged low value against leads of 0.87–1.26 µs (K=5120) and 0.14–0.28 µs elsewhere.
 
 ## FlyDSL configs
 
@@ -196,6 +204,8 @@ Paired, µs, Δ vs the kernel named; one exploratory run unless stated (results 
 | N=32 activation-lookahead depth without the prefetch: lb=2, 4 [e1..e3-32_*, three runs] | M=4096 / M=8192 | lb=2 +0.21/+0.22, lb=4 ±0.00/−0.01 vs base; with the prefetch lb=4 +0.011/+0.014 vs lb=3 |
 | N=32 prologue issue orders (lb=3, lrp=1): `P+B0+A3+B1+A4+B2`, `A3+A4+P+B0+B1+B2`, `P+B0+A3+B1+B2+A4`, pre=1 `P+B0+A1+B1+A2+B2+A3+A4`, pre=4, the other M's final order [x1-32_*, c1/c2-32_*] | M=4096 / M=8192 | +0.002/−0.018, +0.089/+0.057, +0.011/−0.008, +0.18/−0.12 (= p2c at M=8192), +0.06/+0.06, p2c at M=4096 +0.035, p2d at M=8192 −0.05 (vs −0.116 for p2c) |
 | N=32 weights `nt sc1` [x1-32_*] | | ±0.00 |
+| Split-accumulator (new; gen3 `acc2=1`): odd MFMA steps into a second accumulator set (first with C = 0), summed after the loop, to halve the dependent MFMA chain at the end of the weight stream [a2-*, a3-*, two runs, vs the final] | all decode except M=1152 N=1 | +0.033 to +0.045 (M=8192 N=4 −0.043/−0.011, inside the bands) |
+| Activation-registers with exec-masked loads (`xmask=1`, only token lanes t < N issue) [a2-*, a3-*] / both with split-accumulator | M=1152 / M=1792 N=4 | +0.003/+0.005, +0.020/+0.001 / +0.039 to +0.068 |
 
 ## Validation
 
@@ -209,16 +219,16 @@ asmlab graph replay through the retime48/coverage `rt.py` ([patches/rt.py](patch
 
 - gen3 stale-weight-lane bug (latent, no shipped final affected): the weight loads run under an exec mask of the valid A lanes (i < R·S, row < M). When R < N (rows per workgroup < tokens) the MFMA output columns j = S·t + q of real tokens coincide with unloaded A lanes, and their stale AGPRs corrupt those columns. Example: M=1792 N=4 R=2 S=2 on 896 workgroups gives tokens 2 and 3 wrong in every row. Loading all 16 A lanes (`amask=0`) fixes it except for rows past M in the last workgroup. Every final uses R ≥ 4, and N=1 is always safe. gen3 now refuses such geometries (`assert NT <= min(R, RC)` with a message naming the bug). The masked B lanes of activation-registers do not have this effect: filled with FP8 NaN bytes they leave the output bitwise unchanged (`diag=bnan`, M=1152 and M=1792 N=4), because only token columns ≥ N read them.
 - FlyDSL's decode ISA (`t16x16x512_w1x1_nb8_sk1_bd3_nt_sps` at M=1792 N=4 K=5120, dumped with `FLYDSL_DUMP_IR` on shared GPU 7 from a validated config: [results/flyasm/t16x16x512_w1x1_nb8_bd3_m1792n4.s](results/flyasm/t16x16x512_w1x1_nb8_bd3_m1792n4.s)): weights straight to registers with `nt` (8 × `buffer_load_dwordx4` per 512-K stage, lines 48–85), activations by LDS-DMA (8 × 1 KB per stage for the 16-token tile, lines 109–150), both scale tensors by dword LDS-DMA (lines 155, 159).
-- From 22:43Z: another user's job (`run_arm.sh … HIP_VISIBLE_DEVICES=6`) used GPU 6 in bursts (5–10 GB VRAM). The gate discarded the overlapping diagnostic runs; the final runs and validation had finished before. Diagnostics of the K ≤ 2048 finals are therefore from the `csa + repi` kernels (same code except M=5120 N=1's load order).
-- Follow-up queued (not in this result): split-accumulator (gen3 `acc2=1`: odd MFMA steps into a second accumulator set to halve the dependent MFMA chain at the end of the weight stream; validated, bitwise equal to production at M=4096/M=8192 N=1) and `xmask=1` for activation-registers (only real-token lanes issue loads). They will be timed when GPU 6 is free.
+- From 22:43Z: another user's job (`run_arm.sh … HIP_VISIBLE_DEVICES=6`) used GPU 6 in bursts (5–10 GB VRAM). The gate discarded the overlapping diagnostic runs; the final runs and validation had finished before. The discarded diagnostics were re-run later with the gate.
+- The split-accumulator and `xmask` follow-ups (validated; split-accumulator outputs are bitwise equal to production at M=4096 / M=8192 N=1) were timed after the first commit and are rejected (Tried, not kept). They ran while GPU 6 was idle again. M=1152 N=1 has no split-accumulator Δ: both of its runs overlapped the other user's job and were discarded.
 
 ## Commit
 
-See [STATUS.md](STATUS.md) for the commit on `rkayaith/mxfp8-proto` (`projects/hipblaslt/prototypes/mxfp8-proto/shortk2/`: generators, harness, results, kernel hashes; no `.s` except the FlyDSL ISA dump).
+[`1295c7ccf32`](https://github.com/rkayaith/rocm-libraries/commit/1295c7ccf32) "mxfp8-proto: shortk2" on `rkayaith/mxfp8-proto` (`projects/hipblaslt/prototypes/mxfp8-proto/shortk2/`: generators, harness, results, kernel hashes; no `.s` except the FlyDSL ISA dump), follow-up "mxfp8-proto: shortk2: follow-ups" (split-accumulator / xmask results, diagnostics at every final, thread traces).
 
 ## Files
 
 - Generators: [patches/gen3.py](patches/gen3.py) (skinny generator; this task: `csa` panel slots, `repi` generalization, `rpre`, `xreg`, `xmask`, `sbg`, `acc2`, `amask`, the R ≥ N assert, `diag=bnan`), [patches/fast4k.py](patches/fast4k.py) (s4096b emitter; this task: `lb`, `lrp`), hazard tools [patches/hazfix.py](patches/hazfix.py), [patches/hazscan.py](patches/hazscan.py).
 - Builds: [patches/build_final.sh](patches/build_final.sh) (all chain, final and leave-one-out kernels), exploration builds `bd1.sh`, `bsw.sh`, `bxp.sh`, `bf1.sh`, `bsb.sh`, `bxr.sh`, `bxr2.sh`, `bloo.sh`, `bacc.sh`, `bn1.sh`–`bn5.sh`, diagnostics `bdg.sh`, `bdg2.sh`, `bdbg.sh` (R < N isolation).
 - Harness: [patches/rt.py](patches/rt.py), [patches/tm.py](patches/tm.py) (gated paired timing), [patches/tx.py](patches/tx.py) (variants by name, FlyDSL rows), [patches/fin.sh](patches/fin.sh) + [patches/final.txt](patches/final.txt), [patches/vb.sh](patches/vb.sh) / [patches/vn.sh](patches/vn.sh) (validation), batches `batch1.sh`–`batch8.sh`, [patches/waitidle.sh](patches/waitidle.sh), summaries [patches/summ2.py](patches/summ2.py), [patches/finsum.py](patches/finsum.py), [patches/fintab.py](patches/fintab.py), [patches/chaintab.py](patches/chaintab.py), [patches/diagtab.py](patches/diagtab.py), FlyDSL [patches/flysweep.py](patches/flysweep.py), [patches/flywide.py](patches/flywide.py), [patches/flyref.py](patches/flyref.py), [patches/fly_dump.py](patches/fly_dump.py).
-- Results: `results/fin{1,2,3}-*` (final runs), `e*`, `g1`, `x1`, `c1`/`c2`, `r1`, `w1`, `xr1`/`xr2`, `r{1,2,3}` (exploration), `d1-*`, `dfin-*` (diagnostics), `v*`, `vs-*`, `vn-*` (validation), `results/idle/*` (gate records), [results/finsum.md](results/finsum.md), [results/chaintab.md](results/chaintab.md).
+- Results: `results/fin{1,2,3}-*` (final runs), `e*`, `g1`, `x1`, `c1`/`c2`, `r1`, `w1`, `xr1`/`xr2`, `r{1,2,3}` (exploration), `a2`/`a3` (split-accumulator, xmask), `d1-*`, `dfin-*` (diagnostics), `results/att/*/{summary,timeline,seg}.txt` (thread traces), `v*`, `vs-*`, `vn-*` (validation), `results/idle/*` (gate records), [results/finsum.md](results/finsum.md), [results/chaintab.md](results/chaintab.md).
