@@ -21,7 +21,7 @@ L = open(src).read().split('\n')
 idx = lambda pred, s=0: next(i for i in range(s, len(L)) if pred(L[i]))
 h = idx(lambda l: l.startswith('/* ===== s25600 DTV fast path:'))
 NT = int(re.search(r'NTILES=(\d+)', L[h]).group(1))
-last = idx(lambda l: l == f'/* DTV iteration {NT - 1} */', h)
+last = idx(lambda l: l == f'/* DTV iteration {NT - 1} */' or l.startswith(f'/* DTV iteration {NT - 1} ('), h)
 L[last + 1:last + 1] = ['s_load_dwordx8 s[88:95], s[sgprKernArgAddress:sgprKernArgAddress+1], 160 // lean: scaleA/B, scaleAlphaVec, bias',
                         's_load_dword s98, s[sgprKernArgAddress:sgprKernArgAddress+1], 208 // lean: activation type']
 end = idx(lambda l: l.startswith('s_branch label_SkipToEnd'), last)

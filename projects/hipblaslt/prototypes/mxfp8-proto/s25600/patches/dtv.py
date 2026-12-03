@@ -24,11 +24,15 @@ LPT = 11 if CS else 12
 ILV = 'ilv' in sys.argv[5:]       # issue the refill's A K-half-1 loads between the K-half-0 and K-half-1 MFMAs
 DEC = 'dec' in sys.argv[5:]       # barrier waits only for tile i's B/scales (older than its weights); each wave waits for its own weights after the refill
 SBV = 'sbv' in sys.argv[5:]       # activation (B) scales straight to a VGPR per tile (buffer_load_dword, lane*4) instead of a DTL load + ds_read
+SPRE = 'spre' in sys.argv[5:]     # activation scales preloaded once per wave (6 KB = all K tiles) into an LDS panel, ds_read_b32 per tile
+BAR2 = 'bar2' in sys.argv[5:]     # one barrier per 2 K tiles: even iterations wait for the next tile's activations too; P+2 LDS stages cover the write-after-read
+NOBAR = 'nobar' in sys.argv[5:]   # wave-private activation tiles: every wave DTL-loads all 32 token rows into its own 8 KB LDS slice -> no per-tile barrier
 FORD = 'ford' in sys.argv[5:]     # FlyDSL weight-load order: each 16-row group's 4 KB (both K chunks) contiguously, then the next group
 NB = P + 1
 assert 1 <= P <= 4 and 96 + 32 * NB <= 256
-STG = 16384
-assert NB * STG <= 163840
+STG = 32768 if NOBAR else 16384
+NBL = NB + 1 if BAR2 else NB   # LDS stages
+assert NBL * STG <= 163840
 L = open(src).read().split('\n')
 idx = lambda pred, s=0: next(i for i in range(s, len(L)) if pred(L[i]))
 pre = idx(lambda l: l.startswith('/* PRELOOP start */'))
@@ -51,6 +55,14 @@ if SW0:
         else:
             o.append(l)
     bs = o
+assert not (SPRE and SBV)
+if SPRE:
+    o = []
+    for l in bs:
+        if l.startswith('s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSB]') or ('buffer_load' in l and 'sgprSrdMXSB' in l):
+            continue
+        o.append(l)
+    bs = o
 if SBV:
     o = []
     for i, l in enumerate(bs):
@@ -71,8 +83,26 @@ if CS:
     adv = [l for l in adv if 'MXSA' not in l]
 bs = [l.replace('s[sgprLocalWriteBaseAddrB]', 's91').replace('s[sgprLocalWriteBaseAddrMXSA]', 's92')
        .replace('s[sgprLocalWriteBaseAddrMXSB]', 's93') for l in bs]
-assert sum('buffer_load' in l for l in bs) == (3 if CS else 4) and len(adv) == (6 if CS else 8) and all('LocalWrite' not in l for l in bs), (bs, adv)
+assert sum('buffer_load' in l for l in bs) == (3 if CS else 4) - (1 if SPRE else 0) and len(adv) == (6 if CS else 8) and all('LocalWrite' not in l for l in bs), (bs, adv)
 assert any('4096' in l for l in adv)
+if NOBAR:
+    assert CS and SBV and not SW0 and P <= 3
+    SB = {1: 's74', 2: 's75', 3: 's99'}
+    o, i = [], 0
+    while i < len(bs):
+        if bs[i].startswith('s_add_u32 m0, s91,'):
+            pairs = []
+            while i < len(bs) and bs[i].startswith('s_add_u32 m0, s91,'):
+                pairs.append((int(bs[i].split(',')[-1].split('//')[0]), bs[i + 1])); i += 2
+            for w2 in range(4):
+                for off, ld in pairs:
+                    l2 = ld.replace(', 0 offen', f', {SB[w2]} offen') if w2 else ld
+                    o += [f's_add_u32 m0, s91, {w2 * 1024 + off} // nobar: token rows of wave slot {w2}',
+                          l2.replace('buffer_load_dwordx4 v7,', 'buffer_load_dwordx4 v94,') if w2 & 1 else l2]
+            continue
+        o.append(bs[i]); i += 1
+    bs = o
+LPT = sum('buffer_load' in l for l in bs) + 8
 loop = idx(lambda l: l.startswith('label_LoopBeginL:'))
 c0e = idx(lambda l: l.startswith('/* MAINLOOP_C0 end */'), loop)
 mf = [l for l in L[loop:c0e] if l.startswith('v_mfma')]
@@ -101,12 +131,12 @@ if FORD:
 
 
 def tile(t, part=None):
-    b, st = t % NB, (t % NB) * STG
+    b, st = t % NB, (t % NBL) * STG
     if part == 2:
         r0 = 96 + 32 * b
         return [f'buffer_load_dwordx4 v[{r0 + d}:{r0 + d + 3}], v1, s[sgprSrdA:sgprSrdA+3], {so} offen offset:{imm} nt // DTV A (interleaved)'
                 for d, so, imm in ALD[4:]] + adv
-    o = [f'/* DTV tile {t}: LDS stage {t % NB}, VGPR buffer {b} */',
+    o = [f'/* DTV tile {t}: LDS stage {t % NBL}, VGPR buffer {b} */',
          f's_add_u32 s91, s95, {st}', f's_add_u32 s92, s96, {st}', f's_add_u32 s93, s97, {st}'] + [l.replace('{SBREG}', str(224 + b)) for l in bs]
     r0 = 96 + 32 * b
     o += [f'buffer_load_dwordx4 v[{r0 + d}:{r0 + d + 3}], v1, s[sgprSrdA:sgprSrdA+3], {so} offen offset:{imm} nt // DTV A'
@@ -115,16 +145,24 @@ def tile(t, part=None):
 
 
 def body(i):
-    b, st = i % NB, (i % NB) * STG
+    b, st = i % NB, (i % NBL) * STG
     out_ = LPT * min(P - 1, NT - 1 - i)
     o = [f'/* DTV iteration {i} */', f's_waitcnt vmcnt({out_ + (8 if DEC else 4 if SPLIT else 0)}) // tile {i} landed (own loads{", K-half 0" if SPLIT else ", B/scales only" if DEC else ""})',
-         's_barrier // B/scales of tile i landed in every wave; tile i-1 consumed']
+         *([] if NOBAR else ['s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed'])]
+    if BAR2:
+        assert DEC and P >= 2
+        if i % 2:
+            o = [f'/* DTV iteration {i} (no barrier: tile {i} activations covered by the barrier of iteration {i - 1}) */']
+        elif i + 1 < NT:
+            o = [f'/* DTV iteration {i} */', f's_waitcnt vmcnt({8 + LPT * max(0, min(P - 1, NT - 1 - i) - 1)}) // activations of tiles {i} and {i + 1}',
+                 f's_barrier // activations of tiles {i}, {i + 1} landed in every wave; stage of tile {i - 2} free']
     if i + P < NT:
         o += tile(i + P, 1 if ILV else None)
     late = LPT * min(P, NT - 1 - i)   # loads younger than tile i after this iteration's refill
-    o += [f'v_add_u32 v88, {st}, v8', f'v_add_u32 v89, {st}, v10', f'v_add_u32 v90, {st}, v13', f'v_add_u32 v91, {st}, v16',
+    o += [f'v_add_u32 v88, {st}, v8', f'v_add_u32 v89, {st}, v10', f'v_add_u32 v90, {st}, v13', *([] if SPRE else [f'v_add_u32 v91, {st}, v16']),
           *([f'ds_read_u8 v92, v86 offset:{i * 8} // compact MXSA, K-half 0', f'ds_read_u8 v93, v86 offset:{i * 8 + 4} // K-half 1']
-            if CS else ['ds_read_b32 v18, v90 offset:0 // MXSA']), *([] if SBV else ['ds_read_b32 v84, v91 offset:0 // MXSB']),
+            if CS else ['ds_read_b32 v18, v90 offset:0 // MXSA']),
+          *([] if SBV else [f'ds_read_b32 v84, v91 offset:{i * 256} // MXSB panel'] if SPRE else ['ds_read_b32 v84, v91 offset:0 // MXSB']),
           'ds_read_b128 v[52:55], v88 offset:0', 'ds_read_b128 v[56:59], v89 offset:0',
           'ds_read_b128 v[60:63], v88 offset:2048', 'ds_read_b128 v[64:67], v89 offset:2048',
           'ds_read_b128 v[68:71], v88 offset:4096', 'ds_read_b128 v[72:75], v89 offset:4096',
@@ -147,6 +185,17 @@ S = [f'/* ===== s25600 DTV fast path: P={P} NTILES={NT}{" NEG" if NEG else ""}{"
      's_sub_u32 s97, s[sgprLocalWriteBaseAddrMXSB], 32768',
      *(['v_and_b32 v85, 63, v[vgprSerial]', 'v_lshlrev_b32 v85, 2, v85 // sbv: lane*4'] if SBV else []),
      'v_subrev_u32 v8, 32768, v8', 'v_subrev_u32 v10, 32768, v10', 'v_subrev_u32 v13, 32768, v13', 'v_subrev_u32 v16, 32768, v16']
+if NOBAR:
+    S += ['/* nobar: wave w owns LDS bytes w*8192 of each 32 KB stage; B GR rebased to token row 0, slots via soffset */',
+          'v_readfirstlane_b32 s73, v[vgprSerial]', 's_lshr_b32 s73, s73, 6 // wave id', 's_lshl_b32 s95, s73, 13 // w*8192',
+          's_mul_i32 s74, s[sgprStrideB1J], 8 // 8 token rows', 's_lshl_b32 s75, s74, 1', 's_mul_i32 s99, s74, 3',
+          '/* B GR offsets of slot parity 0 (v7) and 1 (v94): the generator swizzles the 16-B column by (wave & 1) * 2 */',
+          'v_and_b32 v92, 63, v[vgprSerial]', 'v_lshrrev_b32 v93, 4, v92', 'v_and_b32 v93, 1, v93', 'v_lshlrev_b32 v93, 2, v93',
+          'v_and_b32 v94, 7, v92', 'v_xor_b32 v93, v94, v93 // colIdA', 'v_lshrrev_b32 v92, 3, v92 // row in slot',
+          'v_mul_lo_u32 v92, s[sgprStrideB1J], v92', 'v_and_b32 v94, 4, v93',
+          'v_add_u32 v7, 2, v93', 'v_and_b32 v7, 3, v7', 'v_or_b32 v7, v7, v94', 'v_lshl_add_u32 v94, v7, 4, v92 // parity 1',
+          'v_and_b32 v7, 3, v93', 'v_and_b32 v93, 4, v93', 'v_or_b32 v7, v7, v93', 'v_lshl_add_u32 v7, v7, 4, v92 // parity 0',
+          'v_add_u32 v8, s95, v8', 'v_add_u32 v10, s95, v10 // B LR: own slice']
 if NEG and not CS:
     S += ['v_mov_b32 v16, v13 // NEG: B scales read from the MXSA slot']
 if SW0:
@@ -154,7 +203,7 @@ if SW0:
           's_cselect_b32 s98, -1, 0', 's_mov_b32 s99, s98 // wave 0: all lanes',
           's_and_b32 s74, s98, 0xffff', 's_mov_b32 s75, 0 // wave 0: lanes 0-15']
 if CS:
-    PAN = NB * STG
+    PAN = NBL * STG
     S += ['/* compact weight scales: wave w loads its 32-row group (192 B = K/32) into an LDS panel once */',
           's_mul_i32 s82, s[sgprWorkGroup0], 768 // tile row block: 4 groups x 192 B',
           's_add_u32 s80, s[sgprAddressMXSA], s82', 's_addc_u32 s81, s[sgprAddressMXSA+1], 0',
@@ -165,6 +214,17 @@ if CS:
           'buffer_load_dword v95, s[80:83], 0 offen lds // scale panel', 's_mov_b64 exec, -1',
           'v_and_b32 v86, 63, v[vgprSerial]', 'v_lshrrev_b32 v86, 4, v86 // lane/16 = K block in the 128-K half',
           'v_add_u32 v86, s73, v86', f'v_add_u32 v86, {PAN + (1 if NEG else 0)}, v86 // panel LR (+1 byte: NEG)']
+if SPRE:
+    SPAN = NBL * STG + 1024
+    S += ['/* activation-scale panel: wave w DTL-loads the 6 KB MXSB stream of all K tiles once (tile t at t*256) */',
+          'v_readfirstlane_b32 s73, v[vgprSerial]', 's_lshr_b32 s73, s73, 6', 's_mul_i32 s73, s73, 6144 // w*6144',
+          'v_and_b32 v91, 63, v[vgprSerial]', 'v_lshlrev_b32 v91, 4, v91 // lane*16',
+          f's_mov_b32 s[sgprSrdMXSB+2], {NT * 256} // the generated limit covers one K tile; the panel spans all {NT}']
+    for j in range(NT * 256 // 1024):
+        S += [f's_add_u32 m0, s73, {SPAN + j * 1024}', f's_mov_b32 s74, {j * 1024}',
+              'buffer_load_dwordx4 v91, s[sgprSrdMXSB:sgprSrdMXSB+3], s74 offen offset:0 lds // MXSB panel']
+    S += ['v_and_b32 v91, 63, v[vgprSerial]', 'v_lshlrev_b32 v91, 2, v91', 'v_add_u32 v91, s73, v91',
+          f'v_add_u32 v91, {SPAN}, v91 // MXSB panel LR: w*6144 + lane*4']
 for t in range(min(P, NT)):
     S += tile(t)
 for i in range(NT):
@@ -175,4 +235,4 @@ j = idx(lambda l: l.startswith('v_add_u32 v5, 1024, v3'), h)   # after preshuffl
 L[j + 1:j + 1] = S
 txt = '\n'.join(L)
 open(dst, 'w').write(txt)
-print(f'{dst}: DTV P={P} NT={NT}{" NEG" if NEG else ""}{" SW0" if SW0 else ""}{" SPLIT" if SPLIT else ""}{" CS" if CS else ""}{" ILV" if ILV else ""}{" FORD" if FORD else ""}{" DEC" if DEC else ""}{" SBV" if SBV else ""}, {len(S)} lines')
+print(f'{dst}: DTV P={P} NT={NT}{" NEG" if NEG else ""}{" SW0" if SW0 else ""}{" SPLIT" if SPLIT else ""}{" CS" if CS else ""}{" ILV" if ILV else ""}{" FORD" if FORD else ""}{" DEC" if DEC else ""}{" SBV" if SBV else ""}{" NOBAR" if NOBAR else ""}{" SPRE" if SPRE else ""}{" BAR2" if BAR2 else ""}, {len(S)} lines')

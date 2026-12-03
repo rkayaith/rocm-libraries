@@ -21,3 +21,6 @@ python3 $P/dtv.py  $K/r3p.s $K/d3cd.s 3 24 cs dec && python3 $P/lean.py $K/d3cd.
 python3 $P/dtv.py  $K/r3p.s $K/d4cd.s 4 24 cs dec && python3 $P/lean.py $K/d4cd.s $K/d4cd-l.s
 python3 $P/dtv.py  $K/r3p.s $K/d3cds.s 3 24 cs dec sbv && python3 $P/lean.py $K/d3cds.s $K/d3cds-l.s   # + B scales to VGPR
 python3 $P/dtv.py  $K/r3p.s $K/d3cs.s 3 24 cs sbv && python3 $P/lean.py $K/d3cs.s $K/d3cs-l.s
+for p in 2 3; do python3 $P/dtv.py $K/r3p.s $K/d${p}nb.s $p 24 cs dec sbv nobar && python3 $P/lean.py $K/d${p}nb.s $K/d${p}nb-l.s; done   # no per-tile barrier (wave-private activations)
+for p in 2 3; do python3 $P/dtv.py $K/r3p.s $K/d${p}sp.s $p 24 cs dec spre && python3 $P/lean.py $K/d${p}sp.s $K/d${p}sp-l.s; done   # activation scales preloaded once per wave
+for p in 2 3; do python3 $P/dtv.py $K/r3p.s $K/d${p}b2.s $p 24 cs dec sbv bar2 && python3 $P/lean.py $K/d${p}b2.s $K/d${p}b2-l.s; done   # one barrier per 2 K tiles
