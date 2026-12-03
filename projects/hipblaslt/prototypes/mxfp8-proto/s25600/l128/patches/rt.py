@@ -1,0 +1,241 @@
+"""l128 runner (from n512c rt.py): kernels bridged onto a fresh production capture vs FlyDSL on the SAME buffers.
+PyTorch Y[128,25600] = X[128,6144] @ W[25600,6144].T; hipBLASLt descriptor M=25600 (A = weights), N=128 (B = tokens), K=6144.
+
+FlyDSL (n2048b binding): the real AITER call reads the same X bytes and the same preshuffled W slot tensors as the
+hipBLASLt-side variants (asserted byte-equal to its own fixture), with its own 32x32 weight-scale / 1x32 activation-scale
+tensors (FlyDSL's scale formats). --flyk LABEL=KERNELNAME adds FlyDSL calls with an explicit kernelName (run_bmm_a8w8_mxfp8,
+the same path the tuned call takes) on the same buffers. --no-real drops the tuned FlyDSL call.
+
+Adapted from round5/close512/chain_replay.py. Kernels are launched with the kernarg of a fresh MI350X
+production hipb_mm capture rewritten by round7/remeasure/patches/launch_bridge.py (metadata-name
+mapping, numWG and WGM word patched), so no TensileLite solution record is needed.
+
+usage: rt.py {check,time,once} CAPDIR --out F [--v LABEL=LAYOUT:CODE.s:GRID:WGMWORD ...]
+             [--fly LABEL=FLYCAPDIR ...] [--negative] [--quick] [--no-real] [--iters N]
+LAYOUT p = shuffle_weight(16,16) weights (DTV kernels), plain = row-major. WGMWORD: kernarg word 8
+(WGM | WGMXCC << 16 | CU count << 22). --fly replays a FlyDSL capture with its own captured inputs and
+72 rotating weight copies. The real FlyDSL call (tuned t48x64x256_w1x4_nb5_sk1_bd2_xcd) is always
+added in check/time unless --no-real. Telemetry: sysfs power/clock of PCI 0000:88:00.0 (GPU 4) at 5 Hz.
+"""
+import os, sys, json, time, threading, argparse
+from pathlib import Path
+import torch
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fixture, lab, replay
+from launch_bridge import adapt
+from aiter.ops.shuffle import shuffle_weight
+
+p = argparse.ArgumentParser()
+p.add_argument('mode', choices=['check', 'time', 'once', 'dump', 'tstamp'])
+p.add_argument('cap'); p.add_argument('--out', required=True)
+p.add_argument('--v', action='append', default=[]); p.add_argument('--fly', action='append', default=[])
+p.add_argument('--flyk', action='append', default=[]); p.add_argument('--num', type=int, default=30)
+p.add_argument('--negative', action='store_true'); p.add_argument('--quick', action='store_true')
+p.add_argument('--no-real', action='store_true'); p.add_argument('--iters', type=int, default=12)
+p.add_argument('--bus', default=os.environ.get('RT_BUS', '88'))
+a = p.parse_args()
+
+
+class Monitor:
+    def __init__(self, bus):
+        self.root = Path('/sys/bus/pci/devices') / f'0000:{bus}:00.0'; self.samples = []; self.stop = threading.Event()
+    def sample(self):
+        hw = next((self.root / 'hwmon').glob('hwmon*')); row = {'t': time.time()}
+        for k, f in (('power_uw', hw / 'power1_input'), ('cap_uw', hw / 'power1_cap'), ('sclk_hz', hw / 'freq1_input'),
+                     ('mclk_hz', hw / 'freq2_input'), ('busy', self.root / 'gpu_busy_percent'), ('temp_mc', hw / 'temp1_input')):
+            try: row[k] = int(f.read_text())
+            except (OSError, ValueError): row[k] = None
+        self.samples.append(row)
+    def run(self):
+        while not self.stop.is_set(): self.sample(); self.stop.wait(0.2)
+    def __enter__(self): self.th = threading.Thread(target=self.run, daemon=True); self.th.start(); return self
+    def __exit__(self, *x): self.stop.set(); self.th.join()
+    def summary(self):
+        def st(k, s=1.0):
+            v = sorted(r[k] / s for r in self.samples if r.get(k) is not None)
+            return {'n': len(v), 'min': v[0], 'median': v[len(v) // 2], 'max': v[-1]} if v else None
+        return {'power_w': st('power_uw', 1e6), 'cap_w': st('cap_uw', 1e6), 'sclk_mhz': st('sclk_hz', 1e6),
+                'mclk_mhz': st('mclk_hz', 1e6), 'busy_pct': st('busy'), 'temp_c': st('temp_mc', 1e3)}
+
+
+fixture.setup_environment()
+original = fixture.logical_inputs; saved = {}
+def logical(data, backend):
+    x, w, sw = original(data, 'flydsl'); saved.update(x=x, w=w, sw=sw); return x, w, sw
+fixture.logical_inputs = logical  # 32x32-block weight scale exponents for every backend (close512 probe)
+realhip, roles, ref, info = fixture.build('hipbmm', 'probe', 1)
+r = roles(0); w = saved['w']
+cap = lab.Capture(a.cap); assert tuple(cap.roles['Y']['shape']) == (fixture.T, fixture.H2)
+cap.ref = ref; cap.golden = realhip[0](); torch.cuda.synchronize()
+ns = 4 if a.mode == 'check' else int(os.environ.get('RT_SLOTS') or 8)
+plain = [{'W': r['W'].view(torch.uint8).clone(), 'SW': r['SW'].view(torch.uint8).clone()} for _ in range(ns)]
+pre = [{'W': shuffle_weight(w, (16, 16)).view(torch.uint8).clone(), 'SW': plain[i]['SW']} for i in range(ns)]
+functions, validators = {}, {}
+record = {'shape': [fixture.T, fixture.H2, fixture.H1], 'mode': a.mode, 'slots': ns, 'argv': sys.argv, 'check': {}, 'variants': {}}
+def assert_check(out, reference):
+    res = fixture.strict_check(out, reference); assert res['ok'], res
+for spec in a.v:
+    if os.environ.get('RT_DEBUG_PROD'):
+        pv = lab.Variant('prod', cap, None, nslots=1); pv.launch(0); torch.cuda.synchronize(); print('DBG prod ok', flush=True)
+    label, rest = spec.split('=', 1); layout, code, grid, word = rest.split(':')
+    # kernel info0 = GSU | StaggerU << 16: the production SK capture carries 0; these non-SK kernels need GSU = 1
+    # (GSU != 1 skips the epilogue argument loads and takes the GSU workspace paths).
+    if code == 'prod':   # the captured production launch itself (code object and kernarg as captured)
+        c, code, c.reconstructed_launch = cap, None, None
+    else:
+        c = adapt(cap, code, {'block': [256, 1, 1], 'grid': [int(grid), 1, 1],
+                              'args': {'numWG': int(grid), 'kernel info1': int(word, 0), 'kernel info0': int(os.environ.get('RT_INFO0', '1'), 0)}})
+    c.ref, c.golden = cap.ref, cap.golden
+    v = lab.Variant(label, c, code, nslots=1)
+    v.shared = {'X': r['X'].view(torch.uint8), 'SX': r['SX'].view(torch.uint8)}
+    v.slots = [dict(s) for s in (pre if layout == 'p' else plain)]
+    if a.negative:
+        for s in v.slots: s['SW'] = torch.roll(s['SW'], 1)
+    if os.environ.get('RT_DEBUG'):
+        for k, t in {**v.shared, **v.slots[0]}.items():
+            print('DBG', k, hex(t.data_ptr()), tuple(t.shape), t.stride(), t.is_contiguous(), t.numel() * t.element_size(), cap.roles[k]['nbytes'], cap.roles[k]['shape'], flush=True)
+        y = torch.empty(v.y['nbytes'], dtype=torch.uint8, device='cuda'); ka = v.kernarg(0, y, {})
+        print('DBG Y', hex(y.data_ptr()), 'ka', ka.hex(), 'meta', {k: c.meta[k] for k in ('grid', 'block', 'shmem', 'api', 'flags', 'kernarg_size')}, v.hsaco, flush=True)
+        print('DBG v.cap is c', v.cap is c, v.cap.meta['grid'], len(v.template), flush=True)
+        v.launch(0); torch.cuda.synchronize(); print('DBG launch ok', flush=True)
+    record['variants'][label] = dict(v.info(), layout=layout, grid=int(grid), wgm_word=hex(int(word, 0)),
+                                     reconstructed=c.reconstructed_launch)
+    # every timed call reads its own weight slot: distinct W/SW pointers in the kernargs of all slots (n2048b check)
+    import struct as _st
+    _y = torch.empty(v.y['nbytes'], dtype=torch.uint8, device='cuda'); _wp = set(); _sp = set()
+    for _i in range(len(v.slots)):
+        _ka = v.kernarg(_i, _y, {})
+        for off, kind, key, _d in c.words:
+            if key == 'W': _wp.add(_st.unpack_from('<Q', _ka, off)[0])
+            if key == 'SW': _sp.add(_st.unpack_from('<Q', _ka, off)[0])
+    record.setdefault('slot_check', {})[label] = {'slots': len(v.slots), 'distinct_W_ptrs': len(_wp), 'distinct_SW_ptrs': len(_sp),
+        'W_bytes_per_slot': int(v.slots[0]['W'].numel()), 'rotation_MiB': len(v.slots) * (v.slots[0]['W'].numel() + v.slots[0]['SW'].numel()) / 2**20}
+    del _y
+    if a.mode == 'dump':  # diagnostic: one launch, raw Y bytes to OUT.LABEL.bin
+        y = v.launch(0); torch.cuda.synchronize()
+        Path(f'{a.out}.{label}.bin').write_bytes(y.contiguous().view(torch.uint8).cpu().numpy().tobytes()); print('dumped', label, flush=True)
+        continue
+    if a.mode in ('once', 'tstamp'):
+        functions[label] = v.calls(); continue
+    chk = replay.check_variant(v, ref, cap.golden, 20); record['check'][label] = chk; print(label, chk, flush=True)
+    if chk['ok'] and chk['deterministic']:
+        functions[label] = v.calls(); validators[label] = lambda out: assert_check(out, ref)
+    elif label in os.environ.get('RT_DIAG', '').split(','):   # diagnostic (wrong output by design): timed without validation
+        functions[label] = v.calls(); validators[label] = lambda out: None; chk['diagnostic_timed_without_validation'] = True
+for spec in a.fly:
+    label, d = spec.split('=', 1); d, *fcode = d.split(':'); fc = lab.Capture(d)
+    v = lab.Variant(label, fc, fcode[0] if fcode else None, neg='scale' if a.negative else None, nslots=ns)
+    record['variants'][label] = v.info()
+    if a.mode in ('once', 'tstamp'):
+        functions[label] = v.calls(); continue
+    fref = torch.load(Path(d) / 'ref.pt').cuda(); fgold = torch.load(Path(d) / 'out.pt').cuda()
+    chk = replay.check_variant(v, fref, fgold, 20); record['check'][label] = chk; print(label, chk, flush=True)
+    if chk['ok'] and chk['deterministic']:
+        functions[label] = v.calls(); validators[label] = (lambda fr: (lambda out: assert_check(out, fr)))(fref)
+if (not a.no_real or a.flyk) and a.mode in ('time', 'once', 'check'):
+    from aiter.ops.flydsl.batched_gemm_a8w8 import run_bmm_a8w8_mxfp8
+    from vllm.model_executor.kernels.linear.mxfp8 import rocm_block32_gemm as rb
+    fcalls, froles, fref, finfo = fixture.build('flydsl', 'probe', ns)
+    f0 = froles(0); X = r['X'].view(torch.uint8)
+    same_x = torch.equal(f0['X'].view(torch.uint8), X)
+    same_w = all(torch.equal(froles(i)['W'].contiguous().view(torch.uint8).flatten(), pre[i]['W'].flatten()) for i in range(ns))
+    record['flydsl_binding'] = {'same_X_bytes': same_x, 'same_W_bytes': same_w}
+    assert same_x and same_w, record['flydsl_binding']
+    xq = X.view(f0['X'].dtype).view(f0['X'].shape); fxs = f0['SX']
+    e8 = torch.float8_e8m0fnu
+    def mk(i, name):
+        wt = pre[i]['W'].view(froles(i)['W'].dtype).view(froles(i)['W'].shape); ws = froles(i)['SW']
+        if a.negative: ws = torch.roll(ws.contiguous().view(torch.uint8), 1).view(ws.dtype).view(ws.shape)
+        m, k = xq.shape; n = wt.shape[0]
+        def call():
+            out = torch.empty((fixture.T, fixture.H2), dtype=torch.bfloat16, device='cuda')
+            if name is None:
+                rb._aiter_gemm(xq, fxs, wt, ws, out)
+            else:
+                run_bmm_a8w8_mxfp8(xq.view(m, 1, k), wt.view(1, n, k), fxs.view(e8).view(m, 1, fxs.shape[-1]),
+                                   ws.view(e8).view(1, *ws.shape), out.view(m, 1, n), kernel_name=name, x_scale_transposed=False)
+            return out
+        return call
+    specs = ([] if a.no_real else [('flydsl', None)]) + [tuple(x.split('=', 1)) for x in a.flyk]
+    for label, name in specs:
+        if name is not None and not name.startswith('flydsl_'): name = 'flydsl_bmm_mxfp8_mfma_' + name
+        try:
+            fly = [mk(i, name) for i in range(ns)]
+            fo = fly[0](); torch.cuda.synchronize(); fchk = fixture.strict_check(fo, fref)
+            fchk['equal_to_unbound_fixture'] = bool(torch.equal(fo, fcalls[0]()))
+            if a.mode == 'check':
+                outs = [fly[0]() for _ in range(20)]; torch.cuda.synchronize()
+                fchk['deterministic'] = all(torch.equal(o, outs[0]) for o in outs)
+        except Exception as ex:
+            fchk = {'ok': False, 'error': repr(ex)[:300]}
+        fchk['kernel_name'] = name
+        record.setdefault('slot_check', {})[label] = {'slots': ns, 'distinct_W_ptrs': len({pre[i]['W'].data_ptr() for i in range(ns)}),
+            'distinct_SW_ptrs': len({froles(i)['SW'].data_ptr() for i in range(ns)})}
+        record['check'][label] = fchk; print(label, fchk, flush=True)
+        if fchk['ok'] or a.mode == 'once':
+            functions[label] = fly; validators[label] = lambda out: assert_check(out, fref)
+    record['flydsl_fixture'] = finfo; del fcalls
+if a.mode == 'tstamp':   # tstamp.py records, graph of back-to-back launches (as the graph timer)
+    import statistics
+    q = lambda xs, f: sorted(xs)[min(len(xs) - 1, int(f * len(xs)))]
+    res = {}
+    for label, fs in functions.items():
+        for f in fs[:4]: f()
+        torch.cuda.synchronize()
+        g = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(g):
+            outs = [fs[i % len(fs)]() for i in range(a.iters)]
+        g.replay(); g.replay(); torch.cuda.synchronize()
+        runs, first, last = [], [], []
+        for o in outs[4:]:
+            b = o.contiguous().view(torch.uint8).view(fixture.T, fixture.H2 * 2).cpu()
+            recs = []
+            ntile = 25600 // int(os.environ.get('RT_TS_MT') or 128); tb = 2 * int(os.environ.get('RT_TS_MT') or 128)
+            for t1 in range(1):
+                for t0 in range(ntile):   # l128: record of (tile t0, wave w) at token row 0, bytes t0*2*MT + 32w
+                    for w in range(4):
+                        r = b[0, t0 * tb + 32 * w: t0 * tb + 32 * w + 32].contiguous().view(torch.int32).long() & 0xffffffff
+                        recs.append(dict(t1=t1, t0=t0, w=w, st=int(r[0] | (r[1] << 32)), en=int(r[2] | (r[3] << 32)),
+                                         hw=int(r[4]), xcc=int(r[5]) & 15, p0=int(r[6]), p1=int(r[7])))
+            t0_ = min(r['st'] for r in recs); first.append(t0_); last.append(max(r['en'] for r in recs))
+            for r in recs:
+                r['st'] = (r['st'] - t0_) * 10; r['en'] = (r['en'] - t0_) * 10
+                r['p0'] = ((r['p0'] - (t0_ & 0xffffffff)) % (1 << 32)) * 10 if r['p0'] else None
+                r['p1'] = ((r['p1'] - (t0_ & 0xffffffff)) % (1 << 32)) * 10 if r['p1'] else None
+            runs.append(recs)
+        med = lambda f: statistics.median(f(rs) for rs in runs)
+        life = lambda rs: [r['en'] - r['st'] for r in rs]
+        out = dict(n=len(runs), start_max=med(lambda rs: max(r['st'] for r in rs)), start_p50=med(lambda rs: q([r['st'] for r in rs], .5)),
+                   start_p90=med(lambda rs: q([r['st'] for r in rs], .9)),
+                   life_p10=med(lambda rs: q(life(rs), .1)), life_p50=med(lambda rs: q(life(rs), .5)), life_max=med(lambda rs: max(life(rs))),
+                   end_p50=med(lambda rs: q([r['en'] for r in rs], .5)), end_p90=med(lambda rs: q([r['en'] for r in rs], .9)),
+                   end_max=med(lambda rs: max(r['en'] for r in rs)),
+                   period=statistics.median((b_ - a_) * 10 for a_, b_ in zip(first, first[1:])),
+                   gap_lastend_to_nextstart=statistics.median((b_ - a_) * 10 for a_, b_ in zip(last, first[1:])))
+        if runs[0][0]['p0'] is not None:
+            out.update(first_mfma_p50=med(lambda rs: q([r['p0'] for r in rs], .5)), last_mfma_p50=med(lambda rs: q([r['p1'] for r in rs], .5)),
+                       last_mfma_max=med(lambda rs: max(r['p1'] for r in rs)))
+        # slowest workgroups: which tiles end last (median rank over runs)
+        endrank = {}
+        for rs in runs:
+            for r in rs:
+                endrank.setdefault((r['t1'], r['t0']), []).append(r['en'])
+        out['latest_tiles'] = sorted(((statistics.median(v), k) for k, v in endrank.items()), reverse=True)[:8]
+        out['run0'] = runs[0]
+        res[label] = out; print('TSTAMP', label, json.dumps({k: v for k, v in out.items() if k != 'run0'}), flush=True)
+    record['tstamp'] = res
+    Path(a.out).write_text(json.dumps(record, indent=2, default=str)); sys.exit(0)
+if a.mode in ('once', 'dump'):
+    for label, fs in functions.items():
+        for i in range(a.iters): fs[i % len(fs)]()
+        torch.cuda.synchronize(); print('once', label, a.iters, flush=True)
+    Path(a.out).write_text(json.dumps(record, indent=2)); sys.exit(0)
+if a.mode == 'time' and len(functions) > 1:
+    with Monitor(a.bus) as mon:
+        raw = replay.graph_timer(functions, validators, 10 if a.quick else a.num, int(os.environ.get('RT_PASSES') or 4))
+    record['timing'] = replay.summarize(raw); record['raw'] = raw; record['telemetry'] = mon.summary()
+    record['telemetry_samples'] = mon.samples
+    print({k: round(v['median_us'], 3) for k, v in record['timing'].items()}, flush=True)
+    print('telemetry', json.dumps(record['telemetry']), flush=True)
+    print('slots', json.dumps(record.get('slot_check')), flush=True)
+Path(a.out).write_text(json.dumps(record, indent=2))
