@@ -17,11 +17,14 @@ import re, sys
 
 src, dst, P, NT = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 NEG = 'neg' in sys.argv[5:]
-SW0 = 'sw0' in sys.argv[5:]
-SPLIT = 'split' in sys.argv[5:]
-CS = 'cs' in sys.argv[5:]   # AIHPBLAS-5999 compact 32x32 weight scales: SW[H2/32, K/32] panel in LDS (FlyDSL s32_32x32 scale preload)
+SW0 = 'sw0' in sys.argv[5:]       # scale loads only where read: MXSA wave 0 (rows 0..127), MXSB wave 0 lanes 0-15 (32 tokens)
+SPLIT = 'split' in sys.argv[5:]   # wait for K-half 0 (B, scales, first 4 A loads) before its MFMAs, K-half 1 later
+CS = 'cs' in sys.argv[5:]         # AIHPBLAS-5999 compact 32x32 weight scales: SW[H2/32, K/32] panel in LDS (FlyDSL s32_32x32 scale preload)
 LPT = 11 if CS else 12
-ILV = 'ilv' in sys.argv[5:]   # issue the refill's A K-half-1 loads between the K-half-0 and K-half-1 MFMAs   # wait for K-half 0 (B, scales, first 4 A loads) before its MFMAs, K-half 1 later   # scale loads only where read: MXSA wave 0 (rows 0..127), MXSB wave 0 lanes 0-15 (32 tokens)
+ILV = 'ilv' in sys.argv[5:]       # issue the refill's A K-half-1 loads between the K-half-0 and K-half-1 MFMAs
+DEC = 'dec' in sys.argv[5:]       # barrier waits only for tile i's B/scales (older than its weights); each wave waits for its own weights after the refill
+SBV = 'sbv' in sys.argv[5:]       # activation (B) scales straight to a VGPR per tile (buffer_load_dword, lane*4) instead of a DTL load + ds_read
+FORD = 'ford' in sys.argv[5:]     # FlyDSL weight-load order: each 16-row group's 4 KB (both K chunks) contiguously, then the next group
 NB = P + 1
 assert 1 <= P <= 4 and 96 + 32 * NB <= 256
 STG = 16384
@@ -47,6 +50,16 @@ if SW0:
             o += ['s_mov_b64 exec, s[74:75] // sw0: MXSB by wave 0 lanes 0-15', l, 's_mov_b64 exec, -1']
         else:
             o.append(l)
+    bs = o
+if SBV:
+    o = []
+    for i, l in enumerate(bs):
+        if l.startswith('s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSB]'):
+            continue
+        if 'buffer_load' in l and 'sgprSrdMXSB' in l:
+            o.append('buffer_load_dword v{SBREG}, v85, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen // sbv: B scales -> VGPR')
+            continue
+        o.append(l)
     bs = o
 if CS:
     keep = []
@@ -74,12 +87,17 @@ def mfma(l, b):
     m = mre.match(l)
     r = 96 + 32 * b + AOP[int(m.group(2))]
     t = f'{m.group(1)}v[{r}:{r + 7}]{m.group(3)}'
-    return t.replace('v18, v84', 'v87, v84') if CS else t
+    t = t.replace('v18, v84', 'v87, v84') if CS else t
+    return t.replace(', v84 ', f', v{224 + b} ') if SBV else t
 
 
 # A loads: (dst offset in buffer, soffset, imm)
 ALD = [(0, '0', 0), (4, '0', 1024), (8, 's56', 0), (12, 's56', 1024),
        (16, '0', 2048), (20, '0', 3072), (24, 's56', 2048), (28, 's56', 3072)]
+assert not (DEC and (SPLIT or ILV))
+if FORD:
+    assert not SPLIT and not ILV
+    ALD = [ALD[i] for i in (0, 1, 4, 5, 2, 3, 6, 7)]
 
 
 def tile(t, part=None):
@@ -89,7 +107,7 @@ def tile(t, part=None):
         return [f'buffer_load_dwordx4 v[{r0 + d}:{r0 + d + 3}], v1, s[sgprSrdA:sgprSrdA+3], {so} offen offset:{imm} nt // DTV A (interleaved)'
                 for d, so, imm in ALD[4:]] + adv
     o = [f'/* DTV tile {t}: LDS stage {t % NB}, VGPR buffer {b} */',
-         f's_add_u32 s91, s95, {st}', f's_add_u32 s92, s96, {st}', f's_add_u32 s93, s97, {st}'] + bs
+         f's_add_u32 s91, s95, {st}', f's_add_u32 s92, s96, {st}', f's_add_u32 s93, s97, {st}'] + [l.replace('{SBREG}', str(224 + b)) for l in bs]
     r0 = 96 + 32 * b
     o += [f'buffer_load_dwordx4 v[{r0 + d}:{r0 + d + 3}], v1, s[sgprSrdA:sgprSrdA+3], {so} offen offset:{imm} nt // DTV A'
           for d, so, imm in (ALD[:4] if part == 1 else ALD)]
@@ -99,19 +117,19 @@ def tile(t, part=None):
 def body(i):
     b, st = i % NB, (i % NB) * STG
     out_ = LPT * min(P - 1, NT - 1 - i)
-    o = [f'/* DTV iteration {i} */', f's_waitcnt vmcnt({out_ + (4 if SPLIT else 0)}) // tile {i} landed (own loads{", K-half 0" if SPLIT else ""})',
+    o = [f'/* DTV iteration {i} */', f's_waitcnt vmcnt({out_ + (8 if DEC else 4 if SPLIT else 0)}) // tile {i} landed (own loads{", K-half 0" if SPLIT else ", B/scales only" if DEC else ""})',
          's_barrier // B/scales of tile i landed in every wave; tile i-1 consumed']
     if i + P < NT:
         o += tile(i + P, 1 if ILV else None)
     late = LPT * min(P, NT - 1 - i)   # loads younger than tile i after this iteration's refill
     o += [f'v_add_u32 v88, {st}, v8', f'v_add_u32 v89, {st}, v10', f'v_add_u32 v90, {st}, v13', f'v_add_u32 v91, {st}, v16',
           *([f'ds_read_u8 v92, v86 offset:{i * 8} // compact MXSA, K-half 0', f'ds_read_u8 v93, v86 offset:{i * 8 + 4} // K-half 1']
-            if CS else ['ds_read_b32 v18, v90 offset:0 // MXSA']), 'ds_read_b32 v84, v91 offset:0 // MXSB',
+            if CS else ['ds_read_b32 v18, v90 offset:0 // MXSA']), *([] if SBV else ['ds_read_b32 v84, v91 offset:0 // MXSB']),
           'ds_read_b128 v[52:55], v88 offset:0', 'ds_read_b128 v[56:59], v89 offset:0',
           'ds_read_b128 v[60:63], v88 offset:2048', 'ds_read_b128 v[64:67], v89 offset:2048',
           'ds_read_b128 v[68:71], v88 offset:4096', 'ds_read_b128 v[72:75], v89 offset:4096',
           'ds_read_b128 v[76:79], v88 offset:6144', 'ds_read_b128 v[80:83], v89 offset:6144',
-          's_waitcnt lgkmcnt(4)'] + (['v_mul_u32_u24 v92, 0x101, v92', 'v_mul_u32_u24 v93, 0x101, v93',
+          *([f's_waitcnt vmcnt({late}) // dec: tile {i} weights (own wave)'] if DEC else []), 's_waitcnt lgkmcnt(4)'] + (['v_mul_u32_u24 v92, 0x101, v92', 'v_mul_u32_u24 v93, 0x101, v93',
                                     'v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)'] if CS else []) + \
          [mfma(l, b) for l in k0] + ['s_waitcnt lgkmcnt(0)'] + \
          (tile(i + P, 2) if ILV and i + P < NT else []) + \
@@ -127,6 +145,7 @@ S = [f'/* ===== s25600 DTV fast path: P={P} NTILES={NT}{" NEG" if NEG else ""}{"
      '/* compact LDS stage: B 0, MXSA 8K, MXSB 12K */',
      's_sub_u32 s95, s[sgprLocalWriteBaseAddrB], 32768', 's_sub_u32 s96, s[sgprLocalWriteBaseAddrMXSA], 32768',
      's_sub_u32 s97, s[sgprLocalWriteBaseAddrMXSB], 32768',
+     *(['v_and_b32 v85, 63, v[vgprSerial]', 'v_lshlrev_b32 v85, 2, v85 // sbv: lane*4'] if SBV else []),
      'v_subrev_u32 v8, 32768, v8', 'v_subrev_u32 v10, 32768, v10', 'v_subrev_u32 v13, 32768, v13', 'v_subrev_u32 v16, 32768, v16']
 if NEG and not CS:
     S += ['v_mov_b32 v16, v13 // NEG: B scales read from the MXSA slot']
@@ -156,4 +175,4 @@ j = idx(lambda l: l.startswith('v_add_u32 v5, 1024, v3'), h)   # after preshuffl
 L[j + 1:j + 1] = S
 txt = '\n'.join(L)
 open(dst, 'w').write(txt)
-print(f'{dst}: DTV P={P} NT={NT}{" NEG" if NEG else ""}{" SW0" if SW0 else ""}{" SPLIT" if SPLIT else ""}{" CS" if CS else ""}{" ILV" if ILV else ""}, {len(S)} lines')
+print(f'{dst}: DTV P={P} NT={NT}{" NEG" if NEG else ""}{" SW0" if SW0 else ""}{" SPLIT" if SPLIT else ""}{" CS" if CS else ""}{" ILV" if ILV else ""}{" FORD" if FORD else ""}{" DEC" if DEC else ""}{" SBV" if SBV else ""}, {len(S)} lines')

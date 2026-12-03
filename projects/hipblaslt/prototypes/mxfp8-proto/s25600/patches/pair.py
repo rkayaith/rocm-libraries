@@ -17,7 +17,8 @@ import fixture, lab, replay
 USO_WORD, USO_BIT = 112, 1 << 29
 
 p = argparse.ArgumentParser()
-p.add_argument('mode', choices=('check', 'time'))
+p.add_argument('mode', choices=('check', 'time', 'rec'))
+p.add_argument('--iters', type=int, default=12, help='rec: eager launches cycling the slots; records come from the last one')
 p.add_argument('specs', nargs='+')
 p.add_argument('--num', type=int, default=30)
 p.add_argument('--passes', type=int, default=2)
@@ -52,7 +53,8 @@ with torch.inference_mode():
             o_, v_ = kv.split('=')
             kw[int(o_, 0)] = int(v_, 0)
         layout = None
-        own = rest.endswith('@own')
+        own = rest.endswith('@own') or rest.endswith('@shw')
+        shw = rest.endswith('@shw')   # FlyDSL on the hipBLASLt variants' preshuffled W and compact SW slots (byte-identical, checked)
         if own:
             rest = rest[:-4]
         if rest.endswith('@p') or rest.endswith('@pc') or rest.endswith('@c'):
@@ -91,6 +93,13 @@ with torch.inference_mode():
                 shuffled = [{'W': shuffle_weight(s['W'].view(torch.float8_e4m3fn).reshape(fixture.H2, fixture.H1), (16, 16)).view(torch.uint8),
                              'SW': s['SW']} for s in v.slots]
             v.slots = [dict(s, SW=v.slots[i]['SW']) for i, s in enumerate(shuffled)]
+        if shw:
+            assert shuffled is not None and compact is not None, '@shw needs an earlier @pc variant'
+            w0, sw0 = cap.role_bytes('W').cuda(), cap.role_bytes('SW').cuda()
+            assert torch.equal(w0.view(-1), shuffled[0]['W'].view(-1)) and torch.equal(sw0.view(-1), compact[0].view(-1)), 'FlyDSL W/SW bytes differ'
+            v.slots = [dict(v.slots[i], W=shuffled[i]['W'].view(v.slots[i]['W'].dtype).view(v.slots[i]['W'].shape),
+                            SW=compact[i].view(v.slots[i]['SW'].dtype).view(v.slots[i]['SW'].shape)) for i in range(len(v.slots))]
+            rec['variants'].setdefault('_shw', {})[label] = 'W/SW slots shared with the @pc variants (byte-identical to the FlyDSL capture)'
         if a.negative:
             v.slots = [dict(s, SW=torch.roll(s['SW'], 1)) for s in v.slots]
         variants.append(v)
@@ -105,6 +114,32 @@ with torch.inference_mode():
             'len': len(kb), 'differing_dwords': [
                 (i, int.from_bytes(ka[i:i + 4], 'little'), int.from_bytes(kb[i:i + 4], 'little'))
                 for i in range(0, min(len(ka), len(kb)), 4) if ka[i:i + 4] != kb[i:i + 4]]}
+    if a.mode == 'rec':   # instrument.py records: 8 dwords per wave at Y + tile*256 + wave*64
+        import numpy as np
+        rec['records'] = {}
+        for v in variants:
+            outs = []
+            for i in range(a.iters):
+                outs.append(v.launch(i % len(v.slots)))
+            torch.cuda.synchronize()
+            ys = [o.view(torch.uint8).reshape(-1).cpu().numpy() for o in outs[-3:]]
+            runs = []
+            for y in ys:
+                r = []
+                for tile in range(fixture.H2 // 128):
+                    for w in range(4):
+                        d = np.frombuffer(y[tile * 256 + w * 64: tile * 256 + w * 64 + 32].tobytes(), dtype='<u4')
+                        if d[7] != 0x5a5a5a5a:
+                            continue
+                        r.append(dict(pid=int(d[0] & 0xffff), wave=int(d[0] >> 16), hwid=int(d[1]), xcc=int(d[2]), start=int(d[3]),
+                                      end=int(d[4]) | (int(d[5]) << 32), tile=int(d[6]),
+                                      mt0=int(np.frombuffer(y[tile * 256 + w * 64 + 32: tile * 256 + w * 64 + 40].tobytes(), dtype='<u4')[0]),
+                                      mt1=int(np.frombuffer(y[tile * 256 + w * 64 + 32: tile * 256 + w * 64 + 40].tobytes(), dtype='<u4')[1])))
+                runs.append(r)
+            rec['records'][v.label] = runs
+            print(v.label, [len(r) for r in runs], flush=True)
+        Path(a.out).write_text(json.dumps(rec, indent=0, default=str) + '\n')
+        sys.exit(0)
     functions, validators = {}, {}
     for v in variants:
         res = replay.check_variant(v, v.cap.ref, v.cap.golden, a.repeat)

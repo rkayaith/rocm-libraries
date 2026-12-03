@@ -16,3 +16,8 @@ python3 $P/dtv.py  $K/r3p.s $K/d3s.s 3 24 sw0   && python3 $P/lean.py $K/d3s.s $
 python3 $P/dtv.py  $K/r3p.s $K/d3x.s 3 24 split && python3 $P/lean.py $K/d3x.s $K/d3x-l.s     # per-K-half waits
 python3 $P/dtv.py  $K/r3p.s $K/d4x.s 4 24 split && python3 $P/lean.py $K/d4x.s $K/d4x-l.s
 python3 $P/dtv.py  $K/r3p.s $K/d3ci.s 3 24 cs ilv && python3 $P/lean.py $K/d3ci.s $K/d3ci-l.s # refill A K-half 1 between MFMA halves
+python3 $P/dtv.py  $K/r3p.s $K/d3cf.s 3 24 cs ford && python3 $P/lean.py $K/d3cf.s $K/d3cf-l.s   # FlyDSL weight-load order
+python3 $P/dtv.py  $K/r3p.s $K/d3cd.s 3 24 cs dec && python3 $P/lean.py $K/d3cd.s $K/d3cd-l.s     # decoupled weight waits
+python3 $P/dtv.py  $K/r3p.s $K/d4cd.s 4 24 cs dec && python3 $P/lean.py $K/d4cd.s $K/d4cd-l.s
+python3 $P/dtv.py  $K/r3p.s $K/d3cds.s 3 24 cs dec sbv && python3 $P/lean.py $K/d3cds.s $K/d3cds-l.s   # + B scales to VGPR
+python3 $P/dtv.py  $K/r3p.s $K/d3cs.s 3 24 cs sbv && python3 $P/lean.py $K/d3cs.s $K/d3cs-l.s
