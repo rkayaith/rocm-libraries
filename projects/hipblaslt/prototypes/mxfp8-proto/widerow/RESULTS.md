@@ -4,7 +4,7 @@ hipBLASLt problem dimensions throughout: M = H2 (weight rows, A), N = T (tokens,
 
 Machine: `cv350-tnndh2-b04-2.tnn.dcgpu`, AMD Instinct MI350X (gfx950, 256 CUs, 1000 W cap). Timing, counters and every unvalidated or diagnostic kernel on physical GPU 5 (PCI `0000:98:00.0`); validation of kernels already checked on GPU 5 on shared dev GPU 7 (`0000:f9:00.0`). Container `rkayaith-aiter-custom-hipblaslt-image-proto-r7-widerow` (round7 env image `df83b293…`): hipBLASLt develop `e20e1a01` TheRock CI artifacts (`libhipblaslt.so.1.5` `5a87cb01…`), AITER `78f41670`, vLLM `ef674770`, FlyDSL 0.4.0, PyTorch `2.13.0+git733fca1`, asmlab `62827327` with the round-7 shape fixture ([environment-audit.json](results/environment-audit.json)).
 
-Prototype commit: see [STATUS.md](STATUS.md) ("mxfp8-proto: widerow" on `rkayaith/mxfp8-proto`, `projects/hipblaslt/prototypes/mxfp8-proto/widerow/`; generators, harness, build lists, specs, results; no `.s`).
+Prototype commit: [`72efc2640f2`](https://github.com/rkayaith/rocm-libraries/commit/72efc2640f2b61553cb3b8b28cb0002cdb8745f4) ("mxfp8-proto: widerow" on `rkayaith/mxfp8-proto`, `projects/hipblaslt/prototypes/mxfp8-proto/widerow/`; generators, harness, build lists, specs, results; no `.s`).
 
 ## Answer
 

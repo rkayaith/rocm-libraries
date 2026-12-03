@@ -15,3 +15,4 @@ Task (round8/widerow.md): carry midgap's load-path steps (wide-row-activation-co
 - Stops with evidence: l512 (copy-shape bound +0.12, UTCL1 stalls 1/3 of FlyDSL's), bigload M=8192 N=8192 (bound −0.39, 0.4 %; lead), M=1152 N=8192 (bound −0.23).
 - NOTE: the UTCL1 counter does not predict the gain (ratio 4.7x with a −0.05 bound; ratio 1.06 with a −2.56 bound). NOTE: packing two scale bytes into one register via ds_read_u8_d16_hi + op_sel_hi gave wrong results; separate byte registers work.
 - Container `rkayaith-aiter-custom-hipblaslt-image-proto-r7-widerow` (remote round7/widerow) stopped at the end. Local mirror: `./sync.sh` / `./sync.sh pull`, `./rx.sh CMD` / `./rx.sh -h CMD`.
+- Committed: [`72efc2640f2`](https://github.com/rkayaith/rocm-libraries/commit/72efc2640f2b61553cb3b8b28cb0002cdb8745f4) "mxfp8-proto: widerow" on `rkayaith/mxfp8-proto` (`projects/hipblaslt/prototypes/mxfp8-proto/widerow/`, no `.s`).
