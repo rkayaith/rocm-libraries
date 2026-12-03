@@ -1,0 +1,1 @@
+--v ts_a1=p:kernels/ts_a1.s:256:0 --v ts_anol=p:kernels/ts_anol.s:256:0 --v ts_anost=p:kernels/ts_anost.s:256:0

@@ -1,0 +1,1 @@
+--v a0=p:kernels/a0.s:256:0 --v a_d3=p:kernels/a_d3.s:256:0 --v a_d4=p:kernels/a_d4.s:256:0 --v a_wnt0=p:kernels/a_wnt0.s:256:0 --v a_ntd=p:kernels/a_ntd.s:256:0 --v a_sc1=p:kernels/a_sc1.s:256:0 --v a_pwb=p:kernels/a_pwb.s:256:0 --v a_lrp0=p:kernels/a_lrp0.s:256:0 --v a_rpm1=p:kernels/a_rpm1.s:256:0 --v a_rpm4=p:kernels/a_rpm4.s:256:0 --v a_xa8=p:kernels/a_xa8.s:256:0

@@ -1,0 +1,1 @@
+--v b0=p:kernels/b0.s:256:0 --v b_s3=p:kernels/b_s3.s:256:0 --v b_s5=p:kernels/b_s5.s:256:0 --v b_d1=p:kernels/b_d1.s:256:0 --v b_wnt0=p:kernels/b_wnt0.s:256:0 --v b_ntd=p:kernels/b_ntd.s:256:0 --v b_sc1=p:kernels/b_sc1.s:256:0 --v b_pwb=p:kernels/b_pwb.s:256:0 --v b_xa8=p:kernels/b_xa8.s:256:0 --v b_xa2=p:kernels/b_xa2.s:256:0 --v b_id=p:kernels/b_id.s:256:0

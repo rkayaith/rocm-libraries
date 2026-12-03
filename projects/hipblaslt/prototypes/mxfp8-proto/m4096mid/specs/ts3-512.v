@@ -1,0 +1,1 @@
+--v ts_n6=p:kernels/c512/ts_n6.s:256:0 --v ts_n6nost=p:kernels/c512/ts_n6nost.s:256:0 --v ts_n6now=p:kernels/c512/ts_n6now.s:256:0 --v ts_n6nol=p:kernels/c512/ts_n6nol.s:256:0

@@ -1,0 +1,1 @@
+--v ts_m7=p:kernels/c2048/ts_m7.s:256:0 --v ts_m7nost=p:kernels/c2048/ts_m7nost.s:256:0 --v ts_m7now=p:kernels/c2048/ts_m7now.s:256:0 --v ts_m7nol=p:kernels/c2048/ts_m7nol.s:256:0

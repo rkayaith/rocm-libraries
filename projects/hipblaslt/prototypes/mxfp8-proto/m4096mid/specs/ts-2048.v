@@ -1,0 +1,1 @@
+--v ts_b1=p:kernels/ts_b1.s:256:0 --v ts_bnost=p:kernels/ts_bnost.s:256:0 --v ts_bnolst=p:kernels/ts_bnolst.s:256:0

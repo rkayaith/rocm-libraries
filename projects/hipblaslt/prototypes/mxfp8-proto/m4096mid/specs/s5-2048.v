@@ -1,0 +1,1 @@
+--v c0=p:kernels/c0.s:256:0 --v c_ntsc0=p:kernels/c_ntsc0.s:256:0 --v c_s4=p:kernels/c_s4.s:256:0 --v c_s6=p:kernels/c_s6.s:256:0 --v c_rpm1=p:kernels/c_rpm1.s:256:0 --v c_rpm4=p:kernels/c_rpm4.s:256:0 --v c_pbw=p:kernels/c_pbw.s:256:0 --v c_bsc1=p:kernels/c_bsc1.s:256:0 --v c_wsc1=p:kernels/c_wsc1.s:256:0

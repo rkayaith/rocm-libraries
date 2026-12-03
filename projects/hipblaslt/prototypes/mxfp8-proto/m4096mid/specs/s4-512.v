@@ -1,0 +1,1 @@
+--v a2t2=p:kernels/a2t2.s:256:0 --v a2t3=p:kernels/a2t3.s:256:0 --v a2t5=p:kernels/a2t5.s:256:0  --v a1=p:kernels/a1.s:256:0

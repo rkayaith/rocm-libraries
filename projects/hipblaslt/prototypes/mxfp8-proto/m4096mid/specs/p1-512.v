@@ -1,0 +1,1 @@
+--v a1=p:kernels/a1.s:256:0 --v dga_nol=p:kernels/dga_nol.s:256:0 --v dga_nom=p:kernels/dga_nom.s:256:0
