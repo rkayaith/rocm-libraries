@@ -15,6 +15,6 @@ mkdir -p results/pmc/$label
 for grp in "${G[@]}"; do
   out=results/pmc/$label/$(echo $grp | tr ' ' '+' | cut -c1-80); rm -rf $out; mkdir -p $out
   HIP_VISIBLE_DEVICES=0 timeout -s KILL 300 rocprofv3 --pmc $grp --kernel-include-regex "$re" -d $out -o p --output-format csv -- \
-    python3 p8/rt.py once --out $out/rt.json --iters 48 "$@" > $out/run.log 2>&1 || echo "FAIL $grp"
+    env RT_DIAG_NOCHECK=1 python3 p8/rt.py once --out $out/rt.json --iters 48 "$@" > $out/run.log 2>&1 || echo "FAIL $grp"
 done
 python3 p8/pmc_sum.py results/pmc/$label | tee results/pmc/$label/summary.txt | grep -E "derived|EA0_RDREQ_sum|TCC_HIT|TCC_MISS|DRAM"

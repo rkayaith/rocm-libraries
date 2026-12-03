@@ -77,10 +77,14 @@ def assert_check(out, reference):
     res = fixture.strict_check(out, reference); assert res['ok'], res
 caps = {}
 for spec in a.v:
-    label, rest = spec.split('=', 1); layout, capdir, code = rest.split(':')
-    if capdir not in caps:
-        caps[capdir] = lab.Capture(capdir)
-    c = caps[capdir]; c.ref, c.golden = ref, golden
+    label, rest = spec.split('=', 1); layout, capdir, code, *grid = rest.split(':')
+    if grid:   # per-variant launch grid (Stream-K): own Capture object with the grid replaced
+        c = lab.Capture(capdir); c.meta = dict(c.meta, grid=[int(grid[0]), 1, 1])
+    else:
+        if capdir not in caps:
+            caps[capdir] = lab.Capture(capdir)
+        c = caps[capdir]
+    c.ref, c.golden = ref, golden
     v = lab.Variant(label, c, None if code == '-' else code, nslots=1)
     v.shared = {'X': X, 'SX': SX}
     v.slots = [dict(s) for s in (pre if layout == 'p' else plain)]
@@ -114,6 +118,12 @@ for spec in a.v:
         print('bad 16x16 blocks', int(bt.sum()), 'of', bt.numel(), 'relL2', float((y.float() - rr).norm() / rr.norm()), 'ynorm/rnorm', float(y.float().norm() / rr.norm()), flush=True)
         tb = bt.view(fixture.T // 16, 9, 8).any(0).int()  # weight tile x 16-row group
         print('bad (weight tile, 16-row group) any token:\n', tb.cpu().numpy(), flush=True)
+        tt = torch.zeros(22, 9, dtype=torch.int32)
+        bb = bad.cpu()
+        for w1 in range(22):
+            for w0 in range(9):
+                tt[w1, w0] = int(bb[96 * w1:96 * w1 + 96, 128 * w0:128 * w0 + 128].any())
+        Path(f'{a.out}.{label}.tiles.txt').write_text('\n'.join(''.join(str(int(x)) for x in row) for row in tt))
         kb = bt.any(1).int()
         print('bad token blocks (16):', kb.nonzero().flatten().tolist()[:40], flush=True)
         continue

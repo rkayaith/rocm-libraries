@@ -95,11 +95,11 @@ Per instruction class, cycles per wave (final vs FlyDSL, [att/e3ws](results/att/
 | Convert straight from VGPR accumulators, no copies or `s_nop` | `f3` → `f3e` | +0.07 / −0.01 | no gain |
 | VMEM load placement: first load after MFMA 0 / 1 / 4, evenly spread, 3 LDS reads per MFMA | `f3l0`, `f3l4`, `f3ev`, `f3ev0`, `f3r3` | +0.05 to −0.03 | no gain |
 | Workgroup mapping: WGM 2 / 4 / 6 / 8 / 11 / 22, no XCD remap | `f3g*`, `f3x1*` | +0.31 / +0.21 / −0.05 / 0 / 0 / +1.64, XCD remap off +0.45 | WGM 8 + XCD remap (as captured) kept |
-| Stream-K over all 256 CUs (beyond FlyDSL; 198 tiles leave 58 CUs idle) | upper bound: same kernel with 16 of 20 K tiles per workgroup (3960 / 256 = 15.5) | −3.2 (diagnostic, wrong results, no fixup cost) | not implemented; the remaining large lever |
+| Stream-K over all 256 CUs (beyond FlyDSL; 198 tiles leave 58 CUs idle) | equal chunks, last-arrival fixup (`sk1`); same without fixup (diagnostic) | +5.5; +0.8 to +1.2 | rejected (section below) |
 
 ## Remaining gap attribution and what is left
 
-There is no gap to FlyDSL left: the final kernel is 2.6–2.7 µs faster. Of the final kernel's 33980-cycle wave: 866 to the first load, 5354 filling 3 activation stages and 2 weight tiles (FlyDSL 6548), 25860 in the K loop (19 intervals of ~1360 cycles, bounded by memory-instruction issue back-pressure: 9.4k + 4.2k stall cycles per wave at load issue; vmcnt waits are 1.6% and barriers 2.3% of wave time), 1950 after the last MFMA (store drain at `s_endpgm` 514 cycles; FlyDSL 1068 total). Low-value items measured above (placement, mapping, accumulator location, epilogue VALU) move ≤ 0.07 µs. The remaining high-value idea is not a FlyDSL technique: Stream-K over all 256 CUs (hipBLASLt already has StreamK; with uniform summation order on, the host snaps the grid back to the 198 tiles, and `TENSILE_STREAMK_FIXED_GRID=256` did not change the captured grid). Its upper bound is ~3 µs before fixup cost.
+There is no gap to FlyDSL left: the final kernel is 2.6–2.7 µs faster. Of the final kernel's 33980-cycle wave: 866 to the first load, 5354 filling 3 activation stages and 2 weight tiles (FlyDSL 6548), 25860 in the K loop (19 intervals of ~1360 cycles, bounded by memory-instruction issue back-pressure: 9.4k + 4.2k stall cycles per wave at load issue; vmcnt waits are 1.6% and barriers 2.3% of wave time), 1950 after the last MFMA (store drain at `s_endpgm` 514 cycles; FlyDSL 1068 total). Low-value items measured above (placement, mapping, accumulator location, epilogue VALU) move ≤ 0.07 µs. Stream-K over all 256 CUs (beyond FlyDSL) was prototyped afterwards and is slower (next section): even without any fixup the 256-workgroup loop loses the K-lock-step L2 sharing (55.7 → 86.1 MB beyond L2).
 
 ## FlyDSL techniques: how they carried over
 
@@ -112,6 +112,27 @@ There is no gap to FlyDSL left: the final kernel is 2.6–2.7 µs faster. Of the
 | accumulators in VGPRs | tried, no gain | |
 | `_xcd` tile order | hipBLASLt WGMXCC 8 + WGM 8 | equivalent value (XCD remap worth 0.45 here) |
 | compile-time setup | closed-form specialized prologue | |
+
+## Beyond FlyDSL: Stream-K over all 256 CUs (prototype; negative)
+
+Idea (not a FlyDSL technique; FlyDSL also launches one workgroup per tile): 198 tiles occupy 198 of 256 CUs, so spread the 198 × 20 = 3960 K-tile iterations over 256 workgroups in equal contiguous chunks (120 ranges of 16, 136 of 15; range r = (wg % 8) × 32 + wg / 8, so each XCD runs 32 consecutive ranges in the data-parallel tile order). Every tile then has exactly two parts held by consecutive ranges; 140 ranges span two tiles. `patches/emit_sk.py` (hand-written assembly on the final kernel's loop, prologue and store): per-stream buffer-base switch at the segment boundary, accumulators moved to `a[192:239]` at the boundary, null 16th iteration for ranges of 15, and a last-arrival fixup: each segment stores its FP32 partial (system scope), one lane adds to the tile's counter, the second arrival re-arms it, reloads the other part in parallel (12 × 16 bytes per lane) and adds with `v_pk_add_f32` (two parts, so the result does not depend on the arrival order), then writes the tile with the LDS-staged store.
+
+| Kernel | µs (sk1 / sknf / sk2 / sk3 paired runs) | Notes |
+|---|---:|---|
+| final data-parallel kernel `e3ws` (198 workgroups) | 20.66 / 20.69 / 20.77 / 20.66 | |
+| Stream-K `sk1` (256 workgroups, last-arrival fixup) | 26.17 / 26.41 / 26.18 / 26.24 | strict probe passes, 20-launch deterministic (`b152d8cb…`, not bitwise equal to the unsplit kernel, as expected), wrong-scale control fails |
+| diagnostic: same Stream-K loop, no partial exchange (each range stores its last segment as the tile; wrong output) | – / 21.44 / 21.80 / 21.87 (pass medians 20.89–22.63) | upper bound for any fixup |
+| diagnostic: data-parallel kernel with 16 of 20 K tiles (198 workgroups; wrong output) | – / 17.35 / – / – | the earlier "−3.2 µs" estimate; it removes 20% of the work rather than redistributing it |
+| FlyDSL | 23.28 / 23.51 / 23.33 / 23.43 | |
+
+Why it loses (rocprofv3, [pmc/sk1](results/pmc/sk1/summary.txt), [pmc/sknofix](results/pmc/sknofix/summary.txt); thread trace [att/sk1](results/att/sk1/summary.txt)):
+
+- Even with no fixup the 256-workgroup loop is slower than the 198-workgroup one: data read from beyond L2 rises from 55.7 MB to 86.1 MB per call (L2 hit 0.75 → 0.63). In the data-parallel kernel every workgroup is at the same K tile at the same time, so each XCD's ~25 tiles share their weight and activation K slices in L2; equal Stream-K chunks start at different K offsets (k1 = start mod 20), and that temporal sharing is lost. The extra 58 CUs do not buy bandwidth: per-iteration time rises from ~1360 to ~1456 cycles and the fill to the first MFMA from 5354 to 6608 cycles.
+- The fixup adds ~8900 cycles per wave after the last MFMA (10864 vs 1950): system-scope partial stores and their `vmcnt(0)` (500–1070 cycles each), the arrival atomic and its barriers, the reload and the tile store, twice for ranges that span two tiles. With all 256 ranges ending at the same time, 58 tiles necessarily have both parts finishing at the end (256 ending parts for 198 tiles), so a mid-loop partial store or an XCD-local exchange could shorten but not remove this tail, and cannot beat the no-fixup bound above.
+
+Verdict: equal-chunk Stream-K is not a lever for this shape; the planned follow-ups (mid-loop partial stores, prefetched peer reload, XCD-local L2 exchange) are bounded by the no-fixup diagnostic, which is already slower than the data-parallel kernel. A K-phase-aligned split (198 workgroups doing K tiles 0–15 of their tile in lock-step, 58 doing the 4-tile K tails of 3–4 tiles each) keeps the main sharing but adds ~20% of the traffic with little reuse plus a fixup for every tile; its no-fixup bound is untested.
+
+New pitfall: in the first `emit_sk.py` build the reload destination `v[168:215]` overlapped the slot-offset registers v213–v215, so a range that was second arrival on its first segment stored its second segment's partial to garbage addresses (only tiles whose part 0 had a boundary at iteration 4 or 5 failed). The offsets now live in v221–v223.
 
 ## Notes and pitfalls (document for production)
 
@@ -131,3 +152,4 @@ Per coordinator rule, a run counts if GPU 6 shows 0% GFX activity and 283 MB VRA
 - [patches/](patches): `rt.py` (runner: shared buffers, FlyDSL bound to the same X/W, slot check, telemetry, dump and partial-K diagnostics), `in.sh`, `timed.sh`, `idle.sh` (gate), `att.sh`, `att_seg.py`, `att_when.py`, `pmc.sh`, `pmc_sum.py`; kernels: `patch_direct.py` (direct lean store, `stage` = LDS-staged whole lines), `emit_loop.py` (K loop emitter: S, D, SC, ACC, EARLYW, placement knobs; diagnostic NT/SKIPMF/VM0/GENLDS/NOLOOP), `spec_prologue.py` (WGM/XCC options), `build8.py` (rebuilds all 47 kernels from round 6's `b-sp-x4.s`; hashes in [k8-hashes.txt](results/k8-hashes.txt)), `dbg_regs.py` (register/LDS dumps).
 - Inputs: round 6/7 `b-sp-x4.s` rebuilt byte for byte by round6/n2048 `build.py` ([rebuild-hashes.txt](results/rebuild-hashes.txt)); captures `hipbmm-n2048`, `flydsl-n2048`, `f128du256` from round7/n2048.
 - Remote: `round7/n2048b` on the MI350X host (kernels `k8/`, raw ATT and counter output).
+- Published on `rkayaith/rocm-libraries` branch `rkayaith/mxfp8-proto` under `projects/hipblaslt/prototypes/mxfp8-proto/n2048/n2048b/`: commit `c5f326b1845` "mxfp8-proto: n2048b" (chain), then "mxfp8-proto: n2048b Stream-K" (this section). `build8.py` regenerates every `.s` from round 6's `b-sp-x4.s`, which round6/n2048 `build.py` on the same branch rebuilds.

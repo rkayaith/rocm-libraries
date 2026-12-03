@@ -44,4 +44,6 @@ S = {  # specialized prologue
 }
 for dst, (s, *a) in S.items():
     run('spec_prologue.py', root / s, dst, *a)
+run('emit_sk.py', ds, 'sk1.s')                                 # Stream-K, 256 workgroups, last-arrival fixup
+run('emit_sk.py', ds, 'sk-nofix.s', 'NOFIX')                    # diagnostic: no partial exchange
 print('built', len(list(root.glob('*.s'))))
