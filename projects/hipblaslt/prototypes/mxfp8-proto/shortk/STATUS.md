@@ -7,6 +7,7 @@ DONE. All three former ties are wins under full rotation (three paired runs, thr
 - M=8192 N=4 K=1280: 3.544 vs 3.662 (−0.118, −0.137 to −0.061); same steps (−0.100, −0.004). Per-instance timing bands (3.50 vs 3.60, stable within a run) at this shape only; all nine final instances 3.523–3.614, each beats the FlyDSL best.
 - Tried and rejected (Δ in RESULTS.md): 20-row all-CU tile, asymmetric 6+2 split with data-flag exchange, K-order rotation, weight lookahead, loader waves, issue orders, cache policies, gen7 persistent decode, gen3 grids, xpos, XCD grouping off. Attribution: N=4 finals within 0.13 / 0.04 µs of the weights-only stream; N=32 weights 3.74 + activations 0.60 + compute 0.19 µs, thread trace 32% of wave time stalled issuing LDS-DMA loads.
 - Container rkayaith-aiter-custom-hipblaslt-image-proto-r7-shortk stopped (docker: finished 2026-12-03T16:20:06Z, Running=false, OOMKilled=false); GPU 6 afterwards 0% busy, 297,766,912 B VRAM (baseline).
+- Commit [`c682042dd0f`](https://github.com/rkayaith/rocm-libraries/commit/c682042dd0f) "mxfp8-proto: shortk" pushed on rkayaith/mxfp8-proto.
 
 Working notes:
 

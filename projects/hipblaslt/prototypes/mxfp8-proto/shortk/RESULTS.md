@@ -142,6 +142,10 @@ asmlab graph replay through coverage's `rt.py` with full rotation (`RT_XROT=1`: 
 - 15:29Z: one unvalidated N=32 kernel (`b20`, guard values wrong for its grid) ran a launch-guard `s_trap` on shared GPU 7 and raised an HSA exception in this task's process only; NOTE sent; from then on every check of an unvalidated kernel ran on GPU 6 (`check6`/`neg6` modes in [patches/run.sh](patches/run.sh)). The N=4 candidate checks before that (gen7, gen3 variants, c5, c8) also ran on GPU 7; they passed.
 - The fast.py guards for StreamK launch fields now follow launch_bridge's values for any grid (SKItersPerWG, skTiles), needed for the 256-WG variants.
 
+## Commit
+
+[`c682042dd0f`](https://github.com/rkayaith/rocm-libraries/commit/c682042dd0f) "mxfp8-proto: shortk" on `rkayaith/mxfp8-proto` (`projects/hipblaslt/prototypes/mxfp8-proto/shortk/`: generators, harness, results, kernel hashes; no `.s`).
+
 ## Files
 
 - Generators: [patches/fast.py](patches/fast.py) (s5120 emitter + `kofs`/`nkt`, `b20`, `xmode`/`pearly`/`xnop`/`xexit` exchange, `krot`, `nomf`), [patches/stitch.py](patches/stitch.py), [patches/gen3.py](patches/gen3.py) (skinny generator + `csa`, `repi`, `xpad`, `nopl`, `diag=empty`), [patches/gen7.py](patches/gen7.py) (dec25600, `NST % W` assert relaxed), hazard tools [patches/hazfix.py](patches/hazfix.py), [patches/hazscan.py](patches/hazscan.py).
