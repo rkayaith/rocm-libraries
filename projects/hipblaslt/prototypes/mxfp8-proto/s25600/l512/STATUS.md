@@ -19,3 +19,4 @@ Shape: M=25600 N=512 K=6144 (hipBLASLt descriptor; PyTorch Y[512,25600] = X[512,
 - Final chain (build_chain.sh c1..c6), 5 repeated paired runs chain1..5 (gate PASS): prod 101.98, tuned 100.51, c1 93.48, c2 89.15, c3 86.49, c4 86.40, c5 86.38, c6 85.50; FlyDSL tuned 93.11-95.72 (bimodal), best-of-configs 93.11 (92.86-93.74); c6 - FlyDSL best -7.61 (-8.45 to -7.56). Validation: strict/determinism/bitwise 444374ae on all rows, negatives fail (ours 0.825, FlyDSL 1.165).
 - After the chain: LSP +0.1/+0.3, PRELOAD +0.11/-0.19, ALIGN +0.03: not kept. PMC final vs FlyDSL 3x8: EA 195 vs 193 MB, LDS instructions 1.31M vs 2.76M, bank conflicts 205k vs 1.84M.
 - RESULTS.md written.
+- Pushed dc59581e98 "mxfp8-proto: l512" (s25600/l512).
