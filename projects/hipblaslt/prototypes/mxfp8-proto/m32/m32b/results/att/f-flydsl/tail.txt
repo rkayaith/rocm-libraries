@@ -1,0 +1,118 @@
+waves 64; anchor->end median 1694 cycles
+  493       0      8   64  v_mfma_scale_f32_16x16x128_f8f6f4 v[4:7], v[36:43], v[44:51], v[4:7], v8, v9 op_sel_hi:[0,
+  494       8      4   64  s_and_b32 s5, s0, 0xffff
+  495      12      4   64  s_lshl_b64 s[0:1], s[28:29], 2
+  496      16      4   64  s_add_u32 s8, s0, s24
+  497      20      4   64  v_lshl_or_b32 v8, s36, 12, v3
+  498      24      4   64  s_addc_u32 s9, s1, s25
+  499      28      4   64  v_cmp_eq_u32_e64 s[0:1], 0, v0
+  500      32     24   64  s_nop 5
+  501      56     16   64  buffer_store_dwordx4 v[4:7], v8, s[4:7], 0 offen
+  502      72    280   64  s_waitcnt vmcnt(0)
+  503     352     28   64  s_barrier
+  504     388      8   64  s_and_saveexec_b64 s[10:11], s[0:1]
+  505     396     20   64  s_cbranch_execz 22
+  506     402      4   16  s_mov_b64 s[16:17], exec
+  507     406     12   16  v_mbcnt_lo_u32_b32 v0, s16, 0
+  508     418      4   16  v_mbcnt_hi_u32_b32 v0, s17, v0
+  509     422     20   16  v_cmp_eq_u32_e32 vcc, 0, v0
+  510     444      8   16  s_and_saveexec_b64 s[14:15], vcc
+  511     452      4   16  s_cbranch_execz 5
+  512     456      4   16  s_bcnt1_i32_b64 s2, s[16:17]
+  513     460      4   16  v_mov_b32_e32 v4, 0
+  514     464     12   16  v_mov_b32_e32 v5, s2
+  515     476     12   16  global_atomic_add v4, v4, v5, s[8:9] sc0
+  516     488      4   16  s_or_b64 exec, exec, s[14:15]
+  517     492   1022   16  s_waitcnt vmcnt(0)
+  518    1530      4   16  v_readfirstlane_b32 s2, v4
+  519    1534      4   16  v_mov_b32_e32 v4, 0x14c00
+  520    1538      4   16  s_nop 0
+  521    1542     12   16  v_add_u32_e32 v0, s2, v0
+  522    1554      8   16  ds_write_b32 v4, v0
+  523     428      4   64  s_or_b64 exec, exec, s[10:11]
+  524     432      4   64  v_mov_b32_e32 v0, 0x14c00
+  525     436      4   64  s_waitcnt lgkmcnt(0)
+  526     440    858   64  s_barrier
+  527    1594      4   64  ds_read_b32 v0, v0
+  528    1598     44   64  s_waitcnt lgkmcnt(0)
+  529    1644     24   64  v_cmp_ne_u32_e32 vcc, 3, v0
+  530    1668      4   64  s_cbranch_vccnz 106
+  531    1826      8   16  s_mov_b32 s7, s3
+  532    1834     16   16  buffer_load_dwordx4 v[4:7], v3, s[4:7], 0 offen sc0 sc1
+  533    1852     12   16  v_or_b32_e32 v0, 0x1000, v3
+  534    1864      4   16  buffer_load_dwordx4 v[8:11], v0, s[4:7], 0 offen sc0 sc1
+  535    1868     12   16  v_or_b32_e32 v0, 0x2000, v3
+  536    1880      4   16  buffer_load_dwordx4 v[12:15], v0, s[4:7], 0 offen sc0 sc1
+  537    1884     12   16  v_or_b32_e32 v0, 0x3000, v3
+  538    1896      6   16  buffer_load_dwordx4 v[16:19], v0, s[4:7], 0 offen sc0 sc1
+  539    1906      4   16  s_lshl_b32 s2, s35, 5
+  540    1910      4   16  s_sub_i32 s6, s30, s31
+  541    1914      4   16  s_ashr_i32 s3, s31, 31
+  542    1918      4   16  s_add_u32 s4, s26, s31
+  543    1922      4   16  s_addc_u32 s3, s33, s3
+  544    1926      4   16  s_mul_hi_u32 s5, s4, 0x480
+  545    1930      4   16  s_mulk_i32 s3, 0x480
+  546    1934      4   16  s_mulk_i32 s4, 0x480
+  547    1938      4   16  s_ashr_i32 s7, s2, 31
+  548    1942      4   16  s_add_i32 s5, s5, s3
+  549    1946      4   16  v_or_b32_e32 v3, s34, v1
+  550    1950      4   16  s_add_u32 s2, s4, s2
+  551    1954      4   16  s_addc_u32 s3, s5, s7
+  552    1958      4   16  s_lshl_b64 s[2:3], s[2:3], 1
+  553    1962      4   16  v_lshl_or_b32 v2, v2, 2, s27
+  554    1966      4   16  s_add_u32 s2, s2, s12
+  555    1970      4   16  s_addc_u32 s3, s3, s13
+  556    1974      4   16  v_cmp_gt_i32_e32 vcc, s6, v2
+  557    1980    138   16  s_waitcnt vmcnt(3)
+  558    2106      4   16  v_pk_add_f32 v[0:1], v[6:7], 0 op_sel_hi:[1,0]
+  559    2110      4   16  v_pk_add_f32 v[4:5], v[4:5], 0 op_sel_hi:[1,0]
+  560    2114     56   16  s_waitcnt vmcnt(2)
+  561    2170      4   16  v_pk_add_f32 v[0:1], v[0:1], v[10:11]
+  562    2174      4   16  v_pk_add_f32 v[4:5], v[4:5], v[8:9]
+  563    2178     56   16  s_waitcnt vmcnt(1)
+  564    2236      4   16  v_pk_add_f32 v[0:1], v[0:1], v[14:15]
+  565    2240      4   16  v_pk_add_f32 v[4:5], v[4:5], v[12:13]
+  566    2244     56   16  s_waitcnt vmcnt(0)
+  567    2300      4   16  v_pk_add_f32 v[0:1], v[0:1], v[18:19]
+  568    2306      4   16  v_pk_add_f32 v[4:5], v[4:5], v[16:17]
+  569    2316      4   16  v_cvt_pk_bf16_f32 v1, v0, v1
+  570    2320      4   16  v_cvt_pk_bf16_f32 v0, v4, v5
+  571    2324      8   16  s_and_saveexec_b64 s[4:5], vcc
+  572    2332      4   16  s_cbranch_execz 6
+  573    2336      4   16  v_mul_u32_u24_e32 v4, 0x480, v2
+  574    2340      4   16  v_or_b32_e32 v4, v4, v3
+  575    2350     12   16  v_lshlrev_b32_e32 v4, 1, v4
+  576    2372      4   16  global_store_short v4, v0, s[2:3]
+  577    2380      4   16  s_or_b64 exec, exec, s[4:5]
+  578    2386      4   16  v_or_b32_e32 v4, 1, v2
+  579    2390     20   16  v_cmp_gt_i32_e32 vcc, s6, v4
+  580    2410      8   16  s_and_saveexec_b64 s[4:5], vcc
+  581    2418      4   16  s_cbranch_execz 6
+  582    2422      4   16  v_mul_u32_u24_e32 v4, 0x480, v4
+  583    2426     12   16  v_or_b32_e32 v4, v4, v3
+  584    2438     12   16  v_lshlrev_b32_e32 v4, 1, v4
+  585    2450      4   16  global_store_short_d16_hi v4, v0, s[2:3]
+  586    2454      4   16  s_or_b64 exec, exec, s[4:5]
+  587    2458      4   16  v_or_b32_e32 v0, 2, v2
+  588    2462     20   16  v_cmp_gt_i32_e32 vcc, s6, v0
+  589    2482      8   16  s_and_saveexec_b64 s[4:5], vcc
+  590    2490     20   16  s_cbranch_execz 6
+  591    2510      4   16  v_mul_u32_u24_e32 v0, 0x480, v0
+  592    2516      4   16  v_or_b32_e32 v0, v0, v3
+  593    2520     12   16  v_lshlrev_b32_e32 v0, 1, v0
+  594    2544      4   16  global_store_short v0, v1, s[2:3]
+  595    2548      4   16  s_or_b64 exec, exec, s[4:5]
+  596    2552      4   16  v_or_b32_e32 v0, 3, v2
+  597    2556     20   16  v_cmp_gt_i32_e32 vcc, s6, v0
+  598    2576      8   16  s_and_saveexec_b64 s[4:5], vcc
+  599    2584      4   16  s_cbranch_execz 6
+  600    2588      4   16  v_mul_u32_u24_e32 v0, 0x480, v0
+  601    2592      4   16  v_or_b32_e32 v0, v0, v3
+  602    2596     12   16  v_lshlrev_b32_e32 v0, 1, v0
+  603    2608      4   16  global_store_short_d16_hi v0, v1, s[2:3]
+  604    2612      4   16  s_or_b64 exec, exec, s[4:5]
+  605    2616      8   16  s_and_saveexec_b64 s[2:3], s[0:1]
+  606    2624      4   16  s_cbranch_execz 3
+  607    2648     12    4  v_mov_b32_e32 v0, 0
+  608    2660      4    4  global_store_dword v0, v0, s[8:9]
+  609    1674     20   64  s_endpgm
