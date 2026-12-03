@@ -166,3 +166,4 @@ Notes on the store experiments: spreading the stores in time (store-spread, doub
 - [cfg/sweep8.yaml](cfg/sweep8.yaml): TensileLite sweep. Kernels: hashes of every chain row and ablation in [kernels/SHA256SUMS](kernels/SHA256SUMS) (`.s` not committed; `build_chain.sh` regenerates them from big16k's template).
 - [results/](results): every timing, check, ptime and counter JSON named above, thread-trace summaries ([att/](results/att)), counter summaries ([pmc/](results/pmc)), gate records ([idle/](results/idle)).
 - Remote: `round7/big8k` on the MI350X host (captures, raw thread traces).
+- Published as [`ea2cd604fd`](https://github.com/rkayaith/rocm-libraries/commit/ea2cd604fdd0d168a9dfdf864da51af1d26033ee) "mxfp8-proto: big8k" on `rkayaith/rocm-libraries` branch `rkayaith/mxfp8-proto` (parent `8be394fc80`), under `projects/hipblaslt/prototypes/mxfp8-proto/big8k/` (this file as README.md, emitters, scripts, configs, results; no `.s`).
