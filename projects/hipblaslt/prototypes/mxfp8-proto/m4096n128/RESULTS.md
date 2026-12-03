@@ -4,7 +4,7 @@ PyTorch `Y[128,4096] = X[128,1280] @ W[4096,1280].T` (T=128, H1=1280, H2=4096), 
 
 Machine: `cv350-tnndh2-b04-2.tnn.dcgpu`, AMD Instinct MI350X (gfx950, 256 CUs), timing on physical GPU 6 (PCI `0000:e8:00.0`), development and checks on shared GPU 7 (`0000:f9:00.0`). Container `rkayaith-aiter-custom-hipblaslt-image-proto-r7-m4096n128` (round7 env image `sha256:df83b293…`): hipBLASLt TheRock CI develop `e20e1a01` (`libhipblaslt.so.1.5` `5a87cb01…`), AITER `78f41670`, vLLM `ef674770`, FlyDSL 0.4.0, asmlab `62827327` with the round-6 shape-configurable fixture. TensileLite generator: round 7's develop `e20e1a01` copy (round7/s4096b tlsrc, n2048 client).
 
-Prototype commit: COMMIT "mxfp8-proto: m4096n128" on `rkayaith/mxfp8-proto` (`projects/hipblaslt/prototypes/mxfp8-proto/m4096n128/`: emitter, harness, configs, diagnostics, results; no `.s` of ours).
+Prototype commit: [`d60860a2`](https://github.com/rkayaith/rocm-libraries/commit/d60860a2fa4422f5a78beff0522371ba31eae4a1) "mxfp8-proto: m4096n128" on `rkayaith/mxfp8-proto` (`projects/hipblaslt/prototypes/mxfp8-proto/m4096n128/`: emitter, harness, configs, diagnostics, results; no `.s` of ours).
 
 ## Result
 
