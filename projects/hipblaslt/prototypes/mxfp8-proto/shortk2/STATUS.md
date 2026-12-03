@@ -1,0 +1,28 @@
+# shortk2 status (decode N=1/N=4 at M=1152, 1792, 4096, 5120, 8192; N=32 K=1280 at M=4096, 8192; timing GPU 6 PCI 0000:e8:00.0)
+
+Finals DONE (frozen, validated, three paired runs in three orders each; [RESULTS.md](RESULTS.md)). Every listed shape's lead vs the FlyDSL best (including a new wide FlyDSL sweep) is wider than in retime48:
+
+| M | N | K | Final µs | FlyDSL best | Δ (range) |
+|---:|---:|---:|---:|---:|---:|
+| 1152 | 1 | 5120 | 2.923 | 4.185 | −1.261 (−1.264 to −1.259) |
+| 1152 | 4 | 5120 | 3.163 | 4.251 | −1.087 (−1.088 to −1.087) |
+| 1792 | 1 | 5120 | 3.220 | 4.379 | −1.157 (−1.159 to −1.151) |
+| 1792 | 4 | 5120 | 3.560 | 4.427 | −0.867 (−0.916 to −0.805) |
+| 4096 | 1 | 1280 | 2.690 | 2.880 | −0.186 (−0.191 to −0.182) |
+| 4096 | 4 | 1280 | 2.775 | 3.017 | −0.241 (−0.262 to −0.232) |
+| 5120 | 1 | 2048 | 3.569 | 3.823 | −0.255 (−0.258 to −0.245) |
+| 5120 | 4 | 2048 | 3.677 | 3.873 | −0.194 (−0.196 to −0.192) |
+| 8192 | 1 | 1280 | 3.511 | 3.646 | −0.143 (−0.198 to −0.122) |
+| 8192 | 4 | 1280 | 3.481 | 3.653 | −0.173 (−0.199 to −0.162) |
+| 4096 | 32 | 1280 | 3.297 | 3.581 | −0.283 (−0.286 to −0.279) |
+| 8192 | 32 | 1280 | 4.092 | 4.330 | −0.238 (−0.255 to −0.228) |
+
+Steps: AIHPBLAS-5999-compact-scales (generalized), register-epilogue with the store setup before the MFMA loop, activation-registers (new; N=4 K=5120), load-order re-tune (M=1152 N=4, M=1792 N=1, M=5120 N=1, N=32 prologue order), activation-lookahead + cross-tile-lds-prefetch (N=32). NOTEs sent: gen3 stale-weight-lane bug (now an assert), FlyDSL wide-sweep configs, foreign GPU 6 use, LDS-DMA finding for bigload.
+
+Open (follow-up, validated, not yet timed because another user's job occupies GPU 6 in bursts): split-accumulator (`acc2=1`) at every decode final and `xmask=1` at N=4 K=5120 (patches/batch8.sh, running with an idle wait). Discarded diagnostics of the K ≤ 2048 and N=32 finals are re-queued in the same batch.
+
+Working notes:
+
+- Container `rkayaith-aiter-custom-hipblaslt-image-proto-r7-shortk2` (GPU 6 timing = HIP 0, GPU 7 dev = HIP 1; GPU 7 used once for a FlyDSL ISA dump), remote workspace round7/shortk2, results/cap -> /prototypes/round7/retime48/results/cap. Local mirror round8/shortk2 (`./sync.sh` push patches, `./sync.sh pull` results).
+- Helpers (local /tmp, recreate if lost): /tmp/sk2_x.sh (stdin bash script in the container), /tmp/sk2_c.sh MODE TAG SHAPE args. Host side: patches/tx.py TAG SHAPE ORDNO SAC VARIANTS; patches/fin.sh (final runs from patches/final.txt); summaries patches/finsum_all.sh, fintab.py, chaintab.py, diagtab.py.
+- Commit: see below.
