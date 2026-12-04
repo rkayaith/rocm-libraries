@@ -1,0 +1,83 @@
+--- retime48b/patches/rt.py
++++ nt2048/patches/rt.py
+@@ -71,7 +71,7 @@
+ cap.ref = ref; cap.golden = realhip[0](); torch.cuda.synchronize()
+ _slot_bytes = r['W'].numel() * r['W'].element_size() + r['SW'].numel() * r['SW'].element_size() + \
+     ((r['X'].numel() * r['X'].element_size() + r['SX'].numel() * r['SX'].element_size()) if os.environ.get('RT_XROT') else 0)
+-ns = 4 if a.mode == 'check' else int(os.environ.get('RT_SLOTS') or min(96, max(4, -(-400 * 2**20 // _slot_bytes))))
++ns = int(os.environ.get('RT_SLOTS') or min(96, max(4, -(-400 * 2**20 // _slot_bytes))))
+ plain = [{'W': r['W'].view(torch.uint8).clone(), 'SW': r['SW'].view(torch.uint8).clone()} for _ in range(ns)]
+ pre = [{'W': shuffle_weight(w, (16, 16)).view(torch.uint8).clone(), 'SW': plain[i]['SW']} for i in range(ns)]
+ XROT = bool(os.environ.get('RT_XROT'))   # coverage: every slot also has its own activation + activation-scale copy
+--- retime48b/patches/run.sh
++++ nt2048/patches/run.sh
+@@ -1,14 +1,14 @@
+ #!/bin/bash
+ # Copyright Advanced Micro Devices, Inc., or its affiliates.
+ # SPDX-License-Identifier: MIT
+-# run.sh MODE OUT [rt.py args...]   (COV_SHAPE set by in.sh) MODE check|neg|dstress -> dev GPU 7 (HIP 1); time|once|ptime|stress -> GPU 5 (HIP 0)
++# run.sh MODE OUT [rt.py args...] (COV_SHAPE set by in.sh): all modes use physical GPU 5 (logical 0); GPU 7 is unused.
+ set -o pipefail
+ cd /workspace; mode=$1; out=$2; shift 2; mkdir -p results/logs
+ CAP=results/cap/hipbmm-$COV_SHAPE
+ case $mode in
+-  dstress) HIP_VISIBLE_DEVICES=1 python3 patches/rt.py stress $CAP --out $out --no-real "$@" ;;
+-  check) HIP_VISIBLE_DEVICES=1 python3 patches/rt.py check $CAP --out $out "$@" ;;
+-  neg)   HIP_VISIBLE_DEVICES=1 python3 patches/rt.py check $CAP --out $out --negative "$@" ;;
++  dstress) HIP_VISIBLE_DEVICES=0 python3 patches/rt.py stress $CAP --out $out --no-real "$@" ;;
++  check) HIP_VISIBLE_DEVICES=0 python3 patches/rt.py check $CAP --out $out "$@" ;;
++  neg)   HIP_VISIBLE_DEVICES=0 python3 patches/rt.py check $CAP --out $out --negative "$@" ;;
+   sustained) HIP_VISIBLE_DEVICES=0 python3 patches/sustained.py ptime $CAP --out $out "$@" ;;
+   time)  HIP_VISIBLE_DEVICES=0 python3 patches/rt.py time $CAP --out $out "$@" ;;
+   once|ptime|tstamp|dump|stress)  HIP_VISIBLE_DEVICES=0 python3 patches/rt.py $mode $CAP --out $out "$@" ;;
+--- retime48b/patches/bench.py
++++ nt2048/patches/bench.py
+@@ -4,16 +4,19 @@
+ import json, os, subprocess as sp, time, sys
+ from pathlib import Path
+ W=Path(__file__).resolve().parents[1]; os.chdir(W)
+-C='rkayaith-aiter-custom-hipblaslt-image-proto-r7-retime48b'
++C='rkayaith-aiter-custom-hipblaslt-image-proto-r7-nt2048'
++c=json.loads(sp.check_output(['docker','inspect',C]))[0]
++assert c['Config']['Labels']['task_root']==str(W)
++assert next(m for m in c['Mounts'] if m['Destination']=='/workspace')['Source']==str(W)
+ B=Path('/sys/bus/pci/devices/0000:98:00.0')
+ rows=json.loads((W/'specs/manifest.json').read_text())
+ rows.sort(key=lambda r:(r['N']<=32,r['N'],r['M']))
+-orders=[['prod','ours','fbest','flydsl'],['ours','fbest','flydsl','prod'],['fbest','flydsl','prod','ours']]
++orders=[['prod','ours','plain','nt','sc1','fbest','flydsl'],['plain','sc1','fbest','flydsl','nt','ours','prod'],['fbest','nt','flydsl','prod','sc1','ours','plain']]
+ extra='--extra' in sys.argv; long='--long' in sys.argv
+ requested=[x for x in sys.argv[1:] if x not in ('--extra','--long')]
+ if not requested: rows=[r for r in rows if r['N']>32]
+ else: rows=[r for r in rows if r['shape'] in requested]
+-if extra: orders=[['flydsl','prod','ours','fbest'],['prod','fbest','ours','flydsl'],['fbest','ours','prod','flydsl']]
++if extra: orders=[['sc1','flydsl','prod','ours','plain','nt','fbest'],['prod','nt','fbest','ours','sc1','plain','flydsl'],['fbest','ours','plain','sc1','prod','flydsl','nt']]
+ (W/'results/idle').mkdir(parents=True,exist_ok=True)
+ OWN_PIDS=set()
+ def snapshot():
+@@ -49,7 +52,7 @@
+         for item in latest:
+             if item['shape']==sh:item.update(window_num=window_num,window_method='window1s')
+         (W/'specs/manifest.json').write_text(json.dumps(latest,indent=2)+'\n')
+-    timing_mode='sustained' if long and r.get('window_method')=='sustained3s' else 'time'
++    timing_mode='sustained' # Conservative: all six shapes use 3-second windows, last 2 seconds measured.
+     if extra:
+         prev=[json.loads((W/f'results/r{i}-{sh}.json').read_text())['timing']['flydsl']['median_us'] for i in (1,2,3)]
+     for i,core in enumerate(orders,4 if extra else 1):
+@@ -63,6 +66,8 @@
+             if not idle(before):print('WAIT idle',tag,before['busy'],before['vram'],flush=True);time.sleep(10);continue
+             rest=r['ours_spec'].split('=',1)[1]
+             args=['--num',str(window_num),'--v','prod=plain:prod:0:0','--v','sacL='+rest,'--v','sacR='+rest,'--v',r['ours_spec']]
++            for policy in ['plain','nt','sc1']:
++                tail=rest.split(':');tail[1]=f'kernels/{sh}-{policy}.s';args+=['--v',policy+'='+':'.join(tail)]
+             if r['fly_best_config']:args+=['--flyk','fbest='+r['fly_best_config']]
+             else:
+                 # Explicitly duplicate the tuned call with an independent label if no named neighbour exists.
+@@ -74,6 +79,7 @@
+             ss=[before]
+             with open(W/f'results/{tag}-attempt{attempt}.log','w') as log:
+                 proc=sp.Popen(cmd,stdout=log,stderr=sp.STDOUT)
++                (W/'results/owned-bench-pid.txt').write_text(str(proc.pid)+'\n')
+                 while proc.poll() is None:ss.append(snapshot());time.sleep(2)
+             time.sleep(4);ss.append(snapshot())
+             for cooldown in range(15):
