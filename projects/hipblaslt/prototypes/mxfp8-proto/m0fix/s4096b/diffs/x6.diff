@@ -1,0 +1,18 @@
+--- original/x6.s
++++ fixed/x6.s
+@@ -764,6 +764,7 @@
+ v_accvgpr_write acc7, 0
+ s_lshr_b32 s94, s93, 2 // 0x100*wave
+ s_add_u32 m0, s94, 0x1000
++s_nop 0 // m0fix: single-dword M0/LDS-DMA or MFMA/read wait
+ buffer_load_dword v14, s[80:83], 0 offen offset:0 lds // compact MXSA panel (40 B)
+ s_lshl_b32 s94, s93, 1 // 0x800*wave
+ s_mov_b32 m0, s94
+@@ -932,6 +933,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[200:207], v[52:59], acc[0:3], v19, v68 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[60:67], acc[4:7], v19, v68 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ s_nop 7 // MFMA result -> accvgpr read
++s_nop 2 // m0fix: single-dword M0/LDS-DMA or MFMA/read wait
+ v_accvgpr_read_b32 v24, acc0
+ v_accvgpr_read_b32 v25, acc1
+ v_accvgpr_read_b32 v26, acc2
