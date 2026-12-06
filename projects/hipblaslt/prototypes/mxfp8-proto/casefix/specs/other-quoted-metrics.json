@@ -1,0 +1,223 @@
+[
+  {
+    "case": 0,
+    "title": "M=1152 N=32 K=5120 Case Study",
+    "claims": [
+      {
+        "original_claim": "- From the last MFMA to the first partial store took ~700 cycles per wave (FlyDSL 60), in the generic split-index loops, accumulator reads and branches.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      }
+    ]
+  },
+  {
+    "case": 1,
+    "title": "M=1152 N=128 K=5120 Case Study",
+    "claims": [
+      {
+        "original_claim": "- Interleaving the partial stores with the last MFMAs (\u22120.11 to +0.04, noise: the MFMA tail is ~60 cycles).",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- FlyDSL pays the same structure: last-arrival reduction, where the critical path after the slowest split's last MFMA is the store acknowledgement, an atomic round trip, a reload round trip of 12 KB per wave on one CU, and the output.",
+        "not_remeasured": "Storage or decomposition arithmetic, rather than a measured latency; the actual matrix dimensions, kernel metadata and launch arguments are recorded in the accepted replay evidence."
+      },
+      {
+        "original_claim": "- The reduction is spread over the splits (3\u20134 KB reloaded per wave) and a reader sees a peer's data one L2 round trip after it lands.",
+        "not_remeasured": "Storage or decomposition arithmetic, rather than a measured latency; the actual matrix dimensions, kernel metadata and launch arguments are recorded in the accepted replay evidence."
+      },
+      {
+        "original_claim": "- Reducer tail (cycles from the last MFMA, median): first partial store 356, first poll 568, first poll returns 1286 (one round trip \u2248 720 cycles), success 1462 (median 2 poll batches, at most 4), output store 1816, wave end 2278.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- Partial stores 0.87 (of which \u2248 0.28 is the end-of-kernel write-back of 2.3 MB of dirty partial lines).",
+        "not_remeasured": "Load/store-removal attribution uses deliberately incomplete-output diagnostics, which cannot satisfy the required strict FP32 validation. Valid full-kernel timings are reported separately."
+      },
+      {
+        "original_claim": "- A 2-way split with an 8-stage ring (8 \u00d7 33 KB stages exceed the 160 KB of LDS, and with the cheap exchange more splits win).",
+        "not_remeasured": "Storage or decomposition arithmetic, rather than a measured latency; the actual matrix dimensions, kernel metadata and launch arguments are recorded in the accepted replay evidence."
+      },
+      {
+        "original_claim": "- More than 5 splits (splits must share an XCD and be co-resident, \u2264 32 workgroups per XCD; 6 splits of 20 K tiles are 4,4,3,3,3,3, so the longest split is not shorter, with 20% more partial data).",
+        "not_remeasured": "Storage or decomposition arithmetic, rather than a measured latency; the actual matrix dimensions, kernel metadata and launch arguments are recorded in the accepted replay evidence."
+      },
+      {
+        "original_claim": "- A no-split decomposition (e.g. 32\u00d732 tiles, 144 workgroups: 320 KB of loads per workgroup vs 128 KB, in a load-latency-bound loop).",
+        "not_remeasured": "Storage or decomposition arithmetic, rather than a measured latency; the actual matrix dimensions, kernel metadata and launch arguments are recorded in the accepted replay evidence."
+      }
+    ]
+  },
+  {
+    "case": 2,
+    "title": "M=1152 N=512 K=5120 Case Study",
+    "claims": [
+      {
+        "original_claim": "- Our K loop is bound by per-CU memory-instruction issue back-pressure, so when the activation copies wait on HBM instead of MALL the per-CU load rate falls from ~75 to ~58 B/ns (graph-mode timestamps per K tile: 375 \u2192 482 ns for the tiles with activation copies, 250 ns for the weight-only tiles in both bindings) and the kernel slows 1:1.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      }
+    ]
+  },
+  {
+    "case": 3,
+    "title": "M=1152 N=2048 K=5120 Case Study",
+    "claims": [
+      {
+        "original_claim": "  - `vmcnt` waits drop from 18754 to 233 cycles per wave and the MFMA span from 40578 to 25878 cycles (thread trace).",
+        "not_remeasured": "The historical hardware-counter or thread-trace attribution is not a paired full-rotation measurement in the new CI environment; no immutable full-rotation profiling launch association is preserved for this value. It is not inferred from the new whole-kernel timings."
+      },
+      {
+        "original_claim": "- FlyDSL spends ~10k cycles per wave more in VALU and LDS instructions, reading its scales byte-wise with `ds_read_u8` and their address arithmetic.",
+        "not_remeasured": "The historical hardware-counter or thread-trace attribution is not a paired full-rotation measurement in the new CI environment; no immutable full-rotation profiling launch association is preserved for this value. It is not inferred from the new whole-kernel timings."
+      },
+      {
+        "original_claim": "- Both read about the same data from beyond L2 (ours 55.7 MB per call, the same as the generated kernel; FlyDSL 61.7 MB).",
+        "not_remeasured": "The historical hardware-counter or thread-trace attribution is not a paired full-rotation measurement in the new CI environment; no immutable full-rotation profiling launch association is preserved for this value. It is not inferred from the new whole-kernel timings."
+      }
+    ]
+  },
+  {
+    "case": 4,
+    "title": "M=1792 N=32 K=5120 Case Study",
+    "claims": []
+  },
+  {
+    "case": 5,
+    "title": "M=4096 N=32 K=1280 Case Study",
+    "claims": [
+      {
+        "original_claim": "- The thread trace at M=8192 shows 18 % of the wave time stalled issuing LDS-DMA loads and 13 % issuing weight loads (FlyDSL 29 % issuing LDS-DMA).",
+        "not_remeasured": "The historical hardware-counter or thread-trace attribution is not a paired full-rotation measurement in the new CI environment; no immutable full-rotation profiling launch association is preserved for this value. It is not inferred from the new whole-kernel timings."
+      },
+      {
+        "original_claim": "- The median wave has its kernel arguments at 280 ns, all of K tile 0 at 1040 ns, its last MFMA at 1840 ns and its stores acknowledged at 2040 ns.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      }
+    ]
+  },
+  {
+    "case": 6,
+    "title": "M=4096 N=128 K=1280 Case Study",
+    "claims": [
+      {
+        "original_claim": "  - DRAM reads drop from 11.3 to 6.7 MB per call (the minimum: 5.24 MB of weights once plus X once per XCD).",
+        "not_remeasured": "The historical hardware-counter or thread-trace attribution is not a paired full-rotation measurement in the new CI environment; no immutable full-rotation profiling launch association is preserved for this value. It is not inferred from the new whole-kernel timings."
+      },
+      {
+        "original_claim": "  - The L2 \u2192 DRAM latency from 1118 to 673 cycles.",
+        "not_remeasured": "The historical hardware-counter or thread-trace attribution is not a paired full-rotation measurement in the new CI environment; no immutable full-rotation profiling launch association is preserved for this value. It is not inferred from the new whole-kernel timings."
+      },
+      {
+        "original_claim": "  - The CU \u2192 L2 latency from 569 to 424 cycles (counters).",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- Kernel arguments at 360 ns.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- K tile 0's data at 1440 ns.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- Then 240 ns per K tile (the weights-only kernel's rate).",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- Last MFMA at 2640 ns.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- Stores acknowledged at 2960 ns.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- 1160 ns from the last wave's end to the next kernel's first wave.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- They share each CU's read path (251,200 CU \u2192 L2 requests per call at 424 cycles average, ~80 in flight per CU).",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- 120 KB per CU is the minimum for an unsplit 256-workgroup decomposition, and the DRAM traffic is at its minimum.",
+        "not_remeasured": "Storage or decomposition arithmetic, rather than a measured latency; the actual matrix dimensions, kernel metadata and launch arguments are recorded in the accepted replay evidence."
+      },
+      {
+        "original_claim": "- The DRAM traffic (4.6 MB less).",
+        "not_remeasured": "The historical hardware-counter or thread-trace attribution is not a paired full-rotation measurement in the new CI environment; no immutable full-rotation profiling launch association is preserved for this value. It is not inferred from the new whole-kernel timings."
+      }
+    ]
+  },
+  {
+    "case": 7,
+    "title": "M=5120 N=32 K=2048 Case Study",
+    "claims": [
+      {
+        "original_claim": "- The activations (64 KB per workgroup from L2) add 0.60 and are not hidden behind the weights (activations alone 2.413: the two streams add).",
+        "not_remeasured": "Load/store-removal attribution uses deliberately incomplete-output diagnostics, which cannot satisfy the required strict FP32 validation. Valid full-kernel timings are reported separately."
+      },
+      {
+        "original_claim": "- The thread trace shows 32 % of the wave time stalled issuing activation LDS-DMA loads (FlyDSL issues the same bytes).",
+        "not_remeasured": "The historical hardware-counter or thread-trace attribution is not a paired full-rotation measurement in the new CI environment; no immutable full-rotation profiling launch association is preserved for this value. It is not inferred from the new whole-kernel timings."
+      },
+      {
+        "original_claim": "  - It finishes issuing them only at ~1440 ns because the CU's vector-memory path accepts them only as earlier ones return.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "  - K tile 0 is complete at 1480 ns instead of the weights-only 640 ns.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- Holding the activations until weight tile 0 has landed brings weight tile 0 from \u2264 1440 to 680 ns, but the scale panels and activation tile 0 then land at 1280\u20131440 ns in every order tried, so K tile 0 is still complete at 1480 ns.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- Activation-loader waves (beyond FlyDSL) complete K tile 0 at 920 ns but the stream then runs at ~360 instead of ~180\u2013210 ns per K tile.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- Its weights are issued after its kernel-argument wait and its first weight tile lands at 1680 ns.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- Counters at the `epilogue-trim` kernel match FlyDSL's tuned kernel (86.9k vs 87.0k DRAM read requests, TCP \u2192 L2 read latency 607 vs 633 cycles).",
+        "not_remeasured": "The historical hardware-counter or thread-trace attribution is not a paired full-rotation measurement in the new CI environment; no immutable full-rotation profiling launch association is preserved for this value. It is not inferred from the new whole-kernel timings."
+      }
+    ]
+  },
+  {
+    "case": 8,
+    "title": "M=25600 N=32 K=6144 Case Study",
+    "claims": [
+      {
+        "original_claim": "- The wave that arrived last at the next barrier had spent ~890 cycles stalled issuing its activation LDS-DMA copy (the `m0` write between its two copies waits for the first to be accepted), against 41 cycles for the first-arriving wave.",
+        "not_remeasured": "The historical hardware-counter or thread-trace attribution is not a paired full-rotation measurement in the new CI environment; no immutable full-rotation profiling launch association is preserved for this value. It is not inferred from the new whole-kernel timings."
+      },
+      {
+        "original_claim": "- It was not waiting for data (12 cycles on `vmcnt`).",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- Arrival spread: median 1200 cycles.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- With FlyDSL's per-tile order (weights right after the barrier, activation copies after the LDS reads) and the activations 5 tiles ahead the spread is 88\u201392 cycles (FlyDSL 140\u2013144).",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- Our first LDS-DMA load issued before FlyDSL's, but our first weight load issued at ~4370 cycles, after the generic prologue, against ~1100 for FlyDSL.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- FlyDSL's MFMA span is shorter because it starts its loop ~3000 cycles later with 3 weight tiles and 7 activation stages resident, so its last tiles run at compute speed.",
+        "not_remeasured": "Historical in-kernel timestamp or trace attribution has no immutable instrumentation-source hash and full-rotation launch association preserved for this value; the valid-output kernel medians are reported separately."
+      },
+      {
+        "original_claim": "- Read traffic equals FlyDSL's (159 MB from HBM).",
+        "not_remeasured": "The historical hardware-counter or thread-trace attribution is not a paired full-rotation measurement in the new CI environment; no immutable full-rotation profiling launch association is preserved for this value. It is not inferred from the new whole-kernel timings."
+      }
+    ]
+  }
+]
