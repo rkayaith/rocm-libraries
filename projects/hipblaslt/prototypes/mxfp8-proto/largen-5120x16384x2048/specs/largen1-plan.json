@@ -1,0 +1,34 @@
+{
+  "starting_kernel": "The starting point is the fresh default capture of TensileLite-generated solution 45066: MT256x256x128, four waves, PGR2, PLR0, SVW4, and 256 persistent workgroups. The generated control uses the shipped CI generator with the same tile, wave, prefetch and direct-to-LDS choices; its emitted metadata omits activation arguments, and its derived state records generator normalization such as occupancy limits. The default-to-control delta includes this activation-free re-emission and is not an isolated per-flag attribution. All regenerated controls require no activation. The plain epilogue then specializes beta=0 and null optional bias and scalar-scale pointers while retaining required E8 MX block scales. Alpha=1 is specialized separately. No hand-written kernel is used.",
+  "chain": [
+    {
+      "label": "prod",
+      "description": "hipbmm default \u2014 captured production generated kernel"
+    },
+    {
+      "label": "regen4_dtl",
+      "description": "Generated control \u2014 activation-free re-emission of the four-wave MT256x256x128, PGR2, direct-to-LDS kernel",
+      "produced_by": "generated (TensileLite)"
+    },
+    {
+      "label": "regen4_dtl_lean",
+      "description": "Specialize the plain output epilogue \u2014 remove optional beta, bias and scalar-scale paths"
+    },
+    {
+      "label": "regen4_dtl_lean_alpha",
+      "description": "Skip identity alpha \u2014 remove packed FP32 multiplies for alpha=1"
+    }
+  ],
+  "leave_one_out": [
+    {
+      "label": "regen4_dtl_alpha",
+      "description": "Restore the generic beta, bias and scalar-scale epilogue, retaining alpha=1"
+    },
+    {
+      "label": "regen4_dtl_lean",
+      "description": "Restore alpha multiplication, retaining the plain epilogue"
+    }
+  ],
+  "other_candidates": [],
+  "what_is_left": "The final beats FlyDSL (vLLM config). Generated register staging and data-parallel-only dispatch make small changes in the separate paired screen; retaining the existing direct-to-LDS path avoids adding them to the final without a clear material benefit. Eight-wave layouts, streaming cache policies, a larger K-loop depth and actual persistent-tile prefetch were tested and did not provide a useful improvement over the plain four-wave path. The existing cacheline-aligned subtile stores already combine adjacent lanes into whole output cache lines. A remap prototype produced invalid output and has no performance claim. Dynamic per-XCD queues would add atomics to five equally sized tiles per workgroup on 256 CUs, so they are low value for this balanced shape. The result is specialized to alpha=1, beta=0, no activation and null optional bias/scalar-scale pointers; general epilogue support remains outside this prototype. See SCREENING.md and the exact source/configuration audits for the rejected candidates."
+}

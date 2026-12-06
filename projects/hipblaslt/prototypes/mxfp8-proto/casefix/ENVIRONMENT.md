@@ -23,3 +23,9 @@ TheRock torch is from the same UTC date as TheRock 38faae63 (2026-11-27). Torch 
 | flydsl | 0.4.0 | https://files.pythonhosted.org/packages/85/c0/04a3ba583bfc30eb91234149456f90eea9124ac31584a3ef57f606a2be5e/flydsl-0.4.0-cp312-cp312-manylinux_2_27_x86_64.whl | a9d71ea05977d785f7679246a9ac67c38f36325e7fa3c77a84a2ec4e50c0c90f |
 
 The full install audit, pip reports, prefix adapter audit, container inspection and smoke reports are retained in `results/`; `specs/python-packages.json` records all dependencies and exact URLs. The fixture uses the standard random probe and the normal per-invocation hipBLASLt heuristic path. No timing uses a round7/env container.
+
+
+The TASK B generator uses the shipped TensileLite source from the full CI installation. Its additional pure Python dependencies are installed only in the task venv; the ROCm prefix is unchanged. Exact pip installation evidence is retained in `results/generator-python-install.json`.
+
+- joblib 1.6.0: https://files.pythonhosted.org/packages/18/53/84099323c2ec4be98d935f63c033ac4151ee83836ca1050ede3b3aadf155/joblib-1.6.0-py3-none-any.whl; SHA256 `3dbbf9f6e4b592a2357b854608e980fe6390d131d7a82f011a377ef2ebef7aba`.
+- cloudpickle 3.1.3: https://files.pythonhosted.org/packages/a4/42/3b121b42b114919ffc6195a81c1c7065a465f62f46477fbdb87a07699e51/cloudpickle-3.1.3-py3-none-any.whl; SHA256 `1654f4f18e416447210a63c5c25a135d65a292156aa5fa519dfa4baf7726dddb`.

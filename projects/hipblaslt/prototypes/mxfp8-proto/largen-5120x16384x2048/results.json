@@ -1,0 +1,162 @@
+{
+  "M": 5120,
+  "N": 16384,
+  "K": 2048,
+  "runs": 3,
+  "source_manifest": {
+    "id": "largen1-accepted",
+    "shape": "16384_2048_5120",
+    "M": 5120,
+    "N": 16384,
+    "K": 2048,
+    "slots": 10,
+    "sustained_required": true,
+    "variants": [
+      {
+        "label": "prod",
+        "spec": "prod=plain:prod:0:0",
+        "kind": "generated (TensileLite)"
+      },
+      {
+        "label": "regen4_dtl",
+        "spec": "regen4_dtl=plain:/workspace/kernels/largen1/generated/regen4-dtl-fixed.s:256:8200:block=256,info0=0,nosk=1",
+        "sha256": "73b678786374d65454c5052632a98f5f4e4baa3b79985e19bfb55e16b8eab64a"
+      },
+      {
+        "label": "regen4_dtl_lean",
+        "spec": "regen4_dtl_lean=plain:/workspace/kernels/largen1/generated/regen4-dtl-lean-fixed.s:256:8200:block=256,info0=0,nosk=1",
+        "sha256": "4a7b466e3ca97514550a2b26b59e105e09a3248e5a7a58eaa3ec78fcdbe93624"
+      },
+      {
+        "label": "regen4_dtl_alpha",
+        "spec": "regen4_dtl_alpha=plain:/workspace/kernels/largen1/generated/regen4-dtl-alpha.s:256:8200:block=256,info0=0,nosk=1",
+        "sha256": "1b5010300690a9249f9cf85626a95d779e277f16515719a1ca89377022965e61"
+      },
+      {
+        "label": "regen4_dtl_lean_alpha",
+        "spec": "regen4_dtl_lean_alpha=plain:/workspace/kernels/largen1/generated/regen4-dtl-lean-alpha.s:256:8200:block=256,info0=0,nosk=1",
+        "sha256": "55b4166aaf4927e6e5aeb0faa2c855fea380a174a9089d2859b82bf9b86c7a31"
+      }
+    ]
+  },
+  "chain": [
+    {
+      "label": "prod",
+      "description": "hipbmm default \u2014 captured production generated kernel",
+      "median_us": 210.48514366149902,
+      "paired_delta_vs_previous_us": null
+    },
+    {
+      "label": "regen4_dtl",
+      "description": "Generated control \u2014 activation-free re-emission of the four-wave MT256x256x128, PGR2, direct-to-LDS kernel",
+      "produced_by": "generated (TensileLite)",
+      "median_us": 203.2439136505127,
+      "paired_delta_vs_previous_us": -6.95866584777832
+    },
+    {
+      "label": "regen4_dtl_lean",
+      "description": "Specialize the plain output epilogue \u2014 remove optional beta, bias and scalar-scale paths",
+      "median_us": 196.4204454421997,
+      "paired_delta_vs_previous_us": -7.089300155639648
+    },
+    {
+      "label": "regen4_dtl_lean_alpha",
+      "description": "Skip identity alpha \u2014 remove packed FP32 multiplies for alpha=1",
+      "median_us": 195.68681716918945,
+      "paired_delta_vs_previous_us": -0.7625770568847656
+    }
+  ],
+  "final": "regen4_dtl_lean_alpha",
+  "final_vs_flydsl_us": -3.218264579772949,
+  "leave_one_out": [
+    {
+      "label": "regen4_dtl_alpha",
+      "description": "Restore the generic beta, bias and scalar-scale epilogue, retaining alpha=1",
+      "median_us": 201.94541931152344,
+      "paired_delta_vs_final_us": 6.43099308013916
+    },
+    {
+      "label": "regen4_dtl_lean",
+      "description": "Restore alpha multiplication, retaining the plain epilogue",
+      "median_us": 196.4204454421997,
+      "paired_delta_vs_final_us": 0.7625770568847656
+    }
+  ],
+  "noise_largest_paired_range_us": 1.0717105865478516,
+  "variants": {
+    "sacL": {
+      "median_us": 195.57381629943848,
+      "paired_vs_default_us": -14.911327362060547,
+      "paired_vs_flydsl_us": -3.414583206176758
+    },
+    "prod": {
+      "median_us": 210.48514366149902,
+      "paired_vs_default_us": 0.0,
+      "paired_vs_flydsl_us": 11.496744155883789
+    },
+    "sacR": {
+      "median_us": 195.65892219543457,
+      "paired_vs_default_us": -14.904265403747559,
+      "paired_vs_flydsl_us": -3.329477310180664
+    },
+    "regen4_dtl": {
+      "median_us": 203.2439136505127,
+      "paired_vs_default_us": -6.95866584777832,
+      "paired_vs_flydsl_us": 4.538078308105469
+    },
+    "regen4_dtl_lean": {
+      "median_us": 196.4204454421997,
+      "paired_vs_default_us": -14.064698219299316,
+      "paired_vs_flydsl_us": -2.4556875228881836
+    },
+    "regen4_dtl_alpha": {
+      "median_us": 201.94541931152344,
+      "paired_vs_default_us": -8.47801685333252,
+      "paired_vs_flydsl_us": 3.212728500366211
+    },
+    "regen4_dtl_lean_alpha": {
+      "median_us": 195.68681716918945,
+      "paired_vs_default_us": -14.79832649230957,
+      "paired_vs_flydsl_us": -3.218264579772949
+    },
+    "flydsl": {
+      "median_us": 198.97802352905273,
+      "paired_vs_default_us": -11.496744155883789,
+      "paired_vs_flydsl_us": 0.0
+    }
+  },
+  "plan": {
+    "starting_kernel": "The starting point is the fresh default capture of TensileLite-generated solution 45066: MT256x256x128, four waves, PGR2, PLR0, SVW4, and 256 persistent workgroups. The generated control uses the shipped CI generator with the same tile, wave, prefetch and direct-to-LDS choices; its emitted metadata omits activation arguments, and its derived state records generator normalization such as occupancy limits. The default-to-control delta includes this activation-free re-emission and is not an isolated per-flag attribution. All regenerated controls require no activation. The plain epilogue then specializes beta=0 and null optional bias and scalar-scale pointers while retaining required E8 MX block scales. Alpha=1 is specialized separately. No hand-written kernel is used.",
+    "chain": [
+      {
+        "label": "prod",
+        "description": "hipbmm default \u2014 captured production generated kernel"
+      },
+      {
+        "label": "regen4_dtl",
+        "description": "Generated control \u2014 activation-free re-emission of the four-wave MT256x256x128, PGR2, direct-to-LDS kernel",
+        "produced_by": "generated (TensileLite)"
+      },
+      {
+        "label": "regen4_dtl_lean",
+        "description": "Specialize the plain output epilogue \u2014 remove optional beta, bias and scalar-scale paths"
+      },
+      {
+        "label": "regen4_dtl_lean_alpha",
+        "description": "Skip identity alpha \u2014 remove packed FP32 multiplies for alpha=1"
+      }
+    ],
+    "leave_one_out": [
+      {
+        "label": "regen4_dtl_alpha",
+        "description": "Restore the generic beta, bias and scalar-scale epilogue, retaining alpha=1"
+      },
+      {
+        "label": "regen4_dtl_lean",
+        "description": "Restore alpha multiplication, retaining the plain epilogue"
+      }
+    ],
+    "other_candidates": [],
+    "what_is_left": "The final beats FlyDSL (vLLM config). Generated register staging and data-parallel-only dispatch make small changes in the separate paired screen; retaining the existing direct-to-LDS path avoids adding them to the final without a clear material benefit. Eight-wave layouts, streaming cache policies, a larger K-loop depth and actual persistent-tile prefetch were tested and did not provide a useful improvement over the plain four-wave path. The existing cacheline-aligned subtile stores already combine adjacent lanes into whole output cache lines. A remap prototype produced invalid output and has no performance claim. Dynamic per-XCD queues would add atomics to five equally sized tiles per workgroup on 256 CUs, so they are low value for this balanced shape. The result is specialized to alpha=1, beta=0, no activation and null optional bias/scalar-scale pointers; general epilogue support remains outside this prototype. See SCREENING.md and the exact source/configuration audits for the rejected candidates."
+  }
+}

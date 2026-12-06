@@ -3,9 +3,9 @@ from pathlib import Path
 import tarfile,sys,json,hashlib,shutil,time,io,re
 W=Path(__file__).resolve().parents[1];label=sys.argv[1];assert shutil.disk_usage('/').free>=100*2**30
 files=set()
-for base in ['specs','results/validation','patches']:
+for base in ['specs','results/validation','patches','kernels/largen1','kernels/largen2','deliveries']:
  p=W/base
- if p.exists():files.update(q for q in p.rglob('*') if q.is_file() and q.suffix in ['.json','.jsonl','.s','.log','.py','.sh'] or (q.is_file() and q.name.startswith('Dockerfile')))
+ if p.exists():files.update(q for q in p.rglob('*') if q.is_file() and q.suffix in ['.json','.jsonl','.s','.log','.py','.sh','.md'] or (q.is_file() and q.name.startswith('Dockerfile')))
 # Export only our actual modifications referenced by the active validated manifests.
 for name in ['status-manifest.json','chain-manifest.json']:
  for row in json.loads((W/'specs'/name).read_text()):

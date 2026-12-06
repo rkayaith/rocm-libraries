@@ -247,6 +247,7 @@ if (not a.no_real or a.flyk) and a.mode in ('time', 'once', 'check', 'ptime'):
     xq0, fxs0 = xq, fxs
     fxs_slots = [fxs.clone() for _ in range(ns)] if XROT else None
     e8 = torch.float8_e8m0fnu
+    fly_operands = {}
     def mk(i, name):
         wt = pre[i]['W'].view(froles(i)['W'].dtype).view(froles(i)['W'].shape); ws = froles(i)['SW']
         if a.negative: ws = torch.roll(ws.contiguous().view(torch.uint8), 1).view(ws.dtype).view(ws.shape)
@@ -259,6 +260,7 @@ if (not a.no_real or a.flyk) and a.mode in ('time', 'once', 'check', 'ptime'):
             if 'SX' in guarded_roles.split(','): fxs = guard_copy(fxs, pad)
             if 'W' in guarded_roles.split(','): wt = guard_copy(wt, pad)
             if 'SW' in guarded_roles.split(','): ws = guard_copy(ws, pad)
+        fly_operands.setdefault(name, []).append(dict(X=xq, SX=fxs, W=wt, SW=ws))
         m, k = xq.shape; n = wt.shape[0]
         def call():
             out = torch.empty((fixture.T, fixture.H2), dtype=torch.bfloat16, device='cuda')
@@ -292,9 +294,14 @@ if (not a.no_real or a.flyk) and a.mode in ('time', 'once', 'check', 'ptime'):
         except Exception as ex:
             fchk = {'ok': False, 'error': repr(ex)[:300]}
         fchk['kernel_name'] = name
-        record.setdefault('slot_check', {})[label] = {'slots': ns, 'distinct_W_ptrs': len({pre[i]['W'].data_ptr() for i in range(ns)}),
-            'distinct_X_ptrs': len({(pre[i]['X'] if XROT else X).data_ptr() for i in range(ns)}),
-            'distinct_SW_ptrs': len({froles(i)['SW'].data_ptr() for i in range(ns)})}
+        actual = fly_operands[name]
+        slot_audit = {'slots': ns, **{'distinct_'+key+'_ptrs':len({r_[key].data_ptr() for r_ in actual}) for key in ['X','SX','W','SW']},
+                      'bytes_per_slot':sum(t.numel()*t.element_size() for t in actual[0].values()),
+                      'rotation_MiB':sum(t.numel()*t.element_size() for r_ in actual for t in r_.values())/2**20}
+        record.setdefault('slot_check', {})[label] = slot_audit
+        if a.mode in ('time','ptime'):
+            assert XROT and slot_audit['rotation_MiB']>=400, slot_audit
+            assert all(slot_audit['distinct_'+k_+'_ptrs']==ns for k_ in ['X','SX','W','SW']), slot_audit
         record['check'][label] = fchk; print(label, fchk, flush=True)
         if fchk['ok'] or a.mode == 'once':
             functions[label] = fly; validators[label] = lambda out: assert_check(out, fref)

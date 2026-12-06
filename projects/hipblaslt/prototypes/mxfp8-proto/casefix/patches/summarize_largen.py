@@ -25,11 +25,11 @@ med=lambda n:st.median(d['timing'][n]['median_us'] for d in ds)
 delta=lambda n,b:st.median(d['timing'][n]['median_us']-d['timing'][b]['median_us'] for d in ds)
 spread=lambda n,b:max(d['timing'][n]['median_us']-d['timing'][b]['median_us'] for d in ds)-min(d['timing'][n]['median_us']-d['timing'][b]['median_us'] for d in ds)
 folder=f"largen-{row['M']}x{row['N']}x{row['K']}";D=W/'deliveries'/folder;D.mkdir(parents=True,exist_ok=True)
-lines=[f"# Generated-kernel case study: M={row['M']} N={row['N']} K={row['K']}",'','Dimensions are hipBLASLt descriptors: M=output features, N=tokens, K=input features. PyTorch computes Y[N,M] = X[N,K] @ W[M,K]. The environment is the complete CI run 46930039836 ROCm prefix with TheRock torch for gfx950; exact revisions, wheels and installation audits are in [ENVIRONMENT.md](../casefix/ENVIRONMENT.md).','',f"Every row below is measured with at least 400 MiB of distinct activations, activation scales, weights and weight scales per variant ({ds[0]['slots']} slots), paired with the default and FlyDSL in {len(ds)} variant orders, and sacrificial copies around the default. Both directions use 3 s sustained replay with measurements from the last 2 s. All reported kernels pass strict FP32 checks on every slot, 20 bitwise repeats, 300 stress launches, wrong-scale negative control and head/tail guard tests. Byte patches retain the generated kernel’s metadata and instruction addresses, and add no hazards beyond identical shipped-kernel patterns.",'',plan['starting_kernel'],'','| Kernel | Produced by | µs | Δ vs previous row µs |','|---|---|---:|---:|'];prev=None;chain=[]
+lines=[f"# Generated-kernel case study: M={row['M']} N={row['N']} K={row['K']}",'','Dimensions are hipBLASLt descriptors: M=output features, N=tokens, K=input features. PyTorch computes Y[N,M] = X[N,K] @ W[M,K].T. The environment is the complete CI run 46930039836 ROCm prefix with TheRock torch for gfx950; exact revisions, wheels and installation audits are in [ENVIRONMENT.md](../casefix/ENVIRONMENT.md).','',f"Every row below is measured with at least 400 MiB of distinct activations, activation scales, weights and weight scales per variant ({ds[0]['slots']} slots), paired with the default and FlyDSL in {len(ds)} variant orders, and sacrificial copies around the default. Both directions use 3 s sustained replay with measurements from the last 2 s. All reported kernels pass strict FP32 checks on every slot, 20 bitwise repeats, 300 stress launches, wrong-scale negative control and head/tail guard tests. Binary byte patches retain the generated kernel’s metadata and instruction addresses. Re-emitted generated sources and source patches pass all hazard rules with zero remaining sites; binary patches add no hazards beyond identical shipped-kernel patterns.",'',plan['starting_kernel'],'','| Kernel | Produced by | µs | Δ vs previous row µs |','|---|---|---:|---:|'];prev=None;chain=[]
 for entry in plan['chain']:
  n=entry['label'];assert n in variants
  dlt=delta(n,prev) if prev else None
- kind="generated (TensileLite)" if n=="prod" else "hand-patched assembly"
+ kind=entry.get("produced_by", "generated (TensileLite)" if n=="prod" else "hand-patched assembly")
  step=f"{dlt:.3f}" if dlt is not None else "—"
  lines.append(f"| {entry['description']} | {kind} | {med(n):.3f} | {step} |")
  chain.append(dict(**entry,median_us=med(n),paired_delta_vs_previous_us=dlt));prev=n
@@ -39,13 +39,13 @@ for entry in plan['leave_one_out']:
  n=entry['label'];assert n in variants
  v=dict(**entry,median_us=med(n),paired_delta_vs_final_us=delta(n,final));loo.append(v)
  lines.append(f"- {entry['description']}: {med(n):.3f} µs, paired Δ vs final {delta(n,final):.3f} µs.");noise=max(noise,spread(n,final))
-lines += ['','Other measured candidates:','']
+if plan.get('other_candidates'):lines += ['','Other measured candidates:','']
 for entry in plan.get('other_candidates',[]):
  n=entry['label'];assert n in variants
  lines.append(f"- {entry['description']}: {med(n):.3f} µs, paired Δ vs default {delta(n,'prod'):.3f} µs. {entry['decision']}");noise=max(noise,spread(n,'prod'))
 for entry in chain[1:]:
  idx=chain.index(entry);noise=max(noise,spread(entry['label'],chain[idx-1]['label']))
-lines += ['',f'Run-to-run noise: the largest range of paired Δs for these comparisons is {noise:.3f} µs.','','What is left: '+plan['what_is_left'],'','Exact parent and output SHA256 hashes and byte replacements are in the patch audit JSON files. Reconstruct them with `apply_generated_patch.py` against the verified full-CI parent ELF; built ELF files and raw captures are not included.']
+lines += ['',f'Run-to-run noise: the largest range of paired Δs for these comparisons is {noise:.3f} µs.','','What is left: '+plan['what_is_left'],'','Exact source, parent and output SHA256 hashes, generator parameters and byte replacements are included with the sources and patch audits. Reproduce source variants with the shipped CI generator and source-patch scripts; reconstruct binary variants with `apply_generated_patch.py` against the verified full-CI parent ELF. Built ELF files and raw captures are not included.']
 (D/'RESULTS.md').write_text('\n'.join(lines)+'\n')
 (D/'results.json').write_text(json.dumps(dict(M=row['M'],N=row['N'],K=row['K'],runs=len(ds),source_manifest=row,chain=chain,final=final,final_vs_flydsl_us=delta(final,'flydsl'),leave_one_out=loo,noise_largest_paired_range_us=noise,variants={n:dict(median_us=med(n),paired_vs_default_us=delta(n,'prod'),paired_vs_flydsl_us=delta(n,'flydsl')) for n in ds[0]['timing']},plan=plan),indent=2)+'\n')
 print('LARGEN_SUMMARIZED',folder,'final',final,delta(final,'flydsl'))

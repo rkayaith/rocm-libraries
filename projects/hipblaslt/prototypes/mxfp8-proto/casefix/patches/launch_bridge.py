@@ -38,7 +38,10 @@ def elf_metadata(path):
 
 
 def canonical(name):
-    return name.lower().replace(' ', '').replace('_', '')
+    key = name.lower().replace(' ', '').replace('_', '')
+    # UseBeta=False keeps the same four-byte ABI slot under the name betapad.
+    # DataParallel names the same persistent workgroup-stride argument PersistentGrid.
+    return {'betapad':'beta', 'persistentgrid':'skgrid'}.get(key, key)
 
 
 def adapt(original, code, settings):

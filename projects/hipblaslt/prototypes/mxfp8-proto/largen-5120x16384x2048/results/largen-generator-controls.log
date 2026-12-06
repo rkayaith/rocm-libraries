@@ -1,0 +1,46 @@
+nohup: ignoring input
+GENERATED_SOLUTION regen4 True None {'MacroTile0': 256, 'MacroTile1': 256, 'NumThreads': 256, 'MIWaveTile': [8, 8], 'MIWaveGroup': [2, 2], 'StoreVectorWidth': 4, 'TileProcessingStrategy': 'StreamK', 'WorkAssignment': 'StaticGrid'}
+GENERATED_SOURCE /workspace/kernels/largen1/generated/regen4.s 5706a8307b7b3dfb8cc1123f2ca454924b154b3f7394a82affade519ef7dbc4c
+GENERATED_SOLUTION wide-store True None {'MacroTile0': 256, 'MacroTile1': 256, 'NumThreads': 512, 'MIWaveTile': [8, 4], 'MIWaveGroup': [2, 4], 'StoreVectorWidth': 16, 'TileProcessingStrategy': 'StreamK', 'WorkAssignment': 'StaticGrid'}
+Traceback (most recent call last):
+  File "/workspace/patches/generate_largen_variants.py", line 19, in <module>
+    k=s.getKernels()[0];writer=KernelWriterAssembly(assembler,DebugConfig(printSolutionRejectionReason=True));err,text=writer.getSourceFileString(k);assert not err,(err,text[:3000])
+                                                                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/rocm/share/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py", line 335, in getSourceFileString
+    code = self._getKernelSource(kernel)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/rocm/share/hipblaslt/tensilelite/tensilelite/KernelWriter.py", line 13016, in _getKernelSource
+    (error, kb) = self.kernelBodySubtile(kernel, tensorParametersA, tensorParametersB)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/rocm/share/hipblaslt/tensilelite/tensilelite/KernelWriter.py", line 5947, in kernelBodySubtile
+    storeModule, deferredGSU0 = self.notLocalSplitUGlobalWrite(kernel, tensorParametersA, tensorParametersB)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/rocm/share/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py", line 19620, in notLocalSplitUGlobalWrite
+    storeModule, deferredGSU0 = self.globalWriteElements(kernel, tPA, tPB, fullVws, fullVws_1, elements, elements_1, noGSUBranch=noGSUBranch)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/rocm/share/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py", line 21862, in globalWriteElements
+    betaModules, currentInstLength = self.generateBetaModules(
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/rocm/share/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py", line 19774, in generateBetaModules
+    self.globalWriteElementBatch(kernel, tPA, tPB, activation,
+  File "/opt/rocm/share/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py", line 22518, in globalWriteElementBatch
+    actLoopModule.add(_emit_batch_loop())
+                      ^^^^^^^^^^^^^^^^^^
+  File "/opt/rocm/share/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py", line 22475, in _emit_batch_loop
+    m.add(self.globalWriteBatch(kernel, tPA, tPB, activation, ss, batchIdx, \
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/rocm/share/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py", line 23224, in globalWriteBatch
+    return gwriter(kernel, tPA, tPB, activation, ss, \
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/rocm/share/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py", line 218, in __call__
+    inter_iter_rowInc, direct_next_rowInc, tdmStoreLdsBase).emit()
+                                                            ^^^^^^
+  File "/opt/rocm/share/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py", line 606, in emit
+    self._prolog(module)
+  File "/opt/rocm/share/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py", line 1600, in _prolog
+    module.add(replaceHolder(self.codeAccVgprRead.popFirstItem(), self._epilogueStagingReg(elementIdx, vi, rIdx)))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: replaceHolder(): incompatible function arguments. The following argument types are supported:
+    1. replaceHolder(inst: rocisa._rocisa.base.Item, dst: int) -> rocisa._rocisa.base.Item
+
+Invoked with types: NoneType, int
