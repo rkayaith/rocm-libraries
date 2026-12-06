@@ -1,0 +1,54 @@
+{
+  "starting_kernel": "The starting point is this study\u2019s fresh full-CI production default capture: the TensileLite-generated MT256x256x128, four-wave, PGR2, PLR0, SVW4 direct-to-LDS family, launched with 3200 workgroups for 3200 descriptor tiles. Its captured StreamK arguments are skGrid=3200, skTiles=3200 and SKItersPerWG=48. The generated control uses the shipped CI generator and the same tile, wave, prefetch and direct-to-LDS choices; emitted metadata omits activation arguments and the derived state records generator normalization. The default-to-control delta includes activation-free re-emission and is not an isolated per-flag attribution. The plain output epilogue specializes beta=0 and null optional bias and scalar-scale pointers while retaining the required E8 MX block scales. Alpha=1 is specialized separately. The K loop and output paths remain generated; no kernel was written from scratch.",
+  "chain": [
+    {
+      "label": "prod",
+      "description": "hipbmm default \u2014 captured production generated kernel"
+    },
+    {
+      "label": "regen4_dtl",
+      "description": "Generated control \u2014 activation-free re-emission of the four-wave MT256x256x128, PGR2, direct-to-LDS kernel",
+      "produced_by": "generated (TensileLite)"
+    },
+    {
+      "label": "regen4_dtl_lean",
+      "description": "Specialize the plain output epilogue \u2014 remove optional beta, bias and scalar-scale paths"
+    },
+    {
+      "label": "regen4_dtl_lean_alpha",
+      "description": "Skip identity alpha \u2014 remove packed FP32 multiplies for alpha=1"
+    }
+  ],
+  "leave_one_out": [
+    {
+      "label": "regen4_dtl_alpha",
+      "description": "Restore the generic beta, bias and scalar-scale epilogue, retaining alpha=1"
+    },
+    {
+      "label": "regen4_dtl_lean",
+      "description": "Restore alpha multiplication, retaining the plain epilogue"
+    }
+  ],
+  "other_candidates": [],
+  "what_is_left": "The final beats FlyDSL (vLLM config). Both eight-wave orientations and half-sized tiles in either descriptor dimension were tested; the half-tile one-job variants use 6400 workgroups and eliminate the half-filled final wave of workgroups, but lose considerably more throughput than they recover. Register staging, streaming store policies, data-parallel dispatch and actual persistent next-tile prefetch are included in the paired screening. Their marginal changes are comparable to the observed paired noise, so the final retains direct-to-LDS and adds only the specialized epilogue and identity-alpha removal. The selected full tile assigns one equal-cost tile to each of 3200 workgroups on 256 CUs: a dynamic per-XCD queue cannot remove the total-work rounding of the last wave, and persistent next-tile prefetch has no second tile to fetch at this grid. Splitting K to balance that last wave would add partial-output storage and reduction traffic across an already power-capped computation; the slower half-tile results make further scheduling complexity low value for this prototype. Existing cacheline-aligned subtile stores already combine adjacent lanes into whole output cache lines. The result requires alpha=1, beta=0, no activation and null optional bias/scalar-scale pointers. See SCREENING.md and MEASUREMENT-AUDIT.md for accepted candidates and excluded diagnostic measurements.",
+  "control_comparisons": [
+    {
+      "label": "regen4_lean_alpha",
+      "baseline": "regen4_dtl_lean_alpha",
+      "description": "Stage global loads through registers instead of direct-to-LDS, retaining the plain epilogue and alpha=1",
+      "baseline_description": "direct-to-LDS"
+    },
+    {
+      "label": "regen4_lean_dp_alpha",
+      "baseline": "regen4_lean_alpha",
+      "description": "Use data-parallel-only dispatch, retaining register staging, the plain epilogue and alpha=1",
+      "baseline_description": "StreamK-capable static-grid"
+    },
+    {
+      "label": "regen4_lean_pap_dp_alpha",
+      "baseline": "regen4_lean_dp_alpha",
+      "description": "Enable generated persistent next-tile prefetch, retaining data-parallel dispatch, the plain epilogue and alpha=1",
+      "baseline_description": "data-parallel without prefetch"
+    }
+  ]
+}

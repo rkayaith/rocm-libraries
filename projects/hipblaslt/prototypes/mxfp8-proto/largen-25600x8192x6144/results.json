@@ -1,0 +1,270 @@
+{
+  "M": 25600,
+  "N": 8192,
+  "K": 6144,
+  "runs": 6,
+  "source_manifest": {
+    "id": "largen2-pipeline",
+    "shape": "8192_6144_25600",
+    "M": 25600,
+    "N": 8192,
+    "K": 6144,
+    "slots": 3,
+    "sustained_required": true,
+    "variants": [
+      {
+        "label": "prod",
+        "spec": "prod=plain:prod:0:0"
+      },
+      {
+        "label": "regen4_dtl",
+        "spec": "regen4_dtl=plain:/workspace/kernels/largen2/generated/regen4-dtl-fixed.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "73b678786374d65454c5052632a98f5f4e4baa3b79985e19bfb55e16b8eab64a"
+      },
+      {
+        "label": "regen4_lean",
+        "spec": "regen4_lean=plain:/workspace/kernels/largen2/generated/regen4-lean-fixed.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "e7b423d6a68f1b90fdf9cd16a1c273116d5a8d0964ddc7084c20eed0d1227089"
+      },
+      {
+        "label": "regen4_dtl_alpha",
+        "spec": "regen4_dtl_alpha=plain:/workspace/kernels/largen2/generated/regen4-dtl-alpha.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "1b5010300690a9249f9cf85626a95d779e277f16515719a1ca89377022965e61"
+      },
+      {
+        "label": "regen4_lean_alpha",
+        "spec": "regen4_lean_alpha=plain:/workspace/kernels/largen2/generated/regen4-lean-alpha.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "d76d90fc0dbc428d044c8241ea3bd490ebef4435bdbe241b793bf851e6402d9c"
+      },
+      {
+        "label": "regen4_dtl_lean",
+        "spec": "regen4_dtl_lean=plain:/workspace/kernels/largen2/generated/regen4-dtl-lean-fixed.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "4a7b466e3ca97514550a2b26b59e105e09a3248e5a7a58eaa3ec78fcdbe93624"
+      },
+      {
+        "label": "regen4_lean_dp",
+        "spec": "regen4_lean_dp=plain:/workspace/kernels/largen2/generated/regen4-lean-dp-fixed.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "28dbde4b35bfa5709319b9773fade094e262f3748e835131fddce0b13ae893b9"
+      },
+      {
+        "label": "regen4_lean_dp_alpha",
+        "spec": "regen4_lean_dp_alpha=plain:/workspace/kernels/largen2/generated/regen4-lean-dp-alpha.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "e07b544bbc987c3827cc9173195caf0ab76af71967e9fb3f27cb4eab618f8747"
+      },
+      {
+        "label": "regen4_lean_pap_dp",
+        "spec": "regen4_lean_pap_dp=plain:/workspace/kernels/largen2/generated/regen4-lean-pap-dp-fixed.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "a4fffd4bc281253178761d96628edbb82811adeb0c51f59cf64f735b067c57ce"
+      },
+      {
+        "label": "regen4_lean_pap_dp_alpha",
+        "spec": "regen4_lean_pap_dp_alpha=plain:/workspace/kernels/largen2/generated/regen4-lean-pap-dp-alpha.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "250cf04cffb64c380ac1cbd690e58dfc2300d7e9805c533624365ab81bdeccd2"
+      },
+      {
+        "label": "regen4_dtl_lean_alpha",
+        "spec": "regen4_dtl_lean_alpha=plain:/workspace/kernels/largen2/generated/regen4-dtl-lean-alpha.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "55b4166aaf4927e6e5aeb0faa2c855fea380a174a9089d2859b82bf9b86c7a31"
+      }
+    ]
+  },
+  "chain": [
+    {
+      "label": "prod",
+      "description": "hipbmm default \u2014 captured production generated kernel",
+      "median_us": 1291.7225678761802,
+      "paired_delta_vs_previous_us": null
+    },
+    {
+      "label": "regen4_dtl",
+      "description": "Generated control \u2014 activation-free re-emission of the four-wave MT256x256x128, PGR2, direct-to-LDS kernel",
+      "produced_by": "generated (TensileLite)",
+      "median_us": 1257.9373518625894,
+      "paired_delta_vs_previous_us": -33.604399363199946
+    },
+    {
+      "label": "regen4_dtl_lean",
+      "description": "Specialize the plain output epilogue \u2014 remove optional beta, bias and scalar-scale paths",
+      "median_us": 1243.9424673716226,
+      "paired_delta_vs_previous_us": -14.196062088012582
+    },
+    {
+      "label": "regen4_dtl_lean_alpha",
+      "description": "Skip identity alpha \u2014 remove packed FP32 multiplies for alpha=1",
+      "median_us": 1241.1431789398193,
+      "paired_delta_vs_previous_us": -4.386472702026367
+    }
+  ],
+  "final": "regen4_dtl_lean_alpha",
+  "final_vs_flydsl_us": -8.353885014851926,
+  "leave_one_out": [
+    {
+      "label": "regen4_dtl_alpha",
+      "description": "Restore the generic beta, bias and scalar-scale epilogue, retaining alpha=1",
+      "median_us": 1253.5229523976645,
+      "paired_delta_vs_final_us": 12.780221303304074
+    },
+    {
+      "label": "regen4_dtl_lean",
+      "description": "Restore alpha multiplication, retaining the plain epilogue",
+      "median_us": 1243.9424673716226,
+      "paired_delta_vs_final_us": 4.386472702026367
+    }
+  ],
+  "noise_largest_paired_range_us": 12.29740778605128,
+  "variants": {
+    "sacL": {
+      "median_us": 1245.1096534729004,
+      "paired_vs_default_us": -47.009340922037836,
+      "paired_vs_flydsl_us": -4.557720820109012
+    },
+    "prod": {
+      "median_us": 1291.7225678761802,
+      "paired_vs_default_us": 0.0,
+      "paired_vs_flydsl_us": 41.16640090942394
+    },
+    "sacR": {
+      "median_us": 1242.6618734995525,
+      "paired_vs_default_us": -49.231322606404774,
+      "paired_vs_flydsl_us": -7.005500793456918
+    },
+    "regen4_dtl": {
+      "median_us": 1257.9373518625894,
+      "paired_vs_default_us": -33.604399363199946,
+      "paired_vs_flydsl_us": 9.046681722005133
+    },
+    "regen4_lean": {
+      "median_us": 1243.217372894287,
+      "paired_vs_default_us": -47.46273358662927,
+      "paired_vs_flydsl_us": -5.8041095733643715
+    },
+    "regen4_dtl_alpha": {
+      "median_us": 1253.5229523976645,
+      "paired_vs_default_us": -37.2218449910481,
+      "paired_vs_flydsl_us": 4.439226786295535
+    },
+    "regen4_lean_alpha": {
+      "median_us": 1241.350015004476,
+      "paired_vs_default_us": -49.864657719930165,
+      "paired_vs_flydsl_us": -7.9095045725505315
+    },
+    "regen4_dtl_lean": {
+      "median_us": 1243.9424673716226,
+      "paired_vs_default_us": -46.18659019470226,
+      "paired_vs_flydsl_us": -2.946376800537223
+    },
+    "regen4_lean_dp": {
+      "median_us": 1239.85226949056,
+      "paired_vs_default_us": -48.49824905395508,
+      "paired_vs_flydsl_us": -8.070071538289312
+    },
+    "regen4_lean_dp_alpha": {
+      "median_us": 1237.8347237904866,
+      "paired_vs_default_us": -52.09849675496412,
+      "paired_vs_flydsl_us": -10.719585418701172
+    },
+    "regen4_lean_pap_dp": {
+      "median_us": 1239.84104792277,
+      "paired_vs_default_us": -51.66409810384141,
+      "paired_vs_flydsl_us": -8.852179845174192
+    },
+    "regen4_lean_pap_dp_alpha": {
+      "median_us": 1235.0727876027424,
+      "paired_vs_default_us": -55.458768208821766,
+      "paired_vs_flydsl_us": -14.709091186523551
+    },
+    "regen4_dtl_lean_alpha": {
+      "median_us": 1241.1431789398193,
+      "paired_vs_default_us": -50.12057622273767,
+      "paired_vs_flydsl_us": -8.353885014851926
+    },
+    "flydsl": {
+      "median_us": 1248.4863122304282,
+      "paired_vs_default_us": -41.16640090942394,
+      "paired_vs_flydsl_us": 0.0
+    }
+  },
+  "plan": {
+    "starting_kernel": "The starting point is this study\u2019s fresh full-CI production default capture: the TensileLite-generated MT256x256x128, four-wave, PGR2, PLR0, SVW4 direct-to-LDS family, launched with 3200 workgroups for 3200 descriptor tiles. Its captured StreamK arguments are skGrid=3200, skTiles=3200 and SKItersPerWG=48. The generated control uses the shipped CI generator and the same tile, wave, prefetch and direct-to-LDS choices; emitted metadata omits activation arguments and the derived state records generator normalization. The default-to-control delta includes activation-free re-emission and is not an isolated per-flag attribution. The plain output epilogue specializes beta=0 and null optional bias and scalar-scale pointers while retaining the required E8 MX block scales. Alpha=1 is specialized separately. The K loop and output paths remain generated; no kernel was written from scratch.",
+    "chain": [
+      {
+        "label": "prod",
+        "description": "hipbmm default \u2014 captured production generated kernel"
+      },
+      {
+        "label": "regen4_dtl",
+        "description": "Generated control \u2014 activation-free re-emission of the four-wave MT256x256x128, PGR2, direct-to-LDS kernel",
+        "produced_by": "generated (TensileLite)"
+      },
+      {
+        "label": "regen4_dtl_lean",
+        "description": "Specialize the plain output epilogue \u2014 remove optional beta, bias and scalar-scale paths"
+      },
+      {
+        "label": "regen4_dtl_lean_alpha",
+        "description": "Skip identity alpha \u2014 remove packed FP32 multiplies for alpha=1"
+      }
+    ],
+    "leave_one_out": [
+      {
+        "label": "regen4_dtl_alpha",
+        "description": "Restore the generic beta, bias and scalar-scale epilogue, retaining alpha=1"
+      },
+      {
+        "label": "regen4_dtl_lean",
+        "description": "Restore alpha multiplication, retaining the plain epilogue"
+      }
+    ],
+    "other_candidates": [],
+    "what_is_left": "The final beats FlyDSL (vLLM config). Both eight-wave orientations and half-sized tiles in either descriptor dimension were tested; the half-tile one-job variants use 6400 workgroups and eliminate the half-filled final wave of workgroups, but lose considerably more throughput than they recover. Register staging, streaming store policies, data-parallel dispatch and actual persistent next-tile prefetch are included in the paired screening. Their marginal changes are comparable to the observed paired noise, so the final retains direct-to-LDS and adds only the specialized epilogue and identity-alpha removal. The selected full tile assigns one equal-cost tile to each of 3200 workgroups on 256 CUs: a dynamic per-XCD queue cannot remove the total-work rounding of the last wave, and persistent next-tile prefetch has no second tile to fetch at this grid. Splitting K to balance that last wave would add partial-output storage and reduction traffic across an already power-capped computation; the slower half-tile results make further scheduling complexity low value for this prototype. Existing cacheline-aligned subtile stores already combine adjacent lanes into whole output cache lines. The result requires alpha=1, beta=0, no activation and null optional bias/scalar-scale pointers. See SCREENING.md and MEASUREMENT-AUDIT.md for accepted candidates and excluded diagnostic measurements.",
+    "control_comparisons": [
+      {
+        "label": "regen4_lean_alpha",
+        "baseline": "regen4_dtl_lean_alpha",
+        "description": "Stage global loads through registers instead of direct-to-LDS, retaining the plain epilogue and alpha=1",
+        "baseline_description": "direct-to-LDS"
+      },
+      {
+        "label": "regen4_lean_dp_alpha",
+        "baseline": "regen4_lean_alpha",
+        "description": "Use data-parallel-only dispatch, retaining register staging, the plain epilogue and alpha=1",
+        "baseline_description": "StreamK-capable static-grid"
+      },
+      {
+        "label": "regen4_lean_pap_dp_alpha",
+        "baseline": "regen4_lean_dp_alpha",
+        "description": "Enable generated persistent next-tile prefetch, retaining data-parallel dispatch, the plain epilogue and alpha=1",
+        "baseline_description": "data-parallel without prefetch"
+      }
+    ]
+  },
+  "control_comparisons": [
+    {
+      "label": "regen4_lean_alpha",
+      "baseline": "regen4_dtl_lean_alpha",
+      "description": "Stage global loads through registers instead of direct-to-LDS, retaining the plain epilogue and alpha=1",
+      "baseline_description": "direct-to-LDS",
+      "median_us": 1241.350015004476,
+      "baseline_median_us": 1241.1431789398193,
+      "paired_delta_us": 0.4443486531574763
+    },
+    {
+      "label": "regen4_lean_dp_alpha",
+      "baseline": "regen4_lean_alpha",
+      "description": "Use data-parallel-only dispatch, retaining register staging, the plain epilogue and alpha=1",
+      "baseline_description": "StreamK-capable static-grid",
+      "median_us": 1237.8347237904866,
+      "baseline_median_us": 1241.350015004476,
+      "paired_delta_us": -3.309186299641965
+    },
+    {
+      "label": "regen4_lean_pap_dp_alpha",
+      "baseline": "regen4_lean_dp_alpha",
+      "description": "Enable generated persistent next-tile prefetch, retaining data-parallel dispatch, the plain epilogue and alpha=1",
+      "baseline_description": "data-parallel without prefetch",
+      "median_us": 1235.0727876027424,
+      "baseline_median_us": 1237.8347237904866,
+      "paired_delta_us": -3.3602714538576492
+    }
+  ]
+}

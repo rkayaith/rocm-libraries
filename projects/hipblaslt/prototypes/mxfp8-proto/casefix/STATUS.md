@@ -60,3 +60,5 @@ Measured case5-32_1280_4096: 3 gated paired orders, full rotation, strict/determ
 Measured case6-128_1280_4096: 3 gated paired orders, full rotation, strict/determinism/stress/negative/head-tail validation; standard windows.
 Measured case7-32_2048_5120: 3 gated paired orders, full rotation, strict/determinism/stress/negative/head-tail validation; standard windows.
 Measured case5-32_1280_8192: 3 gated paired orders, full rotation, strict/determinism/stress/negative/head-tail validation; standard windows.
+Completed TASK B1: M=5120 N=16384 K=2048; final paired vs FlyDSL (vLLM config) -3.218 us; all gates pass.
+Completed TASK B2: M=25600 N=8192 K=6144; final paired vs FlyDSL (vLLM config) -8.354 us; six sustained orders and all gates pass.

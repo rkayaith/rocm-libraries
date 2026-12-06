@@ -1,0 +1,5 @@
+# Measurement exclusions and launch corrections
+
+The initial `largen2-screen` measurements are excluded from RESULTS.md and SCREENING.md: two slots supplied 399.293 MiB of actual bound FlyDSL operands, below the required 400 MiB. Accepted batches use three slots with 598.939 MiB of distinct bound FlyDSL X/SX/W/SW operands. Timing records include actual pointer cardinalities and byte counts; the harness rejects insufficient rotation before replay. The original files remain diagnostic evidence only.
+
+The first corrected half-tile launch changed the grid stride while retaining the native capture’s skTiles=3200 and SKItersPerWG=48. That entered an incorrect split-tile workspace path and stalled; the exact owned test process was stopped and its audit retained. Accepted half-tile one-job variants explicitly use physical grid=6400, skGrid=6400, skTiles=0, SKItersPerWG=0 and the captured kernel info1=8196. These launch corrections retain the generated source bytes and pass the same head/tail, negative, strict, determinism and stress checks as the final.

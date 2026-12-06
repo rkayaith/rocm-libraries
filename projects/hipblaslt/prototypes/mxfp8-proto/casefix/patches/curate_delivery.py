@@ -7,6 +7,7 @@ assert len(json.loads((W/'results/delivery-verification.json').read_text()))==58
 files=set()
 for base in ['specs','patches','asmlab']:
  for p in (W/base).rglob('*'):
+  if p.name=='run_largen2_pipeline_after_screen.py':continue  # scratch PID coordination, not reproduction tooling
   if p.is_file() and not (base=='specs' and p.name.startswith('largen')) and '__pycache__' not in p.parts and '.git' not in p.parts and (p.suffix in ['.py','.json','.s','.cpp','.h','.sh','.md'] or p.name in ['LICENSE','CMakeLists.txt'] or p.name.startswith('Dockerfile')):files.add(p)
 for manifest in ['status','chain']:
  for row in json.loads((W/'specs'/f'{manifest}-manifest.json').read_text()):
