@@ -4,7 +4,6 @@
 from pathlib import Path
 import csv,json,hashlib
 from aiter.ops import gemm_op_a8w8 as op
-from aiter.utility import dtypes
 W=Path('/workspace');p=Path('/env/sources/aiter/aiter/configs/model_configs/dsv41_a8w8_blockscale_mxscale_bpreshuffle_tuned_gemm.csv')
 assert hashlib.sha256(p.read_bytes()).hexdigest()=='133bfa0464af3dc9459d308b45a0cafcb1a77d6e3c9277750efa0851e731b991'
 assert op.get_gfx()=='gfx950' and op.get_cu_num()==256
