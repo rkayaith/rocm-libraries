@@ -1,0 +1,112 @@
+--- parent
++++ m8192-retune.s
+@@ -541,7 +541,7 @@
+ s_mov_b32 s92, 0
+ s_xor_b32 s94, s2, 1
+ s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s6, 4096
++s_xor_b32 s94, s6, 8192
+ s_or_b32 s92, s92, s94
+ s_xor_b32 s94, s7, 32
+ s_or_b32 s92, s92, s94
+@@ -551,7 +551,7 @@
+ s_or_b32 s92, s92, s94
+ s_xor_b32 s94, s4, 0x40010001
+ s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s5, 128
++s_xor_b32 s94, s5, 256
+ s_or_b32 s92, s92, s94
+ s_cmp_eq_u32 s92, 0
+ s_cbranch_scc0 label_FP_Fallback_Pre // preloaded args differ: generic code, nothing issued
+@@ -643,7 +643,7 @@
+ v_and_b32 v15, 63, v0
+ v_lshlrev_b32 v15, 4, v15 // MXSB panel GR offset 16*lane
+ v_and_b32 v209, 15, v0
+-v_lshlrev_b32 v209, 12, v209
++v_lshlrev_b32 v209, 13, v209
+ v_bfe_u32 v101, v0, 4, 2
+ v_lshlrev_b32 v101, 2, v101
+ v_lshrrev_b32 v102, 6, v0
+@@ -673,7 +673,7 @@
+ s_or_b32 s92, s92, s94
+ s_xor_b32 s94, s32, 1280
+ s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s52, 4096
++s_xor_b32 s94, s52, 8192
+ s_or_b32 s92, s92, s94
+ s_xor_b32 s94, s45, 0
+ s_or_b32 s92, s92, s94
+@@ -681,9 +681,9 @@
+ s_or_b32 s92, s92, s94
+ s_xor_b32 s94, s41, 5
+ s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s42, 128
++s_xor_b32 s94, s42, 256
+ s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s43, 128
++s_xor_b32 s94, s43, 256
+ s_or_b32 s92, s92, s94
+ s_xor_b32 s94, s44, 0x3f800000
+ s_or_b32 s92, s92, s94
+@@ -733,21 +733,6 @@
+ buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+ s_add_u32 s76, s76, 256
+ s_addc_u32 s77, s77, 0
+-/* B + scales K tile 1 -> stage 1 */
+-s_add_u32 m0, s66, 20480
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
+-s_add_u32 m0, s66, 24448
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
+-s_add_u32 m0, s66, 22528
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
+-s_add_u32 m0, s66, 26496
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+-s_add_u32 s76, s76, 256
+-s_addc_u32 s77, s77, 0
+ /* weights K tile 2 -> v[160:175] */
+ buffer_load_dwordx4 v[160:163], v208, s[88:91], 0 offen offset:0 nt
+ buffer_load_dwordx4 v[164:167], v208, s[88:91], 0 offen offset:1024 nt
+@@ -755,6 +740,21 @@
+ buffer_load_dwordx4 v[172:175], v208, s[88:91], 0 offen offset:3072 nt
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
++/* B + scales K tile 1 -> stage 1 */
++s_add_u32 m0, s66, 20480
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
++s_add_u32 m0, s66, 24448
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
++s_add_u32 m0, s66, 22528
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
++s_add_u32 m0, s66, 26496
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
++s_add_u32 s76, s76, 256
++s_addc_u32 s77, s77, 0
+ /* weights K tile 3 -> v[176:191] */
+ buffer_load_dwordx4 v[176:179], v208, s[88:91], 0 offen offset:0 nt
+ buffer_load_dwordx4 v[180:183], v208, s[88:91], 0 offen offset:1024 nt
+@@ -813,7 +813,7 @@
+ ds_read_b128 v[64:67], v103 offset:6144
+ ds_read_b64 v[18:19], v13 offset:0 // compact MXSA, K halves in bytes 0 and 4
+ ds_read_b32 v68, v16 offset:0 // MXSB panel
+-s_waitcnt vmcnt(20) // weights + B/scales of K tile 1
++s_waitcnt vmcnt(16) // weights + B/scales of K tile 1
+ s_barrier // both waves' B/scale loads of K tile 1
+ /* B + scales K tile 4 -> stage 4 */
+ s_add_u32 m0, s66, 81920
+@@ -916,7 +916,7 @@
+ v_cvt_pk_bf16_f32 v34, v28, v29
+ v_cvt_pk_bf16_f32 v35, v30, v31
+ buffer_store_dwordx2 v[32:33], v209, s[60:63], 0 offen offset:0 // tokens 0-15
+-s_add_u32 s60, s60, 131072 // + 16 tokens * 4096 * 2 B
++s_add_u32 s60, s60, 262144 // + 16 tokens * 4096 * 2 B
+ s_addc_u32 s61, s61, 0
+ buffer_store_dwordx2 v[34:35], v209, s[60:63], 0 offen offset:0 // tokens 16-31
+ s_endpgm
