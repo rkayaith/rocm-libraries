@@ -10,4 +10,16 @@ Two-wave intermediate reconstruction now matches the frozen s4096b_a_w2 fast-pat
 
 Checkpoint kernel/evidence commit: 379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178. RESULTS.md/results.json mark the task BLOCKED, exclude order 2 without a post-run gate and retain no completed-chain medians. Frozen casefix sources were archived directly as Git blobs; the remaining all-cu and FlyDSL source archival is explicitly pending.
 
-Export verification removed three tmpfs symlinks (capture directory and CI manifest/checksum links). Durable CI audit contents remain in full-ci-install-audit.json; no capture links or environment-dependent symlinks remain in the final delivery.
+Final blocked checkpoint pushed to rkayaith/rocm-libraries branch rkayaith/mxfp8-proto: bce8da1e02acc65f852310cdcd7a284273830fd0. Final export verified 157 text artifacts, without capture links, binaries, wheels or caches. Root floor prevents remaining paired orders and all M=8192 GPU work. Owned container remains stopped.
+
+2026-12-07: User cleared disk; resuming the same owned container with root free 161362620416 bytes. Reinstalling the exact tmpfs environment. Existing order 1 is retained provisionally under unchanged gates; order 2 has no gate and will be redone.
+Measured n32chain-4096: 3 gated paired orders, full rotation, strict/determinism/stress/negative/head-tail validation; standard windows.
+
+Resume: M=4096 has three accepted paired orders, including retained order 1; orders 2/3 pass the unchanged activity and FlyDSL drift gates. M=8192 tail guards passed all rows; remaining checks/timing are running. Root free 161356718080 bytes. Exact CI reinstall and AITER source hash audit passed.
+Measured n32chain-8192: 3 gated paired orders, full rotation, strict/determinism/stress/negative/head-tail validation; standard windows.
+
+Both shapes now have three accepted paired orders and all head/tail/negative checks. The guard-poison diagnostic proves the missing-WGM-word fallback defect; shipped default kernels have been archived as textual disassembly. Final full-source static audit and committed source links are being verified. Root free 161352302592 bytes.
+
+DONE validation: both shapes have three gated paired orders; all 37 measured assembly entries have zero all-rule hazard sites and zero VM load/store ordering flags. Guard-poison proof passed. Owned container stopped after exporting kernel text and accepted evidence. Final stop audit records root free 161351843840 bytes.
+
+Completed kernel/evidence commit: 24c1ecaeca7b0df158bf83981d924f844c83c0eb. RESULTS.md/results.json now contain both full reordered chains, paired default/tuned/final deltas vs FlyDSL, largest paired spreads, emitter defect proof and the separate removal checks. M=4096 final 3.261 vs FlyDSL 3.669 µs (paired -0.408); M=8192 final 4.032 vs 4.324 µs (paired -0.290). M=8192 all-cu-tile omitted because two-wave geometry already launches 256 workgroups. Final source links resolve to exact committed bytes.

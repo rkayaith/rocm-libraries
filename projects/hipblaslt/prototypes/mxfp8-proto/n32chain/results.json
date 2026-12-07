@@ -1,333 +1,667 @@
 {
-  "status": "BLOCKED",
-  "reason": "Remote root free space below mandatory 100 GiB floor",
-  "kernel_commit": "379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178",
-  "root_free_bytes": 102824357888,
-  "disk_floor_bytes": 107374182400,
+  "status": "DONE",
+  "kernel_commit": "24c1ecaeca7b0df158bf83981d924f844c83c0eb",
   "shapes": [
     {
       "M": 4096,
       "N": 32,
       "K": 1280,
-      "accepted_orders": 1,
-      "required_orders_at_least": 3,
-      "complete": false
+      "rows": [
+        {
+          "label": "prod",
+          "description": "hipBLASLt default (`hipb_mm`)",
+          "produced_by": "shipped library",
+          "median_us": 9.097262471914291,
+          "paired_delta_vs_previous_us": null,
+          "sha256": null,
+          "source": "prod=plain:prod:0:0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/default-M4096.disasm"
+        },
+        {
+          "label": "tuned",
+          "description": "tuned-kernels: MT32x32x256, 1 wave, PGR2, NTA4",
+          "produced_by": "TensileLite, existing parameters",
+          "median_us": 6.971721649169922,
+          "paired_delta_vs_previous_us": -2.126484364271164,
+          "sha256": "83e3d2c57941713db3b6d32560bd0d2470e4499c87d9b8540278a674ee3c2e6c",
+          "source": "tuned=:/prototypes/round8/casefix/kernels/hazard-fixed/32_1280_4096-s4096_tuned.s:128:0:block=64,info0=1",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/83e3d2c57941713db3b6d32560bd0d2470e4499c87d9b8540278a674ee3c2e6c.s"
+        },
+        {
+          "label": "base",
+          "description": "Chain base: FlyDSL's two-wave w1x2 tile",
+          "produced_by": "TensileLite + lifted MIWaveTile rule",
+          "median_us": 6.802828907966614,
+          "paired_delta_vs_previous_us": -0.17048045992851257,
+          "sha256": "3e0ff428aa0abd4bfa50c18223acc558e6fff77fc05cd6c02e2128b131bc81fa",
+          "source": "base=plain:/workspace/kernels/base-w2.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/base-w2.s"
+        },
+        {
+          "label": "s4096_d3",
+          "description": "preshuffle-to-registers + lds-ring",
+          "produced_by": "hand-patched assembly",
+          "median_us": 5.844913721084595,
+          "paired_delta_vs_previous_us": -0.9563274681568146,
+          "sha256": "1b16387eadd26b3c462af8d7c68e78f0eb33e3b7a9df148f3810f7cb8cc8b289",
+          "source": "s4096_d3=p:/prototypes/round8/casefix/kernels/hazard-fixed/32_1280_4096-s4096_d3.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0,cap=/prototypes/round7/s4096/results/cap/w2n4",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/1b16387eadd26b3c462af8d7c68e78f0eb33e3b7a9df148f3810f7cb8cc8b289.s"
+        },
+        {
+          "label": "s4096_d3l",
+          "description": "lean-epilogue",
+          "produced_by": "hand-patched assembly",
+          "median_us": 5.285897105932236,
+          "paired_delta_vs_previous_us": -0.5602064728736877,
+          "sha256": "a9ce6957ce4a6a23303a0a8a37f650bcdde685d0964b9a4ed6a7019f0b3f95d2",
+          "source": "s4096_d3l=p:/prototypes/round8/casefix/kernels/hazard-fixed/32_1280_4096-s4096_d3l.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0,cap=/prototypes/round7/s4096/results/cap/w2n4",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/a9ce6957ce4a6a23303a0a8a37f650bcdde685d0964b9a4ed6a7019f0b3f95d2.s"
+        },
+        {
+          "label": "s4096_d3lfeh",
+          "description": "specialized-prologue",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.298243448138237,
+          "paired_delta_vs_previous_us": -0.989064946770668,
+          "sha256": "27bb0b4be23944ea991b6d481d67517ccd5c9743cb1938e56f95097e634fee4b",
+          "source": "s4096_d3lfeh=p:/prototypes/round8/casefix/kernels/hazard-fixed/32_1280_4096-s4096_d3lfeh.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0,cap=/prototypes/round7/s4096/results/cap/w2n4",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/27bb0b4be23944ea991b6d481d67517ccd5c9743cb1938e56f95097e634fee4b.s"
+        },
+        {
+          "label": "s4096_d3lfehr",
+          "description": "lds-read-prefetch",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.279755204916,
+          "paired_delta_vs_previous_us": -0.01903444528579712,
+          "sha256": "74f716935aeb559c76ae82dddd7de5b3dd24225ab67d81ea894b2a543237b560",
+          "source": "s4096_d3lfehr=p:/prototypes/round8/casefix/kernels/hazard-fixed/32_1280_4096-s4096_d3lfehr.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0,cap=/prototypes/round7/s4096/results/cap/w2n4",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/74f716935aeb559c76ae82dddd7de5b3dd24225ab67d81ea894b2a543237b560.s"
+        },
+        {
+          "label": "s4096_d3lfehrab",
+          "description": "prologue-trim",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.027033746242523,
+          "paired_delta_vs_previous_us": -0.24967245757579803,
+          "sha256": "dd69d9c16958031b9ca9ff48075fb9c4d1bd63b7809fdd525df1cc6d54ac5e8e",
+          "source": "s4096_d3lfehrab=p:/prototypes/round8/casefix/kernels/hazard-fixed/32_1280_4096-s4096_d3lfehrab.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0,cap=/prototypes/round7/s4096/results/cap/w2n4",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/dd69d9c16958031b9ca9ff48075fb9c4d1bd63b7809fdd525df1cc6d54ac5e8e.s"
+        },
+        {
+          "label": "s4096b_c1",
+          "description": "preload-entry specialization",
+          "produced_by": "hand-patched assembly",
+          "median_us": 3.9894337952136993,
+          "paired_delta_vs_previous_us": -0.03759995102882385,
+          "sha256": "b8a714fb8bd6e8773f2bb2b2174d4dba07358c0d4458213624d9a3c1ed7092fa",
+          "source": "s4096b_c1=p:/prototypes/round8/casefix/kernels/hazard-fixed/32_1280_4096-s4096b_c1.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0,cap=/prototypes/round7/s4096/results/cap/w2n4",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/b8a714fb8bd6e8773f2bb2b2174d4dba07358c0d4458213624d9a3c1ed7092fa.s"
+        },
+        {
+          "label": "s4096b_c2",
+          "description": "kernarg-preload-loads",
+          "produced_by": "hand-patched assembly",
+          "median_us": 3.7803875654935837,
+          "paired_delta_vs_previous_us": -0.20904622972011566,
+          "sha256": "b108da50c75863201a0a3d86fd6d9ec31bc0c0fb4321c881fe58d6ab009e636a",
+          "source": "s4096b_c2=p:/prototypes/round8/casefix/kernels/hazard-fixed/32_1280_4096-s4096b_c2.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0,cap=/prototypes/round7/s4096/results/cap/w2n4",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/b108da50c75863201a0a3d86fd6d9ec31bc0c0fb4321c881fe58d6ab009e636a.s"
+        },
+        {
+          "label": "compact",
+          "description": "AIHPBLAS-5999-compact-scales",
+          "produced_by": "hand-patched assembly",
+          "median_us": 3.759436160326004,
+          "paired_delta_vs_previous_us": -0.019736886024475098,
+          "sha256": "e970f1de1f5bcaefaf8de6beb82e88f296c8f358184e88cbaf4e74dbf6935d05",
+          "source": "compact=pc:/workspace/kernels/m4096-compact.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-compact.s"
+        },
+        {
+          "label": "scale",
+          "description": "scale-preload",
+          "produced_by": "hand-patched assembly",
+          "median_us": 3.729523792862892,
+          "paired_delta_vs_previous_us": -0.030137300491333008,
+          "sha256": "7f3e65bc904fd85d7c018b5d9a31bea4b1cedf6353e61bf7502fa6cae4ef08b6",
+          "source": "scale=pc:/workspace/kernels/m4096-scale.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-scale.s"
+        },
+        {
+          "label": "stores",
+          "description": "output-store-hint",
+          "produced_by": "hand-patched assembly",
+          "median_us": 3.665838837623596,
+          "paired_delta_vs_previous_us": -0.06461240351200104,
+          "sha256": "47f0f570d3bbb6209c40df96dbc31f21dfb39459a3a8612f614d38d790c3b475",
+          "source": "stores=pc:/workspace/kernels/m4096-stores.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-stores.s"
+        },
+        {
+          "label": "epilogue",
+          "description": "epilogue-trim",
+          "produced_by": "hand-patched assembly",
+          "median_us": 3.596762493252754,
+          "paired_delta_vs_previous_us": -0.06798714399337769,
+          "sha256": "7e51e13b891009fe99d7b1029c2a55a241989fa30886fddd01c601c0d15c2f6d",
+          "source": "epilogue=pc:/workspace/kernels/m4096-epilogue.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-epilogue.s"
+        },
+        {
+          "label": "entry",
+          "description": "entry-fill",
+          "produced_by": "hand-patched assembly",
+          "median_us": 3.6699993163347244,
+          "paired_delta_vs_previous_us": 0.0696815550327301,
+          "sha256": "5a2c24cf4516426f303b3a4d405cbb86d512c8b6c1733d57a5d8c511bbcf1c8c",
+          "source": "entry=pc:/workspace/kernels/m4096-entry.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-entry.s"
+        },
+        {
+          "label": "prefetch",
+          "description": "cross-tile-lds-prefetch",
+          "produced_by": "hand-patched assembly",
+          "median_us": 3.6365246027708054,
+          "paired_delta_vs_previous_us": -0.03493189811706543,
+          "sha256": "4f0f5b383c3f8deebb520fdccd0cbc03cc1612ac8d9fca594b4fe38aab8ae470",
+          "source": "prefetch=pc:/workspace/kernels/m4096-prefetch.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-prefetch.s"
+        },
+        {
+          "label": "lookahead",
+          "description": "activation-lookahead",
+          "produced_by": "hand-patched assembly",
+          "median_us": 3.5288886725902557,
+          "paired_delta_vs_previous_us": -0.10622374713420868,
+          "sha256": "bf6dd25cc4a3f56d5d9930efb69dac604b690d3664fa4dfc780bb5edb3eb229f",
+          "source": "lookahead=pc:/workspace/kernels/m4096-lookahead.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-lookahead.s"
+        },
+        {
+          "label": "retune",
+          "description": "entry-fill re-tune",
+          "produced_by": "hand-patched assembly",
+          "median_us": 3.6327871680259705,
+          "paired_delta_vs_previous_us": 0.10248631238937378,
+          "sha256": "a9deb00022ff34834f5b0d8af24a3a457769b4387145d92cd7db5e42dcf64843",
+          "source": "retune=pc:/workspace/kernels/m4096-retune.s:128:0x40010001:block=128,info0=0,sk=4096/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-retune.s"
+        },
+        {
+          "label": "allcu",
+          "description": "all-cu-tile",
+          "produced_by": "hand-patched assembly",
+          "median_us": 3.260715901851654,
+          "paired_delta_vs_previous_us": -0.37135809659957886,
+          "sha256": "0f66b1fcb484f723d43d93e722622407e9e7c0373a1f7b4cc5713905c813242a",
+          "source": "allcu=pc:/prototypes/round7/shortk2/kernels/n32/m4096_p2d.s:256:0x40010001:block=64,sk=4096/32/1280/16/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/0f66b1fcb484f723d43d93e722622407e9e7c0373a1f7b4cc5713905c813242a.s"
+        }
+      ],
+      "run_files": [
+        "results/n32chain-4096-std-r1.json",
+        "results/n32chain-4096-std-r2.json",
+        "results/n32chain-4096-std-r3.json"
+      ],
+      "accepted_orders": 3,
+      "slots": 80,
+      "sacrificial_copy_spread_us": 0.004736557602882385,
+      "largest_paired_delta_spread_us": 0.0118236243724823,
+      "default_us": 9.097262471914291,
+      "tuned_us": 6.971721649169922,
+      "final_us": 3.260715901851654,
+      "flydsl_us": 3.668811246752739,
+      "default_vs_flydsl_paired_delta_us": 5.432187467813492,
+      "tuned_vs_flydsl_paired_delta_us": 3.305703103542328,
+      "final_vs_flydsl_paired_delta_us": -0.4080953449010849,
+      "removals_at_final": [
+        {
+          "removed": "all-cu-tile",
+          "median_us": 3.6327871680259705,
+          "paired_delta_vs_final_us": 0.37135809659957886,
+          "paired_delta_vs_flydsl_us": -0.03777436912059784,
+          "sha256": "a9deb00022ff34834f5b0d8af24a3a457769b4387145d92cd7db5e42dcf64843"
+        },
+        {
+          "removed": "activation-lookahead",
+          "median_us": 3.2635534554719925,
+          "paired_delta_vs_final_us": 0.002162158489227295,
+          "paired_delta_vs_flydsl_us": -0.40525779128074646,
+          "sha256": "e9d5cf62dcfb21ccfbf2b4b1317738e122bad64198a8a0d920b5f450cf4b117c"
+        },
+        {
+          "removed": "cross-tile-lds-prefetch",
+          "median_us": 3.3476655930280685,
+          "paired_delta_vs_final_us": 0.08708938956260681,
+          "paired_delta_vs_flydsl_us": -0.3210059553384781,
+          "sha256": "8bd5f8b96d1e72f69eb1260900026cd6e1a5ba6bb12787d2945d92f2f91bff5c"
+        }
+      ]
     },
     {
       "M": 8192,
       "N": 32,
       "K": 1280,
-      "accepted_orders": 0,
-      "required_orders_at_least": 3,
-      "complete": false
+      "rows": [
+        {
+          "label": "prod",
+          "description": "hipBLASLt default (`hipb_mm`)",
+          "produced_by": "shipped library",
+          "median_us": 9.183104187250137,
+          "paired_delta_vs_previous_us": null,
+          "sha256": null,
+          "source": "prod=plain:prod:0:0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/default-M8192.disasm"
+        },
+        {
+          "label": "tuned",
+          "description": "tuned-kernels: MT32x32x256, 1 wave, PGR2, NTA4",
+          "produced_by": "TensileLite, regenerated at M=8192",
+          "median_us": 6.85602992773056,
+          "paired_delta_vs_previous_us": -2.3279018700122833,
+          "sha256": "749b3a4d9aa1b2536caf4b60c76cfa44e14be99aa0676b5dc0f30b1bddacab37",
+          "source": "tuned=plain:/workspace/kernels/n32-generated/generated/m8192-tuned-fixed.s:256:0x40010001:block=64,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/n32-generated/generated/m8192-tuned-fixed.s"
+        },
+        {
+          "label": "base",
+          "description": "Chain base: FlyDSL's two-wave w1x2 tile",
+          "produced_by": "TensileLite + lifted MIWaveTile rule",
+          "median_us": 6.9928523898124695,
+          "paired_delta_vs_previous_us": 0.142323076725007,
+          "sha256": "3e0ff428aa0abd4bfa50c18223acc558e6fff77fc05cd6c02e2128b131bc81fa",
+          "source": "base=plain:/workspace/kernels/base-w2.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/base-w2.s"
+        },
+        {
+          "label": "s4096_d3",
+          "description": "preshuffle-to-registers + lds-ring",
+          "produced_by": "hand-patched assembly",
+          "median_us": 6.392984986305237,
+          "paired_delta_vs_previous_us": -0.5998674035072327,
+          "sha256": "1b16387eadd26b3c462af8d7c68e78f0eb33e3b7a9df148f3810f7cb8cc8b289",
+          "source": "s4096_d3=p:/workspace/kernels/m8192-s4096_d3.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-s4096_d3.s"
+        },
+        {
+          "label": "s4096_d3l",
+          "description": "lean-epilogue",
+          "produced_by": "hand-patched assembly",
+          "median_us": 5.793640613555908,
+          "paired_delta_vs_previous_us": -0.5832444131374359,
+          "sha256": "a9ce6957ce4a6a23303a0a8a37f650bcdde685d0964b9a4ed6a7019f0b3f95d2",
+          "source": "s4096_d3l=p:/workspace/kernels/m8192-s4096_d3l.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-s4096_d3l.s"
+        },
+        {
+          "label": "s4096_d3lfeh",
+          "description": "specialized-prologue",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.966023713350296,
+          "paired_delta_vs_previous_us": -0.8280162513256073,
+          "sha256": "e96f8541df87528551906e003c91d7d6903c840e8d91a8f20aaa1c55281d98d2",
+          "source": "s4096_d3lfeh=p:/workspace/kernels/m8192-s4096_d3lfeh.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-s4096_d3lfeh.s"
+        },
+        {
+          "label": "s4096_d3lfehr",
+          "description": "lds-read-prefetch",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.923825040459633,
+          "paired_delta_vs_previous_us": -0.04179932177066803,
+          "sha256": "9f1d4740a0e0210e971fb33934b01d12e2def38dfd69d01abd7c5ee3a9d33520",
+          "source": "s4096_d3lfehr=p:/workspace/kernels/m8192-s4096_d3lfehr.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-s4096_d3lfehr.s"
+        },
+        {
+          "label": "s4096_d3lfehrab",
+          "description": "prologue-trim",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.6559275686740875,
+          "paired_delta_vs_previous_us": -0.2754974365234375,
+          "sha256": "1e799eef3266f12f9399a9842ab822f9a2701cced37454a902a95358e51a4751",
+          "source": "s4096_d3lfehrab=p:/workspace/kernels/m8192-s4096_d3lfehrab.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-s4096_d3lfehrab.s"
+        },
+        {
+          "label": "s4096b_c1",
+          "description": "preload-entry specialization",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.623303115367889,
+          "paired_delta_vs_previous_us": -0.017705708742141724,
+          "sha256": "75c9869540a28404ef17ef71db119ab68fabb2cc037d436c544f429400509c78",
+          "source": "s4096b_c1=p:/workspace/kernels/m8192-s4096b_c1.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-s4096b_c1.s"
+        },
+        {
+          "label": "s4096b_c2",
+          "description": "kernarg-preload-loads",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.435330033302307,
+          "paired_delta_vs_previous_us": -0.19512370228767395,
+          "sha256": "ee278f9018929277f605a364e7b0b54b54c9e9d614ba909eeadc5158da595b7d",
+          "source": "s4096b_c2=p:/workspace/kernels/m8192-s4096b_c2.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-s4096b_c2.s"
+        },
+        {
+          "label": "compact",
+          "description": "AIHPBLAS-5999-compact-scales",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.360305592417717,
+          "paired_delta_vs_previous_us": -0.07522374391555786,
+          "sha256": "79ff8f507f1801d4215cba91a15b102e61228fe8a111982af913fd94bb6d6112",
+          "source": "compact=pc:/workspace/kernels/m8192-compact.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-compact.s"
+        },
+        {
+          "label": "scale",
+          "description": "scale-preload",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.3108318746089935,
+          "paired_delta_vs_previous_us": -0.04947371780872345,
+          "sha256": "ed7fd7a24d7f2bec5e73b58d9e49013185ecbe5ce34df892c6406e819372a1f7",
+          "source": "scale=pc:/workspace/kernels/m8192-scale.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-scale.s"
+        },
+        {
+          "label": "stores",
+          "description": "output-store-hint",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.323905631899834,
+          "paired_delta_vs_previous_us": 0.013073757290840149,
+          "sha256": "3b6b0e8216a2499b8c07336a8479433efb06a7fc38ebb8c14827413af31bf4cc",
+          "source": "stores=pc:/workspace/kernels/m8192-stores.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-stores.s"
+        },
+        {
+          "label": "epilogue",
+          "description": "epilogue-trim",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.264006242156029,
+          "paired_delta_vs_previous_us": -0.05989938974380493,
+          "sha256": "0feea68523dda99a8421d8e46656201b8902657fef52ce0606d85854734b231b",
+          "source": "epilogue=pc:/workspace/kernels/m8192-epilogue.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-epilogue.s"
+        },
+        {
+          "label": "entry",
+          "description": "entry-fill",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.231331944465637,
+          "paired_delta_vs_previous_us": -0.03207504749298096,
+          "sha256": "af86eb24080f19d9b95b971be7c7bc709877d092e1179b4c310c1261ff0fb82b",
+          "source": "entry=pc:/workspace/kernels/m8192-entry.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-entry.s"
+        },
+        {
+          "label": "prefetch",
+          "description": "cross-tile-lds-prefetch",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.175657480955124,
+          "paired_delta_vs_previous_us": -0.0540749728679657,
+          "sha256": "28072f04005e67cf559f1473d4e9abcf1f3b0fb64650dc8e0a8512b06ca66ddf",
+          "source": "prefetch=pc:/workspace/kernels/m8192-prefetch.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-prefetch.s"
+        },
+        {
+          "label": "lookahead",
+          "description": "activation-lookahead",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.16561558842659,
+          "paired_delta_vs_previous_us": -0.012392550706863403,
+          "sha256": "8673552d4ab4975c59fe458fbc3fd2e8bb38df77d0da3b9a01b7edc16a43e303",
+          "source": "lookahead=pc:/workspace/kernels/m8192-lookahead.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-lookahead.s"
+        },
+        {
+          "label": "retune",
+          "description": "entry-fill re-tune",
+          "produced_by": "hand-patched assembly",
+          "median_us": 4.03180867433548,
+          "paired_delta_vs_previous_us": -0.12933120131492704,
+          "sha256": "807bc150d072626d4ffc2377f7a31dc0e06e0155742cb0601cdbecccc2b569d5",
+          "source": "retune=pc:/workspace/kernels/m8192-retune.s:256:0x40010001:block=128,info0=0,sk=8192/32/1280/32/32/256/0",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/24c1ecaeca7b0df158bf83981d924f844c83c0eb/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-retune.s"
+        }
+      ],
+      "run_files": [
+        "results/n32chain-8192-std-r1.json",
+        "results/n32chain-8192-std-r2.json",
+        "results/n32chain-8192-std-r3.json"
+      ],
+      "accepted_orders": 3,
+      "slots": 40,
+      "sacrificial_copy_spread_us": 0.0016757100820541382,
+      "largest_paired_delta_spread_us": 0.07842957973480225,
+      "default_us": 9.183104187250137,
+      "tuned_us": 6.85602992773056,
+      "final_us": 4.03180867433548,
+      "flydsl_us": 4.323955625295639,
+      "default_vs_flydsl_paired_delta_us": 4.85892228782177,
+      "tuned_vs_flydsl_paired_delta_us": 2.5320743024349213,
+      "final_vs_flydsl_paired_delta_us": -0.28987251222133636,
+      "removals_at_final": []
     }
   ],
-  "completed_chain_medians": null,
-  "largest_paired_delta_spread_us": null,
   "emitter_jump": {
-    "same_source_bytes": true,
-    "sha256": "dd69d9c16958031b9ca9ff48075fb9c4d1bd63b7809fdd525df1cc6d54ac5e8e",
-    "guarded_info1": 0,
-    "specialized_launch_info1": 1073807361,
-    "static_conclusion": "The old launch does not satisfy the guarded fast path; the old timing jump is a launch defect.",
-    "diagnostic_gpu_proof_completed": false
+    "parent": "/prototypes/round8/casefix/kernels/hazard-fixed/32_1280_4096-s4096_d3lfehrab.s",
+    "parent_sha256": "dd69d9c16958031b9ca9ff48075fb9c4d1bd63b7809fdd525df1cc6d54ac5e8e",
+    "identical_parent_r7": "dd69d9c16958031b9ca9ff48075fb9c4d1bd63b7809fdd525df1cc6d54ac5e8e",
+    "poison_sha256": "43769febe52e60923c6ef8d0bddf8c9b6b45354fe20bd7083c25d15aad902f17",
+    "hazard_fix": {
+      "src": "kernels/guard-poison-raw.s",
+      "dst": "kernels/guard-poison.s",
+      "fixed_sites": {},
+      "iterations": 1,
+      "remaining": 0,
+      "remaining_hits": []
+    },
+    "wrong_guard_fast_store_reached": false,
+    "correct_guard_fast_store_reached": true,
+    "explanation": "The first chain fell back: info1=0 does not match the explicitly checked 0x40010001. The source bytes are identical, so the old timing jump was a launch defect. The new chain restores the original capture and guard word from the specialized-prologue row onward."
   },
-  "accepted_runs": [
+  "flydsl_config": {
+    "aiter_revision": "78f416704fa989cc9db3765bcdccc10f89e8afb8",
+    "config_source": "aiter/configs/model_configs/dsv41_a8w8_blockscale_mxscale_bpreshuffle_tuned_gemm.csv",
+    "config_sha256": "133bfa0464af3dc9459d308b45a0cafcb1a77d6e3c9277750efa0851e731b991",
+    "config_committed_path": "kernels/exact/133bfa0464af3dc9459d308b45a0cafcb1a77d6e3c9277750efa0851e731b991.csv",
+    "git_blob": "732db75dd1a8f5737ff8e61db04ae0354ded1789",
+    "dimension_convention": "CSV M=tokens, N=output features, K=input features; report uses hipBLASLt M=output features and N=tokens.",
+    "selected_rows": [
+      {
+        "gfx": "gfx950",
+        "cu_num": "256",
+        "M": "32",
+        "N": "4096",
+        "K": "1280",
+        "w_scale_block": "32x32",
+        "libtype": "flydsl",
+        "kernelId": "bmm",
+        "splitK": "1",
+        "us": "4.4474",
+        "kernelName": "flydsl_bmm_mxfp8_mfma_t32x32x256_w1x2_nb6_sk1_bd3_nt_sps",
+        "tflops": "75.45",
+        "bw": "1247.02",
+        "errRatio": "0.0004"
+      },
+      {
+        "gfx": "gfx950",
+        "cu_num": "256",
+        "M": "32",
+        "N": "8192",
+        "K": "1280",
+        "w_scale_block": "32x32",
+        "libtype": "flydsl",
+        "kernelId": "bmm",
+        "splitK": "1",
+        "us": "4.6021",
+        "kernelName": "flydsl_bmm_mxfp8_mfma_t32x32x256_w1x2_nb6_sk1_bd3_nt_sps",
+        "tflops": "145.82",
+        "bw": "2401.3",
+        "errRatio": "0.0005"
+      }
+    ]
+  },
+  "default_kernels": [
     {
-      "file": "results/n32chain-4096-std-r1.json",
-      "gate": "results/n32chain-4096-std-r1-gate.json",
-      "timing_unrounded": {
-        "sacL": {
-          "median_us": 3.3439450711011887,
-          "pass_median_us": [
-            3.346389979124069,
-            3.343265056610107,
-            3.343625068664551,
-            3.344265073537827
-          ],
-          "order_spread_pct": 0.09346918240251689
-        },
-        "prod": {
-          "median_us": 9.093179404735565,
-          "pass_median_us": [
-            9.095302522182463,
-            9.092453718185425,
-            9.08733010292053,
-            9.093905091285706
-          ],
-          "order_spread_pct": 0.08773115064204529
-        },
-        "sacR": {
-          "median_us": 3.3449900150299072,
-          "pass_median_us": [
-            3.3440400660037994,
-            3.346164375543594,
-            3.3434900641441345,
-            3.3459399640560146
-          ],
-          "order_spread_pct": 0.07998562424751388
-        },
-        "tuned": {
-          "median_us": 6.971721649169922,
-          "pass_median_us": [
-            6.975676417350769,
-            6.9763267040252686,
-            6.967766880989075,
-            6.959402561187744
-          ],
-          "order_spread_pct": 0.2431838464397762
-        },
-        "base": {
-          "median_us": 6.801241189241409,
-          "pass_median_us": [
-            6.8042030930519095,
-            6.804528534412384,
-            6.798279285430909,
-            6.793980002403259
-          ],
-          "order_spread_pct": 0.1552629240208825
-        },
-        "s4096_d3": {
-          "median_us": 5.844913721084595,
-          "pass_median_us": [
-            5.846738219261169,
-            5.839513838291168,
-            5.844963490962982,
-            5.844863951206208
-          ],
-          "order_spread_pct": 0.12371545251985694
-        },
-        "s4096_d3l": {
-          "median_us": 5.285897105932236,
-          "pass_median_us": [
-            5.286850035190582,
-            5.283219814300537,
-            5.284944176673889,
-            5.287545025348663
-          ],
-          "order_spread_pct": 0.08186695235392616
-        },
-        "s4096_d3lfeh": {
-          "median_us": 4.296832159161568,
-          "pass_median_us": [
-            4.300879985094071,
-            4.29700493812561,
-            4.296659380197526,
-            4.29585501551628
-          ],
-          "order_spread_pct": 0.11697251326316938
-        },
-        "s4096_d3lfehr": {
-          "median_us": 4.273743107914925,
-          "pass_median_us": [
-            4.273730665445327,
-            4.2737555503845215,
-            4.273529946804047,
-            4.27717998623848
-          ],
-          "order_spread_pct": 0.08541040965823754
-        },
-        "s4096_d3lfehrab": {
-          "median_us": 4.024545326828957,
-          "pass_median_us": [
-            4.025483131408691,
-            4.023607522249222,
-            4.022632539272309,
-            4.0263330936431885
-          ],
-          "order_spread_pct": 0.09199334850378271
-        },
-        "s4096b_c1": {
-          "median_us": 3.989045917987824,
-          "pass_median_us": [
-            3.99100810289383,
-            3.9851081371307377,
-            3.987083733081818,
-            3.991783708333969
-          ],
-          "order_spread_pct": 0.1675129249576024
-        },
-        "s4096b_c2": {
-          "median_us": 3.7751978635787964,
-          "pass_median_us": [
-            3.774910122156143,
-            3.7754856050014496,
-            3.7743856012821193,
-            3.7770612537860866
-          ],
-          "order_spread_pct": 0.07088974966040773
-        },
-        "compact": {
-          "median_us": 3.757411316037178,
-          "pass_median_us": [
-            3.7586104869842534,
-            3.7558613717556,
-            3.756561279296875,
-            3.758261352777481
-          ],
-          "order_spread_pct": 0.07319533274914303
-        },
-        "scale": {
-          "median_us": 3.7272359430789948,
-          "pass_median_us": [
-            3.727819323539734,
-            3.7273105978965764,
-            3.726877570152283,
-            3.7271612882614136
-          ],
-          "order_spread_pct": 0.025269233285074577
-        },
-        "stores": {
-          "median_us": 3.665838837623596,
-          "pass_median_us": [
-            3.6656901240348816,
-            3.6661362648010254,
-            3.665987551212311,
-            3.6640861630439754
-          ],
-          "order_spread_pct": 0.05595124311561506
-        },
-        "epilogue": {
-          "median_us": 3.596762493252754,
-          "pass_median_us": [
-            3.5962368547916412,
-            3.5968375205993652,
-            3.596687465906143,
-            3.5978062450885773
-          ],
-          "order_spread_pct": 0.04363979238033444
-        },
-        "entry": {
-          "median_us": 3.6651868373155594,
-          "pass_median_us": [
-            3.6621861159801488,
-            3.6704118549823757,
-            3.659611791372299,
-            3.6681875586509705
-          ],
-          "order_spread_pct": 0.29511500743160113
-        },
-        "prefetch": {
-          "median_us": 3.6292246729135513,
-          "pass_median_us": [
-            3.625662475824356,
-            3.6384125053882594,
-            3.623736798763275,
-            3.6327868700027466
-          ],
-          "order_spread_pct": 0.404988205269019
-        },
-        "lookahead": {
-          "median_us": 3.5276515036821365,
-          "pass_median_us": [
-            3.5269148647785187,
-            3.5283881425857544,
-            3.524388074874878,
-            3.530413657426834
-          ],
-          "order_spread_pct": 0.17096819146882325
-        },
-        "retune": {
-          "median_us": 3.6293496936559677,
-          "pass_median_us": [
-            3.6299374699592586,
-            3.6287619173526764,
-            3.624586760997772,
-            3.6306124925613403
-          ],
-          "order_spread_pct": 0.1662460291586232
-        },
-        "allcu": {
-          "median_us": 3.260715901851654,
-          "pass_median_us": [
-            3.261191248893738,
-            3.2609662413597107,
-            3.258991241455078,
-            3.2604655623435974
-          ],
-          "order_spread_pct": 0.06750577941649905
-        },
-        "remove_activation": {
-          "median_us": 3.2635534554719925,
-          "pass_median_us": [
-            3.262990713119507,
-            3.262840658426285,
-            3.264116197824478,
-            3.2654155790805817
-          ],
-          "order_spread_pct": 0.07891653083478278
-        },
-        "remove_prefetch": {
-          "median_us": 3.347805291414261,
-          "pass_median_us": [
-            3.3479899168014526,
-            3.347620666027069,
-            3.347339928150177,
-            3.348414897918701
-          ],
-          "order_spread_pct": 0.03211415008927965
-        },
-        "flydsl": {
-          "median_us": 3.668811246752739,
-          "pass_median_us": [
-            3.6694611608982086,
-            3.6704355478286743,
-            3.6681613326072693,
-            3.66761177778244
-          ],
-          "order_spread_pct": 0.07699206506370793
-        }
+      "M": 4096,
+      "kernel_name": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC0_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+      "elf_sha256": "10df5c1436357d046dc427cb6f548fc598721c4ee34c2d37789ed0af7ef99739",
+      "source": "/workspace/kernels/default-M4096.disasm",
+      "disassembly_sha256": "ed980d6e751e96bae70185cf03366a1e8696afbb1196a88a2a703aee1386dc75",
+      "metadata": {
+        "name": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC0_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+        "api": "ext",
+        "capture_index": 0,
+        "code_object": "results/cap/hipbmm-32_1280_4096/co/8d2484cdab50df79.co",
+        "module_path": "/opt/rocm/lib/hipblaslt/library/gfx950/TensileLibrary_F8F8_BF8_HA_MXAE8B32_MXBE8B32_Bias_SAB_SAV_UA_Type_F8B_HPA_Contraction_l_Alik_Bljk_Cijk_Dijk_ID75a0_gfx950.co",
+        "grid": [
+          64,
+          1,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "shmem": 0,
+        "flags": 0,
+        "kernarg_size": 260,
+        "params_launch": false,
+        "args": [],
+        "buffers": [
+          {
+            "base": 137412349001728,
+            "size": 20971520
+          },
+          {
+            "base": 137447841202176,
+            "size": 2097152
+          },
+          {
+            "base": 137412028137472,
+            "size": 8388608
+          },
+          {
+            "base": 137411174596608,
+            "size": 268435456
+          }
+        ]
+      }
+    },
+    {
+      "M": 8192,
+      "kernel_name": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC0_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+      "elf_sha256": "10df5c1436357d046dc427cb6f548fc598721c4ee34c2d37789ed0af7ef99739",
+      "source": "/workspace/kernels/default-M8192.disasm",
+      "disassembly_sha256": "122280d13b53975dbb2c179cd6df9e78e473ce9bc69eb78329164a9274decfdb",
+      "metadata": {
+        "name": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x64x256_MI16x16x1_SN_LDSB0_AFC0_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT2_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR1_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCC1_WQS0",
+        "api": "ext",
+        "capture_index": 0,
+        "code_object": "results/cap/hipbmm-32_1280_8192/co/8d2484cdab50df79.co",
+        "module_path": "/opt/rocm/lib/hipblaslt/library/gfx950/TensileLibrary_F8F8_BF8_HA_MXAE8B32_MXBE8B32_Bias_SAB_SAV_UA_Type_F8B_HPA_Contraction_l_Alik_Bljk_Cijk_Dijk_ID75a0_gfx950.co",
+        "grid": [
+          128,
+          1,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "shmem": 0,
+        "flags": 0,
+        "kernarg_size": 260,
+        "params_launch": false,
+        "args": [],
+        "buffers": [
+          {
+            "base": 135143408795648,
+            "size": 41943040
+          },
+          {
+            "base": 135178821304320,
+            "size": 2097152
+          },
+          {
+            "base": 135142964199424,
+            "size": 8388608
+          },
+          {
+            "base": 135142114852864,
+            "size": 268435456
+          },
+          {
+            "base": 135143004045312,
+            "size": 2097152
+          }
+        ]
       }
     }
   ],
-  "unaccepted_runs": [
-    {
-      "file": "results/n32chain-4096-std-r2.json",
-      "reason": "Disk-floor failure before post-run activity gate; excluded from every summary"
+  "environment_source_audit": {
+    "aiter_reference": {
+      "head": "78f416704fa989cc9db3765bcdccc10f89e8afb8",
+      "status": "",
+      "diff": "",
+      "source_snapshot_compare": {
+        "missing": [],
+        "changed": []
+      }
+    },
+    "checked_files": 14841,
+    "current_changed_files": [],
+    "reference_manifest_sha256": "5d5aaa82271bf3a6e5ec4cd773b110d3de38f217ff440f5f6330cdf624b6aa70",
+    "rocm_libraries_revision": "e20e1a01de21200e6f926f13deddd8243dcd2d6c",
+    "therock_revision": "38faae63e02b7050279a6897528409631a50b700",
+    "full_install_audit": {
+      "ci_run": 46930039836,
+      "therock": "38faae63e02b7050279a6897528409631a50b700",
+      "rocm": "10.3.0.dev0",
+      "prefix": "/opt/rocm",
+      "archives": 297,
+      "installed_files": 55767,
+      "manifest_sha256": "3194bf2ce49d773db3b1f414ac2cd7214f6aec4913cca535726b1a012dd09aa7",
+      "libamdhip64_sha256": "c03542fced0c4af6711ca435d235fd2f93808504c7b300e5889bc7c1b47f468f",
+      "libhipblaslt_sha256": "5a87cb012928af4c2d2e089b860deffb256e825fd9a78004048dfe021cb80fdd",
+      "versions": {
+        "hipcc": {
+          "returncode": 0,
+          "output": "HIP version: 7.18.26473-0000000\nAMD clang version 24.0.0git (https://github.com/ROCm/llvm-project.git d196b6e0be625ae654e4d7e06bbeba0e380b51f4)\nTarget: x86_64-unknown-linux-gnu\nThread model: posix\nInstalledDir: /opt/rocm/lib/llvm/bin\nConfiguration file: /opt/rocm/lib/llvm/bin/clang++.cfg\n"
+        },
+        "clang": {
+          "returncode": 0,
+          "output": "AMD clang version 24.0.0git (https://github.com/ROCm/llvm-project.git d196b6e0be625ae654e4d7e06bbeba0e380b51f4)\nTarget: x86_64-unknown-linux-gnu\nThread model: posix\nInstalledDir: /opt/rocm/lib/llvm/bin\nConfiguration file: /opt/rocm/lib/llvm/bin/clang.cfg\n"
+        }
+      }
     }
-  ],
-  "kernel_source_urls": {
-    "83e3d2c57941713db3b6d32560bd0d2470e4499c87d9b8540278a674ee3c2e6c": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/83e3d2c57941713db3b6d32560bd0d2470e4499c87d9b8540278a674ee3c2e6c.s",
-    "3e0ff428aa0abd4bfa50c18223acc558e6fff77fc05cd6c02e2128b131bc81fa": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/base-w2.s",
-    "1b16387eadd26b3c462af8d7c68e78f0eb33e3b7a9df148f3810f7cb8cc8b289": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-s4096_d3.s",
-    "a9ce6957ce4a6a23303a0a8a37f650bcdde685d0964b9a4ed6a7019f0b3f95d2": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-s4096_d3l.s",
-    "27bb0b4be23944ea991b6d481d67517ccd5c9743cb1938e56f95097e634fee4b": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/27bb0b4be23944ea991b6d481d67517ccd5c9743cb1938e56f95097e634fee4b.s",
-    "74f716935aeb559c76ae82dddd7de5b3dd24225ab67d81ea894b2a543237b560": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/74f716935aeb559c76ae82dddd7de5b3dd24225ab67d81ea894b2a543237b560.s",
-    "dd69d9c16958031b9ca9ff48075fb9c4d1bd63b7809fdd525df1cc6d54ac5e8e": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/dd69d9c16958031b9ca9ff48075fb9c4d1bd63b7809fdd525df1cc6d54ac5e8e.s",
-    "b8a714fb8bd6e8773f2bb2b2174d4dba07358c0d4458213624d9a3c1ed7092fa": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/b8a714fb8bd6e8773f2bb2b2174d4dba07358c0d4458213624d9a3c1ed7092fa.s",
-    "b108da50c75863201a0a3d86fd6d9ec31bc0c0fb4321c881fe58d6ab009e636a": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/exact/b108da50c75863201a0a3d86fd6d9ec31bc0c0fb4321c881fe58d6ab009e636a.s",
-    "e970f1de1f5bcaefaf8de6beb82e88f296c8f358184e88cbaf4e74dbf6935d05": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-compact.s",
-    "7f3e65bc904fd85d7c018b5d9a31bea4b1cedf6353e61bf7502fa6cae4ef08b6": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-scale.s",
-    "47f0f570d3bbb6209c40df96dbc31f21dfb39459a3a8612f614d38d790c3b475": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-stores.s",
-    "7e51e13b891009fe99d7b1029c2a55a241989fa30886fddd01c601c0d15c2f6d": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-epilogue.s",
-    "5a2c24cf4516426f303b3a4d405cbb86d512c8b6c1733d57a5d8c511bbcf1c8c": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-entry.s",
-    "4f0f5b383c3f8deebb520fdccd0cbc03cc1612ac8d9fca594b4fe38aab8ae470": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-prefetch.s",
-    "bf6dd25cc4a3f56d5d9930efb69dac604b690d3664fa4dfc780bb5edb3eb229f": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-lookahead.s",
-    "a9deb00022ff34834f5b0d8af24a3a457769b4387145d92cd7db5e42dcf64843": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-retune.s",
-    "e9d5cf62dcfb21ccfbf2b4b1317738e122bad64198a8a0d920b5f450cf4b117c": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-final-no-activation.s",
-    "8bd5f8b96d1e72f69eb1260900026cd6e1a5ba6bb12787d2945d92f2f91bff5c": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m4096-final-no-prefetch.s",
-    "749b3a4d9aa1b2536caf4b60c76cfa44e14be99aa0676b5dc0f30b1bddacab37": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/n32-generated/generated/m8192-tuned-fixed.s",
-    "e96f8541df87528551906e003c91d7d6903c840e8d91a8f20aaa1c55281d98d2": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-s4096_d3lfeh.s",
-    "9f1d4740a0e0210e971fb33934b01d12e2def38dfd69d01abd7c5ee3a9d33520": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-s4096_d3lfehr.s",
-    "1e799eef3266f12f9399a9842ab822f9a2701cced37454a902a95358e51a4751": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-s4096_d3lfehrab.s",
-    "75c9869540a28404ef17ef71db119ab68fabb2cc037d436c544f429400509c78": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-s4096b_c1.s",
-    "ee278f9018929277f605a364e7b0b54b54c9e9d614ba909eeadc5158da595b7d": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-s4096b_c2.s",
-    "79ff8f507f1801d4215cba91a15b102e61228fe8a111982af913fd94bb6d6112": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-compact.s",
-    "ed7fd7a24d7f2bec5e73b58d9e49013185ecbe5ce34df892c6406e819372a1f7": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-scale.s",
-    "3b6b0e8216a2499b8c07336a8479433efb06a7fc38ebb8c14827413af31bf4cc": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-stores.s",
-    "0feea68523dda99a8421d8e46656201b8902657fef52ce0606d85854734b231b": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-epilogue.s",
-    "af86eb24080f19d9b95b971be7c7bc709877d092e1179b4c310c1261ff0fb82b": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-entry.s",
-    "28072f04005e67cf559f1473d4e9abcf1f3b0fb64650dc8e0a8512b06ca66ddf": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-prefetch.s",
-    "8673552d4ab4975c59fe458fbc3fd2e8bb38df77d0da3b9a01b7edc16a43e303": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-lookahead.s",
-    "807bc150d072626d4ffc2377f7a31dc0e06e0155742cb0601cdbecccc2b569d5": "https://github.com/rkayaith/rocm-libraries/blob/379dfb5a5fc02f1cbee6b95839e4e4e6c2da3178/projects/hipblaslt/prototypes/mxfp8-proto/n32chain/kernels/m8192-retune.s"
   },
-  "pending": [
-    "M=4096 remaining gated orders",
-    "M=8192 correctness, guards, negative and paired timings",
-    "guard-poison diagnostic",
-    "shipped default disassembly",
-    "exact all-cu source and FlyDSL source archival",
-    "complete paired chain tables and removal medians"
-  ],
-  "stop_audit": "results/stop-audit.json"
+  "all_hazard_sites": 0,
+  "all_vmcnt_ordering_hits": 0,
+  "final_stop_audit": {
+    "utc": "2026-12-07T19:11:27.120233+00:00",
+    "container_id": "82542388a9afddf8413cbd0f2b3491271807cb01ee7c8e7a4dfb34fdcd83ecbd",
+    "container_name": "/rkayaith-aiter-custom-hipblaslt-image-proto-fullci-n32chain",
+    "labels": {
+      "aiter.version": "0.1.25+rocm7.2.3.bcb56d9.d20260928",
+      "aiter.wheel": "https://rocm.frameworks-nightlies.amd.com/whl-multi-arch/amd-aiter/amd_aiter-0.1.25%2Brocm7.2.3.bcb56d9.d20260928-cp312-cp312-linux_x86_64.whl",
+      "base_digest": "sha256:0442c3fd9cf2aa06ca61cec181768b046d362db2a1c2ad8cc250d39ec7eaca89",
+      "buildkite.build.url": "https://buildkite.com/amd-rocm/vllm-perf-build/builds/43",
+      "maintainer": "dl.mlsedevops@amd.com",
+      "org.opencontainers.image.version": "22.04",
+      "task": "round8/n32chain",
+      "task_root": "/home/rkayaith/aiter-custom-hipblaslt-image/tmp/gap-prototype-20261201/round8/n32chain",
+      "vllm.commit": "ac68c3087215e0a4f3cdfa218508c6aada57235d",
+      "workspace": "aiter-custom-hipblaslt-image"
+    },
+    "running": false,
+    "status": "exited",
+    "root_free_bytes": 161351843840,
+    "disk_floor_bytes": 107374182400,
+    "workloads_resumed_below_floor": false,
+    "reason": "Both complete chains and diagnostic/static checks passed; task GPU work finished."
+  }
 }
