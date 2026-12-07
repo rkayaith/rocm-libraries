@@ -1,17 +1,19 @@
 # MI355X preparation status
 
-2026-12-07: Read brief, workspace instructions and coordinator rules. Applying the [Herdr skill](/home/rkayaith/.agents/skills/herdr/SKILL.md) for the single final coordinator message; HERDR_ENV=1 verified. No progress messages will be sent to wK:p1A. No subagents.
+DONE: tasks A, B and C for the eight chainset shapes on physical GPU 7. D/E, n32chain and large-N shapes belong to mi355gen on GPU 6.
 
-Task A in progress. SSH authorized. Physical GPU 7 is idle AMD Instinct MI355X, gfx950, 256 CUs, BDF 0000:f5:00.0, power limit 1400 W, graphics frequency range 94–2400 MHz, memory 1900 MHz. Root has 115372625920 bytes available; 50 GiB minimum. Preparing a slim container and tmpfs installation with the complete pinned casefix ROCm payload. No GPU workload launched.
-2026-12-07: Stopped owned local rsync PID 2890848 after observing ~5 MiB/s transfer. Switching the complete ROCm payload to checksum-verified direct CI downloads (4.45 GiB archives vs 27 GiB flattened files). Container and host tmpfs directory created and recorded; no GPU workload yet.
+Completed at 2026-12-07T23:00:42.281643+00:00. The persistent SSH connection authenticated after the expected SUT delay and was reused for every remote command and transfer. Earlier blocked-checkpoint claims are superseded.
 
-User update: task D uses combined ROCm/rocm-libraries branch users/liu-yiqian/subtile-lsu-odd-wavetile at exact commit 0dc576dd7fc for all generation; separate PR branches are superseded. GPU 7 confirmed.
+Task A passed complete installed-file, AITER clean-source, frozen assembly-source, Torch mapped-library and strict hipb_mm/FlyDSL smoke audits. ENV_READY.md was published when acceptance passed and gives the reusable immutable image/prefix and exact independent GPU 6 setup.
 
-User task split: scope is now A, B and C for the eight chainset shapes only, physical GPU 7. D/E and n32chain/large-N measurements are assigned to mi355gen on GPU 6. After A passes, ENV_READY.md will identify the reusable slim image, immutable ROCm prefix, and exact independent GPU 6 container setup. No coordination messages.
-Applying the Conductor skill for SSH troubleshooting after new logins stalled at SUT authorization; switching to one persistent SSH PTY. Exact environment file and source audits passed, Torch smoke passed, and AITER strict calls passed; its audit-path assertion needs the /venv cache adaptation verified before ENV_READY.
-Conductor CLI reports installed 4.3.0 and latest 5.0.0 (stale warning). This warning is recorded here under the no-progress-message rule. Checking current reservation association read-only to diagnose stalled SUT authorization.
-2026-12-07T21:40Z: New SSH sessions time out at Conductor SUT authorization. The bounded retry also timed out. conduct my reservations --all --json returned an empty complete set (count 0, has_more false). No new GPU workload launched; the owned container remains running with sleep infinity. Investigating narrow target metadata before deciding whether current authorization is unavailable.
-Conductor MCP failed its first required read-only query with argument --query_to_execute is not a valid json arg, despite the advertised string schema. Treating this wrapper as unhealthy; using direct conduct for the session.
-Narrow Conductor metadata confirms the host is enabled, ssh_enabled=True, unrestricted_access=True, block_api_access=False, pool MI350X-AIG-SW-Libraries-Perf-Enh, system 9bdc67d0-aa8e-4876-a17b-55c95b0eeb68. An empty reservation list is normal for this free-access pool and is not the diagnosed cause. Hostname is unchanged. Retrying a bounded persistent PTY after metadata refresh.
+Task B passed eight live FlyDSL configuration comparisons and captured eight fresh shipped defaults. Only M=1152 N=512 K=5120 changed default kernel selection relative to MI350X (MT128x64x128 instead of MT64x64x256).
 
-2026-12-07T21:43Z: BLOCKED after repeated SSH/SUT authorization timeouts, including a bounded retry after metadata refresh. A final acceptance is pending; B/C have not run. Prepared ENV_SETUP.md (not ENV_READY.md), scoped manifest, start_gpu6.sh and partial RESULTS.md/results.json. Pending task-owned SSH/SCP attempts were stopped; container stop is unconfirmed and shared tmpfs assets must be preserved for mi355gen. Exactly one coordinator BLOCKED message will be sent after committing the handoff.
+Task C passed 24 accepted paired orders (three per shape), full per-slot FP32 checks, 20 deterministic repetitions, 300 stress launches, wrong-scale negatives, unmapped input head/tail guards, full X/SX/W/SW rotation, activity checks and 2% FlyDSL drift gates. All eight final kernels beat FlyDSL in their accepted paired sets.
+
+M=1152 N=2048 K=5120 exceeded the 1330 W conservative cap trigger. M=1152 N=512 K=5120 and M=25600 N=32 K=6144 retained their frozen sustained requirement despite staying below that trigger. Power samples and the exact-limit distinction are in RESULTS.md/results.json.
+
+M=25600 N=32 K=6144 required five timing-attempt discards because FlyDSL formed a slower band outside the 2% drift gate. Its final third order passed on attempt five, completing the matching band. Rejected raw data, activity traces and observed or explicitly reconstructed decisions are retained. Existing telemetry was inspected using gpu-perf-debugging: aggregate loaded SCLK is similar in both bands; the cause and per-dispatch clock matching remain unestablished. No benchmark method or GPU controls were changed.
+
+Only the owned container was stopped and audited: 5b54880e26e5e79726ff25cd831c3318dca38b89209c2d945b7a69a01771b540; running=false, GPU 7 busy=0, no running GPU processes. Root free space after stop was 109089583104 bytes, above the 53687091200-byte floor. Shared immutable image, ROCm prefix, environment source/tools and Python archives are preserved for mi355gen.
+
+Exact assembly and fresh default disassembly links use immutable kernel commit 5593bcc34de246d9eab360abc27e6c86fd970b93. All 121 Git assembly blobs match the frozen SHA256 identifiers. Captures, binaries and caches remain outside Git. The main REPORT.md was not edited.

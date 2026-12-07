@@ -4,6 +4,7 @@ All remote resources are on smci355-ccs-aus-n15-17.cs-aus.dcgpu. Only physical G
 
 | Resource | Exact location/name | Purpose | State |
 |---|---|---|---|
+| Persistent SSH | Session 19532; /tmp/mi355prep-persistent-%r@%h-%p | Authenticated PTY and transfer control socket; initial SUT authorization allowed to finish | Reused throughout; retained |
 | Local directory | tmp/gap-prototype-20261201/round8/mi355prep | Drivers, expected rows, evidence and handoff | Created |
 | Remote directory | /dev/shm/rkayaith-mi355prep-20261207 | Task assets entirely in executable tmpfs | Created; retained |
 | Remote prefix directory | /dev/shm/rkayaith-mi355prep-20261207/rocm | Complete hash-verified CI ROCm installation, mounted read-only at /opt/rocm | Shared immutable asset; preserve for mi355gen |
@@ -12,7 +13,7 @@ All remote resources are on smci355-ccs-aus-n15-17.cs-aus.dcgpu. Only physical G
 | Remote Python archives | /dev/shm/rkayaith-mi355prep-20261207/venv/archives | Exact hash-checked casefix Python packages | Shared read-only asset; preserve for mi355gen |
 | Remote workspace directory | /dev/shm/rkayaith-mi355prep-20261207/workspace | Tooling and remote acceptance evidence | Created; retained |
 | Remote prototypes directory | /dev/shm/rkayaith-mi355prep-20261207/prototypes | Exact historical source and required launch ABI captures | Created; only selected historical launch writing Y exported per capture; initial broader preparation included subsequently reassigned shapes |
-| Container | rkayaith-aiter-custom-hipblaslt-image-proto-fullci-mi355prep | Task-owned GPU 7 container, ID 5b54880e26e5e79726ff25cd831c3318dca38b89209c2d945b7a69a01771b540 | Last confirmed running with sleep infinity; stop not possible after SSH failure |
+| Container | rkayaith-aiter-custom-hipblaslt-image-proto-fullci-mi355prep | Task-owned GPU 7 container, ID 5b54880e26e5e79726ff25cd831c3318dca38b89209c2d945b7a69a01771b540 | Stopped; ID/labels/state verified in results/final-stop-audit.json |
 | Image | rkayaith-aiter-custom-hipblaslt-image-mi355prep-base:46930039836 | Slim no-ROCm image with Ubuntu/Python/build prerequisites, ID sha256:04d8773313bfc2661b799a554a024c67d0109964c7cddc2fc3bb5fc4f7e5fcb8 | Created; shared immutable image; preserve for mi355gen |
 
-No GPU 6 container or directory was created by mi355prep. drivers/start_gpu6.sh is a prepared independent setup script only. No timing batch was started. Pending local SSH/SCP attempts owned by this task were stopped so they cannot issue late commands. All remote evidence and tmpfs assets are retained because access failed; no other user's processes or containers were touched.
+No GPU 6 container or directory was created by mi355prep. drivers/start_gpu6.sh is an independent setup script only. All eight shapes completed, and only the owned container was stopped. Final root free space: 109089583104 bytes. GPU 7 had no running processes and zero compute activity after stop (driver baseline VRAM 297766912 bytes). The authenticated persistent SSH transport remains available; all shared immutable assets and task evidence are retained. No other user's processes or containers were touched.
