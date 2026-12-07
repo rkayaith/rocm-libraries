@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Generate requested exact tiles with pinned Python source and CI rocisa/compiler."""
 from pathlib import Path
-import sys,json,hashlib,traceback
+import sys,json,hashlib,traceback,contextlib,io,os
 W=Path('/workspace');G=W/'generator/projects/hipblaslt/tensilelite';sys.path.insert(0,'/opt/rocm/share/hipblaslt/tensilelite');sys.path.insert(0,str(G))
 from tensilelite.SolutionStructs import Solution,ProblemType
 from tensilelite.SolutionStructs.Validators.MatrixInstruction import matrixInstructionToMIParameters
@@ -18,13 +18,17 @@ def serial(x):
  if isinstance(x,(list,tuple)):return [serial(v) for v in x]
  if isinstance(x,(str,int,float,bool)) or x is None:return x
  return str(x)
-rows=json.loads((W/'specs/generation-manifest.json').read_text());out=[]
+rows=json.loads((W/'specs/generation-manifest.json').read_text());previous={r['name']:r for r in json.loads((W/'results/generation.json').read_text())} if (W/'results/generation.json').exists() else {};out=[]
 for r in rows:
+ if os.environ.get('GEN_NAMES') and r['name'] not in os.environ['GEN_NAMES'].split(','):
+  out.append(previous.get(r['name'],r));continue
  c=json.loads((W/r['config']).read_text());name=r['name'];d=W/'kernels/generated'/name;d.mkdir(parents=True,exist_ok=True)
  try:
   c.update(MaxOccupancy=40,StaggerU=0,InnerUnroll=1)
   c.update(matrixInstructionToMIParameters(c['MatrixInstruction'],isa,64,ProblemType(c['ProblemType'],False),[16,16,1],caps))
-  s=Solution(c,False,True,False,assembler,caps,srcName=name)
+  diagnostic=io.StringIO()
+  with contextlib.redirect_stdout(diagnostic):s=Solution(c,False,True,False,assembler,caps,srcName=name)
+  r['solution_diagnostic']=diagnostic.getvalue();print(r['solution_diagnostic'],end='',flush=True)
   r.update(valid=bool(s.get('Valid')),reject_reason=serial(s.get('RejectReason')),resolved={k:serial(s.get(k)) for k in ['MacroTile0','MacroTile1','DepthU','NumThreads','MIWaveTile','MIWaveGroup','LocalSplitU','DirectToLdsA','DirectToLdsB','PrefetchGlobalRead']})
   (d/'state.json').write_text(json.dumps(serial(s._state),indent=2)+'\n')
   if r['valid']:
@@ -35,4 +39,5 @@ for r in rows:
  except Exception as e:r.update(valid=False,exception=str(e),traceback=traceback.format_exc());print(traceback.format_exc(),flush=True)
  print(name,json.dumps({k:v for k,v in r.items() if k in ['valid','reject_reason','resolved','exception','writer_error']}),flush=True);out.append(r)
  (W/'results/generation.json').write_text(json.dumps(out,indent=2)+'\n')
+(W/'results/generation.json').write_text(json.dumps(out,indent=2)+'\n')
 print('GENERATION_DONE',len(out),flush=True)

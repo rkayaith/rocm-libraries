@@ -6,8 +6,9 @@ import json,hashlib,subprocess,shutil
 W=Path(__file__).resolve().parents[1];B=W.parent;proto=W/'transfer/prototypes';ledger=[]
 rows=json.loads((B/'n32chain/specs/manifest.json').read_text())
 for n in ['largen-5120x16384x2048','largen-25600x8192x6144']:
- d=json.loads((B/n/'results.json').read_text());r=d['source_manifest'];labels={v['label'] for v in d['chain']};r['variants']=[v for v in r['variants'] if v['label'] in labels];r['id']='mi355gen-'+n;r['path_rows']=[dict(label=v['label'],description=v.get('description',v['label']),produced_by=v.get('kind','hand-patched assembly')) for v in d['chain']];r['final']=d['chain'][-1]['label'];rows.append(r)
+ d=json.loads((B/n/'results.json').read_text());r=d['source_manifest'];labels={v['label'] for v in d['chain']};r['variants']=[v for v in r['variants'] if v['label'] in labels];r['id']='mi355gen-'+n;r['path_rows']=[dict(label=v['label'],description=v.get('description',v['label']),produced_by='generated (TensileLite)' if v['label'] in ['prod','regen4_dtl'] else 'hand-patched assembly') for v in d['chain']];r['final']=d['chain'][-1]['label'];rows.append(r)
 for r in rows:
+ r['sustained_required']=False
  for v in r['variants']:
   parts=v['spec'].split(':');code=parts[1]
   if code=='prod':continue

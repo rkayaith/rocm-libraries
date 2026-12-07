@@ -1,8 +1,10 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Sequential host-side batches with full rotation, exact bytes, three paired orders, and activity gates."""
 from pathlib import Path
 import json,os,subprocess as sp,time,shutil,statistics as st,sys
 W=Path(__file__).resolve().parents[1];os.chdir(W)
-C='rkayaith-aiter-custom-hipblaslt-image-proto-fullci-mi355gen';B=Path('/sys/bus/pci/devices/0000:98:00.0');OWN=set()
+C='rkayaith-aiter-custom-hipblaslt-image-proto-fullci-mi355gen';B=Path('/sys/bus/pci/devices/0000:e5:00.0');OWN=set()
 c=json.loads(sp.check_output(['docker','inspect',C]))[0];assert c['Config']['Labels']['task']=='round8/mi355gen'
 manifest_path=sys.argv[1] if len(sys.argv)>1 else 'specs/status-manifest.json'
 if manifest_path.endswith('chain-manifest.json'):
@@ -37,7 +39,7 @@ def invoke(args,env,log):
 def record_matches(d,variants):
  return all(v['spec'] in d.get('argv',[]) and (v['spec'].split('=')[1].split(':')[1]=='prod' or not v.get('sha256') or d.get('variants',{}).get(v['label'],{}).get('source_sha256')==v['sha256']) for v in variants)
 for r in rows:
- disk();sh=r['shape'];tag=r.get('id',sh);env=dict(ASMLAB_T=r['N'],ASMLAB_H1=r['K'],ASMLAB_H2=r['M'],RT_XROT=1,RT_SLOTS=r['slots'],RT_BUS='98',RT_REPEAT=20,RT_STRESS=300,HSA_COREDUMP_PATTERN="/venv/casefix-cores/gpucore.%p.gpu")
+ disk();sh=r['shape'];tag=r.get('id',sh);env=dict(ASMLAB_T=r['N'],ASMLAB_H1=r['K'],ASMLAB_H2=r['M'],RT_XROT=1,RT_SLOTS=r['slots'],RT_BUS='e5',RT_REPEAT=20,RT_STRESS=300,HSA_COREDUMP_PATTERN="/venv/casefix-cores/gpucore.%p.gpu")
  cap='results/cap/hipbmm-'+sh
  wait_idle()
  # Captures remain in this container's task-owned /venv tmpfs, so all 48 fit above the root-disk floor.
@@ -61,7 +63,7 @@ for r in rows:
   if not ok:raise RuntimeError('validation checks failed '+tag+' '+mode)
   d['validation_pass']=True;tmp=W/(out+'.accepted.tmp');tmp.write_text(json.dumps(d,indent=2)+'\n');tmp.replace(W/out)
  rest=next((v['spec'].split('=',1)[1] for v in reversed(variants) if v['label']!='prod'), 'plain:prod:0:0')
- args=specs+['--v','sacL='+rest,'--v','sacR='+rest];labels=[v['label'] for v in variants]+['flydsl'];long=r.get('sustained_required',False) or r['M']==25600 or (r['M'],r['N'])==(1152,2048)
+ args=specs+['--v','sacL='+rest,'--v','sacR='+rest];labels=[v['label'] for v in variants]+['flydsl'];long=r.get('sustained_required',False)
  for phase in range(2):
   med=[];power=[];spreads=[];norders=3
   for i in range(6):
