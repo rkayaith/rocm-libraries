@@ -1,0 +1,248 @@
+--- kernels/8192_6144_25600-k_loop_unroll4.s
++++ kernels/8192_6144_25600-mfma_priority2.s
+@@ -2642,6 +2642,7 @@
+ ds_read_b128 v[80:83], v9 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[84:87], v11 offset:14336            // SubtileA[7, 0] subIterK=0 read=1
+ s_waitcnt lgkmcnt(15) // s4large2: wait only for this MFMA operands
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[24:31], v[88:95], acc[0:3], v152, v156 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[24:31], v[96:103], acc[32:35], v152, v156 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128            // A: advance SRD by 128 bytes
+@@ -2653,8 +2654,10 @@
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[32:39], v[88:95], acc[4:7], v152, v156 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ s_waitcnt lgkmcnt(0) // s4large2: all old LDS reads before reuse
++s_setprio 0 // plsin: reset at partition/barrier
+ s_barrier // s4large2: single current-tile reuse barrier
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[32:39], v[96:103], acc[36:39], v152, v156 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 2048
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[32:39], v[104:111], acc[68:71], v152, v157 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=0] * B[2,K=0]
+@@ -2678,7 +2681,9 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[48:55], v[104:111], acc[76:79], v153, v157 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=0] * B[2,K=0]
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[108:111], v[48:55], v[112:119], acc[108:111], v153, v157 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,3] += A[3,K=0] * B[3,K=0]
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=1 subIterK=0 */
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[128:131], v[24:31], v[120:127], acc[128:131], v152, v158 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,4] += A[0,K=0] * B[4,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[160:163], v[24:31], v[128:135], acc[160:163], v152, v158 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,5] += A[0,K=0] * B[5,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[192:195], v[24:31], v[136:143], acc[192:195], v152, v159 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,6] += A[0,K=0] * B[6,K=0]
+@@ -2708,11 +2713,13 @@
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds // grBaseId = 1, i= 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[236:239], v[48:55], v[144:151], acc[236:239], v153, v159 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,7] += A[3,K=0] * B[7,K=0]
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=2 subIterK=0 */
+ s_waitcnt vmcnt(10)                                // Wait GR (per-subIterK): A=8 B=7 SA=0 SB=0 // moved before p2: 8 A + 2 B current-tile DMAs issued
+ s_barrier                                          // Barrier
+ v_xor_b32 v9, v9, v10
+ v_xor_b32 v11, v11, v12
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[56:63], v[88:95], acc[16:19], v154, v156 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=0] * B[0,K=0]
+ ds_read_b128 v[24:27], v9 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+@@ -2759,7 +2766,9 @@
+ /* Emit code to swap MXSB GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s[sgprSwapMXSB]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[80:87], v[112:119], acc[124:127], v155, v157 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=0] * B[3,K=0]
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=3 subIterK=0 */
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[144:147], v[56:63], v[120:127], acc[144:147], v154, v158 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,4] += A[4,K=0] * B[4,K=0]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+@@ -2799,6 +2808,7 @@
+ /* MAINLOOP_C0 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1 // dec counterL (copy 0)
+ /* MAINLOOP_C1 start */
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=0 subIterK=0 */
+ ds_read_b128 v[56:59], v9 offset:8192              // SubtileA[4, 0] subIterK=0 read=0
+ ds_read_b128 v[60:63], v11 offset:8192             // SubtileA[4, 0] subIterK=0 read=1
+@@ -2817,6 +2827,7 @@
+ ds_read_b128 v[80:83], v9 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[84:87], v11 offset:14336            // SubtileA[7, 0] subIterK=0 read=1
+ s_waitcnt lgkmcnt(15) // s4large2: wait only for this MFMA operands
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[24:31], v[88:95], acc[0:3], v152, v156 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[24:31], v[96:103], acc[32:35], v152, v156 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128            // A: advance SRD by 128 bytes
+@@ -2828,8 +2839,10 @@
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[32:39], v[88:95], acc[4:7], v152, v156 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ s_waitcnt lgkmcnt(0) // s4large2: all old LDS reads before reuse
++s_setprio 0 // plsin: reset at partition/barrier
+ s_barrier // s4large2: single current-tile reuse barrier
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[32:39], v[96:103], acc[36:39], v152, v156 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 2048
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[32:39], v[104:111], acc[68:71], v152, v157 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=1] * B[2,K=1]
+@@ -2853,7 +2866,9 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[48:55], v[104:111], acc[76:79], v153, v157 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=1] * B[2,K=1]
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[108:111], v[48:55], v[112:119], acc[108:111], v153, v157 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,3] += A[3,K=1] * B[3,K=1]
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=1 subIterK=0 */
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[128:131], v[24:31], v[120:127], acc[128:131], v152, v158 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,4] += A[0,K=1] * B[4,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[160:163], v[24:31], v[128:135], acc[160:163], v152, v158 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,5] += A[0,K=1] * B[5,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[192:195], v[24:31], v[136:143], acc[192:195], v152, v159 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,6] += A[0,K=1] * B[6,K=1]
+@@ -2883,11 +2898,13 @@
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds // grBaseId = 1, i= 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[236:239], v[48:55], v[144:151], acc[236:239], v153, v159 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,7] += A[3,K=1] * B[7,K=1]
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=2 subIterK=0 */
+ s_waitcnt vmcnt(10)                                // Wait GR (per-subIterK): A=8 B=7 SA=0 SB=0 // moved before p2: 8 A + 2 B current-tile DMAs issued
+ s_barrier                                          // Barrier
+ v_xor_b32 v9, v9, v10
+ v_xor_b32 v11, v11, v12
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[56:63], v[88:95], acc[16:19], v154, v156 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=1] * B[0,K=1]
+ ds_read_b128 v[24:27], v9 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+@@ -2922,7 +2939,9 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[80:87], v[96:103], acc[60:63], v155, v156 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[80:87], v[104:111], acc[92:95], v155, v157 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=1] * B[2,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[80:87], v[112:119], acc[124:127], v155, v157 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=1] * B[3,K=1]
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=3 subIterK=0 */
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[144:147], v[56:63], v[120:127], acc[144:147], v154, v158 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,4] += A[4,K=1] * B[4,K=1]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+@@ -2958,6 +2977,7 @@
+ s_cmp_eq_u32 s[sgprLoopCounterL], 2                // counterL == 2? (copy 1 exit)
+ s_cbranch_scc1 label_SkipMainloop // K6144 no-StreamK: last two main tiles
+ /* MAINLOOP_C0 start */
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=0 subIterK=0 */
+ ds_read_b32 v152, v19 offset:0                     // scaleMXSA[group0,K=0]: load 4B from LDS
+ ds_read_b32 v153, v19 offset:256                   // scaleMXSA[group1,K=0]: load 4B from LDS
+@@ -2988,6 +3008,7 @@
+ ds_read_b128 v[80:83], v9 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[84:87], v11 offset:14336            // SubtileA[7, 0] subIterK=0 read=1
+ s_waitcnt lgkmcnt(15) // s4large2: wait only for this MFMA operands
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[24:31], v[88:95], acc[0:3], v152, v156 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[24:31], v[96:103], acc[32:35], v152, v156 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128            // A: advance SRD by 128 bytes
+@@ -2999,8 +3020,10 @@
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[32:39], v[88:95], acc[4:7], v152, v156 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ s_waitcnt lgkmcnt(0) // s4large2: all old LDS reads before reuse
++s_setprio 0 // plsin: reset at partition/barrier
+ s_barrier // s4large2: single current-tile reuse barrier
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[32:39], v[96:103], acc[36:39], v152, v156 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 2048
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[32:39], v[104:111], acc[68:71], v152, v157 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=0] * B[2,K=0]
+@@ -3024,7 +3047,9 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[48:55], v[104:111], acc[76:79], v153, v157 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=0] * B[2,K=0]
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[108:111], v[48:55], v[112:119], acc[108:111], v153, v157 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,3] += A[3,K=0] * B[3,K=0]
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=1 subIterK=0 */
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[128:131], v[24:31], v[120:127], acc[128:131], v152, v158 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,4] += A[0,K=0] * B[4,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[160:163], v[24:31], v[128:135], acc[160:163], v152, v158 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,5] += A[0,K=0] * B[5,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[192:195], v[24:31], v[136:143], acc[192:195], v152, v159 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,6] += A[0,K=0] * B[6,K=0]
+@@ -3054,11 +3079,13 @@
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds // grBaseId = 1, i= 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[236:239], v[48:55], v[144:151], acc[236:239], v153, v159 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,7] += A[3,K=0] * B[7,K=0]
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=2 subIterK=0 */
+ s_waitcnt vmcnt(10)                                // Wait GR (per-subIterK): A=8 B=7 SA=0 SB=0 // moved before p2: 8 A + 2 B current-tile DMAs issued
+ s_barrier                                          // Barrier
+ v_xor_b32 v9, v9, v10
+ v_xor_b32 v11, v11, v12
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[56:63], v[88:95], acc[16:19], v154, v156 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=0] * B[0,K=0]
+ ds_read_b128 v[24:27], v9 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+@@ -3105,7 +3132,9 @@
+ /* Emit code to swap MXSB GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s[sgprSwapMXSB]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[80:87], v[112:119], acc[124:127], v155, v157 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=0] * B[3,K=0]
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=3 subIterK=0 */
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[144:147], v[56:63], v[120:127], acc[144:147], v154, v158 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,4] += A[4,K=0] * B[4,K=0]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+@@ -3145,6 +3174,7 @@
+ /* MAINLOOP_C0 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1 // dec counterL (copy 0)
+ /* MAINLOOP_C1 start */
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=0 subIterK=0 */
+ ds_read_b128 v[56:59], v9 offset:8192              // SubtileA[4, 0] subIterK=0 read=0
+ ds_read_b128 v[60:63], v11 offset:8192             // SubtileA[4, 0] subIterK=0 read=1
+@@ -3163,6 +3193,7 @@
+ ds_read_b128 v[80:83], v9 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[84:87], v11 offset:14336            // SubtileA[7, 0] subIterK=0 read=1
+ s_waitcnt lgkmcnt(15) // s4large2: wait only for this MFMA operands
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[24:31], v[88:95], acc[0:3], v152, v156 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[24:31], v[96:103], acc[32:35], v152, v156 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128            // A: advance SRD by 128 bytes
+@@ -3174,8 +3205,10 @@
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[32:39], v[88:95], acc[4:7], v152, v156 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ s_waitcnt lgkmcnt(0) // s4large2: all old LDS reads before reuse
++s_setprio 0 // plsin: reset at partition/barrier
+ s_barrier // s4large2: single current-tile reuse barrier
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[32:39], v[96:103], acc[36:39], v152, v156 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 2048
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[32:39], v[104:111], acc[68:71], v152, v157 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=1] * B[2,K=1]
+@@ -3199,7 +3232,9 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[48:55], v[104:111], acc[76:79], v153, v157 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=1] * B[2,K=1]
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[108:111], v[48:55], v[112:119], acc[108:111], v153, v157 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,3] += A[3,K=1] * B[3,K=1]
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=1 subIterK=0 */
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[128:131], v[24:31], v[120:127], acc[128:131], v152, v158 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,4] += A[0,K=1] * B[4,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[160:163], v[24:31], v[128:135], acc[160:163], v152, v158 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,5] += A[0,K=1] * B[5,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[192:195], v[24:31], v[136:143], acc[192:195], v152, v159 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,6] += A[0,K=1] * B[6,K=1]
+@@ -3229,11 +3264,13 @@
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds // grBaseId = 1, i= 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[236:239], v[48:55], v[144:151], acc[236:239], v153, v159 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,7] += A[3,K=1] * B[7,K=1]
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=2 subIterK=0 */
+ s_waitcnt vmcnt(10)                                // Wait GR (per-subIterK): A=8 B=7 SA=0 SB=0 // moved before p2: 8 A + 2 B current-tile DMAs issued
+ s_barrier                                          // Barrier
+ v_xor_b32 v9, v9, v10
+ v_xor_b32 v11, v11, v12
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[56:63], v[88:95], acc[16:19], v154, v156 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=1] * B[0,K=1]
+ ds_read_b128 v[24:27], v9 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+@@ -3268,7 +3305,9 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[80:87], v[96:103], acc[60:63], v155, v156 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[80:87], v[104:111], acc[92:95], v155, v157 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=1] * B[2,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[80:87], v[112:119], acc[124:127], v155, v157 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=1] * B[3,K=1]
++s_setprio 0 // plsin: reset at partition/barrier
+ /* partition=3 subIterK=0 */
++s_setprio 2 // plsin: prioritize compute after memory issue
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[144:147], v[56:63], v[120:127], acc[144:147], v154, v158 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,4] += A[4,K=1] * B[4,K=1]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+@@ -3302,7 +3341,9 @@
+ /* MAINLOOP_C1 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1 // dec counterL (copy 1)
+ s_branch label_LoopBeginL // four-copy main loop
++s_setprio 0 // plsin: restore priority at loop exit
+ label_SkipMainloop:
++s_setprio 0 // plsin: restore priority on all main-loop exits
+ label_SkipToNGLL:
+ /* NGLL_C1 */
+ 

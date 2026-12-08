@@ -1,0 +1,105 @@
+[
+  {
+    "id": "plsin-extra",
+    "shape": "8192_6144_25600",
+    "M": 25600,
+    "N": 8192,
+    "K": 6144,
+    "slots": 3,
+    "sustained_required": true,
+    "variants": [
+      {
+        "label": "prod",
+        "spec": "prod=plain:prod:0:0"
+      },
+      {
+        "label": "k_loop_unroll4",
+        "spec": "k_loop_unroll4=plain:/workspace/kernels/8192_6144_25600-k_loop_unroll4.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06"
+      },
+      {
+        "label": "output_nt",
+        "spec": "output_nt=plain:/workspace/kernels/8192_6144_25600-output_nt.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "054386074ede1ff8563838df9587b81a0519df03364d56eb101ad4d5fc2f959e"
+      },
+      {
+        "label": "output_sc1",
+        "spec": "output_sc1=plain:/workspace/kernels/8192_6144_25600-output_sc1.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "b479410007ceb182ac9c2e3fdd59545201e1124ade11efa69e936fe868edb724"
+      },
+      {
+        "label": "output_sc1nt",
+        "spec": "output_sc1nt=plain:/workspace/kernels/8192_6144_25600-output_sc1nt.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "dfecfaee404455bc7a3867581f1078ae13e46a36139401af831396609797d5b2"
+      },
+      {
+        "label": "mfma_priority1",
+        "spec": "mfma_priority1=plain:/workspace/kernels/8192_6144_25600-mfma_priority1.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "0c3574901a13e0b2a40932e907637abb76bb13f6ccede5b515e36eda113d7e72"
+      },
+      {
+        "label": "mfma_priority2",
+        "spec": "mfma_priority2=plain:/workspace/kernels/8192_6144_25600-mfma_priority2.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "ef0341b2ba1b0072b002b04ffd6b23e23e1d7e1f02cb8c9336be5e7618c6d7ea"
+      },
+      {
+        "label": "nll_barriers",
+        "spec": "nll_barriers=plain:/workspace/kernels/8192_6144_25600-nll_barriers.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "bb98b8983865df53154207969c37ed1dd49fd2586bc16cfe44bfabc4ce59d26b"
+      }
+    ],
+    "path_rows": [
+      {
+        "label": "prod",
+        "description": "hipBLASLt default (`hipb_mm`)",
+        "produced_by": "shipped library",
+        "kernel_path": "kernels/8192_6144_25600-prod.disasm"
+      },
+      {
+        "label": "k_loop_unroll4",
+        "description": "k-loop-unroll4",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/8192_6144_25600-k_loop_unroll4.s"
+      },
+      {
+        "label": "output_nt",
+        "description": "Output cache policy nt; alter only store flags in every PLSIN1 output path (832 static stores)",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/8192_6144_25600-output_nt.s"
+      },
+      {
+        "label": "output_sc1",
+        "description": "Output cache policy sc1; alter only store flags in every PLSIN1 output path (832 static stores)",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/8192_6144_25600-output_sc1.s"
+      },
+      {
+        "label": "output_sc1nt",
+        "description": "Output cache policy sc1 nt; alter only store flags in every PLSIN1 output path (832 static stores)",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/8192_6144_25600-output_sc1nt.s"
+      },
+      {
+        "label": "mfma_priority1",
+        "description": "Prioritize main-loop MFMA at level 1; reset at memory/partition barriers and loop exits",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/8192_6144_25600-mfma_priority1.s"
+      },
+      {
+        "label": "mfma_priority2",
+        "description": "Prioritize main-loop MFMA at level 2; reset at memory/partition barriers and loop exits",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/8192_6144_25600-mfma_priority2.s"
+      },
+      {
+        "label": "nll_barriers",
+        "description": "Remove 3 LDS reuse barriers from fused final K tile; retain every LDS read completion wait and preceding NGLL availability barrier",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/8192_6144_25600-nll_barriers.s"
+      }
+    ],
+    "tuned_label": null,
+    "final": "k_loop_unroll4",
+    "reference_labels": []
+  }
+]

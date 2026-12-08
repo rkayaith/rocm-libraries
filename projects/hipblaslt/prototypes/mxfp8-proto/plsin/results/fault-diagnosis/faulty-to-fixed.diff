@@ -1,0 +1,21 @@
+--- rb5/default-lean-failure/16384_2048_5120-regen4_dtl_lean.s
++++ plsin/kernels/16384_2048_5120-regen4_dtl_lean.s
+@@ -3397,17 +3397,7 @@
+ s_and_b32 s67, s[sgprArgType], 0xff                // mask ArgType domain (bits 8+ are internal flags)
+ /* PostLoopStoreInNll 4d-3a: beta0/NonEdge D store inside FUSED NLL */
+ .set vgprValuC, 164
+-.set sgprAddressScaleA, 40
+-.set sgprAddressScaleB, 42
+-/* Check if custom structure pointer is null */
+-s_and_b32 s60, s[sgprArgType], 0xff                // mask ArgType domain (bits 8+ are internal flags)
+-s_cmp_eq_u32 s60, 2                                // ArgType == 2 ?
+-s_cbranch_scc1 label_LoadExternalEpilogueStruct    // branch if ArgType == 2
+-s_load_dwordx4 s[40:43], s[sgprKernArgAddress:sgprKernArgAddress+1], 160 // 160
+-s_branch label_LoadExternalEpilogueStructEnd
+-label_LoadExternalEpilogueStruct:
+-s_load_dwordx4 s[40:43], s[sgprKernArgAddress:sgprKernArgAddress+1], 184 // 184
+-label_LoadExternalEpilogueStructEnd:
++/* plsin lean: unused ScaleAB pointer-load preamble removed; preserve live SrdD s60:63 */
+ s_cmp_eq_u32 s67, 3                                // ArgType == 3 for General Batched GEMM
+ s_cbranch_scc0 label_StridedBatchedGemmLoadDFused1
+ s_cmp_eq_u64 s[sgprAddressFlags:sgprAddressFlags+1], 0x0 // Check for synchronizer
