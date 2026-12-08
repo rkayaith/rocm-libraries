@@ -49,7 +49,7 @@ for s in shapes:
   row['generated_ancestor_id']=ancestor['id'] if ancestor else None;row['immediate_parent_id']=prev['id'] if prev else None;row['immediate_parent_sha256']=prev['actual_timed_sha256'] if prev else None
   row['classification']='hand-written loop' if 'hand-written' in row['produced_by'] else 'hand-patched assembly'
   a=(W/prev['timed_source']).read_text();b=(W/row['timed_source']).read_text();row['patch_diff']=f'results/patches/{row["id"]}.diff';diffwrite(a,b,W/row['patch_diff'])
-  if ancestor['classification'] in ['byte-identical','identical after comment-whitespace normalization']:
+  if ancestor['classification'] in ['byte-identical','identical after comment-whitespace normalization','byte-identical instruction stream (disassembly only)']:
    row['patch_impact']='applies unchanged';row['impact_reason']='Generated ancestor is unchanged; retain the existing intervening patch chain.'
   elif ancestor['classification']=='branch rejects config':
    row['patch_impact']='needs a real port';row['impact_reason']='Branch emits no parent for MT64x48; preserve the hand-written loop as a real port from a supported tile or change the generator guard/layout.'

@@ -60,8 +60,10 @@ def decode(name):
  c['TileProcessingStrategy']='StreamK' if '_TPSSK_' in name else 'None'
  c['ProblemType'].update(Activation=('_HA_' in name),ActivationHPA=True,ActivationType='hipblaslt_all' if '_HA_' in name else 'none',UseBias=1 if '_Bias_' in name else 0,UseScaleAB='Scalar' if '_SAB_' in name else 'None',UseScaleAlphaVec=1 if '_SAV_' in name else 0)
  return c,decoded
+followup='--develop-defaults' in sys.argv
+previous=json.loads((W/'results/generation.json').read_text()) if followup else []
 out=[]
-for r in json.loads((W/'specs/jobs.json').read_text()):
+for r in json.loads((W/('specs/followup-jobs.json' if followup else 'specs/jobs.json')).read_text()):
  try:
   r=copy.deepcopy(r);p=W/r['timed_source'];text=p.read_text()
   if r['capture_backed']:
@@ -93,5 +95,5 @@ for r in json.loads((W/'specs/jobs.json').read_text()):
      sp.run([LLVM+'ld.lld','-shared',str(obj),'-o',str(elf)],check=True);dis=disassemble(elf,r['branch_kernel_name']);q=d/'kernel.disasm';q.write_text(dis);r['branch_disasm']=str(q.relative_to(W))
    else:r['writer_diagnostic']=asm[:5000]
  except Exception as e:r.update(exception=str(e),traceback=traceback.format_exc())
- out.append(r);(W/'results/generation.json').write_text(json.dumps(out,indent=2)+'\n');print(r['id'],r.get('valid'),r.get('writer_error'),r.get('assembly_rc'),r.get('exception'),r.get('reject_reason'),flush=True)
+ out.append(r);merged={x['id']:x for x in previous};merged.update({x['id']:x for x in out});records=[merged[x['id']] for x in previous] if followup else out;(W/'results/generation.json').write_text(json.dumps(records,indent=2)+'\n');print(r['id'],r.get('valid'),r.get('writer_error'),r.get('assembly_rc'),r.get('exception'),r.get('reject_reason'),flush=True)
 print('GENERATION_DONE',len(out),flush=True)
