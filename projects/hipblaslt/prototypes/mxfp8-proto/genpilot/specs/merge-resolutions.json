@@ -1,0 +1,34 @@
+{
+  "prototype_parent": "45e520cffe0ae4785c7869eb31a846f01740eb3e",
+  "incoming": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+  "merge_base": "e20e1a01de21200e6f926f13deddd8243dcd2d6c",
+  "resolutions": [
+    {
+      "path": "projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py",
+      "conflict_hunks": 1,
+      "resolution": "Use incoming odd-scale grouped byte selectors; retain prototype compact MXSA override and COMPRESS_NEG control after those selectors.",
+      "ours": "                sAsel = (a % mShapeA) + mShapeA * (scalePhase % kShapeA)\n                sBsel = (b % mShapeB) + mShapeB * (scalePhase % kShapeB)\n                # PROTOTYPE (compress): compact 32x32 A scales: one VGPR per\n                # MFMA K step holding that step's byte in byte 0 (as FlyDSL feeds\n                # one scale byte per MFMA with opsel 0); both 16-row halves share\n                # the 32-row group.\n                if mxSubtileCompact(self.kernel, 'MXSA'):\n                    kStep = scalePhase % kShapeA\n                    import os as _os\n                    if _os.environ.get(\"COMPRESS_NEG\") == \"2\":\n                        kStep = 1 - kStep  # negative control: swapped K steps\n                    scaleAVgpr = scaleAVgpr + kStep\n                    sAsel = 0\n",
+      "theirs": "                mSelA = a % mShapeA\n                mSelB = b % mShapeB\n                # ... and is in the even-tile byte order after the fix-up\n                if 'SA' in self._scaleGroupReadTensors:\n                    mSelA = a % SCALE_SUBTILES_PER_GROUP\n                if 'SB' in self._scaleGroupReadTensors:\n                    mSelB = b % SCALE_SUBTILES_PER_GROUP\n                sAsel = mSelA + mShapeA * (scalePhase % kShapeA)\n                sBsel = mSelB + mShapeB * (scalePhase % kShapeB)\n",
+      "resolved": "                mSelA = a % mShapeA\n                mSelB = b % mShapeB\n                # ... and is in the even-tile byte order after the fix-up\n                if 'SA' in self._scaleGroupReadTensors:\n                    mSelA = a % SCALE_SUBTILES_PER_GROUP\n                if 'SB' in self._scaleGroupReadTensors:\n                    mSelB = b % SCALE_SUBTILES_PER_GROUP\n                sAsel = mSelA + mShapeA * (scalePhase % kShapeA)\n                sBsel = mSelB + mShapeB * (scalePhase % kShapeB)\n                # PROTOTYPE (compress): compact 32x32 A scales: one VGPR per\n                # MFMA K step holding that step's byte in byte 0 (as FlyDSL feeds\n                # one scale byte per MFMA with opsel 0); both 16-row halves share\n                # the 32-row group.\n                if mxSubtileCompact(self.kernel, 'MXSA'):\n                    kStep = scalePhase % kShapeA\n                    import os as _os\n                    if _os.environ.get(\"COMPRESS_NEG\") == \"2\":\n                        kStep = 1 - kStep  # negative control: swapped K steps\n                    scaleAVgpr = scaleAVgpr + kStep\n                    sAsel = 0\n"
+    },
+    {
+      "path": "projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/SubtileScaleEmit.py",
+      "conflict_hunks": 1,
+      "resolution": "Use incoming full-tile LocalSplitU scale SRD advance (multiply by ti.lsu); retain compact K-step override.",
+      "ours": "  inc = int(ti.lrSubtileSize * ti.lrGlobalSubtileGrid[1])\n  if mxSubtileCompact(kernel, tc):\n    inc = COMPACT_KSTEP_BYTES\n",
+      "theirs": "  # The grid is one LocalSplitU group's view, but all the groups step to the\n  # next epoch together, so the advance spans the whole tile's K -- the same\n  # reason the data operands advance by loopDepthU rather than by depthU.\n  inc = int(ti.lrSubtileSize * ti.lrGlobalSubtileGrid[1] * getattr(ti, \"lsu\", 1))\n",
+      "resolved": "  # The grid is one LocalSplitU group's view, but all the groups step to the\n  # next epoch together, so the advance spans the whole tile's K -- the same\n  # reason the data operands advance by loopDepthU rather than by depthU.\n  inc = int(ti.lrSubtileSize * ti.lrGlobalSubtileGrid[1] * getattr(ti, \"lsu\", 1))\n  if mxSubtileCompact(kernel, tc):\n    inc = COMPACT_KSTEP_BYTES\n"
+    },
+    {
+      "path": "projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py",
+      "conflict_hunks": 1,
+      "resolution": "Use incoming import list after removal of unused mxReadVectorWidth helper by odd-tile feature; retain prototype mxSubtileCompact import required by preserved compact-scale code.",
+      "ours": "from .Common.MxScaleLayout import mxFreePhase, mxFreeTile, mxIssueTpList, mxLdsKStride, mxReadVectorWidth, mxTdmTile0, mxTdmTileM, \\\n  mxLraFreeShift, mxSegmentSplit, mxsbRotateSplit, mxSubtileCompact\n",
+      "theirs": "from .Common.MxScaleLayout import mxFreePhase, mxFreeTile, mxIssueTpList, mxLdsKStride, mxTdmTile0, mxTdmTileM, \\\n  mxLraFreeShift, mxSegmentSplit, mxsbRotateSplit\n",
+      "resolved": "from .Common.MxScaleLayout import mxFreePhase, mxFreeTile, mxIssueTpList, mxLdsKStride, mxTdmTile0, mxTdmTileM, \\\n  mxLraFreeShift, mxSegmentSplit, mxsbRotateSplit, mxSubtileCompact\n"
+    }
+  ],
+  "validation_merge_commit_before_rebase": "1f24f34b8ac0076f1df6162df6f4518d32bef716",
+  "merge_commit": "d66f2125489af48250fdd8254d9816d8c0e2bc8d",
+  "rebase_resolutions": "The same three conflict hunks recurred while recreating the merge on latest prototype HEAD; applied the identical recorded resolutions. Generator tree is byte-identical before/after rebase."
+}
