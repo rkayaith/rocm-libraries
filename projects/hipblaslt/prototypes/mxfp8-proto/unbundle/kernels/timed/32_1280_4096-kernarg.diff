@@ -1,0 +1,67 @@
+--- kernels/timed/01bb8fb743f2e6369f42523bcbbcf576329ca0f6e63b96a33c12276291a7fbbf.s
++++ kernels/timed/aaaefd3b9cb9962c5a66fc10e0f449da6b1ea279deb6c40285a343373a8308c1.s
+@@ -522,7 +522,7 @@
+ s_nop 0
+ s_nop 0
+ label_Preload_Offset_Start:
+-/* ===== s5120 fast path: du=256 waves=2 pre=0 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=0 sp=0 st=nt a1=0 vacc=0 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=3 ord= dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */
++/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=0 sp=0 st=nt a1=0 vacc=0 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */
+ s_mov_b32 s92, 0
+ s_xor_b32 s94, s2, 1
+ s_or_b32 s92, s92, s94
+@@ -562,6 +562,27 @@
+ v_lshlrev_b32 v100, 4, v100
+ v_lshl_add_u32 v20, v101, 8, v20
+ v_add_u32 v20, v20, v100 // + 256*(lane/16) + 16*(lane%16)
++/* weights K tile 0 -> v[128:143] */
++buffer_load_dwordx4 v[128:131], v20, s[88:91], 0 offen offset:0 nt
++buffer_load_dwordx4 v[132:135], v20, s[88:91], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[136:139], v20, s[88:91], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[140:143], v20, s[88:91], 0 offen offset:3072 nt
++s_add_u32 s88, s88, 4096
++s_addc_u32 s89, s89, 0
++/* weights K tile 1 -> v[144:159] */
++buffer_load_dwordx4 v[144:147], v20, s[88:91], 0 offen offset:0 nt
++buffer_load_dwordx4 v[148:151], v20, s[88:91], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[152:155], v20, s[88:91], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[156:159], v20, s[88:91], 0 offen offset:3072 nt
++s_add_u32 s88, s88, 4096
++s_addc_u32 s89, s89, 0
++/* weights K tile 2 -> v[160:175] */
++buffer_load_dwordx4 v[160:163], v20, s[88:91], 0 offen offset:0 nt
++buffer_load_dwordx4 v[164:167], v20, s[88:91], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[168:171], v20, s[88:91], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[172:175], v20, s[88:91], 0 offen offset:3072 nt
++s_add_u32 s88, s88, 4096
++s_addc_u32 s89, s89, 0
+ v_and_b32 v100, 63, v0 // lane
+ v_and_b32 v101, 7, v100 // col
+ v_lshrrev_b32 v102, 3, v100 // row
+@@ -620,27 +641,6 @@
+ s_add_u32 s65, s93, 16384 // LWB MXSA
+ s_add_u32 s64, s93, 18432 // LWB MXSB
+ s_waitcnt lgkmcnt(0) // kernargs
+-/* weights K tile 0 -> v[128:143] */
+-buffer_load_dwordx4 v[128:131], v20, s[88:91], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[132:135], v20, s[88:91], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[136:139], v20, s[88:91], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[140:143], v20, s[88:91], 0 offen offset:3072 nt
+-s_add_u32 s88, s88, 4096
+-s_addc_u32 s89, s89, 0
+-/* weights K tile 1 -> v[144:159] */
+-buffer_load_dwordx4 v[144:147], v20, s[88:91], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[148:151], v20, s[88:91], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[152:155], v20, s[88:91], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[156:159], v20, s[88:91], 0 offen offset:3072 nt
+-s_add_u32 s88, s88, 4096
+-s_addc_u32 s89, s89, 0
+-/* weights K tile 2 -> v[160:175] */
+-buffer_load_dwordx4 v[160:163], v20, s[88:91], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[164:167], v20, s[88:91], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[168:171], v20, s[88:91], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[172:175], v20, s[88:91], 0 offen offset:3072 nt
+-s_add_u32 s88, s88, 4096
+-s_addc_u32 s89, s89, 0
+ s_mov_b32 s92, 0
+ s_or_b32 s92, s92, s68 // no scaleA/B, SAV, bias
+ s_or_b32 s92, s92, s69 // no scaleA/B, SAV, bias

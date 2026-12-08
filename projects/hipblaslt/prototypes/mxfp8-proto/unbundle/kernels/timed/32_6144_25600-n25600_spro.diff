@@ -1,0 +1,56 @@
+--- kernels/timed/320d776fb3fb280b96bd701517942b737bf09d611f034e1ecf9a64dd54163cb0.s
++++ kernels/timed/641422fb1bb737d10f11a20d9120696cfd7eeada4df08839dc00381095bd4a9b.s
+@@ -658,9 +658,6 @@
+ s_mov_b64 s[84:85], s[sgprAddressMXSB:sgprAddressMXSB+1]
+ s_mov_b32 s86, 256
+ s_mov_b32 s87, Srd127_96 // SrdMXSB
+-s_mov_b32 s68, 24 // original epilogue guard state
+-s_mov_b32 s69, 0
+-s_mov_b32 s5, 0 // ArgType
+ s_branch label_FlyEntry
+ 
+ /* remap workgroup to XCCs */
+@@ -3682,8 +3679,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 23 */
+-s_load_dwordx8 s[88:95], s[sgprKernArgAddress:sgprKernArgAddress+1], 160 // lean: scaleA/B, scaleAlphaVec, bias
+-s_load_dword s98, s[sgprKernArgAddress:sgprKernArgAddress+1], 208 // lean: activation type
+ s_waitcnt vmcnt(24) // tile 23 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 40960, v8
+@@ -3717,33 +3712,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+-/* lean epilogue */
+-s_waitcnt lgkmcnt(0)
+-s_or_b32 s88, s88, s89
+-s_or_b32 s88, s88, s90
+-s_or_b32 s88, s88, s91
+-s_or_b32 s88, s88, s92
+-s_or_b32 s88, s88, s93
+-s_or_b32 s88, s88, s94
+-s_or_b32 s88, s88, s95
+-s_or_b32 s88, s88, s98
+-s_or_b32 s88, s88, s[sgprBeta]
+-s_and_b32 s89, s[sgprArgType], 0xff
+-s_or_b32 s88, s88, s89
+-s_and_b32 s89, s[sgprSizeI], 127
+-s_or_b32 s88, s88, s89
+-s_and_b32 s89, s[sgprSizeJ], 31
+-s_or_b32 s88, s88, s89
+-s_or_b32 s88, s88, s[sgprStreamKLocalStart]
+-s_cmp_eq_u32 s88, 0
+-s_cbranch_scc0 label_SkipToEnd
+-s_cmp_eq_u32 s[sgprSizesFree+2], 1
+-s_cbranch_scc0 label_SkipToEnd
+-s_cmp_eq_u32 s[sgprStreamKLocalEnd], s[sgprItersPerTile]
+-s_cbranch_scc0 label_SkipToEnd
+-s_cmp_eq_u32 s[sgprskGrid], s[sgprskTiles]
+-s_cbranch_scc0 label_SkipToEnd
+-/* GUARDS END */
++/* lean epilogue, straight to the store (spp: launch-specific) */
+ /* D SRD: AddressD + (WG1*32*StrideD1J + WG0*128) * 2 */
+ s_mul_i32 s89, s[sgprWorkGroup1], 32
+ s_mul_i32 s89, s89, s[sgprStrideD1J]

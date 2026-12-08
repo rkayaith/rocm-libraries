@@ -1,0 +1,90 @@
+--- kernels/timed/a5d43b82e6ad7623dda0f889563d4480c400188401d09f2ab6bbc8ef7af64d85.s
++++ kernels/timed/cd65de6466383eff1fabef945d6cc3d6c7bb28e1afa357166b113d11f9d38280.s
+@@ -1112,27 +1112,66 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[248:255], v[96:103], acc[12:15], v168, v173 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_nop 7
+ s_nop 7
+-s_nop 3 // preserve final MFMA dependency wait
+-s_mov_b32 s2, s96
+-s_mov_b32 s3, s97
+-s_mov_b32 s4, 0
+-s_mov_b32 s5, 0
+-s_mov_b32 s6, 0
+-s_mov_b32 s16, 4096
+-s_mov_b32 s17, 128
+-s_mov_b32 s18, 1
+-s_mov_b32 s19, 1280
+-s_mov_b64 s[36:37], 0
+-s_mov_b32 s38, 5
+-s_mov_b32 s43, 1
+-s_mov_b32 s45, 0
+-s_mov_b32 s68, 5
+-s_mov_b32 s69, 0
+-s_mov_b32 s70, 0
+-s_mov_b32 s71, 0
+-s_add_u32 s0, s0, 16
+-s_addc_u32 s1, s1, 0
+-s_branch label_Summation_End_6
++s_nop 3 // MFMA result -> accvgpr read
++v_accvgpr_read_b32 v24, acc0
++v_accvgpr_read_b32 v25, acc1
++v_accvgpr_read_b32 v26, acc2
++v_accvgpr_read_b32 v27, acc3
++v_accvgpr_read_b32 v28, acc4
++v_accvgpr_read_b32 v29, acc5
++v_accvgpr_read_b32 v30, acc6
++v_accvgpr_read_b32 v31, acc7
++v_accvgpr_read_b32 v32, acc8
++v_accvgpr_read_b32 v33, acc9
++v_accvgpr_read_b32 v34, acc10
++v_accvgpr_read_b32 v35, acc11
++v_accvgpr_read_b32 v36, acc12
++v_accvgpr_read_b32 v37, acc13
++v_accvgpr_read_b32 v38, acc14
++v_accvgpr_read_b32 v39, acc15
++v_pk_mul_f32 v[24:25], s[44:45], v[24:25] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[26:27], s[44:45], v[26:27] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[28:29], s[44:45], v[28:29] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[30:31], s[44:45], v[30:31] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[32:33], s[44:45], v[32:33] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[34:35], s[44:45], v[34:35] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[36:37], s[44:45], v[36:37] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[38:39], s[44:45], v[38:39] op_sel_hi:[0,1,1] // *= alpha
++v_add_f32 v24, 0, v24 // + 0.0 (as the stock bias add)
++v_add_f32 v25, 0, v25 // + 0.0 (as the stock bias add)
++v_add_f32 v26, 0, v26 // + 0.0 (as the stock bias add)
++v_add_f32 v27, 0, v27 // + 0.0 (as the stock bias add)
++v_add_f32 v28, 0, v28 // + 0.0 (as the stock bias add)
++v_add_f32 v29, 0, v29 // + 0.0 (as the stock bias add)
++v_add_f32 v30, 0, v30 // + 0.0 (as the stock bias add)
++v_add_f32 v31, 0, v31 // + 0.0 (as the stock bias add)
++v_add_f32 v32, 0, v32 // + 0.0 (as the stock bias add)
++v_add_f32 v33, 0, v33 // + 0.0 (as the stock bias add)
++v_add_f32 v34, 0, v34 // + 0.0 (as the stock bias add)
++v_add_f32 v35, 0, v35 // + 0.0 (as the stock bias add)
++v_add_f32 v36, 0, v36 // + 0.0 (as the stock bias add)
++v_add_f32 v37, 0, v37 // + 0.0 (as the stock bias add)
++v_add_f32 v38, 0, v38 // + 0.0 (as the stock bias add)
++v_add_f32 v39, 0, v39 // + 0.0 (as the stock bias add)
++v_cvt_pk_bf16_f32 v104, v24, v25
++v_cvt_pk_bf16_f32 v105, v26, v27
++v_cvt_pk_bf16_f32 v106, v28, v29
++v_cvt_pk_bf16_f32 v107, v30, v31
++v_cvt_pk_bf16_f32 v108, v32, v33
++v_cvt_pk_bf16_f32 v109, v34, v35
++v_cvt_pk_bf16_f32 v110, v36, v37
++v_cvt_pk_bf16_f32 v111, v38, v39
++buffer_store_dwordx2 v[104:105], v21, s[60:63], 0 offen offset:0 nt // token block 0
++s_add_u32 s60, s60, 131072 // + 16 tokens * M * 2 B
++s_addc_u32 s61, s61, 0
++buffer_store_dwordx2 v[106:107], v21, s[60:63], 0 offen offset:0 nt // token block 1
++s_add_u32 s60, s60, 131072 // + 16 tokens * M * 2 B
++s_addc_u32 s61, s61, 0
++buffer_store_dwordx2 v[108:109], v21, s[60:63], 0 offen offset:0 nt // token block 2
++s_add_u32 s60, s60, 131072 // + 16 tokens * M * 2 B
++s_addc_u32 s61, s61, 0
++buffer_store_dwordx2 v[110:111], v21, s[60:63], 0 offen offset:0 nt // token block 3
++s_endpgm
+ label_FP_Fallback:
+ s_trap 2 // fast path not taken (no generic path for preshuffled weights)
+ label_FP_Fallback_Pre:

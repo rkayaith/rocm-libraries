@@ -1,0 +1,1139 @@
+[
+  {
+    "id": "unbundle-128_1280_4096",
+    "case": 6,
+    "shape": "128_1280_4096",
+    "M": 4096,
+    "N": 128,
+    "K": 1280,
+    "slots": 78,
+    "variants": [
+      {
+        "label": "prod",
+        "spec": "prod=plain:prod:0:0",
+        "kind": "shipped library"
+      },
+      {
+        "label": "m4096n128_gb2d256n4",
+        "spec": "m4096n128_gb2d256n4=plain:prod:0:0:cap=/prototypes/round7/m4096n128/results/cap/gb2d256n4",
+        "sha256": null,
+        "kind": "generated (TensileLite)",
+        "historical_label": "gb2d256n4"
+      },
+      {
+        "label": "m4096n128_ga2d256n4",
+        "spec": "m4096n128_ga2d256n4=plain:prod:0:0:cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": null,
+        "kind": "generated (TensileLite)",
+        "historical_label": "ga2d256n4"
+      },
+      {
+        "label": "raw_rolled_generic",
+        "description": "weights-to-registers prerequisite: raw row-major gathers, rolled whole-K loop; generated prologue and stock epilogue retained",
+        "spec": "raw_rolled_generic=plain:/workspace/kernels/128_1280_4096-raw_rolled_generic.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "021f0eede75fac192bd85ae221387f444e021635f2f49815cb16a42efdb78852"
+      },
+      {
+        "label": "raw_rolled_specialized",
+        "description": "specialized-prologue: skip generated dispatch/tile setup; same rolled loop and stock epilogue",
+        "spec": "raw_rolled_specialized=plain:/workspace/kernels/128_1280_4096-raw_rolled_specialized.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "07406cb43f81150d6cb4776691639470e528e694621e4b516557503a0cf1c1dd"
+      },
+      {
+        "label": "raw_unrolled_specialized",
+        "description": "whole-K-loop-unroll: one straight-line body per 256-K tile, distinct operand stages/buffers; one-tile-at-a-time loads",
+        "spec": "raw_unrolled_specialized=plain:/workspace/kernels/128_1280_4096-raw_unrolled_specialized.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "a01f7d948fec5ba26dae09c97ec4476ac47eb544c342bde318d8f2aa24458d7a"
+      },
+      {
+        "label": "preshuffle_lookahead1",
+        "description": "preshuffle-to-registers: coalesced COL16_4R16 loads replace raw row-major gathers; one-tile lookahead",
+        "spec": "preshuffle_lookahead1=p:/workspace/kernels/128_1280_4096-preshuffle_lookahead1.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "19e53124da5cbb7ce2da856005cbf5e70095131258d73f63afe04f38f8c2f1db"
+      },
+      {
+        "label": "preshuffle_serial_stock",
+        "description": "weight-prefetch-lookahead: three 256-K tiles ahead instead of one; activations/scales remain serial",
+        "spec": "preshuffle_serial_stock=p:/workspace/kernels/128_1280_4096-preshuffle_serial_stock.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "2c0a273b194c56d176d2e65ccd899b6dcc620ac6edfbb6dcb782309a186b8f67"
+      },
+      {
+        "label": "preshuffle_ring_stock",
+        "description": "lds-ring: fill all activation/scale K tiles in distinct LDS stages in the prologue; stock epilogue",
+        "spec": "preshuffle_ring_stock=p:/workspace/kernels/128_1280_4096-preshuffle_ring_stock.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "a5d43b82e6ad7623dda0f889563d4480c400188401d09f2ab6bbc8ef7af64d85"
+      },
+      {
+        "label": "preshuffle_ring_lean",
+        "description": "lean-epilogue: direct non-temporal BF16 stores replace the generated epilogue; exact original bundled child",
+        "spec": "preshuffle_ring_lean=p:/workspace/kernels/128_1280_4096-preshuffle_ring_lean.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "cd65de6466383eff1fabef945d6cc3d6c7bb28e1afa357166b113d11f9d38280"
+      },
+      {
+        "label": "m4096n128_c4_kpl",
+        "spec": "m4096n128_c4_kpl=p:/prototypes/round8/casefix/kernels/bounds-fixed/128_1280_4096-m4096n128_c4_kpl.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "5121fa819e1b85d800edd14d21cc167957c24c88b0eafaba20a0eddeab66b900",
+        "kind": "hand-patched assembly",
+        "historical_label": "c4_kpl",
+        "hazard_scan": {
+          "sites": 181,
+          "counts": {
+            "m0-ldsdma": 120,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "m4096n128_c4_kpl=p:/prototypes/round7/m4096n128/k/c4_kpl.s:256:0:block=128,info0=0",
+        "original_sha256": "1bfa2c1f38fe50e4b506055ce5f89c7e3762fd6bb1a60acb67df2d1e2b2a28e0",
+        "hazard_fix": {
+          "src": "/prototypes/round7/m4096n128/k/c4_kpl.s",
+          "dst": "/workspace/kernels/hazard-fixed/128_1280_4096-m4096n128_c4_kpl.s",
+          "fixed_sites": {
+            "m0-ldsdma": 120,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0,
+        "fastpath_bounds_parent_spec": "m4096n128_c4_kpl=p:/workspace/kernels/hazard-fixed/128_1280_4096-m4096n128_c4_kpl.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "fastpath_bounds_parent_sha256": "f5da6efed782b36d100faa391d5ea5023207983a7bf6fcb26c7f505bc106cd62",
+        "fastpath_bounds_fix": {
+          "raw_row_initializations": 1,
+          "descriptor_advances": {
+            "82": 5,
+            "86": 5
+          },
+          "post_fix_hazards": {
+            "src": "/workspace/kernels/bounds-fixed/128_1280_4096-m4096n128_c4_kpl.unscanned.s",
+            "dst": "/workspace/kernels/bounds-fixed/128_1280_4096-m4096n128_c4_kpl.s",
+            "fixed_sites": {},
+            "iterations": 1,
+            "remaining": 0,
+            "remaining_hits": []
+          },
+          "proof": "Raw SW rows span1280bytes (compact40), SX token tiles span2560bytes. Shrink each descriptor by exactly its base advance and saturate; redundant speculative lanes and final unused prefetch become zero instead of crossing the allocation end."
+        }
+      },
+      {
+        "label": "m4096n128_c5_cs",
+        "spec": "m4096n128_c5_cs=pc:/prototypes/round8/casefix/kernels/bounds-fixed/128_1280_4096-m4096n128_c5_cs.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "5fa7effa54284006f34492b3bafed130526498d32a3c040aecce72c740e267d1",
+        "kind": "hand-patched assembly",
+        "historical_label": "c5_cs",
+        "hazard_scan": {
+          "sites": 176,
+          "counts": {
+            "m0-ldsdma": 115,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "m4096n128_c5_cs=pc:/prototypes/round7/m4096n128/m0fix/k/c5_cs.s:256:0:block=128,info0=0",
+        "original_sha256": "32dda27eb0826b155b9338116538e33ef10c8912230d37f72279cf95723fb8d5",
+        "hazard_fix": {
+          "src": "/prototypes/round7/m4096n128/m0fix/k/c5_cs.s",
+          "dst": "/workspace/kernels/hazard-fixed/128_1280_4096-m4096n128_c5_cs.s",
+          "fixed_sites": {
+            "m0-ldsdma": 115,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0,
+        "fastpath_bounds_parent_spec": "m4096n128_c5_cs=pc:/workspace/kernels/hazard-fixed/128_1280_4096-m4096n128_c5_cs.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "fastpath_bounds_parent_sha256": "bd0d743c4850b5afb38c77e9eed93b7471766503d2c1edcd96e651d66c525ff3",
+        "fastpath_bounds_fix": {
+          "raw_row_initializations": 0,
+          "descriptor_advances": {
+            "82": 0,
+            "86": 5
+          },
+          "post_fix_hazards": {
+            "src": "/workspace/kernels/bounds-fixed/128_1280_4096-m4096n128_c5_cs.unscanned.s",
+            "dst": "/workspace/kernels/bounds-fixed/128_1280_4096-m4096n128_c5_cs.s",
+            "fixed_sites": {},
+            "iterations": 1,
+            "remaining": 0,
+            "remaining_hits": []
+          },
+          "proof": "Raw SW rows span1280bytes (compact40), SX token tiles span2560bytes. Shrink each descriptor by exactly its base advance and saturate; redundant speculative lanes and final unused prefetch become zero instead of crossing the allocation end."
+        }
+      },
+      {
+        "label": "m4096n128_c6_sp",
+        "spec": "m4096n128_c6_sp=pc:/prototypes/round8/casefix/kernels/hazard-fixed/128_1280_4096-m4096n128_c6_sp.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "37784fa464fb56ccc767eb9fe9c6c0798b07e600a9a4457c82780fd92ddb0424",
+        "kind": "hand-patched assembly",
+        "historical_label": "c6_sp",
+        "hazard_scan": {
+          "sites": 172,
+          "counts": {
+            "m0-ldsdma": 111,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "m4096n128_c6_sp=pc:/prototypes/round7/m4096n128/m0fix/k/c6_sp.s:256:0:block=128,info0=0",
+        "original_sha256": "bb51ca7fca0852fd7d5321e72e6f60a62cd970871cdd17201fb302cebb635f3d",
+        "hazard_fix": {
+          "src": "/prototypes/round7/m4096n128/m0fix/k/c6_sp.s",
+          "dst": "/workspace/kernels/hazard-fixed/128_1280_4096-m4096n128_c6_sp.s",
+          "fixed_sites": {
+            "m0-ldsdma": 111,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0
+      },
+      {
+        "label": "m4096n128_c7_st",
+        "spec": "m4096n128_c7_st=pc:/prototypes/round8/casefix/kernels/hazard-fixed/128_1280_4096-m4096n128_c7_st.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "41239f1cd5413921bbefc0b8c118d4f32aaf7184e7faf628426156fdbc349ad8",
+        "kind": "hand-patched assembly",
+        "historical_label": "c7_st",
+        "hazard_scan": {
+          "sites": 172,
+          "counts": {
+            "m0-ldsdma": 111,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "m4096n128_c7_st=pc:/prototypes/round7/m4096n128/m0fix/k/c7_st.s:256:0:block=128,info0=0",
+        "original_sha256": "0c8e8ee256f29dc57fde0d4ae5d8f24372612fff704a0ddc95e04a0becb2e63e",
+        "hazard_fix": {
+          "src": "/prototypes/round7/m4096n128/m0fix/k/c7_st.s",
+          "dst": "/workspace/kernels/hazard-fixed/128_1280_4096-m4096n128_c7_st.s",
+          "fixed_sites": {
+            "m0-ldsdma": 111,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0
+      },
+      {
+        "label": "m4096n128_c8_ep",
+        "spec": "m4096n128_c8_ep=pc:/prototypes/round8/casefix/kernels/hazard-fixed/128_1280_4096-m4096n128_c8_ep.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "2904cefd06eb56e99417adee7b560dcdbd9ffc452c3c1bb45a755674fce0825c",
+        "kind": "hand-patched assembly",
+        "historical_label": "c8_ep",
+        "hazard_scan": {
+          "sites": 172,
+          "counts": {
+            "m0-ldsdma": 111,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "m4096n128_c8_ep=pc:/prototypes/round7/m4096n128/m0fix/k/c8_ep.s:256:0:block=128,info0=0",
+        "original_sha256": "955a07a143c413e69e94577601c000c818298bc890b91a2804fba733604a4b1f",
+        "hazard_fix": {
+          "src": "/prototypes/round7/m4096n128/m0fix/k/c8_ep.s",
+          "dst": "/workspace/kernels/hazard-fixed/128_1280_4096-m4096n128_c8_ep.s",
+          "fixed_sites": {
+            "m0-ldsdma": 111,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0
+      },
+      {
+        "label": "m4096n128_c9_lg",
+        "spec": "m4096n128_c9_lg=pc:/prototypes/round8/casefix/kernels/hazard-fixed/128_1280_4096-m4096n128_c9_lg.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "938109d57428c3bf5b5d551e16574cd77b133e7509db154b76c5ee782047ba00",
+        "kind": "hand-patched assembly",
+        "historical_label": "c9_lg",
+        "hazard_scan": {
+          "sites": 172,
+          "counts": {
+            "m0-ldsdma": 111,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "m4096n128_c9_lg=pc:/prototypes/round7/m4096n128/m0fix/k/c9_lg.s:256:0:block=128,info0=0",
+        "original_sha256": "0269a7c928aa24b0eebc0cb8b3b156af2f9e15738149ba1d547c8c4197873e8f",
+        "hazard_fix": {
+          "src": "/prototypes/round7/m4096n128/m0fix/k/c9_lg.s",
+          "dst": "/workspace/kernels/hazard-fixed/128_1280_4096-m4096n128_c9_lg.s",
+          "fixed_sites": {
+            "m0-ldsdma": 111,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0
+      },
+      {
+        "label": "m4096n128_c10_xm",
+        "spec": "m4096n128_c10_xm=pc:/prototypes/round8/casefix/kernels/hazard-fixed/128_1280_4096-m4096n128_c10_xm.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "cbf405c4ed97d9a21fc4c7fb24ef9c212f87339616e78d9aece2e63a25fed38b",
+        "kind": "hand-patched assembly",
+        "historical_label": "c10_xm",
+        "hazard_scan": {
+          "sites": 172,
+          "counts": {
+            "m0-ldsdma": 111,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "m4096n128_c10_xm=pc:/prototypes/round7/m4096n128/m0fix/k/c10_xm.s:256:0:block=128,info0=0",
+        "original_sha256": "da18ee1ef5bfb6bd08d65786a5ffc4f5a3ed939df44b91126831b8084f815ae3",
+        "hazard_fix": {
+          "src": "/prototypes/round7/m4096n128/m0fix/k/c10_xm.s",
+          "dst": "/workspace/kernels/hazard-fixed/128_1280_4096-m4096n128_c10_xm.s",
+          "fixed_sites": {
+            "m0-ldsdma": 111,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0
+      },
+      {
+        "label": "m4096n128_c11_ws",
+        "spec": "m4096n128_c11_ws=pc:/prototypes/round8/casefix/kernels/hazard-fixed/128_1280_4096-m4096n128_c11_ws.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "4449d061e6db337d1dfac092fded350d1fecbc40f7e96842834b14fc70e48434",
+        "kind": "hand-patched assembly",
+        "historical_label": "c11_ws",
+        "hazard_scan": {
+          "sites": 172,
+          "counts": {
+            "m0-ldsdma": 111,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "m4096n128_c11_ws=pc:/prototypes/round7/m4096n128/m0fix/k/c11_ws.s:256:0:block=128,info0=0",
+        "original_sha256": "ae94c76be65d8b238b8d52bb0af44f509eb35527aa7f2dde1da1f5c3b7d3c0ab",
+        "hazard_fix": {
+          "src": "/prototypes/round7/m4096n128/m0fix/k/c11_ws.s",
+          "dst": "/workspace/kernels/hazard-fixed/128_1280_4096-m4096n128_c11_ws.s",
+          "fixed_sites": {
+            "m0-ldsdma": 111,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0
+      },
+      {
+        "label": "m4096n128_c12_fin",
+        "spec": "m4096n128_c12_fin=pc:/prototypes/round8/casefix/kernels/hazard-fixed/128_1280_4096-m4096n128_c12_fin.s:256:0x40010001:block=128,info0=0,cap=/prototypes/round7/m4096n128/results/cap/ga2d256n4",
+        "sha256": "b0c2057798878039f7fecad140c4ee975be2d3882d9df162eaf43ba11cef14b9",
+        "kind": "hand-patched assembly",
+        "historical_label": "c12_fin",
+        "hazard_scan": {
+          "sites": 172,
+          "counts": {
+            "m0-ldsdma": 111,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "m4096n128_c12_fin=pc:/prototypes/round7/m4096n128/m0fix/k/c12_fin.s:256:0:block=128,info0=0",
+        "original_sha256": "72a53dcf95a816fb88c28b30f789f90be1ccf6fe77540e95143ad57a8506ae8e",
+        "hazard_fix": {
+          "src": "/prototypes/round7/m4096n128/m0fix/k/c12_fin.s",
+          "dst": "/workspace/kernels/hazard-fixed/128_1280_4096-m4096n128_c12_fin.s",
+          "fixed_sites": {
+            "m0-ldsdma": 111,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 2,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0
+      }
+    ],
+    "source_record": "round8/casefix/specs/historical-m4096n128.json",
+    "source_records": [
+      "round8/casefix/specs/historical-m4096n128.json"
+    ],
+    "path_rows": [
+      {
+        "original_description": "hipbmm default (MT64x64x256, 4 waves, PGR1, NTA4, grid 128)",
+        "original_produced_by": "shipped library",
+        "label": "prod",
+        "original_row": 0
+      },
+      {
+        "original_description": "[`tuned-kernels`](#tuned-kernels): MT32x64x256, 2 waves along tokens (`MIWaveTile` [2,2], `MIWaveGroup` [1,2]), PGR2, NTA4, grid 256 (best of a 32-kernel sweep)",
+        "original_produced_by": "TensileLite, existing parameters",
+        "label": "m4096n128_gb2d256n4",
+        "original_row": 1
+      },
+      {
+        "original_description": "Chain base: FlyDSL's 2-wave register-weight tile: MT32x64x256, `MIWaveTile` [1,4], `MIWaveGroup` [2,1], each wave 16 weight rows \u00d7 64 tokens, NTA4, grid 256",
+        "original_produced_by": "TensileLite + even-`MIWaveTile` rule lifted",
+        "label": "m4096n128_ga2d256n4",
+        "original_row": 2
+      },
+      {
+        "label": "raw_rolled_generic",
+        "original_description": "weights-to-registers prerequisite: raw row-major gathers, rolled whole-K loop; generated prologue and stock epilogue retained",
+        "original_produced_by": "hand-patched assembly",
+        "optimization": "raw_rolled_generic"
+      },
+      {
+        "label": "raw_rolled_specialized",
+        "original_description": "specialized-prologue: skip generated dispatch/tile setup; same rolled loop and stock epilogue",
+        "original_produced_by": "hand-patched assembly",
+        "optimization": "raw_rolled_specialized"
+      },
+      {
+        "label": "raw_unrolled_specialized",
+        "original_description": "whole-K-loop-unroll: one straight-line body per 256-K tile, distinct operand stages/buffers; one-tile-at-a-time loads",
+        "original_produced_by": "hand-patched assembly",
+        "optimization": "raw_unrolled_specialized"
+      },
+      {
+        "label": "preshuffle_lookahead1",
+        "original_description": "preshuffle-to-registers: coalesced COL16_4R16 loads replace raw row-major gathers; one-tile lookahead",
+        "original_produced_by": "hand-patched assembly",
+        "optimization": "preshuffle_lookahead1"
+      },
+      {
+        "label": "preshuffle_serial_stock",
+        "original_description": "weight-prefetch-lookahead: three 256-K tiles ahead instead of one; activations/scales remain serial",
+        "original_produced_by": "hand-patched assembly",
+        "optimization": "preshuffle_serial_stock"
+      },
+      {
+        "label": "preshuffle_ring_stock",
+        "original_description": "lds-ring: fill all activation/scale K tiles in distinct LDS stages in the prologue; stock epilogue",
+        "original_produced_by": "hand-patched assembly",
+        "optimization": "preshuffle_ring_stock"
+      },
+      {
+        "label": "preshuffle_ring_lean",
+        "original_description": "lean-epilogue: direct non-temporal BF16 stores replace the generated epilogue; exact original bundled child",
+        "original_produced_by": "hand-patched assembly",
+        "optimization": "preshuffle_ring_lean"
+      },
+      {
+        "original_description": "+ [`kernarg-preload-loads`](#kernarg-preload-loads) (beyond FlyDSL): weight K tiles 0\u20132 issued before the kernel-argument wait",
+        "original_produced_by": "hand-patched assembly",
+        "label": "m4096n128_c4_kpl",
+        "original_row": 4
+      },
+      {
+        "original_description": "+ [`AIHPBLAS-5999-compact-scales`](#aihpblas-5999-compact-scales): weight scales from the compact 32\u00d732 tensor FlyDSL reads, one 40-byte LDS panel per wave",
+        "original_produced_by": "hand-patched assembly",
+        "label": "m4096n128_c5_cs",
+        "original_row": 5
+      },
+      {
+        "original_description": "+ [`scale-preload`](#scale-preload): whole-K token-scale panels (2 \u00d7 1280 B) in LDS",
+        "original_produced_by": "hand-patched assembly",
+        "label": "m4096n128_c6_sp",
+        "original_row": 6
+      },
+      {
+        "original_description": "+ [`output-store-hint`](#output-store-hint): plain BF16 output stores (the generated kernel stores non-temporal; FlyDSL's are plain)",
+        "original_produced_by": "hand-patched assembly",
+        "label": "m4096n128_c7_st",
+        "original_row": 7
+      },
+      {
+        "original_description": "+ [`epilogue-trim`](#epilogue-trim): alpha = 1 launch guard, accumulators in VGPRs, fewer wait states",
+        "original_produced_by": "hand-patched assembly",
+        "label": "m4096n128_c8_ep",
+        "original_row": 8
+      },
+      {
+        "original_description": "+ [`mfma-lds-interleave`](#mfma-lds-interleave): each MFMA waits only for its own LDS operands, scales read first",
+        "original_produced_by": "hand-patched assembly",
+        "label": "m4096n128_c9_lg",
+        "original_row": 9
+      },
+      {
+        "original_description": "+ [`weight-sharing-xcd-map`](#weight-sharing-xcd-map): both 64-token tiles of a 32-row weight block on one XCD (FlyDSL's tuned `_xcd` map does the same; its best config does not)",
+        "original_produced_by": "hand-patched assembly",
+        "label": "m4096n128_c10_xm",
+        "original_row": 10
+      },
+      {
+        "original_description": "+ [`wide-output-store`](#wide-output-store): lanes l and l ^ 16 swap halves (`v_permlane16_swap_b32`), 2 \u00d7 16-byte stores per lane instead of 4 \u00d7 8-byte",
+        "original_produced_by": "hand-patched assembly",
+        "label": "m4096n128_c11_ws",
+        "original_row": 11
+      },
+      {
+        "original_description": "+ [`lds-read-interleave`](#lds-read-interleave) (FlyDSL's form of `lds-read-prefetch`): K tile t+1's LDS reads spread over tile t's MFMAs, one group after each",
+        "original_produced_by": "hand-patched assembly",
+        "label": "m4096n128_c12_fin",
+        "original_row": 12
+      }
+    ],
+    "final": "m4096n128_c12_fin",
+    "sustained_required": false,
+    "status_final": {
+      "median_us": 4.233823372767522,
+      "paired_delta_vs_default_us": -5.858137821539853,
+      "paired_delta_vs_flydsl_us": -0.8409035511505909,
+      "kind": "hand-patched assembly",
+      "sha256": "2e1e488b30678851a04c10713f36cbed07fece0b0a4fe173d16a898bb5017fa8",
+      "source": "ours=pc:/prototypes/round7/r512fix/kernels/hazard-finals/128_1280_4096.s:256:0x40010001:block=128,sk=4096/128/1280/32/64/256/0",
+      "validation": [
+        {
+          "ok": true,
+          "rel_l2": 0.0016560397343710065,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4789412021636963,
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": true,
+          "out_sha256": "7ae5394190f6cca4",
+          "stress_reference": "production",
+          "stress_launches": 300,
+          "stress_mismatches": 0
+        },
+        {
+          "ok": true,
+          "rel_l2": 0.0016560397343710065,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4789412021636963,
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": true,
+          "out_sha256": "7ae5394190f6cca4",
+          "stress_reference": "production",
+          "stress_launches": 300,
+          "stress_mismatches": 0
+        },
+        {
+          "ok": true,
+          "rel_l2": 0.0016560397343710065,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4789412021636963,
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": true,
+          "out_sha256": "7ae5394190f6cca4",
+          "stress_reference": "production",
+          "stress_launches": 300,
+          "stress_mismatches": 0
+        }
+      ],
+      "rotation": [
+        {
+          "slots": 78,
+          "distinct_W_ptrs": 78,
+          "distinct_SW_ptrs": 78,
+          "distinct_X_ptrs": 78,
+          "distinct_SX_ptrs": 78,
+          "W_bytes_per_slot": 5242880,
+          "rotation_MiB": 403.330078125
+        },
+        {
+          "slots": 78,
+          "distinct_W_ptrs": 78,
+          "distinct_SW_ptrs": 78,
+          "distinct_X_ptrs": 78,
+          "distinct_SX_ptrs": 78,
+          "W_bytes_per_slot": 5242880,
+          "rotation_MiB": 403.330078125
+        },
+        {
+          "slots": 78,
+          "distinct_W_ptrs": 78,
+          "distinct_SW_ptrs": 78,
+          "distinct_X_ptrs": 78,
+          "distinct_SX_ptrs": 78,
+          "W_bytes_per_slot": 5242880,
+          "rotation_MiB": 403.330078125
+        }
+      ]
+    },
+    "frozen_manifest_sha256": "5ff74b8a4e628a083e8b5fe7a680648258a3ae38241fb17ab7ed1804227e7eeb",
+    "status_sha_audit": {
+      "final_sha256": "b0c2057798878039f7fecad140c4ee975be2d3882d9df162eaf43ba11cef14b9",
+      "status_sha256": "2e1e488b30678851a04c10713f36cbed07fece0b0a4fe173d16a898bb5017fa8",
+      "same": false,
+      "executable_equal_without_wait_padding": true,
+      "diff": ""
+    }
+  },
+  {
+    "id": "unbundle-32_2048_5120",
+    "case": 7,
+    "shape": "32_2048_5120",
+    "M": 5120,
+    "N": 32,
+    "K": 2048,
+    "slots": 40,
+    "variants": [
+      {
+        "label": "prod",
+        "spec": "prod=plain:prod:0:0",
+        "kind": "shipped library"
+      },
+      {
+        "label": "s5120_t512n4p2",
+        "spec": "s5120_t512n4p2=plain:prod:0:0:cap=/prototypes/round7/s5120/results/cap/t512n4p2",
+        "sha256": null,
+        "kind": "generated (TensileLite)",
+        "historical_label": "t512n4p2"
+      },
+      {
+        "label": "s5120_w2n4",
+        "spec": "s5120_w2n4=plain:prod:0:0:cap=/prototypes/round7/s5120/results/cap/w2n4",
+        "sha256": null,
+        "kind": "generated (TensileLite)",
+        "historical_label": "w2n4"
+      },
+      {
+        "label": "raw_rolled_generic",
+        "description": "weights-to-registers prerequisite: raw row-major gathers, rolled whole-K loop; generated prologue and stock epilogue retained",
+        "spec": "raw_rolled_generic=plain:/workspace/kernels/32_2048_5120-raw_rolled_generic.s:160:0x40010001:block=128,info0=0,cap=/prototypes/round7/s5120/results/cap/w2n4",
+        "sha256": "6906764a170a61683edec8f87f913d0f0939c34ba316af2451ee0222e326c2c4"
+      },
+      {
+        "label": "raw_rolled_specialized",
+        "description": "specialized-prologue: skip generated dispatch/tile setup; same rolled loop and stock epilogue",
+        "spec": "raw_rolled_specialized=plain:/workspace/kernels/32_2048_5120-raw_rolled_specialized.s:160:0x40010001:block=128,info0=0,cap=/prototypes/round7/s5120/results/cap/w2n4",
+        "sha256": "1d68b9ce65a40fe11076a33781d3b10117e1fc503a555d639fe7031f6c6be722"
+      },
+      {
+        "label": "raw_unrolled_specialized",
+        "description": "whole-K-loop-unroll: one straight-line body per 256-K tile, distinct operand stages/buffers; one-tile-at-a-time loads",
+        "spec": "raw_unrolled_specialized=plain:/workspace/kernels/32_2048_5120-raw_unrolled_specialized.s:160:0x40010001:block=128,info0=0,cap=/prototypes/round7/s5120/results/cap/w2n4",
+        "sha256": "a88168039f426877a13f4af49ff84e1a29eac6c865a80a42ff33996e40acedf5"
+      },
+      {
+        "label": "preshuffle_lookahead1",
+        "description": "preshuffle-to-registers: coalesced COL16_4R16 loads replace raw row-major gathers; one-tile lookahead",
+        "spec": "preshuffle_lookahead1=p:/workspace/kernels/32_2048_5120-preshuffle_lookahead1.s:160:0x40010001:block=128,info0=0,cap=/prototypes/round7/s5120/results/cap/w2n4",
+        "sha256": "c036793ff804ef3736a3c498a71f506d52733cd0a802e8805c5b26929d74eb76"
+      },
+      {
+        "label": "preshuffle_serial_stock",
+        "description": "weight-prefetch-lookahead: three 256-K tiles ahead instead of one; activations/scales remain serial",
+        "spec": "preshuffle_serial_stock=p:/workspace/kernels/32_2048_5120-preshuffle_serial_stock.s:160:0x40010001:block=128,info0=0,cap=/prototypes/round7/s5120/results/cap/w2n4",
+        "sha256": "82711b86c066f798185ab4e3bd676b665077ba5a888645c697fbbd5abec2738f"
+      },
+      {
+        "label": "preshuffle_ring_stock",
+        "description": "lds-ring: fill all activation/scale K tiles in distinct LDS stages in the prologue; stock epilogue",
+        "spec": "preshuffle_ring_stock=p:/workspace/kernels/32_2048_5120-preshuffle_ring_stock.s:160:0x40010001:block=128,info0=0,cap=/prototypes/round7/s5120/results/cap/w2n4",
+        "sha256": "beada8b43165cb740d1924cee79fe748900acd170266d920c1bd24aae890c767"
+      },
+      {
+        "label": "preshuffle_ring_lean",
+        "description": "lean-epilogue: direct non-temporal BF16 stores replace the generated epilogue; exact original bundled child",
+        "spec": "preshuffle_ring_lean=p:/workspace/kernels/32_2048_5120-preshuffle_ring_lean.s:160:0x40010001:block=128,info0=0,cap=/prototypes/round7/s5120/results/cap/w2n4",
+        "sha256": "9b0212a6b99ba2cbdddfbe7d35f287d9f5459b1902c3fc47fa9f26bf392e8789"
+      },
+      {
+        "label": "s5120_c2_kpl",
+        "spec": "s5120_c2_kpl=p:/prototypes/round8/casefix/kernels/hazard-fixed/32_2048_5120-s5120_c2_kpl.s:160:0x40010001:block=128,info0=0,cap=/prototypes/round7/s5120/results/cap/w2n4",
+        "sha256": "d0a1d4a7a0e01c4ce8ed0f1358063d1157f074c011f556694e422f40e3486249",
+        "kind": "hand-patched assembly",
+        "historical_label": "c2_kpl",
+        "hazard_scan": {
+          "sites": 161,
+          "counts": {
+            "m0-ldsdma": 98,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 4,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "s5120_c2_kpl=p:/prototypes/round7/s5120/k/c2_kpl.s:160:0:block=128,info0=0",
+        "original_sha256": "507b5b1dedc3c5ebe9118639a0cd9f15dc3cb7afe61ccf9fc8f06e08ff343759",
+        "hazard_fix": {
+          "src": "/prototypes/round7/s5120/k/c2_kpl.s",
+          "dst": "/workspace/kernels/hazard-fixed/32_2048_5120-s5120_c2_kpl.s",
+          "fixed_sites": {
+            "m0-ldsdma": 98,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 4,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0
+      },
+      {
+        "label": "s5120_c3_cs",
+        "spec": "s5120_c3_cs=pc:/prototypes/round8/casefix/kernels/hazard-fixed/32_2048_5120-s5120_c3_cs.s:160:0x40010001:block=128,info0=0,cap=/prototypes/round7/s5120/results/cap/w2n4",
+        "sha256": "7c28c6298c6c2d0cdcb0a1971d4b09335a6a804d09b90076ade130e0d834f3eb",
+        "kind": "hand-patched assembly",
+        "historical_label": "c3_cs",
+        "hazard_scan": {
+          "sites": 153,
+          "counts": {
+            "m0-ldsdma": 90,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 4,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "s5120_c3_cs=pc:/prototypes/round7/s5120/m0fix/k/c3_cs.s:160:0:block=128,info0=0",
+        "original_sha256": "89ae0b56d374751a751cc6c5fd832d5471867033edeb59adbe0900339f6df108",
+        "hazard_fix": {
+          "src": "/prototypes/round7/s5120/m0fix/k/c3_cs.s",
+          "dst": "/workspace/kernels/hazard-fixed/32_2048_5120-s5120_c3_cs.s",
+          "fixed_sites": {
+            "m0-ldsdma": 90,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 4,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0
+      },
+      {
+        "label": "s5120_c4_sp",
+        "spec": "s5120_c4_sp=pc:/prototypes/round8/casefix/kernels/hazard-fixed/32_2048_5120-s5120_c4_sp.s:160:0x40010001:block=128,info0=0,cap=/prototypes/round7/s5120/results/cap/w2n4",
+        "sha256": "19ffb793a557cb365c287d5d2c20c0ed28c3466ea1e1cbde4ea150c376adf93d",
+        "kind": "hand-patched assembly",
+        "historical_label": "c4_sp",
+        "hazard_scan": {
+          "sites": 146,
+          "counts": {
+            "m0-ldsdma": 83,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 4,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "s5120_c4_sp=pc:/prototypes/round7/s5120/m0fix/k/c4_sp.s:160:0:block=128,info0=0",
+        "original_sha256": "15c090272a5854293efe27adc89e5f27c944243974d03eb02b38137810ddf93c",
+        "hazard_fix": {
+          "src": "/prototypes/round7/s5120/m0fix/k/c4_sp.s",
+          "dst": "/workspace/kernels/hazard-fixed/32_2048_5120-s5120_c4_sp.s",
+          "fixed_sites": {
+            "m0-ldsdma": 83,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 4,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0
+      },
+      {
+        "label": "s5120_c5_st",
+        "spec": "s5120_c5_st=pc:/prototypes/round8/casefix/kernels/hazard-fixed/32_2048_5120-s5120_c5_st.s:160:0x40010001:block=128,info0=0,cap=/prototypes/round7/s5120/results/cap/w2n4",
+        "sha256": "b1d784b4a14d6ac3c76136003116ada017c65dba4a4507055a864325cdc2e0ea",
+        "kind": "hand-patched assembly",
+        "historical_label": "c5_st",
+        "hazard_scan": {
+          "sites": 146,
+          "counts": {
+            "m0-ldsdma": 83,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 4,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "s5120_c5_st=pc:/prototypes/round7/s5120/m0fix/k/c5_st.s:160:0:block=128,info0=0",
+        "original_sha256": "dfa351aaf596af547c4c034e7e71d908bde6ad306028367e584598d961f03b5f",
+        "hazard_fix": {
+          "src": "/prototypes/round7/s5120/m0fix/k/c5_st.s",
+          "dst": "/workspace/kernels/hazard-fixed/32_2048_5120-s5120_c5_st.s",
+          "fixed_sites": {
+            "m0-ldsdma": 83,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 4,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0
+      },
+      {
+        "label": "s5120_c6_ep",
+        "spec": "s5120_c6_ep=pc:/prototypes/round8/casefix/kernels/hazard-fixed/32_2048_5120-s5120_c6_ep.s:160:0x40010001:block=128,info0=0,cap=/prototypes/round7/s5120/results/cap/w2n4",
+        "sha256": "0e5da94e31dfd19256915ae9e8a191236cf9f52122a05fbe40e85d615c86c4b2",
+        "kind": "hand-patched assembly",
+        "historical_label": "c6_ep",
+        "hazard_scan": {
+          "sites": 146,
+          "counts": {
+            "m0-ldsdma": 83,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 4,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "s5120_c6_ep=pc:/prototypes/round7/s5120/m0fix/k/c6_ep.s:160:0:block=128,info0=0",
+        "original_sha256": "8bb28146a7bbbaf9d7f91386a9fada6105a593cae816d3fc18ada76dc38d9eae",
+        "hazard_fix": {
+          "src": "/prototypes/round7/s5120/m0fix/k/c6_ep.s",
+          "dst": "/workspace/kernels/hazard-fixed/32_2048_5120-s5120_c6_ep.s",
+          "fixed_sites": {
+            "m0-ldsdma": 83,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 4,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0
+      },
+      {
+        "label": "s5120_c7_lg",
+        "spec": "s5120_c7_lg=pc:/prototypes/round8/casefix/kernels/hazard-fixed/32_2048_5120-s5120_c7_lg.s:160:0x40010001:block=128,info0=0,cap=/prototypes/round7/s5120/results/cap/w2n4",
+        "sha256": "5cae34c6a6060ee3f855278857397172855637ea9c4886a5c1e597c4178458ca",
+        "kind": "hand-patched assembly",
+        "historical_label": "c7_lg",
+        "hazard_scan": {
+          "sites": 146,
+          "counts": {
+            "m0-ldsdma": 83,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 4,
+            "valu-permlane": 4
+          }
+        },
+        "original_spec": "s5120_c7_lg=pc:/prototypes/round7/s5120/m0fix/k/c7_lg.s:160:0:block=128,info0=0",
+        "original_sha256": "d80b03515d338e855f1866b90bc6904d6d086f5af01cb1bce3abd79141bea9e7",
+        "hazard_fix": {
+          "src": "/prototypes/round7/s5120/m0fix/k/c7_lg.s",
+          "dst": "/workspace/kernels/hazard-fixed/32_2048_5120-s5120_c7_lg.s",
+          "fixed_sites": {
+            "m0-ldsdma": 83,
+            "valu-exec-rwlane": 15,
+            "valu-sgpr-valu": 40,
+            "valu-mfma-src": 4,
+            "valu-permlane": 4
+          },
+          "iterations": 2,
+          "remaining": 0,
+          "remaining_hits": []
+        },
+        "hazard_scan_after": 0
+      },
+      {
+        "label": "short5120_base",
+        "spec": "short5120_base=pc:/prototypes/round7/shortk/kernels/fin/n32_0_base.s:160:0x40010001:block=128,sk=5120/32/2048/32/32/256/0",
+        "sha256": "722ebf7ebad665893408413d6d0569974bb1c23e993b85efb34731c5e9a14a9f",
+        "kind": "hand-patched assembly",
+        "historical_label": "base",
+        "hazard_scan": {
+          "sites": 0,
+          "counts": {}
+        }
+      },
+      {
+        "label": "short5120_alook",
+        "spec": "short5120_alook=pc:/prototypes/round7/shortk/kernels/fin/n32_1_alook.s:160:0x40010001:block=128,sk=5120/32/2048/32/32/256/0",
+        "sha256": "82cc679d7a382cbf512e088e57983d081bb497744bf34f4953aff1797c126625",
+        "kind": "hand-patched assembly",
+        "historical_label": "alook",
+        "hazard_scan": {
+          "sites": 0,
+          "counts": {}
+        }
+      },
+      {
+        "label": "short5120_xlds",
+        "spec": "short5120_xlds=pc:/prototypes/round7/shortk/kernels/fin/n32_2_xlds.s:160:0x40010001:block=128,sk=5120/32/2048/32/32/256/0",
+        "sha256": "8c839dd30a11d77eb4634f67985848103bec7dd8e57d7c57521d5e0c0cf26667",
+        "kind": "hand-patched assembly",
+        "historical_label": "xlds",
+        "hazard_scan": {
+          "sites": 0,
+          "counts": {}
+        }
+      }
+    ],
+    "source_record": "round8/casefix/specs/historical-s5120.json",
+    "source_records": [
+      "round8/casefix/specs/historical-s5120.json",
+      "round8/shortk/results/fin3-32_2048_5120.json"
+    ],
+    "path_rows": [
+      {
+        "original_description": "hipbmm default (MT64x64x256, 8 waves, grid 64)",
+        "original_produced_by": "shipped library",
+        "label": "prod",
+        "original_row": 0
+      },
+      {
+        "original_description": "[`tuned-kernels`](#tuned-kernels): MT32x32x512, 1 wave (`MIWaveTile` [2,2]), PGR2, NTA4, grid 160 (best of a 7-kernel sweep)",
+        "original_produced_by": "TensileLite, existing parameters",
+        "label": "s5120_t512n4p2",
+        "original_row": 1
+      },
+      {
+        "original_description": "Chain base: FlyDSL's 2-wave tile (`w1x2`): MT32x32x256, `MIWaveTile` [1,2], `MIWaveGroup` [2,1], NTA4, grid 160",
+        "original_produced_by": "TensileLite + even-`MIWaveTile` rule lifted",
+        "label": "s5120_w2n4",
+        "original_row": 2
+      },
+      {
+        "label": "raw_rolled_generic",
+        "original_description": "weights-to-registers prerequisite: raw row-major gathers, rolled whole-K loop; generated prologue and stock epilogue retained",
+        "original_produced_by": "hand-patched assembly",
+        "optimization": "raw_rolled_generic"
+      },
+      {
+        "label": "raw_rolled_specialized",
+        "original_description": "specialized-prologue: skip generated dispatch/tile setup; same rolled loop and stock epilogue",
+        "original_produced_by": "hand-patched assembly",
+        "optimization": "raw_rolled_specialized"
+      },
+      {
+        "label": "raw_unrolled_specialized",
+        "original_description": "whole-K-loop-unroll: one straight-line body per 256-K tile, distinct operand stages/buffers; one-tile-at-a-time loads",
+        "original_produced_by": "hand-patched assembly",
+        "optimization": "raw_unrolled_specialized"
+      },
+      {
+        "label": "preshuffle_lookahead1",
+        "original_description": "preshuffle-to-registers: coalesced COL16_4R16 loads replace raw row-major gathers; one-tile lookahead",
+        "original_produced_by": "hand-patched assembly",
+        "optimization": "preshuffle_lookahead1"
+      },
+      {
+        "label": "preshuffle_serial_stock",
+        "original_description": "weight-prefetch-lookahead: three 256-K tiles ahead instead of one; activations/scales remain serial",
+        "original_produced_by": "hand-patched assembly",
+        "optimization": "preshuffle_serial_stock"
+      },
+      {
+        "label": "preshuffle_ring_stock",
+        "original_description": "lds-ring: fill all activation/scale K tiles in distinct LDS stages in the prologue; stock epilogue",
+        "original_produced_by": "hand-patched assembly",
+        "optimization": "preshuffle_ring_stock"
+      },
+      {
+        "label": "preshuffle_ring_lean",
+        "original_description": "lean-epilogue: direct non-temporal BF16 stores replace the generated epilogue; exact original bundled child",
+        "original_produced_by": "hand-patched assembly",
+        "optimization": "preshuffle_ring_lean"
+      },
+      {
+        "original_description": "+ [`kernarg-preload-loads`](#kernarg-preload-loads) (beyond FlyDSL): 3 weight K tiles issued before the kernel-argument wait",
+        "original_produced_by": "hand-patched assembly",
+        "label": "s5120_c2_kpl",
+        "original_row": 4
+      },
+      {
+        "original_description": "+ [`AIHPBLAS-5999-compact-scales`](#aihpblas-5999-compact-scales): weight scales from the compact 32\u00d732 tensor, one 64-byte LDS panel per wave",
+        "original_produced_by": "hand-patched assembly",
+        "label": "s5120_c3_cs",
+        "original_row": 5
+      },
+      {
+        "original_description": "+ [`scale-preload`](#scale-preload): whole-K token-scale panel (2 KB) in two LDS-DMA loads",
+        "original_produced_by": "hand-patched assembly",
+        "label": "s5120_c4_sp",
+        "original_row": 6
+      },
+      {
+        "original_description": "+ [`output-store-hint`](#output-store-hint): plain BF16 output stores (FlyDSL's are plain)",
+        "original_produced_by": "hand-patched assembly",
+        "label": "s5120_c5_st",
+        "original_row": 7
+      },
+      {
+        "original_description": "+ [`epilogue-trim`](#epilogue-trim): alpha = 1 launch guard, accumulators in VGPRs, fewer wait states",
+        "original_produced_by": "hand-patched assembly",
+        "label": "s5120_c6_ep",
+        "original_row": 8
+      },
+      {
+        "original_description": "+ [`mfma-lds-interleave`](#mfma-lds-interleave): one partial `lgkmcnt` wait per MFMA, scales read first",
+        "original_produced_by": "hand-patched assembly",
+        "label": "s5120_c7_lg",
+        "original_row": 9
+      },
+      {
+        "original_description": "+ [`prefetch-lookahead`](#prefetch-lookahead): 2 weight K tiles before the kernel-argument wait, weights 4 K tiles ahead (was 3 and 3; FlyDSL's `bd2` of 512-K tiles also keeps 4 of our tiles ahead)",
+        "original_produced_by": "hand-patched assembly",
+        "label": "short5120_base",
+        "original_row": 10
+      },
+      {
+        "original_description": "+ [`activation-lookahead`](#activation-lookahead) (beyond FlyDSL): activation K tiles 0\u20135 in the prologue, tiles 6 and 7 issued at the waits of K tiles 0 and 1",
+        "original_produced_by": "hand-patched assembly",
+        "label": "short5120_alook",
+        "original_row": 2
+      },
+      {
+        "original_description": "+ [`cross-tile-lds-prefetch`](#cross-tile-lds-prefetch): K tile t+1's `vmcnt` wait, barrier and LDS reads before K tile t's MFMAs",
+        "original_produced_by": "hand-patched assembly",
+        "label": "short5120_xlds",
+        "original_row": 3
+      }
+    ],
+    "final": "short5120_xlds",
+    "sustained_required": false,
+    "status_final": {
+      "median_us": 4.434906840324402,
+      "paired_delta_vs_default_us": -7.458125650882721,
+      "paired_delta_vs_flydsl_us": -0.15934810042381287,
+      "kind": "hand-patched assembly",
+      "sha256": "8c839dd30a11d77eb4634f67985848103bec7dd8e57d7c57521d5e0c0cf26667",
+      "source": "ours=pc:/prototypes/round7/retime48b/kernels/shortk/n32_2_xlds.s:160:0x40010001:block=128,sk=5120/32/2048/32/32/256/0",
+      "validation": [
+        {
+          "ok": true,
+          "rel_l2": 0.0016561731463298202,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4730799198150635,
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": true,
+          "out_sha256": "39411445ce65bf22",
+          "stress_reference": "production",
+          "stress_launches": 300,
+          "stress_mismatches": 0
+        },
+        {
+          "ok": true,
+          "rel_l2": 0.0016561731463298202,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4730799198150635,
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": true,
+          "out_sha256": "39411445ce65bf22",
+          "stress_reference": "production",
+          "stress_launches": 300,
+          "stress_mismatches": 0
+        },
+        {
+          "ok": true,
+          "rel_l2": 0.0016561731463298202,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4730799198150635,
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": true,
+          "out_sha256": "39411445ce65bf22",
+          "stress_reference": "production",
+          "stress_launches": 300,
+          "stress_mismatches": 0
+        }
+      ],
+      "rotation": [
+        {
+          "slots": 40,
+          "distinct_W_ptrs": 40,
+          "distinct_SW_ptrs": 40,
+          "distinct_X_ptrs": 40,
+          "W_bytes_per_slot": 10485760,
+          "rotation_MiB": 403.515625
+        },
+        {
+          "slots": 40,
+          "distinct_W_ptrs": 40,
+          "distinct_SW_ptrs": 40,
+          "distinct_X_ptrs": 40,
+          "W_bytes_per_slot": 10485760,
+          "rotation_MiB": 403.515625
+        },
+        {
+          "slots": 40,
+          "distinct_W_ptrs": 40,
+          "distinct_SW_ptrs": 40,
+          "distinct_X_ptrs": 40,
+          "W_bytes_per_slot": 10485760,
+          "rotation_MiB": 403.515625
+        }
+      ]
+    },
+    "frozen_manifest_sha256": "5ff74b8a4e628a083e8b5fe7a680648258a3ae38241fb17ab7ed1804227e7eeb",
+    "status_sha_audit": {
+      "final_sha256": "8c839dd30a11d77eb4634f67985848103bec7dd8e57d7c57521d5e0c0cf26667",
+      "status_sha256": "8c839dd30a11d77eb4634f67985848103bec7dd8e57d7c57521d5e0c0cf26667",
+      "same": true,
+      "executable_equal_without_wait_padding": true,
+      "diff": ""
+    }
+  }
+]

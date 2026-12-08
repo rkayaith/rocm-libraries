@@ -1,0 +1,1512 @@
+--- kernels/timed/4f11c00e068f254068b9d157f33be637326e56297dd5fa31d4139189649c40f8.s
++++ kernels/timed/5bd8ed26dcb33690610e9d02e7f2df6ba9eb061f7d5f2ad6c179facc5ba609d1.s
+@@ -2282,6 +2282,27 @@
+ v_subrev_u32 v10, 32768, v10
+ v_subrev_u32 v13, 32768, v13
+ v_subrev_u32 v16, 32768, v16
++/* compact weight scales: wave w loads its 32-row group (192 B = K/32) into an LDS panel once */
++s_mul_i32 s82, s[sgprWorkGroup0], 768 // tile row block: 4 groups x 192 B
++s_add_u32 s80, s[sgprAddressMXSA], s82
++s_addc_u32 s81, s[sgprAddressMXSA+1], 0
++s_mov_b32 s82, 768
++s_mov_b32 s83, Srd127_96
++v_readfirstlane_b32 s73, v[vgprSerial]
++s_lshr_b32 s73, s73, 6
++s_mul_i32 s73, s73, 192 // w*192
++s_add_u32 m0, s73, 65536
++v_and_b32 v95, 63, v[vgprSerial]
++v_lshlrev_b32 v95, 2, v95
++v_add_u32 v95, s73, v95 // w*192 + lane*4
++s_mov_b32 exec_lo, -1
++s_mov_b32 exec_hi, 0xffff // 48 lanes x 4 B
++buffer_load_dword v95, s[80:83], 0 offen lds // scale panel
++s_mov_b64 exec, -1
++v_and_b32 v86, 63, v[vgprSerial]
++v_lshrrev_b32 v86, 4, v86 // lane/16 = K block in the 128-K half
++v_add_u32 v86, s73, v86
++v_add_u32 v86, 65536, v86 // panel LR (+1 byte: NEG)
+ /* DTV tile 0: LDS stage 0, VGPR buffer 0 */
+ s_add_u32 s91, s95, 0
+ s_add_u32 s92, s96, 0
+@@ -2292,9 +2313,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -2310,8 +2328,6 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ /* DTV tile 1: LDS stage 1, VGPR buffer 1 */
+@@ -2324,9 +2340,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -2342,8 +2355,6 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ /* DTV tile 2: LDS stage 2, VGPR buffer 2 */
+@@ -2356,9 +2367,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -2374,12 +2382,10 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ /* DTV iteration 0 */
+-s_waitcnt vmcnt(24) // tile 0 landed (own loads)
++s_waitcnt vmcnt(22) // tile 0 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 3: LDS stage 3, VGPR buffer 3 */
+ s_add_u32 s91, s95, 49152
+@@ -2391,9 +2397,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -2409,15 +2412,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 0, v8
+ v_add_u32 v89, 0, v10
+ v_add_u32 v90, 0, v13
+ v_add_u32 v91, 0, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:0 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:4 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -2428,19 +2430,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[96:103], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[96:103], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 1 */
+-s_waitcnt vmcnt(24) // tile 1 landed (own loads)
++s_waitcnt vmcnt(22) // tile 1 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 4: LDS stage 0, VGPR buffer 0 */
+ s_add_u32 s91, s95, 0
+@@ -2452,9 +2459,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -2470,15 +2474,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 16384, v8
+ v_add_u32 v89, 16384, v10
+ v_add_u32 v90, 16384, v13
+ v_add_u32 v91, 16384, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:8 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:12 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -2489,19 +2492,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 2 */
+-s_waitcnt vmcnt(24) // tile 2 landed (own loads)
++s_waitcnt vmcnt(22) // tile 2 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 5: LDS stage 1, VGPR buffer 1 */
+ s_add_u32 s91, s95, 16384
+@@ -2513,9 +2521,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -2531,15 +2536,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 32768, v8
+ v_add_u32 v89, 32768, v10
+ v_add_u32 v90, 32768, v13
+ v_add_u32 v91, 32768, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:16 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:20 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -2550,19 +2554,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 3 */
+-s_waitcnt vmcnt(24) // tile 3 landed (own loads)
++s_waitcnt vmcnt(22) // tile 3 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 6: LDS stage 2, VGPR buffer 2 */
+ s_add_u32 s91, s95, 32768
+@@ -2574,9 +2583,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -2592,15 +2598,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 49152, v8
+ v_add_u32 v89, 49152, v10
+ v_add_u32 v90, 49152, v13
+ v_add_u32 v91, 49152, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:24 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:28 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -2611,19 +2616,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 4 */
+-s_waitcnt vmcnt(24) // tile 4 landed (own loads)
++s_waitcnt vmcnt(22) // tile 4 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 7: LDS stage 3, VGPR buffer 3 */
+ s_add_u32 s91, s95, 49152
+@@ -2635,9 +2645,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -2653,15 +2660,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 0, v8
+ v_add_u32 v89, 0, v10
+ v_add_u32 v90, 0, v13
+ v_add_u32 v91, 0, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:32 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:36 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -2672,19 +2678,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[96:103], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[96:103], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 5 */
+-s_waitcnt vmcnt(24) // tile 5 landed (own loads)
++s_waitcnt vmcnt(22) // tile 5 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 8: LDS stage 0, VGPR buffer 0 */
+ s_add_u32 s91, s95, 0
+@@ -2696,9 +2707,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -2714,15 +2722,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 16384, v8
+ v_add_u32 v89, 16384, v10
+ v_add_u32 v90, 16384, v13
+ v_add_u32 v91, 16384, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:40 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:44 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -2733,19 +2740,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 6 */
+-s_waitcnt vmcnt(24) // tile 6 landed (own loads)
++s_waitcnt vmcnt(22) // tile 6 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 9: LDS stage 1, VGPR buffer 1 */
+ s_add_u32 s91, s95, 16384
+@@ -2757,9 +2769,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -2775,15 +2784,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 32768, v8
+ v_add_u32 v89, 32768, v10
+ v_add_u32 v90, 32768, v13
+ v_add_u32 v91, 32768, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:48 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:52 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -2794,19 +2802,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 7 */
+-s_waitcnt vmcnt(24) // tile 7 landed (own loads)
++s_waitcnt vmcnt(22) // tile 7 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 10: LDS stage 2, VGPR buffer 2 */
+ s_add_u32 s91, s95, 32768
+@@ -2818,9 +2831,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -2836,15 +2846,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 49152, v8
+ v_add_u32 v89, 49152, v10
+ v_add_u32 v90, 49152, v13
+ v_add_u32 v91, 49152, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:56 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:60 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -2855,19 +2864,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 8 */
+-s_waitcnt vmcnt(24) // tile 8 landed (own loads)
++s_waitcnt vmcnt(22) // tile 8 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 11: LDS stage 3, VGPR buffer 3 */
+ s_add_u32 s91, s95, 49152
+@@ -2879,9 +2893,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -2897,15 +2908,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 0, v8
+ v_add_u32 v89, 0, v10
+ v_add_u32 v90, 0, v13
+ v_add_u32 v91, 0, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:64 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:68 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -2916,19 +2926,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[96:103], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[96:103], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 9 */
+-s_waitcnt vmcnt(24) // tile 9 landed (own loads)
++s_waitcnt vmcnt(22) // tile 9 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 12: LDS stage 0, VGPR buffer 0 */
+ s_add_u32 s91, s95, 0
+@@ -2940,9 +2955,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -2958,15 +2970,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 16384, v8
+ v_add_u32 v89, 16384, v10
+ v_add_u32 v90, 16384, v13
+ v_add_u32 v91, 16384, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:72 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:76 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -2977,19 +2988,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 10 */
+-s_waitcnt vmcnt(24) // tile 10 landed (own loads)
++s_waitcnt vmcnt(22) // tile 10 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 13: LDS stage 1, VGPR buffer 1 */
+ s_add_u32 s91, s95, 16384
+@@ -3001,9 +3017,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -3019,15 +3032,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 32768, v8
+ v_add_u32 v89, 32768, v10
+ v_add_u32 v90, 32768, v13
+ v_add_u32 v91, 32768, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:80 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:84 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -3038,19 +3050,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 11 */
+-s_waitcnt vmcnt(24) // tile 11 landed (own loads)
++s_waitcnt vmcnt(22) // tile 11 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 14: LDS stage 2, VGPR buffer 2 */
+ s_add_u32 s91, s95, 32768
+@@ -3062,9 +3079,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -3080,15 +3094,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 49152, v8
+ v_add_u32 v89, 49152, v10
+ v_add_u32 v90, 49152, v13
+ v_add_u32 v91, 49152, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:88 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:92 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -3099,19 +3112,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 12 */
+-s_waitcnt vmcnt(24) // tile 12 landed (own loads)
++s_waitcnt vmcnt(22) // tile 12 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 15: LDS stage 3, VGPR buffer 3 */
+ s_add_u32 s91, s95, 49152
+@@ -3123,9 +3141,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -3141,15 +3156,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 0, v8
+ v_add_u32 v89, 0, v10
+ v_add_u32 v90, 0, v13
+ v_add_u32 v91, 0, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:96 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:100 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -3160,19 +3174,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[96:103], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[96:103], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 13 */
+-s_waitcnt vmcnt(24) // tile 13 landed (own loads)
++s_waitcnt vmcnt(22) // tile 13 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 16: LDS stage 0, VGPR buffer 0 */
+ s_add_u32 s91, s95, 0
+@@ -3184,9 +3203,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -3202,15 +3218,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 16384, v8
+ v_add_u32 v89, 16384, v10
+ v_add_u32 v90, 16384, v13
+ v_add_u32 v91, 16384, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:104 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:108 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -3221,19 +3236,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 14 */
+-s_waitcnt vmcnt(24) // tile 14 landed (own loads)
++s_waitcnt vmcnt(22) // tile 14 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 17: LDS stage 1, VGPR buffer 1 */
+ s_add_u32 s91, s95, 16384
+@@ -3245,9 +3265,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -3263,15 +3280,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 32768, v8
+ v_add_u32 v89, 32768, v10
+ v_add_u32 v90, 32768, v13
+ v_add_u32 v91, 32768, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:112 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:116 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -3282,19 +3298,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 15 */
+-s_waitcnt vmcnt(24) // tile 15 landed (own loads)
++s_waitcnt vmcnt(22) // tile 15 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 18: LDS stage 2, VGPR buffer 2 */
+ s_add_u32 s91, s95, 32768
+@@ -3306,9 +3327,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -3324,15 +3342,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 49152, v8
+ v_add_u32 v89, 49152, v10
+ v_add_u32 v90, 49152, v13
+ v_add_u32 v91, 49152, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:120 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:124 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -3343,19 +3360,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 16 */
+-s_waitcnt vmcnt(24) // tile 16 landed (own loads)
++s_waitcnt vmcnt(22) // tile 16 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 19: LDS stage 3, VGPR buffer 3 */
+ s_add_u32 s91, s95, 49152
+@@ -3367,9 +3389,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -3385,15 +3404,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 0, v8
+ v_add_u32 v89, 0, v10
+ v_add_u32 v90, 0, v13
+ v_add_u32 v91, 0, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:128 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:132 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -3404,19 +3422,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[96:103], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[96:103], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 17 */
+-s_waitcnt vmcnt(24) // tile 17 landed (own loads)
++s_waitcnt vmcnt(22) // tile 17 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 20: LDS stage 0, VGPR buffer 0 */
+ s_add_u32 s91, s95, 0
+@@ -3428,9 +3451,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -3446,15 +3466,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 16384, v8
+ v_add_u32 v89, 16384, v10
+ v_add_u32 v90, 16384, v13
+ v_add_u32 v91, 16384, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:136 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:140 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -3465,19 +3484,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 18 */
+-s_waitcnt vmcnt(24) // tile 18 landed (own loads)
++s_waitcnt vmcnt(22) // tile 18 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 21: LDS stage 1, VGPR buffer 1 */
+ s_add_u32 s91, s95, 16384
+@@ -3489,9 +3513,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -3507,15 +3528,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 32768, v8
+ v_add_u32 v89, 32768, v10
+ v_add_u32 v90, 32768, v13
+ v_add_u32 v91, 32768, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:144 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:148 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -3526,19 +3546,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 19 */
+-s_waitcnt vmcnt(24) // tile 19 landed (own loads)
++s_waitcnt vmcnt(22) // tile 19 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 22: LDS stage 2, VGPR buffer 2 */
+ s_add_u32 s91, s95, 32768
+@@ -3550,9 +3575,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -3568,15 +3590,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 49152, v8
+ v_add_u32 v89, 49152, v10
+ v_add_u32 v90, 49152, v13
+ v_add_u32 v91, 49152, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:152 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:156 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -3587,19 +3608,24 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 20 */
+-s_waitcnt vmcnt(24) // tile 20 landed (own loads)
++s_waitcnt vmcnt(22) // tile 20 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ /* DTV tile 23: LDS stage 3, VGPR buffer 3 */
+ s_add_u32 s91, s95, 49152
+@@ -3611,9 +3637,6 @@
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_mov_b32 m0, s92        // scaleMXSA: M0 = scaleLdsBase
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -3629,15 +3652,14 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ v_add_u32 v88, 0, v8
+ v_add_u32 v89, 0, v10
+ v_add_u32 v90, 0, v13
+ v_add_u32 v91, 0, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:160 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:164 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -3648,25 +3670,31 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[96:103], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[96:103], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 21 */
+-s_waitcnt vmcnt(24) // tile 21 landed (own loads)
++s_waitcnt vmcnt(22) // tile 21 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ v_add_u32 v88, 16384, v8
+ v_add_u32 v89, 16384, v10
+ v_add_u32 v90, 16384, v13
+ v_add_u32 v91, 16384, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:168 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:172 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -3677,25 +3705,31 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 22 */
+-s_waitcnt vmcnt(12) // tile 22 landed (own loads)
++s_waitcnt vmcnt(11) // tile 22 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ v_add_u32 v88, 32768, v8
+ v_add_u32 v89, 32768, v10
+ v_add_u32 v90, 32768, v13
+ v_add_u32 v91, 32768, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:176 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:180 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -3706,15 +3740,20 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 23 */
+@@ -3726,7 +3765,8 @@
+ v_add_u32 v89, 49152, v10
+ v_add_u32 v90, 49152, v13
+ v_add_u32 v91, 49152, v16
+-ds_read_b32 v18, v90 offset:0 // MXSA
++ds_read_u8 v92, v86 offset:184 // compact MXSA, K-half 0
++ds_read_u8 v93, v86 offset:188 // K-half 1
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+ ds_read_b128 v[56:59], v89 offset:0
+@@ -3737,15 +3777,20 @@
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
++v_mul_u32_u24 v92, 0x101, v92
++v_mul_u32_u24 v93, 0x101, v93
++v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b] (both 16-row subtiles share the 32-row block)
++s_nop 1 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_nop 0 // hazscan: valu-mfma-src
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[68:75], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* lean epilogue */

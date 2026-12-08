@@ -1,0 +1,123 @@
+--- kernels/timed/4449d061e6db337d1dfac092fded350d1fecbc40f7e96842834b14fc70e48434.s
++++ kernels/timed/b0c2057798878039f7fecad140c4ee975be2d3882d9df162eaf43ba11cef14b9.s
+@@ -537,7 +537,7 @@
+ s_nop 0
+ s_nop 0
+ label_Preload_Offset_Start:
+-/* ===== m4096n128 fast path: wr=2 wt=1 map=xcd pre=3 la=3 aw=pre ord= lb= cs=1 sp=1 st=wide a1=1 vacc=1 nops=0 lgp=1 wpol=nt bpol= neg= force=0 dno= lds= vg= wgm=0x40010001 empty=0 stamp=0 lrp=0 dmf=0 dlr=0 kw=1 dlc=0 fil=0 fpg= ===== */
++/* ===== m4096n128 fast path: wr=2 wt=1 map=xcd pre=3 la=3 aw=pre ord= lb= cs=1 sp=1 st=wide a1=1 vacc=1 nops=0 lgp=1 wpol=nt bpol= neg= force=0 dno= lds= vg= wgm=0x40010001 empty=0 stamp=0 lrp=0 dmf=0 dlr=0 kw=1 dlc=0 fil=6 fpg= ===== */
+ s_mov_b32 s92, 0
+ s_xor_b32 s94, s2, 1
+ s_or_b32 s92, s92, s94
+@@ -918,10 +918,6 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[184:191], v[72:79], v[24:27], v169, v172 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ s_waitcnt lgkmcnt(4) // LDS reads of K tile 0 part 5
+ v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[184:191], v[80:87], v[28:31], v169, v172 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(2) // LDS reads of K tile 0 part 6
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[32:35], v[184:191], v[88:95], v[32:35], v169, v173 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(0) // LDS reads of K tile 0 part 7
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[36:39], v[184:191], v[96:103], v[36:39], v169, v173 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* weights K tile 4 -> v[240:255] */
+ buffer_load_dwordx4 v[240:243], v20, s[88:91], 0 offen offset:0 nt
+ buffer_load_dwordx4 v[244:247], v20, s[88:91], 0 offen offset:1024 nt
+@@ -942,12 +938,16 @@
+ ds_read_b128 v[116:119], v2 offset:18432
+ ds_read_b128 v[120:123], v1 offset:20480
+ ds_read_b128 v[124:127], v2 offset:20480
++s_waitcnt lgkmcnt(11) // LDS reads of K tile 0 part 6
++v_mfma_scale_f32_16x16x128_f8f6f4 v[32:35], v[184:191], v[88:95], v[32:35], v169, v173 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ ds_read_b128 v[128:131], v1 offset:22528
+ ds_read_b128 v[132:135], v2 offset:22528
+ ds_read_b128 v[136:139], v1 offset:24576
+ ds_read_b128 v[140:143], v2 offset:24576
+ ds_read_b128 v[144:147], v1 offset:26624
+ ds_read_b128 v[148:151], v2 offset:26624
++s_waitcnt lgkmcnt(15) // LDS reads of K tile 0 part 7
++v_mfma_scale_f32_16x16x128_f8f6f4 v[36:39], v[184:191], v[96:103], v[36:39], v169, v173 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ ds_read_b128 v[152:155], v1 offset:28672
+ ds_read_b128 v[156:159], v2 offset:28672
+ ds_read_b128 v[160:163], v1 offset:30720
+@@ -964,10 +964,6 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[200:207], v[136:143], v[24:27], v171, v174 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ s_waitcnt lgkmcnt(4) // LDS reads of K tile 1 part 5
+ v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[200:207], v[144:151], v[28:31], v171, v174 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(2) // LDS reads of K tile 1 part 6
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[32:35], v[200:207], v[152:159], v[32:35], v171, v175 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(0) // LDS reads of K tile 1 part 7
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[36:39], v[200:207], v[160:167], v[36:39], v171, v175 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ s_waitcnt vmcnt(24) // weights + activations/scales of K tile 2
+ s_barrier // all waves' LDS-DMA loads of K tile 2
+ v_add_u32 v1, 32768, v8
+@@ -981,12 +977,16 @@
+ ds_read_b128 v[52:55], v2 offset:18432
+ ds_read_b128 v[56:59], v1 offset:20480
+ ds_read_b128 v[60:63], v2 offset:20480
++s_waitcnt lgkmcnt(11) // LDS reads of K tile 1 part 6
++v_mfma_scale_f32_16x16x128_f8f6f4 v[32:35], v[200:207], v[152:159], v[32:35], v171, v175 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ ds_read_b128 v[64:67], v1 offset:22528
+ ds_read_b128 v[68:71], v2 offset:22528
+ ds_read_b128 v[72:75], v1 offset:24576
+ ds_read_b128 v[76:79], v2 offset:24576
+ ds_read_b128 v[80:83], v1 offset:26624
+ ds_read_b128 v[84:87], v2 offset:26624
++s_waitcnt lgkmcnt(15) // LDS reads of K tile 1 part 7
++v_mfma_scale_f32_16x16x128_f8f6f4 v[36:39], v[200:207], v[160:167], v[36:39], v171, v175 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ ds_read_b128 v[88:91], v1 offset:28672
+ ds_read_b128 v[92:95], v2 offset:28672
+ ds_read_b128 v[96:99], v1 offset:30720
+@@ -1003,10 +1003,6 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[216:223], v[72:79], v[24:27], v169, v172 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ s_waitcnt lgkmcnt(4) // LDS reads of K tile 2 part 5
+ v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[216:223], v[80:87], v[28:31], v169, v172 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(2) // LDS reads of K tile 2 part 6
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[32:35], v[216:223], v[88:95], v[32:35], v169, v173 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(0) // LDS reads of K tile 2 part 7
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[36:39], v[216:223], v[96:103], v[36:39], v169, v173 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ s_waitcnt vmcnt(4) // weights + activations/scales of K tile 3
+ s_barrier // all waves' LDS-DMA loads of K tile 3
+ v_add_u32 v1, 49152, v8
+@@ -1020,12 +1016,16 @@
+ ds_read_b128 v[116:119], v2 offset:18432
+ ds_read_b128 v[120:123], v1 offset:20480
+ ds_read_b128 v[124:127], v2 offset:20480
++s_waitcnt lgkmcnt(11) // LDS reads of K tile 2 part 6
++v_mfma_scale_f32_16x16x128_f8f6f4 v[32:35], v[216:223], v[88:95], v[32:35], v169, v173 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ ds_read_b128 v[128:131], v1 offset:22528
+ ds_read_b128 v[132:135], v2 offset:22528
+ ds_read_b128 v[136:139], v1 offset:24576
+ ds_read_b128 v[140:143], v2 offset:24576
+ ds_read_b128 v[144:147], v1 offset:26624
+ ds_read_b128 v[148:151], v2 offset:26624
++s_waitcnt lgkmcnt(15) // LDS reads of K tile 2 part 7
++v_mfma_scale_f32_16x16x128_f8f6f4 v[36:39], v[216:223], v[96:103], v[36:39], v169, v173 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ ds_read_b128 v[152:155], v1 offset:28672
+ ds_read_b128 v[156:159], v2 offset:28672
+ ds_read_b128 v[160:163], v1 offset:30720
+@@ -1042,10 +1042,6 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[232:239], v[136:143], v[24:27], v171, v174 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ s_waitcnt lgkmcnt(4) // LDS reads of K tile 3 part 5
+ v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[232:239], v[144:151], v[28:31], v171, v174 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(2) // LDS reads of K tile 3 part 6
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[32:35], v[232:239], v[152:159], v[32:35], v171, v175 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(0) // LDS reads of K tile 3 part 7
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[36:39], v[232:239], v[160:167], v[36:39], v171, v175 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ s_waitcnt vmcnt(0) // weights + activations/scales of K tile 4
+ s_barrier // all waves' LDS-DMA loads of K tile 4
+ v_add_u32 v1, 65536, v8
+@@ -1059,12 +1055,16 @@
+ ds_read_b128 v[52:55], v2 offset:18432
+ ds_read_b128 v[56:59], v1 offset:20480
+ ds_read_b128 v[60:63], v2 offset:20480
++s_waitcnt lgkmcnt(11) // LDS reads of K tile 3 part 6
++v_mfma_scale_f32_16x16x128_f8f6f4 v[32:35], v[232:239], v[152:159], v[32:35], v171, v175 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ ds_read_b128 v[64:67], v1 offset:22528
+ ds_read_b128 v[68:71], v2 offset:22528
+ ds_read_b128 v[72:75], v1 offset:24576
+ ds_read_b128 v[76:79], v2 offset:24576
+ ds_read_b128 v[80:83], v1 offset:26624
+ ds_read_b128 v[84:87], v2 offset:26624
++s_waitcnt lgkmcnt(15) // LDS reads of K tile 3 part 7
++v_mfma_scale_f32_16x16x128_f8f6f4 v[36:39], v[232:239], v[160:167], v[36:39], v171, v175 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ ds_read_b128 v[88:91], v1 offset:28672
+ ds_read_b128 v[92:95], v2 offset:28672
+ ds_read_b128 v[96:99], v1 offset:30720

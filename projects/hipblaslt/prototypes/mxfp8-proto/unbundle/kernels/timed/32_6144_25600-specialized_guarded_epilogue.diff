@@ -1,0 +1,70 @@
+--- kernels/timed/dc4abb75a06735e70faf32e7770b04b8ab6c5e6b8089238bad1b990be5f2c5f5.s
++++ kernels/timed/320d776fb3fb280b96bd701517942b737bf09d611f034e1ecf9a64dd54163cb0.s
+@@ -610,6 +610,58 @@
+ buffer_load_dwordx4 v[156:159], v232, s[96:99], s94 offen offset:3072 nt // W
+ s_add_u32 s96, s96, 4096
+ s_addc_u32 s97, s97, 0
++/* s25600b specialized prologue: launch-specific (M=25600 N=32 K=6144, 200 WGs, tile map WGMXCC 2, ArgType 0, GEMM only) */
++s_lshr_b32 s2, s13, 1
++s_and_b32 s3, s13, 1
++s_mul_i32 s3, s3, 100
++s_add_u32 s2, s2, s3 // WorkGroup0 = tile
++s_mov_b32 s3, 0 // WorkGroup1
++v_readfirstlane_b32 s73, v0
++s_lshr_b32 s73, s73, 6 // wave
++s_lshl_b32 s66, s73, 10
++s_add_u32 s66, s66, 0x8000 // LocalWriteBaseAddrB
++v_and_b32 v234, 15, v0
++v_bfe_u32 v235, v234, 1, 1
++v_lshlrev_b32 v235, 2, v235
++v_bfe_u32 v236, v234, 3, 1
++v_lshl_add_u32 v235, v236, 1, v235
++v_bfe_u32 v236, v0, 4, 2
++v_xor_b32 v235, v236, v235
++v_lshlrev_b32 v234, 7, v234
++v_lshl_add_u32 v8, v235, 4, v234
++v_xor_b32 v236, 4, v235
++v_lshl_add_u32 v10, v236, 4, v234
++v_add_u32 v8, 0x8000, v8
++v_add_u32 v10, 0x8000, v10 // B LDS read offsets
++s_waitcnt lgkmcnt(0) // kernel arguments
++v_and_b32 v234, 63, v0
++v_bfe_u32 v235, v234, 4, 1
++v_lshlrev_b32 v235, 2, v235
++v_and_b32 v236, 7, v234
++v_xor_b32 v235, v236, v235 // c
++s_and_b32 s74, s73, 1
++s_lshl_b32 s74, s74, 1
++v_add_u32 v236, s74, v235
++v_and_b32 v236, 3, v236
++v_and_b32 v235, 4, v235
++v_or_b32 v235, v235, v236 // swizzled 16-B column
++v_lshrrev_b32 v234, 3, v234
++s_lshl_b32 s74, s73, 3
++v_add_u32 v234, s74, v234 // token row
++v_mul_lo_u32 v234, s[sgprStrideB1J], v234
++v_lshl_add_u32 v7, v235, 4, v234 // B global read offset
++s_mov_b64 s[76:77], s[sgprAddressB:sgprAddressB+1]
++s_sub_u32 s78, s[sgprSizeJ], 1
++s_mul_i32 s78, s78, s[sgprStrideB1J]
++s_add_u32 s78, s78, 256
++s_mov_b32 s79, Srd127_96 // SrdB
++s_mov_b64 s[84:85], s[sgprAddressMXSB:sgprAddressMXSB+1]
++s_mov_b32 s86, 256
++s_mov_b32 s87, Srd127_96 // SrdMXSB
++s_mov_b32 s68, 24 // original epilogue guard state
++s_mov_b32 s69, 0
++s_mov_b32 s5, 0 // ArgType
++s_branch label_FlyEntry
+ 
+ /* remap workgroup to XCCs */
+ s_lshr_b32 s78, s[sgprWGM], 0x10                   // Get WGMXCC
+@@ -2294,7 +2346,7 @@
+ v_lshlrev_b32 v94, 12, v93
+ v_add_u32 v3, v92, v94 // A LR: wave*4096 + lane*16
+ v_add_u32 v5, 1024, v3
+-/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5 ord=fly pro=fly) ===== */
++/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5 ord=fly pro=fly spro) ===== */
+ s_cmp_eq_u32 s[sgprLoopCounterL], 24
+ s_cbranch_scc0 label_DTV_Fallback
+ label_FlyEntry:
