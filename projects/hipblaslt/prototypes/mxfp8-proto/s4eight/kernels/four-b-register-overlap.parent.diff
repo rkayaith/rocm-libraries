@@ -1,0 +1,220 @@
+--- kernels/four-b-register.s
++++ kernels/four-b-register-overlap.s
+@@ -2647,24 +2647,35 @@
+ v_xor_b32 v9, v9, v10
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[176:179], v[52:59], v[124:131], acc[176:179], v19, v151 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,5] += A[4,K=0] * B[5,K=0]
+ buffer_load_dwordx4 v[184:187], v6, s[sgprSrdB:sgprSrdB+3], s94 offen offset:0 // grBaseId = 7, i= 0 // B register transport
++s_waitcnt vmcnt(0) // all eight B loads ready; scales have not issued yet
++s_mov_b32 m0, 147456
++v_add_u32 v155, s[sgprLocalWriteBaseAddrB], v154
+ /* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[208:211], v[52:59], v[132:139], acc[208:211], v19, v152 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,6] += A[4,K=0] * B[6,K=0]
++ds_write_b128 v155, v[156:159] offset:0 // exact DTL lane/offset layout
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[240:243], v[52:59], v[140:147], acc[240:243], v19, v152 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,7] += A[4,K=0] * B[7,K=0]
++ds_write_b128 v155, v[160:163] offset:2048 // exact DTL lane/offset layout
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[148:151], v[60:67], v[116:123], acc[148:151], v19, v151 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,4] += A[5,K=0] * B[4,K=0]
++ds_write_b128 v155, v[164:167] offset:4096 // exact DTL lane/offset layout
+ ds_read_b128 v[84:87], v7 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[180:183], v[60:67], v[124:131], acc[180:183], v19, v151 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,5] += A[5,K=0] * B[5,K=0]
++ds_write_b128 v155, v[168:171] offset:6144 // exact DTL lane/offset layout
+ ds_read_b128 v[88:91], v9 offset:0                 // SubtileB[0, 0] subIterK=0 read=1
+ buffer_load_dwordx4 v11, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[212:215], v[60:67], v[132:139], acc[212:215], v19, v152 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,6] += A[5,K=0] * B[6,K=0]
++ds_write_b128 v155, v[172:175] offset:8192 // exact DTL lane/offset layout
+ /* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
+ ds_read_b128 v[92:95], v7 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSB]        // scaleMXSB: M0 = scaleLdsBase
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[244:247], v[60:67], v[140:147], acc[244:247], v19, v152 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,7] += A[5,K=0] * B[7,K=0]
++ds_write_b128 v155, v[176:179] offset:10240 // exact DTL lane/offset layout
+ ds_read_b128 v[96:99], v9 offset:2048              // SubtileB[1, 0] subIterK=0 read=1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[152:155], v[68:75], v[116:123], acc[152:155], v148, v151 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,4] += A[6,K=0] * B[4,K=0]
++ds_write_b128 v155, v[180:183] offset:12288 // exact DTL lane/offset layout
+ ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[184:187], v[68:75], v[124:131], acc[184:187], v148, v151 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,5] += A[6,K=0] * B[5,K=0]
++ds_write_b128 v155, v[184:187] offset:14336 // exact DTL lane/offset layout
+ ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[216:219], v[68:75], v[132:139], acc[216:219], v148, v152 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,6] += A[6,K=0] * B[6,K=0]
+ buffer_load_dwordx4 v14, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -2675,19 +2686,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[188:191], v[76:83], v[124:131], acc[188:191], v148, v151 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,5] += A[7,K=0] * B[5,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[220:223], v[76:83], v[132:139], acc[220:223], v148, v152 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,6] += A[7,K=0] * B[6,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[252:255], v[76:83], v[140:147], acc[252:255], v148, v152 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,7] += A[7,K=0] * B[7,K=0]
+-s_waitcnt vmcnt(0) // all staged B data and other preceding DMAs complete
+-s_mov_b32 m0, 147456
+-v_add_u32 v155, s[sgprLocalWriteBaseAddrB], v154
+-ds_write_b128 v155, v[156:159] offset:0 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[160:163] offset:2048 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[164:167] offset:4096 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[168:171] offset:6144 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[172:175] offset:8192 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[176:179] offset:10240 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[180:183] offset:12288 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[184:187] offset:14336 // exact DTL lane/offset layout
+-s_waitcnt lgkmcnt(0) // all writes and next-tile reads complete
+-s_barrier // make staged B available before the next K tile
++s_waitcnt lgkmcnt(0) // writes/next reads complete; next reuse barrier supplies visibility
+ /* MAINLOOP_C0 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1 // dec counterL (copy 0)
+ /* MAINLOOP_C1 start */
+@@ -2813,19 +2812,30 @@
+ v_xor_b32 v9, v9, v10
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[176:179], v[52:59], v[124:131], acc[176:179], v19, v151 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,5] += A[4,K=1] * B[5,K=1]
+ buffer_load_dwordx4 v[184:187], v6, s[sgprSrdB:sgprSrdB+3], s94 offen offset:0 // grBaseId = 7, i= 0 // B register transport
++s_waitcnt vmcnt(0) // all eight B loads ready; scales have not issued yet
++s_mov_b32 m0, 147456
++v_add_u32 v155, s[sgprLocalWriteBaseAddrB], v154
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[208:211], v[52:59], v[132:139], acc[208:211], v19, v152 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,6] += A[4,K=1] * B[6,K=1]
++ds_write_b128 v155, v[156:159] offset:0 // exact DTL lane/offset layout
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[240:243], v[52:59], v[140:147], acc[240:243], v19, v152 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,7] += A[4,K=1] * B[7,K=1]
++ds_write_b128 v155, v[160:163] offset:2048 // exact DTL lane/offset layout
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[148:151], v[60:67], v[116:123], acc[148:151], v19, v151 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,4] += A[5,K=1] * B[4,K=1]
++ds_write_b128 v155, v[164:167] offset:4096 // exact DTL lane/offset layout
+ ds_read_b128 v[84:87], v7 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[180:183], v[60:67], v[124:131], acc[180:183], v19, v151 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,5] += A[5,K=1] * B[5,K=1]
++ds_write_b128 v155, v[168:171] offset:6144 // exact DTL lane/offset layout
+ ds_read_b128 v[88:91], v9 offset:0                 // SubtileB[0, 0] subIterK=0 read=1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[212:215], v[60:67], v[132:139], acc[212:215], v19, v152 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,6] += A[5,K=1] * B[6,K=1]
++ds_write_b128 v155, v[172:175] offset:8192 // exact DTL lane/offset layout
+ ds_read_b128 v[92:95], v7 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[244:247], v[60:67], v[140:147], acc[244:247], v19, v152 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,7] += A[5,K=1] * B[7,K=1]
++ds_write_b128 v155, v[176:179] offset:10240 // exact DTL lane/offset layout
+ ds_read_b128 v[96:99], v9 offset:2048              // SubtileB[1, 0] subIterK=0 read=1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[152:155], v[68:75], v[116:123], acc[152:155], v148, v151 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,4] += A[6,K=1] * B[4,K=1]
++ds_write_b128 v155, v[180:183] offset:12288 // exact DTL lane/offset layout
+ ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[184:187], v[68:75], v[124:131], acc[184:187], v148, v151 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,5] += A[6,K=1] * B[5,K=1]
++ds_write_b128 v155, v[184:187] offset:14336 // exact DTL lane/offset layout
+ ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[216:219], v[68:75], v[132:139], acc[216:219], v148, v152 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,6] += A[6,K=1] * B[6,K=1]
+ ds_read_b128 v[108:111], v7 offset:6144            // SubtileB[3, 0] subIterK=0 read=0
+@@ -2835,19 +2845,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[188:191], v[76:83], v[124:131], acc[188:191], v148, v151 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,5] += A[7,K=1] * B[5,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[220:223], v[76:83], v[132:139], acc[220:223], v148, v152 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,6] += A[7,K=1] * B[6,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[252:255], v[76:83], v[140:147], acc[252:255], v148, v152 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,7] += A[7,K=1] * B[7,K=1]
+-s_waitcnt vmcnt(0) // all staged B data and other preceding DMAs complete
+-s_mov_b32 m0, 147456
+-v_add_u32 v155, s[sgprLocalWriteBaseAddrB], v154
+-ds_write_b128 v155, v[156:159] offset:0 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[160:163] offset:2048 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[164:167] offset:4096 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[168:171] offset:6144 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[172:175] offset:8192 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[176:179] offset:10240 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[180:183] offset:12288 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[184:187] offset:14336 // exact DTL lane/offset layout
+-s_waitcnt lgkmcnt(0) // all writes and next-tile reads complete
+-s_barrier // make staged B available before the next K tile
++s_waitcnt lgkmcnt(0) // writes/next reads complete; next reuse barrier supplies visibility
+ /* MAINLOOP_C1 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1 // dec counterL (copy 1)
+ s_cmp_eq_u32 s[sgprLoopCounterL], 2                // counterL == 2? (copy 1 exit)
+@@ -2999,24 +2997,35 @@
+ v_xor_b32 v9, v9, v10
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[176:179], v[52:59], v[124:131], acc[176:179], v19, v151 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,5] += A[4,K=0] * B[5,K=0]
+ buffer_load_dwordx4 v[184:187], v6, s[sgprSrdB:sgprSrdB+3], s94 offen offset:0 // grBaseId = 7, i= 0 // B register transport
++s_waitcnt vmcnt(0) // all eight B loads ready; scales have not issued yet
++s_mov_b32 m0, 147456
++v_add_u32 v155, s[sgprLocalWriteBaseAddrB], v154
+ /* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[208:211], v[52:59], v[132:139], acc[208:211], v19, v152 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,6] += A[4,K=0] * B[6,K=0]
++ds_write_b128 v155, v[156:159] offset:0 // exact DTL lane/offset layout
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[240:243], v[52:59], v[140:147], acc[240:243], v19, v152 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,7] += A[4,K=0] * B[7,K=0]
++ds_write_b128 v155, v[160:163] offset:2048 // exact DTL lane/offset layout
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[148:151], v[60:67], v[116:123], acc[148:151], v19, v151 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,4] += A[5,K=0] * B[4,K=0]
++ds_write_b128 v155, v[164:167] offset:4096 // exact DTL lane/offset layout
+ ds_read_b128 v[84:87], v7 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[180:183], v[60:67], v[124:131], acc[180:183], v19, v151 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,5] += A[5,K=0] * B[5,K=0]
++ds_write_b128 v155, v[168:171] offset:6144 // exact DTL lane/offset layout
+ ds_read_b128 v[88:91], v9 offset:0                 // SubtileB[0, 0] subIterK=0 read=1
+ buffer_load_dwordx4 v11, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[212:215], v[60:67], v[132:139], acc[212:215], v19, v152 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,6] += A[5,K=0] * B[6,K=0]
++ds_write_b128 v155, v[172:175] offset:8192 // exact DTL lane/offset layout
+ /* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
+ ds_read_b128 v[92:95], v7 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSB]        // scaleMXSB: M0 = scaleLdsBase
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[244:247], v[60:67], v[140:147], acc[244:247], v19, v152 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,7] += A[5,K=0] * B[7,K=0]
++ds_write_b128 v155, v[176:179] offset:10240 // exact DTL lane/offset layout
+ ds_read_b128 v[96:99], v9 offset:2048              // SubtileB[1, 0] subIterK=0 read=1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[152:155], v[68:75], v[116:123], acc[152:155], v148, v151 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,4] += A[6,K=0] * B[4,K=0]
++ds_write_b128 v155, v[180:183] offset:12288 // exact DTL lane/offset layout
+ ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[184:187], v[68:75], v[124:131], acc[184:187], v148, v151 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,5] += A[6,K=0] * B[5,K=0]
++ds_write_b128 v155, v[184:187] offset:14336 // exact DTL lane/offset layout
+ ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[216:219], v[68:75], v[132:139], acc[216:219], v148, v152 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,6] += A[6,K=0] * B[6,K=0]
+ buffer_load_dwordx4 v14, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+@@ -3027,19 +3036,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[188:191], v[76:83], v[124:131], acc[188:191], v148, v151 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,5] += A[7,K=0] * B[5,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[220:223], v[76:83], v[132:139], acc[220:223], v148, v152 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,6] += A[7,K=0] * B[6,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[252:255], v[76:83], v[140:147], acc[252:255], v148, v152 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,7] += A[7,K=0] * B[7,K=0]
+-s_waitcnt vmcnt(0) // all staged B data and other preceding DMAs complete
+-s_mov_b32 m0, 147456
+-v_add_u32 v155, s[sgprLocalWriteBaseAddrB], v154
+-ds_write_b128 v155, v[156:159] offset:0 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[160:163] offset:2048 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[164:167] offset:4096 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[168:171] offset:6144 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[172:175] offset:8192 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[176:179] offset:10240 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[180:183] offset:12288 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[184:187] offset:14336 // exact DTL lane/offset layout
+-s_waitcnt lgkmcnt(0) // all writes and next-tile reads complete
+-s_barrier // make staged B available before the next K tile
++s_waitcnt lgkmcnt(0) // writes/next reads complete; next reuse barrier supplies visibility
+ /* MAINLOOP_C0 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1 // dec counterL (copy 0)
+ /* MAINLOOP_C1 start */
+@@ -3165,19 +3162,30 @@
+ v_xor_b32 v9, v9, v10
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[176:179], v[52:59], v[124:131], acc[176:179], v19, v151 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,5] += A[4,K=1] * B[5,K=1]
+ buffer_load_dwordx4 v[184:187], v6, s[sgprSrdB:sgprSrdB+3], s94 offen offset:0 // grBaseId = 7, i= 0 // B register transport
++s_waitcnt vmcnt(0) // all eight B loads ready; scales have not issued yet
++s_mov_b32 m0, 147456
++v_add_u32 v155, s[sgprLocalWriteBaseAddrB], v154
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[208:211], v[52:59], v[132:139], acc[208:211], v19, v152 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,6] += A[4,K=1] * B[6,K=1]
++ds_write_b128 v155, v[156:159] offset:0 // exact DTL lane/offset layout
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[240:243], v[52:59], v[140:147], acc[240:243], v19, v152 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,7] += A[4,K=1] * B[7,K=1]
++ds_write_b128 v155, v[160:163] offset:2048 // exact DTL lane/offset layout
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[148:151], v[60:67], v[116:123], acc[148:151], v19, v151 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,4] += A[5,K=1] * B[4,K=1]
++ds_write_b128 v155, v[164:167] offset:4096 // exact DTL lane/offset layout
+ ds_read_b128 v[84:87], v7 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[180:183], v[60:67], v[124:131], acc[180:183], v19, v151 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,5] += A[5,K=1] * B[5,K=1]
++ds_write_b128 v155, v[168:171] offset:6144 // exact DTL lane/offset layout
+ ds_read_b128 v[88:91], v9 offset:0                 // SubtileB[0, 0] subIterK=0 read=1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[212:215], v[60:67], v[132:139], acc[212:215], v19, v152 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,6] += A[5,K=1] * B[6,K=1]
++ds_write_b128 v155, v[172:175] offset:8192 // exact DTL lane/offset layout
+ ds_read_b128 v[92:95], v7 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[244:247], v[60:67], v[140:147], acc[244:247], v19, v152 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,7] += A[5,K=1] * B[7,K=1]
++ds_write_b128 v155, v[176:179] offset:10240 // exact DTL lane/offset layout
+ ds_read_b128 v[96:99], v9 offset:2048              // SubtileB[1, 0] subIterK=0 read=1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[152:155], v[68:75], v[116:123], acc[152:155], v148, v151 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,4] += A[6,K=1] * B[4,K=1]
++ds_write_b128 v155, v[180:183] offset:12288 // exact DTL lane/offset layout
+ ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[184:187], v[68:75], v[124:131], acc[184:187], v148, v151 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,5] += A[6,K=1] * B[5,K=1]
++ds_write_b128 v155, v[184:187] offset:14336 // exact DTL lane/offset layout
+ ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[216:219], v[68:75], v[132:139], acc[216:219], v148, v152 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,6] += A[6,K=1] * B[6,K=1]
+ ds_read_b128 v[108:111], v7 offset:6144            // SubtileB[3, 0] subIterK=0 read=0
+@@ -3187,19 +3195,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[188:191], v[76:83], v[124:131], acc[188:191], v148, v151 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,5] += A[7,K=1] * B[5,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[220:223], v[76:83], v[132:139], acc[220:223], v148, v152 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,6] += A[7,K=1] * B[6,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[252:255], v[76:83], v[140:147], acc[252:255], v148, v152 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,7] += A[7,K=1] * B[7,K=1]
+-s_waitcnt vmcnt(0) // all staged B data and other preceding DMAs complete
+-s_mov_b32 m0, 147456
+-v_add_u32 v155, s[sgprLocalWriteBaseAddrB], v154
+-ds_write_b128 v155, v[156:159] offset:0 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[160:163] offset:2048 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[164:167] offset:4096 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[168:171] offset:6144 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[172:175] offset:8192 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[176:179] offset:10240 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[180:183] offset:12288 // exact DTL lane/offset layout
+-ds_write_b128 v155, v[184:187] offset:14336 // exact DTL lane/offset layout
+-s_waitcnt lgkmcnt(0) // all writes and next-tile reads complete
+-s_barrier // make staged B available before the next K tile
++s_waitcnt lgkmcnt(0) // writes/next reads complete; next reuse barrier supplies visibility
+ /* MAINLOOP_C1 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1 // dec counterL (copy 1)
+ s_branch label_LoopBeginL // four-copy main loop

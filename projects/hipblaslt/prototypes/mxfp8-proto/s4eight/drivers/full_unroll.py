@@ -1,0 +1,6 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
+from pathlib import Path
+import re,json,hashlib,difflib
+w=Path(__file__).resolve().parents[1];p=w/'kernels/inherited-four/cross-tile-lds-prefetch.s';q=w/'kernels/four-full-unroll.s';t=p.read_text();a=t.index('label_LoopBeginL:');b=t.index('label_SkipMainloop:');body=t[a:b].splitlines()[1:];body=[l for l in body if 'counterL == 2?' not in l and 'copy 0 exit →' not in l and not l.startswith('s_cbranch_scc0 label_LoopBeginL')];assert sum(l.startswith('v_mfma_scale') for l in body)==128
+q.write_text(t[:a]+'label_LoopBeginL:\n'+'\n'.join(body*23)+'\n'+t[b:]);q.with_suffix('.diff').write_text(''.join(difflib.unified_diff(t.splitlines(True),q.read_text().splitlines(True),fromfile=str(p.relative_to(w)),tofile=str(q.relative_to(w)))));q.with_suffix('.json').write_text(json.dumps(dict(parent=str(p.relative_to(w)),parent_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),output=str(q.relative_to(w)),output_sha256=hashlib.sha256(q.read_bytes()).hexdigest(),description='Fully unroll 46 main DU128 tiles for K6144/nosk=1, keep loop-counter decrements and exact final two-tile path; no impossible exits/backedges.'),indent=2)+'\n');print('UNROLL46')

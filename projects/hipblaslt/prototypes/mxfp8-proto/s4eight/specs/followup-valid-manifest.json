@@ -1,0 +1,55 @@
+[
+  {
+    "id": "s4eight-followup-valid",
+    "shape": "8192_6144_25600",
+    "M": 25600,
+    "N": 8192,
+    "K": 6144,
+    "slots": 3,
+    "sustained_required": true,
+    "variants": [
+      {
+        "label": "prod",
+        "spec": "prod=plain:prod:0:0"
+      },
+      {
+        "label": "k_loop_unroll4",
+        "spec": "k_loop_unroll4=plain:/workspace/kernels/k-loop-unroll4.s:3200:8196:block=512,info0=0,nosk=1",
+        "sha256": "7211522916542fc876150987eadf0c61aa3610e080c8e742abcfe109a9457684"
+      },
+      {
+        "label": "four_final",
+        "spec": "four_final=plain:/workspace/kernels/four-wave-final.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "69054563a7ebdc3936d2ca0e595ef7caf11f48f649a51f2cc15db75b1abc0013"
+      },
+      {
+        "label": "eight_vgpr",
+        "spec": "eight_vgpr=plain:/workspace/kernels/vgpr-accum-fixed.s:3200:8196:block=512,info0=0,nosk=1",
+        "sha256": "7b4c1e43bf8b3efef3fd2a7114cbedecfda2b4ce704f74e59fa55a85a2d846b9"
+      },
+      {
+        "label": "four_full_unroll",
+        "spec": "four_full_unroll=plain:/workspace/kernels/four-full-unroll-fixed.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "192f091f93ae8a6c44472a40d136f6ebdaf212c3209de6a62ddc4ea9fca34250"
+      }
+    ],
+    "path_rows": [
+      {
+        "label": "prod",
+        "description": "hipBLASLt default (`hipb_mm`)",
+        "produced_by": "generated (TensileLite)"
+      },
+      {
+        "label": "four_final",
+        "description": "Chain base: inherited four-wave final",
+        "produced_by": "hand-patched assembly"
+      },
+      {
+        "label": "four_full_unroll",
+        "description": "Full K-loop unroll",
+        "produced_by": "hand-patched assembly"
+      }
+    ],
+    "final": "four_full_unroll"
+  }
+]

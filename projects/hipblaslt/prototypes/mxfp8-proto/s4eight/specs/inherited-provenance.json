@@ -1,0 +1,99 @@
+{
+  "s4large": {
+    "kernel_commit": "14345739bda41fcf027bd4468a49f282558309d2",
+    "generator_revision": "0dc576dd7fc",
+    "generator_branch": "users/liu-yiqian/subtile-lsu-odd-wavetile",
+    "consumer_rocm_libraries_revision": "e20e1a01de21200e6f926f13deddd8243dcd2d6c",
+    "inherited_kernel_source_commit": "3f8c867764070446af8e68b619d1ec840de038d8",
+    "source_lineage": null
+  },
+  "s4large2": {
+    "kernel_commit": "ebb089dea74bd02b8e7296a128e975b5d2ccba12",
+    "generator_revision": "0dc576dd7fc",
+    "generator_branch": "users/liu-yiqian/subtile-lsu-odd-wavetile",
+    "consumer_rocm_libraries_revision": "e20e1a01de21200e6f926f13deddd8243dcd2d6c",
+    "inherited_kernel_source_commit": "b950dcced05",
+    "source_lineage": [
+      {
+        "label": "mfma-lds-interleave",
+        "parent": "transfer/prototypes/round8/casefix/kernels/largen2/generated/regen4-dtl-lean-alpha.s",
+        "parent_sha256": "55b4166aaf4927e6e5aeb0faa2c855fea380a174a9089d2859b82bf9b86c7a31",
+        "output": "kernels/mfma-lds-interleave.s",
+        "output_sha256": "ecc9ed854f7ba3965d7ee5bf8c5b51bf736375ad7c3a914a886a642c1ecea5c1",
+        "diff": "kernels/mfma-lds-interleave.diff",
+        "description": "Scales first; replace consumer drains with dependency-derived partial LDS waits, preserving every reuse barrier.",
+        "raw_sha256": "ecc9ed854f7ba3965d7ee5bf8c5b51bf736375ad7c3a914a886a642c1ecea5c1",
+        "hazard_fix": {
+          "src": "/workspace/kernels/mfma-lds-interleave.raw.s",
+          "dst": "/workspace/kernels/mfma-lds-interleave.s",
+          "fixed_sites": {},
+          "iterations": 1,
+          "remaining": 0,
+          "remaining_hits": []
+        }
+      },
+      {
+        "label": "coalesced-lds-reuse",
+        "parent": "kernels/mfma-lds-interleave.s",
+        "parent_sha256": "ecc9ed854f7ba3965d7ee5bf8c5b51bf736375ad7c3a914a886a642c1ecea5c1",
+        "output": "kernels/coalesced-lds-reuse.s",
+        "output_sha256": "75e7bdb42c5b82d4a6ffb87853581d6c8ab0151fec715a83259d4fed8b8adb23",
+        "diff": "kernels/coalesced-lds-reuse.diff",
+        "description": "Pull all current A reads ahead of overwrite; merge two reuse barriers into one before first DMA, keeping the next-tile availability barrier.",
+        "raw_sha256": "75e7bdb42c5b82d4a6ffb87853581d6c8ab0151fec715a83259d4fed8b8adb23",
+        "hazard_fix": {
+          "src": "/workspace/kernels/coalesced-lds-reuse.raw.s",
+          "dst": "/workspace/kernels/coalesced-lds-reuse.s",
+          "fixed_sites": {},
+          "iterations": 1,
+          "remaining": 0,
+          "remaining_hits": []
+        }
+      },
+      {
+        "label": "cross-tile-lds-prefetch",
+        "parent": "kernels/coalesced-lds-reuse.s",
+        "parent_sha256": "75e7bdb42c5b82d4a6ffb87853581d6c8ab0151fec715a83259d4fed8b8adb23",
+        "output": "kernels/cross-tile-lds-prefetch.s",
+        "output_sha256": "b1ee14c8f030c073da11fad7899d33bb93d409071fe9c01ab4e600c04a6e6fdb",
+        "diff": "kernels/cross-tile-lds-prefetch.diff",
+        "description": "Move next-tile availability barrier to p2 with exact vmcnt(10); overlap next A0..3 LDS reads with p2 MFMAs, without overwriting live registers.",
+        "raw_sha256": "b1ee14c8f030c073da11fad7899d33bb93d409071fe9c01ab4e600c04a6e6fdb",
+        "hazard_fix": {
+          "src": "/workspace/kernels/cross-tile-lds-prefetch.raw.s",
+          "dst": "/workspace/kernels/cross-tile-lds-prefetch.s",
+          "fixed_sites": {},
+          "iterations": 1,
+          "remaining": 0,
+          "remaining_hits": []
+        }
+      },
+      {
+        "label": "k-loop-unroll4",
+        "parent": "kernels/cross-tile-lds-prefetch.s",
+        "parent_sha256": "b1ee14c8f030c073da11fad7899d33bb93d409071fe9c01ab4e600c04a6e6fdb",
+        "output": "kernels/k-loop-unroll4.s",
+        "output_sha256": "69054563a7ebdc3936d2ca0e595ef7caf11f48f649a51f2cc15db75b1abc0013",
+        "diff": "kernels/k-loop-unroll4.diff",
+        "description": "Four-copy main loop; remove impossible odd-copy exits and second-pair counter check for K6144/DU128=48, nosk=1.",
+        "raw_sha256": "69054563a7ebdc3936d2ca0e595ef7caf11f48f649a51f2cc15db75b1abc0013",
+        "hazard_fix": {
+          "src": "/workspace/kernels/k-loop-unroll4.raw.s",
+          "dst": "/workspace/kernels/k-loop-unroll4.s",
+          "fixed_sites": {},
+          "iterations": 1,
+          "remaining": 0,
+          "remaining_hits": []
+        }
+      }
+    ]
+  },
+  "mi355gen": {
+    "kernel_commit": "3f8c867764070446af8e68b619d1ec840de038d8",
+    "generator_revision": "0dc576dd7fc",
+    "generator_branch": "users/liu-yiqian/subtile-lsu-odd-wavetile",
+    "consumer_rocm_libraries_revision": null,
+    "inherited_kernel_source_commit": null,
+    "source_lineage": null
+  }
+}

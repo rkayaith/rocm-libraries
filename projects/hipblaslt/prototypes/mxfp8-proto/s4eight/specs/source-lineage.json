@@ -1,0 +1,182 @@
+[
+  {
+    "label": "mfma-lds-interleave",
+    "parent": "kernels/inherited-eight/w2x4-alpha.s",
+    "parent_sha256": "daa9cdad52d158e2dff18b66d63bd36f75553ced9b239fb7ae5a8783e5436126",
+    "output": "kernels/mfma-lds-interleave.s",
+    "output_sha256": "1f1082c02eba1f8827915e9cd5448df8668f5df1848c254bc21266385b4d8a6f",
+    "diff": "kernels/mfma-lds-interleave.diff",
+    "description": "Scales first; MFMA dependency-derived partial waits, all LDS reads drained before reuse barriers.",
+    "raw_sha256": "1f1082c02eba1f8827915e9cd5448df8668f5df1848c254bc21266385b4d8a6f",
+    "hazard_fix": {
+      "src": "/workspace/kernels/mfma-lds-interleave.raw.s",
+      "dst": "/workspace/kernels/mfma-lds-interleave.s",
+      "fixed_sites": {},
+      "iterations": 1,
+      "remaining": 0,
+      "remaining_hits": []
+    }
+  },
+  {
+    "label": "coalesced-lds-reuse",
+    "parent": "kernels/mfma-lds-interleave.s",
+    "parent_sha256": "1f1082c02eba1f8827915e9cd5448df8668f5df1848c254bc21266385b4d8a6f",
+    "output": "kernels/coalesced-lds-reuse.s",
+    "output_sha256": "21309ac245b447b9f2c29d2008d6a0684ffc81cda8c473edcab7a37af6f1d8f8",
+    "diff": "kernels/coalesced-lds-reuse.diff",
+    "description": "Pull A6/A7 reads before first overwrite; merge two reuse barriers, retain availability barrier.",
+    "raw_sha256": "21309ac245b447b9f2c29d2008d6a0684ffc81cda8c473edcab7a37af6f1d8f8",
+    "hazard_fix": {
+      "src": "/workspace/kernels/coalesced-lds-reuse.raw.s",
+      "dst": "/workspace/kernels/coalesced-lds-reuse.s",
+      "fixed_sites": {},
+      "iterations": 1,
+      "remaining": 0,
+      "remaining_hits": []
+    }
+  },
+  {
+    "label": "cross-tile-lds-prefetch",
+    "parent": "kernels/coalesced-lds-reuse.s",
+    "parent_sha256": "21309ac245b447b9f2c29d2008d6a0684ffc81cda8c473edcab7a37af6f1d8f8",
+    "output": "kernels/cross-tile-lds-prefetch.s",
+    "output_sha256": "9c2213b427ebde4186c0d4b24af6525050a288bddf8f14a94603075eebda06fa",
+    "diff": "kernels/cross-tile-lds-prefetch.diff",
+    "description": "Wait vmcnt(6) at p2 for every preceding next-tile DMA; A0-A3 reads overlap p2 MFMA after last use in p1, no added registers.",
+    "raw_sha256": "9c2213b427ebde4186c0d4b24af6525050a288bddf8f14a94603075eebda06fa",
+    "hazard_fix": {
+      "src": "/workspace/kernels/cross-tile-lds-prefetch.raw.s",
+      "dst": "/workspace/kernels/cross-tile-lds-prefetch.s",
+      "fixed_sites": {},
+      "iterations": 1,
+      "remaining": 0,
+      "remaining_hits": []
+    }
+  },
+  {
+    "label": "k-loop-unroll4",
+    "parent": "kernels/cross-tile-lds-prefetch.s",
+    "parent_sha256": "9c2213b427ebde4186c0d4b24af6525050a288bddf8f14a94603075eebda06fa",
+    "output": "kernels/k-loop-unroll4.s",
+    "output_sha256": "7211522916542fc876150987eadf0c61aa3610e080c8e742abcfe109a9457684",
+    "diff": "kernels/k-loop-unroll4.diff",
+    "description": "Four-copy unroll specialized K6144/DU128=48, nosk=1, preserving final two-copy path.",
+    "raw_sha256": "7211522916542fc876150987eadf0c61aa3610e080c8e742abcfe109a9457684",
+    "hazard_fix": {
+      "src": "/workspace/kernels/k-loop-unroll4.raw.s",
+      "dst": "/workspace/kernels/k-loop-unroll4.s",
+      "fixed_sites": {},
+      "iterations": 1,
+      "remaining": 0,
+      "remaining_hits": []
+    }
+  },
+  {
+    "label": "small_2x4_base",
+    "parent": "kernels/small/generated/w2x4-base.s",
+    "parent_sha256": "ff9b9dae271172ca476f71617efb94ec4520bbd1ce1bcf281533ef6ef152b290",
+    "output": "kernels/small/generated/w2x4-base-fixed.s",
+    "output_sha256": "9d662589841ab2279ee996b6fd42755504edfce6df773075b39450332f348862",
+    "description": "Independent combined-branch emission; lean optional epilogue specialization, allocated betapad alias and justified hazard padding",
+    "hazard_fix": {
+      "src": "/workspace/kernels/small/generated/w2x4-base.betapad.s",
+      "dst": "/workspace/kernels/small/generated/w2x4-base-fixed.s",
+      "fixed_sites": {
+        "valu-exec-rwlane": 15,
+        "valu-sgpr-valu": 39,
+        "m0-ldsdma": 34,
+        "valu-mfma-src": 1,
+        "valu-permlane": 20
+      },
+      "iterations": 2,
+      "remaining": 0,
+      "remaining_hits": []
+    },
+    "diff": "kernels/small/generated/w2x4-base-fixed.diff"
+  },
+  {
+    "label": "small_2x4_lean",
+    "parent": "kernels/small/generated/w2x4-lean.s",
+    "parent_sha256": "fc70d43df449d8e758ed2e613806af3d1b5a3160437fea8ed98918ffea2f982c",
+    "output": "kernels/small/generated/w2x4-lean-fixed.s",
+    "output_sha256": "20717200d6fd466e1071f502298f6e9d8f47ab427a3a32123b74355bb642083a",
+    "description": "Independent combined-branch emission; lean optional epilogue specialization, allocated betapad alias and justified hazard padding",
+    "hazard_fix": {
+      "src": "/workspace/kernels/small/generated/w2x4-lean.betapad.s",
+      "dst": "/workspace/kernels/small/generated/w2x4-lean-fixed.s",
+      "fixed_sites": {
+        "valu-exec-rwlane": 15,
+        "valu-sgpr-valu": 37,
+        "m0-ldsdma": 34,
+        "valu-mfma-src": 1,
+        "valu-permlane": 4
+      },
+      "iterations": 2,
+      "remaining": 0,
+      "remaining_hits": []
+    },
+    "diff": "kernels/small/generated/w2x4-lean-fixed.diff"
+  },
+  {
+    "label": "small_2x4_alpha",
+    "parent": "kernels/small/generated/w2x4-lean-fixed.s",
+    "parent_sha256": "20717200d6fd466e1071f502298f6e9d8f47ab427a3a32123b74355bb642083a",
+    "output": "kernels/small/generated/w2x4-alpha.s",
+    "output_sha256": "daa9cdad52d158e2dff18b66d63bd36f75553ced9b239fb7ae5a8783e5436126",
+    "description": "alpha=1 removes packed identity multiplies",
+    "diff": "kernels/small/generated/w2x4-alpha.diff"
+  },
+  {
+    "label": "small_4x2_base",
+    "parent": "kernels/small/generated/w4x2-base.s",
+    "parent_sha256": "f8d2783f81390e6b85475d4ea6d4a5472ed106c9da1755aee5bb45f80cd22546",
+    "output": "kernels/small/generated/w4x2-base-fixed.s",
+    "output_sha256": "420b02e44551c89f60b162c7f2129f4bf404a793d58856292eed35a432758841",
+    "description": "Independent combined-branch emission; lean optional epilogue specialization, allocated betapad alias and justified hazard padding",
+    "hazard_fix": {
+      "src": "/workspace/kernels/small/generated/w4x2-base.betapad.s",
+      "dst": "/workspace/kernels/small/generated/w4x2-base-fixed.s",
+      "fixed_sites": {
+        "valu-exec-rwlane": 15,
+        "valu-sgpr-valu": 39,
+        "m0-ldsdma": 36,
+        "valu-permlane": 24
+      },
+      "iterations": 2,
+      "remaining": 0,
+      "remaining_hits": []
+    },
+    "diff": "kernels/small/generated/w4x2-base-fixed.diff"
+  },
+  {
+    "label": "small_4x2_lean",
+    "parent": "kernels/small/generated/w4x2-lean.s",
+    "parent_sha256": "2e53d7fba6b87a5ed7c8b1da019ed4c42c28883d79e677faa63ffd5768d0ea45",
+    "output": "kernels/small/generated/w4x2-lean-fixed.s",
+    "output_sha256": "edb16121e7219481c9018160f95d8e7dfcd54f960d1f85871176a6d4dba1fffe",
+    "description": "Independent combined-branch emission; lean optional epilogue specialization, allocated betapad alias and justified hazard padding",
+    "hazard_fix": {
+      "src": "/workspace/kernels/small/generated/w4x2-lean.betapad.s",
+      "dst": "/workspace/kernels/small/generated/w4x2-lean-fixed.s",
+      "fixed_sites": {
+        "valu-exec-rwlane": 15,
+        "valu-sgpr-valu": 37,
+        "m0-ldsdma": 36,
+        "valu-permlane": 4
+      },
+      "iterations": 2,
+      "remaining": 0,
+      "remaining_hits": []
+    },
+    "diff": "kernels/small/generated/w4x2-lean-fixed.diff"
+  },
+  {
+    "label": "small_4x2_alpha",
+    "parent": "kernels/small/generated/w4x2-lean-fixed.s",
+    "parent_sha256": "edb16121e7219481c9018160f95d8e7dfcd54f960d1f85871176a6d4dba1fffe",
+    "output": "kernels/small/generated/w4x2-alpha.s",
+    "output_sha256": "6a93445dadd656d8e4ae31290f95371dd32dddccc7f044c50062bd9ced85f26a",
+    "description": "alpha=1 removes packed identity multiplies",
+    "diff": "kernels/small/generated/w4x2-alpha.diff"
+  }
+]
