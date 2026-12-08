@@ -780,6 +780,8 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenKernargPreloadLoads": [False]}
 
 defaultBenchmarkCommonParameters.append({"Mxfp8GenPreshuffleRegisters": [False]})
 
+defaultBenchmarkCommonParameters.append({"Mxfp8GenLdsRing": [False]})
+
 defaultSolution = {}
 for paramDict in defaultBenchmarkCommonParameters:
     for key, value in paramDict.items():

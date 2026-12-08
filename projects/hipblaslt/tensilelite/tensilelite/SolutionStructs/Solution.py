@@ -2805,6 +2805,9 @@ class Solution(collections.abc.Mapping):
     dcpAutoSkip=None
   ):
     """Derive, stepping auto's pair ranking past a pair the LDS check refuses."""
+    if state.get("Mxfp8GenLdsRing", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
+      reject(state, printRejectionReason, "Mxfp8GenLdsRing requires Mxfp8GenPreshuffleRegisters exact-config schedule")
+      return
     if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
       pt = state["ProblemType"]
       matches = (

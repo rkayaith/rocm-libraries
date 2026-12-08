@@ -31,6 +31,7 @@ def emitCaseSchedule(writer, kernel, end):
     tiSA, tiSB = writer.states.mxsa.tileInfo, writer.states.mxsb.tileInfo
     dtiles = writer.states.d.tileInfo.vgprTiles
     stageBytes = kernel["_Mxfp8GenStageBytes"]
+    ring = kernel.get("Mxfp8GenLdsRing", False)
     # All live operand/register leases come from the writer's pools. No
     # assumption about the baseline allocator's numerical assignment.
     weights = writer.vgprPool.checkOutAligned(80, 4, tag="mxfp8CaseWeights")
@@ -90,7 +91,7 @@ def emitCaseSchedule(writer, kernel, end):
 
         def compute(tile):
             module.addComment0("tile %u" % tile)
-            module.add(SWaitCnt(vlcnt=0))
+            module.add(SWaitCnt(vlcnt=[28,26,20,4,0][tile] if ring else 0))
             module.add(SBarrier())
             module.add(SMovB32(dst=sgpr(stage),src=stageBytes*tile))
             original=[*tiB.sharedVgprLROffset,tiSA.sharedVgprLROffset[0],tiSB.sharedVgprLROffset[0]]
@@ -122,13 +123,27 @@ def emitCaseSchedule(writer, kernel, end):
             module.add(SNop(waitState=7))
             module.add(SNop(waitState=7,comment="MFMA source WAR before reuse"))
 
-        for tile in range(4):
-            weightLoad(tile)
-        for tile in range(5):
-            activationLoad(tile)
-            compute(tile)
-            if tile==0:
-                weightLoad(4)
+        if ring:
+            # Three tiles of weight lookahead, all activation/scale stages
+            # filled before the first MFMA. Wait counts reflect load issue
+            # order: each activation stage is four B + two scale loads.
+            for tile in range(3):
+                weightLoad(tile)
+            for tile in range(5):
+                activationLoad(tile)
+            weightLoad(3)
+            for tile in range(5):
+                compute(tile)
+                if tile == 0:
+                    weightLoad(4)
+        else:
+            for tile in range(4):
+                weightLoad(tile)
+            for tile in range(5):
+                activationLoad(tile)
+                compute(tile)
+                if tile == 0:
+                    weightLoad(4)
         if writer.states.postLoopStoreInNll:
             module.add(SMovB32(dst=sgpr("PostLoopFusedStore"),src=0,
                 comment="shared post-loop epilogue owns the store"))
