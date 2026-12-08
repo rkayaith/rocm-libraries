@@ -1,0 +1,26 @@
+--- /workspace/kernels/four-wave/f9_lg.s
++++ /workspace/kernels/four-wave/f10_xm.s
+@@ -522,7 +522,7 @@
+ s_nop 0
+ s_nop 0
+ label_Preload_Offset_Start:
+-/* ===== m4096n128 fast path: wr=2 wt=2 map=lin pre=6 la=6 aw=pre ord= lb=10 cs=1 sp=1 st=plain a1=1 vacc=1 nops=0 lgp=1 wpol=nt bpol= neg= force=0 dno= lds= vg= wgm=0x40010001 empty=0 stamp=0 lrp=0 dmf=0 dlr=0 kw=1 dlc=0 fil=0 fpg= ===== */
++/* ===== m4096n128 fast path: wr=2 wt=2 map=xcd pre=6 la=6 aw=pre ord= lb=10 cs=1 sp=1 st=plain a1=1 vacc=1 nops=0 lgp=1 wpol=nt bpol= neg= force=0 dno= lds= vg= wgm=0x40010001 empty=0 stamp=0 lrp=0 dmf=0 dlr=0 kw=1 dlc=0 fil=0 fpg= ===== */
+ s_mov_b32 s92, 0
+ s_xor_b32 s94, s2, 1
+ s_or_b32 s92, s92, s94
+@@ -547,8 +547,12 @@
+ s_load_dwordx16 s[40:55], s[86:87], 96
+ s_load_dwordx8 s[68:75], s[86:87], 160 // scaleA/B, SAV, bias pointers (guarded zero)
+ s_load_dword s67, s[86:87], 208 // activation type (guarded zero)
+-s_lshr_b32 s96, s13, 1
+-s_and_b32 s97, s13, 1
++s_and_b32 s94, s13, 7
++s_lshl_b32 s94, s94, 5
++s_lshr_b32 s95, s13, 3
++s_add_u32 s94, s94, s95 // tile
++s_and_b32 s97, s94, 1
++s_lshr_b32 s96, s94, 1
+ s_mul_i32 s94, s96, 40960 // row tile * rows * K
+ s_add_u32 s88, s10, s94
+ s_addc_u32 s89, s11, 0

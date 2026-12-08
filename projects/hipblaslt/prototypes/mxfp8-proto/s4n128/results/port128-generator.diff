@@ -1,0 +1,147 @@
+--- m4096n128/patches/fast128.py
++++ s4n128/drivers/port128.py
+@@ -1,3 +1,5 @@
++# Copyright Advanced Micro Devices, Inc., or its affiliates.
++# SPDX-License-Identifier: MIT
+ """m4096n128: launch-specialized fast path for hipBLASLt M=4096 N=128 K=1280 (PyTorch Y[128,4096] = X[128,1280] @ W[4096,1280].T).
+ 
+ Usage: fast128.py BASE.s OUT.s [key=value ...]
+@@ -34,18 +36,18 @@
+ import sys
+ 
+ src, dst = sys.argv[1:3]
+-O = dict(wr='2', wt='1', map='lin', pre='0', la='3', aw='pre', ord='', lb='', cs='0', sp='0', st='nt', a1='0', vacc='0',
++O = dict(wr='2', wt='2', map='lin', pre='0', la='3', aw='pre', ord='', lb='', cs='0', sp='0', st='nt', a1='0', vacc='0',
+          nops='1', lgp='0', wpol='nt', bpol='', neg='', force='0', dno='', lds='', vg='', wgm='0x40010001', empty='0', stamp='0', lrp='0', dmf='0', dlr='0', kw='1', dlc='0', fil='0', fpg='')
+ for kv in sys.argv[3:]:
+     k, v = kv.split('=', 1)
+     assert k in O, k
+     O[k] = v
+ MM, NN, KB = 4096, 128, 1280
+-NTK = KB // 256                       # K tiles
++NTK = KB // 128                       # K tiles
+ WR, WT, KW = int(O['wr']), int(O['wt']), int(O['kw'])
+ NW = WR * WT * KW                     # waves per WG; wave wi = r + WR*(q + WT*hk): row half r, token part q, K half hk
+ assert KW in (1, 2) and (KW == 1 or WT == 1)
+-NH = 2 // KW                          # 128-K halves per K tile computed by one wave
++NH = 1                          # 128-K halves per K tile computed by one wave
+ ROWS, TOK = 16 * WR, 64               # weight rows, tokens per WG
+ TOKW = TOK // WT                      # tokens per wave
+ BW = TOKW // 16                       # 16-token blocks per wave
+@@ -59,8 +61,8 @@
+ PSB = 0x0000                          # token-scale panels (sp): 32-token group g at PSB + 0x800 g
+ PSA = 0x1000                          # compact weight-scale panel (cs): wave wi at PSA + 0x100 wi
+ SCL = 0x1800                          # per-tile scales: tile t at SCL + 0x800 t (MXSA +0, MXSB +0x400)
+-STG0 = 0x4000                         # activation stage t at STG0 + t * TOK * 256
+-STAGE = TOK * 256
++STG0 = 0x8000                         # activation stage t at STG0 + t * TOK * 256
++STAGE = TOK * 128
+ KH = TOK * 128                        # K-half stride within a stage
+ LDS = STG0 + NTK * STAGE
+ assert LDS <= 163840
+@@ -75,7 +77,7 @@
+ assert SBR[1] + 2 <= ABUF
+ VOFF, VST = 20, 21
+ L = open(src).read().split('\n')
+-assert 'MIWT1_4' in '\n'.join(L[:400]) and 'MT32x64x256' in '\n'.join(L[:400])
++assert 'MIWT1_2' in '\n'.join(L[:400]) and 'MT32x64x128' in '\n'.join(L[:400])
+ 
+ out = []
+ e = out.append
+@@ -160,7 +162,7 @@
+     issued[-1] = (('A', t), 2 * NH)
+     return [f'/* weights K tile {t} -> v[{r}:{r + WREG - 1}] */'] + \
+         [f'buffer_load_dwordx4 v[{r + 4 * q}:{r + 4 * q + 3}], v{VOFF}, s[88:91], 0 offen offset:{1024 * q}{WPOL}' for q in range(2 * NH)] + \
+-        ['s_add_u32 s88, s88, 4096', 's_addc_u32 s89, s89, 0']
++        ['s_add_u32 s88, s88, 2048', 's_addc_u32 s89, s89, 0']
+ 
+ 
+ for t in range(PRE):
+@@ -294,7 +296,7 @@
+     n = 0
+     for i in range(NCH):
+         so = '0' if i == 0 else f's{55 + i}'
+-        for h in range(2):
++        for h in range(1):
+             lo = STG0 + t * STAGE + h * KH + i * NW * 1024
+             if h:
+                 body.append(f's_add_u32 m0, s93, {lo - 128}')
+@@ -305,13 +307,13 @@
+             n += 1
+     if not CS:
+         body += [f's_mov_b32 m0, {SCL + 0x800 * t}', 'buffer_load_dwordx4 v14, s[80:83], 0 offen offset:0 lds // MXSA (expanded)',
+-                 's_add_u32 s80, s80, 256', 's_addc_u32 s81, s81, 0']
++                 f's_add_u32 s80, s80, {256 if t % 2 else 0}', 's_addc_u32 s81, s81, 0', f's_sub_u32 s82, s82, {256 if t % 2 else 0}', f's_cselect_b32 s82, 0, s82']
+         n += 1
+     if not SP:
+         body += [f's_mov_b32 m0, {SCL + 0x800 * t + 0x400}', 'buffer_load_dwordx4 v15, s[84:87], 0 offen offset:0 lds // MXSB',
+-                 's_add_u32 s84, s84, 256', 's_addc_u32 s85, s85, 0']
++                 f's_add_u32 s84, s84, {256 if t % 2 else 0}', 's_addc_u32 s85, s85, 0', f's_sub_u32 s86, s86, {256 if t % 2 else 0}', f's_cselect_b32 s86, 0, s86']
+         n += 1
+-    body += ['s_add_u32 s76, s76, 256', 's_addc_u32 s77, s77, 0']
++    body += ['s_add_u32 s76, s76, 128', 's_addc_u32 s77, s77, 0']
+     issued.append((('BS', t), n))
+     return body
+ 
+@@ -360,7 +362,7 @@
+ e(f's_mul_i32 s94, s97, {TOK * KB} // token tile * 64 * K')
+ e('s_add_u32 s76, s24, s94')
+ e('s_addc_u32 s77, s25, 0')
+-e(f's_mov_b32 s78, {(TOK - 1) * KB + 256} // sliding window: 63*K + 256')
++e(f's_mov_b32 s78, {(TOK - 1) * KB + 128} // sliding window: 63*K + 256')
+ e('s_mov_b32 s79, Srd127_96')
+ for i in range(1, NCH):
+     e(f's_mov_b32 s{55 + i}, {i * NW * 8 * KB} // chunk {i} token offset')
+@@ -370,7 +372,7 @@
+     e(f's_mul_i32 s94, s96, {KB} // expanded group span')
+ e('s_add_u32 s80, s12, s94 // AddressMXSA lo is preloaded in s12')
+ e('s_addc_u32 s81, s23, 0')
+-e(f's_mov_b32 s82, {KB // 32 if CS else 1024}')
++e(f's_mov_b32 s82, {KB // 32 if CS else KB}')
+ e('s_mov_b32 s83, Srd127_96')
+ e(f's_mul_i32 s94, s97, {2 * KB} // token tile * 2 groups * K')
+ e('s_add_u32 s84, s26, s94')
+@@ -417,13 +419,13 @@
+     if CS and KW == 2:
+         sc.append(f'ds_read_b32 v{sa}, v13 offset:{8 * t} // compact MXSA, own K half in byte 0')
+     elif CS:
+-        sc.append(f'ds_read_b64 v[{sa}:{sa + 1}], v13 offset:{8 * t} // compact MXSA, K halves in bytes 0 and 4')
++        sc.append(f'ds_read_b32 v{sa}, v13 offset:{4 * t} // compact MXSA, K halves in bytes 0 and 4')
+     else:
+-        sc.append(f'ds_read_b32 v{sa}, v13 offset:{SCL + 0x800 * t} // MXSA (expanded): bytes 0/2 = K halves of row-half r')
++        sc.append(f'ds_read_b32 v{sa}, v13 offset:{SCL + 0x800 * t + 2*(t%2)} // MXSA (expanded): bytes 0/2 = K halves of row-half r')
+     # token-scale groups used by this wave: blocks q*BW .. q*BW+BW-1 -> groups (q*BW)//2 ..; q via LR base? use both
+     for g in range(max(1, BW // 2)):
+         if SP:
+-            sc.append(f'ds_read_b32 v{sb + g}, v16 offset:{PSB + GS * g + 256 * t} // MXSB panel, wave group {g}')
++            sc.append(f'ds_read_b32 v{sb + g}, v16 offset:{PSB + GS * g + 256 * (t//2)} // MXSB panel, wave group {g}')
+         else:
+             sc.append(f'ds_read_b32 v{sb + g}, v16 offset:{SCL + 0x800 * t + 0x400 + GS * g} // MXSB, wave group {g}')
+     if LGP:
+@@ -463,7 +465,7 @@
+             qi = h * BW + j
+             bb = b0 + 8 * qi
+             sreg = f'v{SAR[buf] + h}' if CS else f'v{SAR[buf]}'
+-            aos, aosh = ('0', '0') if CS else ('0', str(h))
++            aos, aosh = ('0', '0') if CS else ('0', '0')
+             # token block (within the wave) j -> 32-token group j//2 (register), byte (j%2) + 2h
+             sbreg = f'v{SBR[buf] + j // 2}'
+             if VACC:
+@@ -472,7 +474,7 @@
+             else:
+                 d = c = f'acc[{4 * j}:{4 * j + 3}]'
+             m.append(f'v_mfma_scale_f32_16x16x128_f8f6f4 {d}, v[{a}:{a + 7}], v[{bb}:{bb + 7}], {c}, {sreg}, {sbreg} '
+-                     f'op_sel:[{aos},{j % 2}] op_sel_hi:[{aosh},{h}] cbsz:0 blgp:0')
++                     f'op_sel:[{aos},{j % 2}] op_sel_hi:[{aosh},{t%2}] cbsz:0 blgp:0')
+     return m
+ 
+ 
+@@ -742,7 +744,7 @@
+ lds = int(O['lds'] or LDS)
+ vg = int(O['vg'] or (256 if VACC else 256 + 4 * BW))
+ for pat, val in ((r'(\.amdhsa_group_segment_fixed_size )\d+', lds), (r'(\.group_segment_fixed_size:\s+)\d+', lds),
+-                 (r'(\.amdhsa_accum_offset )\d+', 256), (r'(\.amdhsa_next_free_vgpr )\d+', vg),
++                 (r'(\.amdhsa_next_free_sgpr )\d+', 102), (r'(\.sgpr_count:\s+)\d+', 102), (r'(\.amdhsa_accum_offset )\d+', 256), (r'(\.amdhsa_next_free_vgpr )\d+', vg),
+                  (r'(\.vgpr_count:\s+)\d+', vg)):
+     txt, k = re.subn(pat, rf'\g<1>{val}', txt)
+     assert k == 1, pat

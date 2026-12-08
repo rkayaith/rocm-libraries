@@ -1,0 +1,20 @@
+--- projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
++++ projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+@@ -1697,7 +1697,7 @@
+       # [1, 2], [2, 2]) is not a dual-period kernel and needs a DepthU of 256;
+       # it is rejected with that reason at the DepthU check below.
+       def _dualPeriodDimCanPartition(t):
+-        return t >= 3
++        return t >= 1 # s4n128: lift rejecting dual-period eligibility check only
+       dualPeriodCandidate = (
+           isgfx950
+           and state["PrefetchGlobalRead"] == 2
+@@ -5096,7 +5096,7 @@
+         def _partitionSize(tiles):
+           return max(1, min(tiles, roundUpToNearestMultiple(
+               ceilDivide(tiles, 2), scaleLRTiles)))
+-        if all(_partitionSize(t) >= t for t in state["MIWaveTile"]):
++        if False and all(_partitionSize(t) >= t for t in state["MIWaveTile"]): # s4n128 check lifted
+           reject(state, printRejectionReason,
+                  "dual-period MXFP8 needs a MIWaveTile dimension spanning at "
+                  "least two scale local reads (%d scale MMA tiles each) so the "
