@@ -6981,3 +6981,160 @@ def emitGenHackActivation(code):
     return code
 
 STEPS.append(('GenHackActivation', 'e6c5ed11cafacb9bc816f35b0bc8d44cc383f6b30c2949373f97542b814a00fb', 'ce726070335c59cf1e4ca3e9e3de825892229becb9d54f8967c49ea138ec18da', emitGenHackActivation))
+
+
+def emitGenHackRetune(code):
+    code = _emit(code, (
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[128:135], v[44:51], 0, v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[136:143], v[52:59], v[24:27], v19, v68 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[136:143], v[60:67], v[28:31], v19, v68 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        's_waitcnt vmcnt(8) // weights + B/scales of K tile 2\n'
+        "s_barrier // both waves' B/scale loads of K tile 2\n"
+        'v_add_u32 v1, 16384, v8\n'
+        'v_add_u32 v2, 16384, v10\n'
+    ), (
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[128:135], v[44:51], 0, v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[136:143], v[52:59], v[24:27], v19, v68 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[136:143], v[60:67], v[28:31], v19, v68 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        's_waitcnt vmcnt(12) // weights + B/scales of K tile 2\n'
+        "s_barrier // both waves' B/scale loads of K tile 2\n"
+        'v_add_u32 v1, 16384, v8\n'
+        'v_add_u32 v2, 16384, v10\n'
+    ))
+    code = _emit(code, (
+        'ds_read_b128 v[64:67], v2 offset:6144\n'
+        'ds_read_b64 v[18:19], v13 offset:0 // compact MXSA: 256-K operand half\n'
+        'ds_read_b32 v68, v16 offset:0 // MXSB panel\n'
+        's_waitcnt vmcnt(12) // weights + B/scales of K tile 1\n'
+        "s_barrier // both waves' B/scale loads of K tile 1\n"
+        '/* B + scales K tile 4 -> stage 4 */\n'
+        's_add_u32 m0, s66, 32768\n'
+    ), (
+        'ds_read_b128 v[64:67], v2 offset:6144\n'
+        'ds_read_b64 v[18:19], v13 offset:0 // compact MXSA: 256-K operand half\n'
+        'ds_read_b32 v68, v16 offset:0 // MXSB panel\n'
+        's_waitcnt vmcnt(20) // weights + B/scales of K tile 1\n'
+        "s_barrier // both waves' B/scale loads of K tile 1\n"
+        '/* B + scales K tile 4 -> stage 4 */\n'
+        's_add_u32 m0, s66, 32768\n'
+    ))
+    code = _emit(code, (
+        'buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds\n'
+        's_add_u32 s76, s76, 256\n'
+        's_addc_u32 s77, s77, 0\n'
+        's_waitcnt vmcnt(16) // weights + B/scales of K tile 0\n'
+        "s_barrier // both waves' B/scale loads of K tile 0\n"
+        '/* B + scales K tile 3 -> stage 3 */\n'
+        's_add_u32 m0, s66, 24576\n'
+    ), (
+        'buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds\n'
+        's_add_u32 s76, s76, 256\n'
+        's_addc_u32 s77, s77, 0\n'
+        '/* weights K tile 4 -> v[192:207] */\n'
+        'buffer_load_dwordx4 v[192:195], v20, s[88:91], 0 offen offset:0 nt\n'
+        'buffer_load_dwordx4 v[196:199], v20, s[88:91], 0 offen offset:1024 nt\n'
+        'buffer_load_dwordx4 v[200:203], v20, s[88:91], 0 offen offset:2048 nt\n'
+        'buffer_load_dwordx4 v[204:207], v20, s[88:91], 0 offen offset:3072 nt\n'
+        's_add_u32 s88, s88, 4096\n'
+        's_addc_u32 s89, s89, 0\n'
+        's_waitcnt vmcnt(20) // weights + B/scales of K tile 0\n'
+        "s_barrier // both waves' B/scale loads of K tile 0\n"
+        '/* B + scales K tile 3 -> stage 3 */\n'
+        's_add_u32 m0, s66, 24576\n'
+    ))
+    code = _emit(code, (
+        'buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds\n'
+        's_add_u32 s76, s76, 256\n'
+        's_addc_u32 s77, s77, 0\n'
+        '/* weights K tile 4 -> v[192:207] */\n'
+        'buffer_load_dwordx4 v[192:195], v20, s[88:91], 0 offen offset:0 nt\n'
+        'buffer_load_dwordx4 v[196:199], v20, s[88:91], 0 offen offset:1024 nt\n'
+        'buffer_load_dwordx4 v[200:203], v20, s[88:91], 0 offen offset:2048 nt\n'
+        'buffer_load_dwordx4 v[204:207], v20, s[88:91], 0 offen offset:3072 nt\n'
+        's_add_u32 s88, s88, 4096\n'
+        's_addc_u32 s89, s89, 0\n'
+        '/* B + scales K tile 2 -> stage 2 */\n'
+    ), (
+        'buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds\n'
+        's_add_u32 s76, s76, 256\n'
+        's_addc_u32 s77, s77, 0\n'
+        '/* weights K tile 2 -> v[160:175] */\n'
+        'buffer_load_dwordx4 v[160:163], v20, s[88:91], 0 offen offset:0 nt\n'
+        'buffer_load_dwordx4 v[164:167], v20, s[88:91], 0 offen offset:1024 nt\n'
+        'buffer_load_dwordx4 v[168:171], v20, s[88:91], 0 offen offset:2048 nt\n'
+        'buffer_load_dwordx4 v[172:175], v20, s[88:91], 0 offen offset:3072 nt\n'
+        's_add_u32 s88, s88, 4096\n'
+        's_addc_u32 s89, s89, 0\n'
+        '/* weights K tile 3 -> v[176:191] */\n'
+        'buffer_load_dwordx4 v[176:179], v20, s[88:91], 0 offen offset:0 nt\n'
+        'buffer_load_dwordx4 v[180:183], v20, s[88:91], 0 offen offset:1024 nt\n'
+        'buffer_load_dwordx4 v[184:187], v20, s[88:91], 0 offen offset:2048 nt\n'
+        'buffer_load_dwordx4 v[188:191], v20, s[88:91], 0 offen offset:3072 nt\n'
+        's_add_u32 s88, s88, 4096\n'
+        's_addc_u32 s89, s89, 0\n'
+        '/* B + scales K tile 2 -> stage 2 */\n'
+    ))
+    code = _emit(code, (
+        'buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds\n'
+        's_add_u32 s76, s76, 256\n'
+        's_addc_u32 s77, s77, 0\n'
+        '/* weights K tile 3 -> v[176:191] */\n'
+        'buffer_load_dwordx4 v[176:179], v20, s[88:91], 0 offen offset:0 nt\n'
+        'buffer_load_dwordx4 v[180:183], v20, s[88:91], 0 offen offset:1024 nt\n'
+        'buffer_load_dwordx4 v[184:187], v20, s[88:91], 0 offen offset:2048 nt\n'
+        'buffer_load_dwordx4 v[188:191], v20, s[88:91], 0 offen offset:3072 nt\n'
+        's_add_u32 s88, s88, 4096\n'
+        's_addc_u32 s89, s89, 0\n'
+        '/* B + scales K tile 1 -> stage 1 */\n'
+        's_add_u32 m0, s66, 8192\n'
+        's_nop 0 // hazscan: m0-ldsdma\n'
+    ), (
+        'buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds\n'
+        's_add_u32 s76, s76, 256\n'
+        's_addc_u32 s77, s77, 0\n'
+        '/* B + scales K tile 1 -> stage 1 */\n'
+        's_add_u32 m0, s66, 8192\n'
+        's_nop 0 // hazscan: m0-ldsdma\n'
+    ))
+    code = _emit(code, (
+        'buffer_load_dwordx4 v[148:151], v20, s[88:91], 0 offen offset:1024 nt\n'
+        'buffer_load_dwordx4 v[152:155], v20, s[88:91], 0 offen offset:2048 nt\n'
+        'buffer_load_dwordx4 v[156:159], v20, s[88:91], 0 offen offset:3072 nt\n'
+        's_add_u32 s88, s88, 4096\n'
+        's_addc_u32 s89, s89, 0\n'
+        '/* weights K tile 2 -> v[160:175] */\n'
+        'buffer_load_dwordx4 v[160:163], v20, s[88:91], 0 offen offset:0 nt\n'
+        'buffer_load_dwordx4 v[164:167], v20, s[88:91], 0 offen offset:1024 nt\n'
+        'buffer_load_dwordx4 v[168:171], v20, s[88:91], 0 offen offset:2048 nt\n'
+        'buffer_load_dwordx4 v[172:175], v20, s[88:91], 0 offen offset:3072 nt\n'
+        's_add_u32 s88, s88, 4096\n'
+        's_addc_u32 s89, s89, 0\n'
+        'v_and_b32 v100, 63, v0 // lane\n'
+    ), (
+        'buffer_load_dwordx4 v[148:151], v20, s[88:91], 0 offen offset:1024 nt\n'
+        'buffer_load_dwordx4 v[152:155], v20, s[88:91], 0 offen offset:2048 nt\n'
+        'buffer_load_dwordx4 v[156:159], v20, s[88:91], 0 offen offset:3072 nt\n'
+        's_add_u32 s88, s88, 4096\n'
+        's_addc_u32 s89, s89, 0\n'
+        'v_and_b32 v100, 63, v0 // lane\n'
+    ))
+    code = _emit(code, (
+        's_nop 0\n'
+        's_nop 0\n'
+        'label_Preload_Offset_Start:\n'
+        '/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=0 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=1 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord=P+B0+A3+B1+A4+B2 dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */\n'
+        's_mov_b32 s92, 0\n'
+        's_xor_b32 s94, s2, 1\n'
+        's_or_b32 s92, s92, s94\n'
+    ), (
+        's_nop 0\n'
+        's_nop 0\n'
+        'label_Preload_Offset_Start:\n'
+        '/* ===== s5120 fast path: du=256 waves=2 pre=2 la=3 post=a strict=1 force=0 neg= nops=0 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=1 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord=P+B0+B1+A2+A3+B2+A4 dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */\n'
+        's_mov_b32 s92, 0\n'
+        's_xor_b32 s94, s2, 1\n'
+        's_or_b32 s92, s92, s94\n'
+    ))
+    return code
+
+STEPS.append(('GenHackRetune', 'ce726070335c59cf1e4ca3e9e3de825892229becb9d54f8967c49ea138ec18da', 'b5944a8ec4f3c5efdc627f793bae6e6191253409456eba52de464f9f0e198cef', emitGenHackRetune))
