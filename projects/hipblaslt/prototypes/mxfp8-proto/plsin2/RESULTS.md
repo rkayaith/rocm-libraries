@@ -15,7 +15,7 @@ Both unmodified generated parents pass independent strict unmapped-tail, determi
 
 Every timed source passed full strict FP32 validation, 20 bitwise repeats, 300 stress launches, wrong-scale negative checks and unmapped head/tail input guards. Each timing set rotates at least 400 MiB of distinct X/SX/W/SW slots. Paired orders, sacrificial copies, activity checks and power-window selection follow the assigned chainset method. Source hashes, raw generated ancestors, configurations, exact adjacent diffs and padding audits are in specs/lineage.json and results/. All generator files match the pinned revision without working-tree edits. Shipped hipBLASLt default and FlyDSL vLLM configuration are retained.
 
-Raw local resource records and SSH setup remain in the task workspace; public artifacts omit lab host identifiers. The task-owned container is stopped.
+Raw local resource records and SSH setup remain in the task workspace; public artifacts omit lab host identifiers. The task-owned container is stopped. All 71 unique timed-kernel/FlyDSL HTTP links resolve with status 200.
 
 ## M=4096 N=128 K=1280
 
