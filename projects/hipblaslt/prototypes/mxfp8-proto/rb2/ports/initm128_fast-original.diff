@@ -1,0 +1,241 @@
+--- mi355prep-1152-128-initm128_parallel.s
++++ mi355prep-1152-128-initm128_fast.s
+@@ -591,6 +591,17 @@
+ s_add_u32 s[sgprWorkGroup0], s75, s76
+ s_branch label_skip_WGMXCC
+ label_XCCG_nonzero:
++/* fastpro x: WGs <= CU_Count -> SALU remap */
++s_cmp_le_u32 s59, s79
++s_cbranch_scc0 label_FPX_Slow
++s_lshr_b32 s75, s[sgprWorkGroup0], s78
++s_lshr_b32 s76, s59, s78
++s_bfm_b32 s77, s78, 0
++s_and_b32 s77, s[sgprWorkGroup0], s77
++s_mul_i32 s76, s76, s77
++s_add_u32 s[sgprWorkGroup0], s75, s76
++s_branch label_skip_WGMXCC
++label_FPX_Slow:
+ /* temp0 = (wg//CU_Count)*CU_Count */
+ v_cvt_f64_u32 v[2:3], s79                          // s75 = s[sgprWorkGroup0] / s79
+ v_rcp_f64 v[2:3], v[2:3]                           // s75 = s[sgprWorkGroup0] / s79
+@@ -1626,6 +1637,55 @@
+ label_SK_UpdateDone:
+ s_mov_b32 s[sgprPersistentIteration], s13          // Store current iteration
+ /* Map persistent tile index to wg0/1/2 */
++/* fastpro m: single f32 division tile -> (wg0, wg1) */
++s_cmp_eq_u32 s[sgprSizesFree+2], 1
++s_cbranch_scc0 label_FPM_Slow
++s_and_b32 s56, s[sgprAlpha], 0x7fffffff
++s_cmp_eq_u32 s56, 0
++s_cbranch_scc1 label_FPM_Slow
++s_sext_i32_i16 s56, s[sgprWGM]
++s_cmp_lt_i32 s56, 0
++s_cbranch_scc1 label_FPM_Slow
++s_cmp_gt_i32 s56, 1
++s_cbranch_scc0 label_FPM_A
++s_cmp_lt_i32 s56, s[sgprNumWorkGroups1]
++s_cbranch_scc1 label_FPM_Slow
++s_mov_b32 s57, s[sgprNumWorkGroups1] // WGM >= nWG1: wg0 = tile / nWG1, wg1 = tile % nWG1
++s_mov_b32 s58, 1
++s_branch label_FPM_Div
++label_FPM_A:
++s_mov_b32 s57, s[sgprNumWorkGroups0] // WGM <= 1: wg1 = tile / nWG0, wg0 = tile % nWG0
++s_mov_b32 s58, 0
++label_FPM_Div:
++v_cvt_f32_u32 v1, s57
++v_rcp_iflag_f32 v1, v1
++v_mov_b32 v2, 0x4f7ffffe
++v_mul_f32 v1, v2, v1
++v_cvt_u32_f32 v1, v1
++v_mul_lo_u32 v2, v1, s57
++v_sub_u32 v2, 0, v2
++v_mul_hi_u32 v2, v1, v2
++v_add_u32 v1, v1, v2
++v_mul_hi_u32 v1, s12, v1
++v_mul_lo_u32 v2, v1, s57
++v_sub_u32 v2, s12, v2
++v_cmpx_ge_u32 exec, v2, s57
++v_add_u32 v1, 1, v1
++v_sub_u32 v2, v2, s57
++s_mov_b64 exec, -1
++v_cmpx_ge_u32 exec, v2, s57
++v_add_u32 v1, 1, v1
++v_sub_u32 v2, v2, s57
++s_mov_b64 exec, -1
++v_readfirstlane_b32 s56, v1 // q
++s_mul_i32 s57, s56, s57
++s_sub_u32 s57, s12, s57 // r
++s_cmp_eq_u32 s58, 1
++s_cselect_b32 s[sgprWorkGroup0], s56, s57
++s_cselect_b32 s[sgprWorkGroup1], s57, s56
++s_mov_b32 s[sgprWorkGroup2], 0
++s_branch label_WGM
++label_FPM_Slow:
+ s_mul_i32 s13, s[sgprNumWorkGroups0], s[sgprNumWorkGroups1] // Total tiles
+ v_cvt_f32_u32 v1, s13                              // TileID // nWG0*nWG1
+ v_rcp_iflag_f32 v1, v1                             // TileID // nWG0*nWG1
+@@ -2097,52 +2157,6 @@
+ v_add_u32 v6, v25, v24                             // B: GR row_offset
+ s_mul_i32 s56, 0x10, s[sgprStrideA0I]              // A: 16 rows offset, stride 16, 1
+ s_mul_i32 s57, 0x10, s[sgprStrideB1J]              // B: 16 rows offset, stride 16, 1
+-/* LR Offset Calculation for Subtile Based Tiling */
+-v_and_b32 v17, v[vgprSerial], 15                   // lane16 = laneId % 16
+-v_and_b32 v18, v[vgprSerial], 63                   // laneId
+-v_lshrrev_b32 v18, 0x4, v18                        // lane16Group = laneId // 16
+-v_lshrrev_b32 v19, 0x3, v17                        // lane16 >> 3 (1 if M-row >= 8)
+-v_lshlrev_b32 v19, 0x1, v19                        // rotation = 2 * (lane16 >> 3)
+-v_add_u32 v21, v18, v19                            // lane16Group + rotation
+-v_and_b32 v21, v21, 0x3                            // finalColId = (lane16Group + rotation) % 4
+-v_lshrrev_b32 v19, 0x1, v17                        // lane16 >> 1
+-v_and_b32 v19, v19, 0x1                            // swap_bit
+-v_lshlrev_b32 v19, 0x2, v19                        // swap_val = swap_bit * 4
+-v_add_u32 v21, v21, v19                            // colOffset_0 = finalColId + swap_val
+-v_xor_b32 v22, v21, 0x4                            // colOffset_1 = colOffset_0 ^ 4
+-v_lshlrev_b32 v20, 0x7, v17                        // rowOffset = lane16 * 128
+-v_lshlrev_b32 v2, 0x4, v21                         // A: col0 * 16
+-v_add_u32 v2, v2, v20                              // A: offset[0]
+-v_lshlrev_b32 v4, 0x4, v22                         // A: col1 * 16
+-v_add_u32 v4, v4, v20                              // A: offset[1]
+-v_lshlrev_b32 v7, 0x4, v21                         // B: col0 * 16
+-v_add_u32 v7, v7, v20                              // B: offset[0]
+-v_lshlrev_b32 v9, 0x4, v22                         // B: col1 * 16
+-v_add_u32 v9, v9, v20                              // B: offset[1]
+-v_lshrrev_b32 v17, 0x6, v[vgprSerial]              // waveId
+-v_and_b32 v17, 0x1, v17                            // A: waveId % 2
+-s_mov_b32 s58, 0x1000                              // A: interleave stride
+-v_mul_lo_u32 v17, s58, v17
+-v_add_u32 v2, v2, v17                              // A: wave partition LR offset
+-v_add_u32 v4, v4, v17                              // A: wave partition LR offset
+-v_lshrrev_b32 v17, 0x6, v[vgprSerial]              // waveId
+-v_lshrrev_b32 v17, 0x1, v17                        // B: waveId / 2
+-s_mov_b32 s58, 0x1000                              // B: interleave stride
+-v_mul_lo_u32 v17, s58, v17
+-v_add_u32 v7, v7, v17                              // B: wave partition LR offset
+-v_add_u32 v9, v9, v17                              // B: wave partition LR offset
+-s_mov_b32 s58, 16384                               // ldsStartOffsetB
+-v_add_u32 v7, s58, v7                              // B matrix offset in LDS
+-v_add_u32 v9, s58, v9                              // B matrix offset in LDS
+-s_mov_b32 s58, 40960                               // Store Total Lds Size for one buffer
+-v_add_u32 v3, v2, s58
+-v_xor_b32 v3, v2, v3
+-v_add_u32 v5, v4, s58
+-v_xor_b32 v5, v4, v5
+-v_add_u32 v8, v7, s58
+-v_xor_b32 v8, v7, v8
+-v_add_u32 v10, v9, s58
+-v_xor_b32 v10, v9, v10
+ // Computing GR Offset for MXSA
+ v_lshrrev_b32 v17, 0x4, v[vgprSerial]              // MXSA: groupId = serial / 16, threadId = serial % 16
+ v_and_b32 v11, 0xf, v[vgprSerial]                  // MXSA: groupId = serial / 16, threadId = serial % 16
+@@ -2157,27 +2171,6 @@
+ v_mul_lo_u32 v17, s58, v17                         // Apply scaleMXSB stride to each group
+ v_lshlrev_b32 v14, 0x4, v14                        // Scale by load width for each thread in group
+ v_add_u32 v14, v14, v17                            // Final offset calc
+-/* LR Offset Calculation for Scale Tensors */
+-v_lshrrev_b32 v17, 0x6, v[vgprSerial]              // scale: waveId
+-v_and_b32 v18, 1, v17                              // scaleMXSA: waveId % 2
+-s_mov_b32 s58, 256                                 // scaleMXSA: scale region
+-v_mul_lo_u32 v12, s58, v18                         // scaleMXSA: partition offset
+-v_lshrrev_b32 v18, 1, v17                          // scaleMXSB: waveId / numWavesM
+-s_mov_b32 s58, 256                                 // scaleMXSB: scale region
+-v_mul_lo_u32 v15, s58, v18                         // scaleMXSB: partition offset
+-v_and_b32 v17, v[vgprSerial], 63                   // scale: laneId
+-v_lshlrev_b32 v17, 0x2, v17                        // scale: laneId * 4
+-v_add_u32 v12, v17, v12                            // scaleA: lrOffset = laneId * 4
+-v_add_u32 v15, v17, v15                            // scaleB: lrOffset = laneId * 4
+-s_mov_b32 s58, 0x8000                              // scale: LDS offset for A scale
+-v_add_u32 v12, v12, s58                            // scaleA: +=LDS offset
+-s_mov_b32 s58, 0x9000                              // scale: LDS offset for B scale
+-v_add_u32 v15, v15, s58                            // scaleB: +=LDS offset
+-s_mov_b32 s58, 40960                               // scale: total LDS size for swap
+-v_add_u32 v13, v12, s58                            // scaleMXSA: LR swap
+-v_xor_b32 v13, v12, v13                            // scaleMXSA: LR swap
+-v_add_u32 v16, v15, s58                            // scaleMXSB: LR swap
+-v_xor_b32 v16, v15, v16                            // scaleMXSB: LR swap
+ s_sub_u32 s[sgprLoopCounterL], s[sgprStreamKLocalEnd], s[sgprStreamKLocalStart] // StreamK loop counter = localEnd - localStart
+ v_cmp_eq_f32 vcc, s[sgprAlpha], 0.0                // s[Alpha] == 0.0f ?
+ s_cbranch_vccz label_SKAlphaCheck_1                // branch if s[Alpha] != 0
+@@ -2219,7 +2212,6 @@
+ s_mov_b32 s65, 0
+ s_cmp_eq_u32 s62, 0
+ s_cselect_b32 s64, -1, 0 // wave0: lanes 0-31
+-v_add_u32 v106, -3584, v15 // MXSB LR base -> ring slot
+ s_mov_b32 s60, 0
+ /* prologue tile 0 */
+ s_add_u32 s62, s[sgprLocalWriteBaseAddrA], s60 // ring: A stage base
+@@ -2372,6 +2364,75 @@
+ s_cmp_eq_u32 s60, 135168
+ s_cselect_b32 s60, 0, s60
+ label_R_PrologueDone:
++/* fastpro l: LR offsets after the prologue global reads */
++/* LR Offset Calculation for Subtile Based Tiling */
++v_and_b32 v17, v[vgprSerial], 15                   // lane16 = laneId % 16
++v_and_b32 v18, v[vgprSerial], 63                   // laneId
++v_lshrrev_b32 v18, 0x4, v18                        // lane16Group = laneId // 16
++v_lshrrev_b32 v19, 0x3, v17                        // lane16 >> 3 (1 if M-row >= 8)
++v_lshlrev_b32 v19, 0x1, v19                        // rotation = 2 * (lane16 >> 3)
++v_add_u32 v21, v18, v19                            // lane16Group + rotation
++v_and_b32 v21, v21, 0x3                            // finalColId = (lane16Group + rotation) % 4
++v_lshrrev_b32 v19, 0x1, v17                        // lane16 >> 1
++v_and_b32 v19, v19, 0x1                            // swap_bit
++v_lshlrev_b32 v19, 0x2, v19                        // swap_val = swap_bit * 4
++v_add_u32 v21, v21, v19                            // colOffset_0 = finalColId + swap_val
++v_xor_b32 v22, v21, 0x4                            // colOffset_1 = colOffset_0 ^ 4
++v_lshlrev_b32 v20, 0x7, v17                        // rowOffset = lane16 * 128
++v_lshlrev_b32 v2, 0x4, v21                         // A: col0 * 16
++v_add_u32 v2, v2, v20                              // A: offset[0]
++v_lshlrev_b32 v4, 0x4, v22                         // A: col1 * 16
++v_add_u32 v4, v4, v20                              // A: offset[1]
++v_lshlrev_b32 v7, 0x4, v21                         // B: col0 * 16
++v_add_u32 v7, v7, v20                              // B: offset[0]
++v_lshlrev_b32 v9, 0x4, v22                         // B: col1 * 16
++v_add_u32 v9, v9, v20                              // B: offset[1]
++v_lshrrev_b32 v17, 0x6, v[vgprSerial]              // waveId
++v_and_b32 v17, 0x1, v17                            // A: waveId % 2
++s_mov_b32 s58, 0x1000                              // A: interleave stride
++v_mul_lo_u32 v17, s58, v17
++v_add_u32 v2, v2, v17                              // A: wave partition LR offset
++v_add_u32 v4, v4, v17                              // A: wave partition LR offset
++v_lshrrev_b32 v17, 0x6, v[vgprSerial]              // waveId
++v_lshrrev_b32 v17, 0x1, v17                        // B: waveId / 2
++s_mov_b32 s58, 0x1000                              // B: interleave stride
++v_mul_lo_u32 v17, s58, v17
++v_add_u32 v7, v7, v17                              // B: wave partition LR offset
++v_add_u32 v9, v9, v17                              // B: wave partition LR offset
++s_mov_b32 s58, 16384                               // ldsStartOffsetB
++v_add_u32 v7, s58, v7                              // B matrix offset in LDS
++v_add_u32 v9, s58, v9                              // B matrix offset in LDS
++s_mov_b32 s58, 40960                               // Store Total Lds Size for one buffer
++v_add_u32 v3, v2, s58
++v_xor_b32 v3, v2, v3
++v_add_u32 v5, v4, s58
++v_xor_b32 v5, v4, v5
++v_add_u32 v8, v7, s58
++v_xor_b32 v8, v7, v8
++v_add_u32 v10, v9, s58
++v_xor_b32 v10, v9, v10
++/* LR Offset Calculation for Scale Tensors */
++v_lshrrev_b32 v17, 0x6, v[vgprSerial]              // scale: waveId
++v_and_b32 v18, 1, v17                              // scaleMXSA: waveId % 2
++s_mov_b32 s58, 256                                 // scaleMXSA: scale region
++v_mul_lo_u32 v12, s58, v18                         // scaleMXSA: partition offset
++v_lshrrev_b32 v18, 1, v17                          // scaleMXSB: waveId / numWavesM
++s_mov_b32 s58, 256                                 // scaleMXSB: scale region
++v_mul_lo_u32 v15, s58, v18                         // scaleMXSB: partition offset
++v_and_b32 v17, v[vgprSerial], 63                   // scale: laneId
++v_lshlrev_b32 v17, 0x2, v17                        // scale: laneId * 4
++v_add_u32 v12, v17, v12                            // scaleA: lrOffset = laneId * 4
++v_add_u32 v15, v17, v15                            // scaleB: lrOffset = laneId * 4
++s_mov_b32 s58, 0x8000                              // scale: LDS offset for A scale
++v_add_u32 v12, v12, s58                            // scaleA: +=LDS offset
++s_mov_b32 s58, 0x9000                              // scale: LDS offset for B scale
++v_add_u32 v15, v15, s58                            // scaleB: +=LDS offset
++s_mov_b32 s58, 40960                               // scale: total LDS size for swap
++v_add_u32 v13, v12, s58                            // scaleMXSA: LR swap
++v_xor_b32 v13, v12, v13                            // scaleMXSA: LR swap
++v_add_u32 v16, v15, s58                            // scaleMXSB: LR swap
++v_xor_b32 v16, v15, v16                            // scaleMXSB: LR swap
++v_add_u32 v106, -3584, v15 // MXSB LR base -> ring slot
+ s_mov_b32 s61, 0
+ s_mov_b32 s60, 0 // refill target = stage of tile 0
+ s_cmp_eq_u32 s[sgprLoopCounterL], 1

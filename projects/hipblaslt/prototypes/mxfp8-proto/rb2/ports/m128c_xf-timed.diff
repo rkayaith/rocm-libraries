@@ -1,0 +1,693 @@
+--- m128b_wd.s
++++ m128c_xf.s
+@@ -534,7 +534,7 @@
+ s_nop 0
+ s_nop 0
+ label_Preload_Offset_Start:
+-/* ===== m128b specialized fast path (spec128.py) ===== */
++/* ===== m128c specialized fast path (spec128.py) ===== */
+ s_load_dword s23, s[0:1], 44 // MXSA hi
+ s_load_dwordx16 s[24:39], s[0:1], 48 // B, MXSB, strides, flags, ItersPerTile, magic
+ s_load_dwordx16 s[40:55], s[0:1], 112 // magic shift .. strideC
+@@ -566,7 +566,7 @@
+ s_and_b32 s22, s22, 1
+ s_lshl_b32 s17, s17, 1
+ s_add_u32 s17, s17, s22 // tile = 2 * weight block + token tile
+-s_lshl_b32 s16, s17, 2
++s_mul_i32 s16, s17, 4
+ s_add_u32 s16, s16, s18 // slot wg' = tile * 4 + split
+ s_lshr_b32 s19, s17, 1 // weight tile (64 rows of M)
+ s_and_b32 s20, s17, 1 // token tile (64 columns of N)
+@@ -786,6 +786,14 @@
+ s_addc_u32 s77, s47, 0
+ s_mov_b32 s78, 65536
+ s_mov_b32 s79, 0x20000
++s_lshl_b32 s21, s16, 14
++s_add_u32 s21, s21, 65536
++s_add_u32 s92, s36, s21
++s_addc_u32 s93, s37, 0
++s_mul_i32 s21, s17, 65536
++s_add_u32 s21, s21, 65536
++s_add_u32 s76, s36, s21
++s_addc_u32 s77, s37, 0
+ s_lshl_b32 s97, s17, 4
+ s_add_u32 s97, s97, s99
+ s_lshl_b32 s97, s97, 2 // counter offset (tile*16 + wave)*4
+@@ -1119,10 +1127,6 @@
+ v_accvgpr_read_b32 v33, acc13
+ v_accvgpr_read_b32 v34, acc14
+ v_accvgpr_read_b32 v35, acc15
+-buffer_store_dwordx4 v[20:23], v132, s[92:95], 0 offen offset:0
+-buffer_store_dwordx4 v[24:27], v132, s[92:95], 0 offen offset:1024
+-buffer_store_dwordx4 v[28:31], v132, s[92:95], 0 offen offset:2048
+-buffer_store_dwordx4 v[32:35], v132, s[92:95], 0 offen offset:3072
+ v_lshrrev_b32 v123, 6, v0
+ v_and_b32 v121, 1, v123
+ v_lshlrev_b32 v121, 5, v121
+@@ -1142,24 +1146,31 @@
+ s_mov_b64 s[64:65], s[48:49] // SrdD
+ s_mov_b32 s66, 0xfffff000
+ s_mov_b32 s67, 0x20000
+-v_mov_b32 v11, 1
+-s_waitcnt vmcnt(0) // release: partial stores complete
+-s_mov_b64 exec, 1
+-buffer_atomic_add v11, off, s[60:63], s97 offset:0 sc0
+-s_waitcnt vmcnt(0)
+-s_mov_b64 exec, -1
+-v_readfirstlane_b32 s21, v11
+-s_cmp_eq_u32 s21, 3 // last arrival?
+-s_cbranch_scc1 label_SP_Last
++s_cmp_eq_u32 s18, 0
++s_cbranch_scc1 label_SP_D0
++s_cmp_eq_u32 s18, 1
++s_cbranch_scc1 label_SP_D1
++s_cmp_eq_u32 s18, 2
++s_cbranch_scc1 label_SP_D2
++s_cmp_eq_u32 s18, 3
++s_cbranch_scc1 label_SP_D3
+ s_endpgm
+-label_SP_Last:
+-v_mov_b32 v11, 0 // reset counter
+-s_mov_b64 exec, 1
+-buffer_store_dword v11, off, s[60:63], s97 offset:0
+-s_mov_b64 exec, -1
+-s_mov_b32 s21, 16384
+-s_mov_b32 s22, 32768
+-s_mov_b32 s23, 49152
++label_SP_D0: // split 0: reduces group 0
++v_add_u32_e64 v88, v24, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v89, v25, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v90, v26, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v91, v27, 1 clamp // partial + 1, saturating: never 0
++buffer_store_dwordx4 v[88:91], v132, s[92:95], 0 offen offset:1024 // encoded partial
++v_add_u32_e64 v92, v28, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v93, v29, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v94, v30, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v95, v31, 1 clamp // partial + 1, saturating: never 0
++buffer_store_dwordx4 v[92:95], v132, s[92:95], 0 offen offset:2048 // encoded partial
++v_add_u32_e64 v96, v32, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v97, v33, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v98, v34, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v99, v35, 1 clamp // partial + 1, saturating: never 0
++buffer_store_dwordx4 v[96:99], v132, s[92:95], 0 offen offset:3072 // encoded partial
+ s_waitcnt lgkmcnt(0) // scalar scales
+ v_mov_b32 v6, s44
+ v_mul_f32 v6, v6, s74
+@@ -1167,266 +1178,346 @@
+ s_nop 0
+ v_readfirstlane_b32 s74, v6
+ s_mov_b32 s75, 0
+-s_cmp_eq_u32 s18, 0
+-s_cbranch_scc1 label_SP_Own0
+-s_cmp_eq_u32 s18, 1
+-s_cbranch_scc1 label_SP_Own1
+-s_cmp_eq_u32 s18, 2
+-s_cbranch_scc1 label_SP_Own2
+-label_SP_Own3:
+-v_pk_mov_b32 v[84:85], v[20:21], v[20:21] op_sel:[0,1]
+-v_pk_mov_b32 v[86:87], v[22:23], v[22:23] op_sel:[0,1]
+-v_pk_mov_b32 v[88:89], v[24:25], v[24:25] op_sel:[0,1]
+-v_pk_mov_b32 v[90:91], v[26:27], v[26:27] op_sel:[0,1]
+-v_pk_mov_b32 v[92:93], v[28:29], v[28:29] op_sel:[0,1]
+-v_pk_mov_b32 v[94:95], v[30:31], v[30:31] op_sel:[0,1]
+-v_pk_mov_b32 v[96:97], v[32:33], v[32:33] op_sel:[0,1]
+-v_pk_mov_b32 v[98:99], v[34:35], v[34:35] op_sel:[0,1]
+-buffer_load_dwordx4 v[36:39], v132, s[76:79], 0 offen offset:0 sc0 sc1
+-buffer_load_dwordx4 v[40:43], v132, s[76:79], 0 offen offset:1024 sc0 sc1
+-buffer_load_dwordx4 v[44:47], v132, s[76:79], 0 offen offset:2048 sc0 sc1
+-buffer_load_dwordx4 v[48:51], v132, s[76:79], 0 offen offset:3072 sc0 sc1
+-buffer_load_dwordx4 v[52:55], v132, s[76:79], s21 offen offset:0 sc0 sc1
+-buffer_load_dwordx4 v[56:59], v132, s[76:79], s21 offen offset:1024 sc0 sc1
+-buffer_load_dwordx4 v[60:63], v132, s[76:79], s21 offen offset:2048 sc0 sc1
+-buffer_load_dwordx4 v[64:67], v132, s[76:79], s21 offen offset:3072 sc0 sc1
+-buffer_load_dwordx4 v[68:71], v132, s[76:79], s22 offen offset:0 sc0 sc1
+-buffer_load_dwordx4 v[72:75], v132, s[76:79], s22 offen offset:1024 sc0 sc1
+-buffer_load_dwordx4 v[76:79], v132, s[76:79], s22 offen offset:2048 sc0 sc1
+-buffer_load_dwordx4 v[80:83], v132, s[76:79], s22 offen offset:3072 sc0 sc1
+-s_waitcnt vmcnt(4) // partials <= 1 landed
+-v_pk_add_f32 v[20:21], v[36:37], v[52:53]
+-v_pk_add_f32 v[22:23], v[38:39], v[54:55]
+-v_pk_add_f32 v[24:25], v[40:41], v[56:57]
+-v_pk_add_f32 v[26:27], v[42:43], v[58:59]
+-v_pk_add_f32 v[28:29], v[44:45], v[60:61]
+-v_pk_add_f32 v[30:31], v[46:47], v[62:63]
+-v_pk_add_f32 v[32:33], v[48:49], v[64:65]
+-v_pk_add_f32 v[34:35], v[50:51], v[66:67]
+-s_waitcnt vmcnt(0) // partials <= 2 landed
+-v_pk_add_f32 v[20:21], v[20:21], v[68:69]
+-v_pk_add_f32 v[22:23], v[22:23], v[70:71]
+-v_pk_add_f32 v[24:25], v[24:25], v[72:73]
+-v_pk_add_f32 v[26:27], v[26:27], v[74:75]
+-v_pk_add_f32 v[28:29], v[28:29], v[76:77]
+-v_pk_add_f32 v[30:31], v[30:31], v[78:79]
+-v_pk_add_f32 v[32:33], v[32:33], v[80:81]
+-v_pk_add_f32 v[34:35], v[34:35], v[82:83]
+-s_waitcnt vmcnt(0) // partials <= 3 landed
+-v_pk_add_f32 v[20:21], v[20:21], v[84:85]
+-v_pk_add_f32 v[22:23], v[22:23], v[86:87]
+-v_pk_add_f32 v[24:25], v[24:25], v[88:89]
+-v_pk_add_f32 v[26:27], v[26:27], v[90:91]
+-v_pk_add_f32 v[28:29], v[28:29], v[92:93]
+-v_pk_add_f32 v[30:31], v[30:31], v[94:95]
+-v_pk_add_f32 v[32:33], v[32:33], v[96:97]
+-v_pk_add_f32 v[34:35], v[34:35], v[98:99]
+-s_branch label_SP_Sum
+-label_SP_Own2:
+-v_pk_mov_b32 v[68:69], v[20:21], v[20:21] op_sel:[0,1]
+-v_pk_mov_b32 v[70:71], v[22:23], v[22:23] op_sel:[0,1]
+-v_pk_mov_b32 v[72:73], v[24:25], v[24:25] op_sel:[0,1]
+-v_pk_mov_b32 v[74:75], v[26:27], v[26:27] op_sel:[0,1]
+-v_pk_mov_b32 v[76:77], v[28:29], v[28:29] op_sel:[0,1]
+-v_pk_mov_b32 v[78:79], v[30:31], v[30:31] op_sel:[0,1]
+-v_pk_mov_b32 v[80:81], v[32:33], v[32:33] op_sel:[0,1]
+-v_pk_mov_b32 v[82:83], v[34:35], v[34:35] op_sel:[0,1]
+-buffer_load_dwordx4 v[36:39], v132, s[76:79], 0 offen offset:0 sc0 sc1
+-buffer_load_dwordx4 v[40:43], v132, s[76:79], 0 offen offset:1024 sc0 sc1
+-buffer_load_dwordx4 v[44:47], v132, s[76:79], 0 offen offset:2048 sc0 sc1
+-buffer_load_dwordx4 v[48:51], v132, s[76:79], 0 offen offset:3072 sc0 sc1
+-buffer_load_dwordx4 v[52:55], v132, s[76:79], s21 offen offset:0 sc0 sc1
+-buffer_load_dwordx4 v[56:59], v132, s[76:79], s21 offen offset:1024 sc0 sc1
+-buffer_load_dwordx4 v[60:63], v132, s[76:79], s21 offen offset:2048 sc0 sc1
+-buffer_load_dwordx4 v[64:67], v132, s[76:79], s21 offen offset:3072 sc0 sc1
+-buffer_load_dwordx4 v[84:87], v132, s[76:79], s23 offen offset:0 sc0 sc1
+-buffer_load_dwordx4 v[88:91], v132, s[76:79], s23 offen offset:1024 sc0 sc1
+-buffer_load_dwordx4 v[92:95], v132, s[76:79], s23 offen offset:2048 sc0 sc1
+-buffer_load_dwordx4 v[96:99], v132, s[76:79], s23 offen offset:3072 sc0 sc1
+-s_waitcnt vmcnt(4) // partials <= 1 landed
+-v_pk_add_f32 v[20:21], v[36:37], v[52:53]
+-v_pk_add_f32 v[22:23], v[38:39], v[54:55]
+-v_pk_add_f32 v[24:25], v[40:41], v[56:57]
+-v_pk_add_f32 v[26:27], v[42:43], v[58:59]
+-v_pk_add_f32 v[28:29], v[44:45], v[60:61]
+-v_pk_add_f32 v[30:31], v[46:47], v[62:63]
+-v_pk_add_f32 v[32:33], v[48:49], v[64:65]
+-v_pk_add_f32 v[34:35], v[50:51], v[66:67]
+-s_waitcnt vmcnt(4) // partials <= 2 landed
+-v_pk_add_f32 v[20:21], v[20:21], v[68:69]
+-v_pk_add_f32 v[22:23], v[22:23], v[70:71]
+-v_pk_add_f32 v[24:25], v[24:25], v[72:73]
+-v_pk_add_f32 v[26:27], v[26:27], v[74:75]
+-v_pk_add_f32 v[28:29], v[28:29], v[76:77]
+-v_pk_add_f32 v[30:31], v[30:31], v[78:79]
+-v_pk_add_f32 v[32:33], v[32:33], v[80:81]
+-v_pk_add_f32 v[34:35], v[34:35], v[82:83]
+-s_waitcnt vmcnt(0) // partials <= 3 landed
+-v_pk_add_f32 v[20:21], v[20:21], v[84:85]
+-v_pk_add_f32 v[22:23], v[22:23], v[86:87]
+-v_pk_add_f32 v[24:25], v[24:25], v[88:89]
+-v_pk_add_f32 v[26:27], v[26:27], v[90:91]
+-v_pk_add_f32 v[28:29], v[28:29], v[92:93]
+-v_pk_add_f32 v[30:31], v[30:31], v[94:95]
+-v_pk_add_f32 v[32:33], v[32:33], v[96:97]
+-v_pk_add_f32 v[34:35], v[34:35], v[98:99]
+-s_branch label_SP_Sum
+-label_SP_Own1:
+-v_pk_mov_b32 v[52:53], v[20:21], v[20:21] op_sel:[0,1]
+-v_pk_mov_b32 v[54:55], v[22:23], v[22:23] op_sel:[0,1]
+-v_pk_mov_b32 v[56:57], v[24:25], v[24:25] op_sel:[0,1]
+-v_pk_mov_b32 v[58:59], v[26:27], v[26:27] op_sel:[0,1]
+-v_pk_mov_b32 v[60:61], v[28:29], v[28:29] op_sel:[0,1]
+-v_pk_mov_b32 v[62:63], v[30:31], v[30:31] op_sel:[0,1]
+-v_pk_mov_b32 v[64:65], v[32:33], v[32:33] op_sel:[0,1]
+-v_pk_mov_b32 v[66:67], v[34:35], v[34:35] op_sel:[0,1]
+-buffer_load_dwordx4 v[36:39], v132, s[76:79], 0 offen offset:0 sc0 sc1
+-buffer_load_dwordx4 v[40:43], v132, s[76:79], 0 offen offset:1024 sc0 sc1
+-buffer_load_dwordx4 v[44:47], v132, s[76:79], 0 offen offset:2048 sc0 sc1
+-buffer_load_dwordx4 v[48:51], v132, s[76:79], 0 offen offset:3072 sc0 sc1
+-buffer_load_dwordx4 v[68:71], v132, s[76:79], s22 offen offset:0 sc0 sc1
+-buffer_load_dwordx4 v[72:75], v132, s[76:79], s22 offen offset:1024 sc0 sc1
+-buffer_load_dwordx4 v[76:79], v132, s[76:79], s22 offen offset:2048 sc0 sc1
+-buffer_load_dwordx4 v[80:83], v132, s[76:79], s22 offen offset:3072 sc0 sc1
+-buffer_load_dwordx4 v[84:87], v132, s[76:79], s23 offen offset:0 sc0 sc1
+-buffer_load_dwordx4 v[88:91], v132, s[76:79], s23 offen offset:1024 sc0 sc1
+-buffer_load_dwordx4 v[92:95], v132, s[76:79], s23 offen offset:2048 sc0 sc1
+-buffer_load_dwordx4 v[96:99], v132, s[76:79], s23 offen offset:3072 sc0 sc1
+-s_waitcnt vmcnt(8) // partials <= 1 landed
+-v_pk_add_f32 v[20:21], v[36:37], v[52:53]
+-v_pk_add_f32 v[22:23], v[38:39], v[54:55]
+-v_pk_add_f32 v[24:25], v[40:41], v[56:57]
+-v_pk_add_f32 v[26:27], v[42:43], v[58:59]
+-v_pk_add_f32 v[28:29], v[44:45], v[60:61]
+-v_pk_add_f32 v[30:31], v[46:47], v[62:63]
+-v_pk_add_f32 v[32:33], v[48:49], v[64:65]
+-v_pk_add_f32 v[34:35], v[50:51], v[66:67]
+-s_waitcnt vmcnt(4) // partials <= 2 landed
+-v_pk_add_f32 v[20:21], v[20:21], v[68:69]
+-v_pk_add_f32 v[22:23], v[22:23], v[70:71]
+-v_pk_add_f32 v[24:25], v[24:25], v[72:73]
+-v_pk_add_f32 v[26:27], v[26:27], v[74:75]
+-v_pk_add_f32 v[28:29], v[28:29], v[76:77]
+-v_pk_add_f32 v[30:31], v[30:31], v[78:79]
+-v_pk_add_f32 v[32:33], v[32:33], v[80:81]
+-v_pk_add_f32 v[34:35], v[34:35], v[82:83]
+-s_waitcnt vmcnt(0) // partials <= 3 landed
+-v_pk_add_f32 v[20:21], v[20:21], v[84:85]
+-v_pk_add_f32 v[22:23], v[22:23], v[86:87]
+-v_pk_add_f32 v[24:25], v[24:25], v[88:89]
+-v_pk_add_f32 v[26:27], v[26:27], v[90:91]
+-v_pk_add_f32 v[28:29], v[28:29], v[92:93]
+-v_pk_add_f32 v[30:31], v[30:31], v[94:95]
+-v_pk_add_f32 v[32:33], v[32:33], v[96:97]
+-v_pk_add_f32 v[34:35], v[34:35], v[98:99]
+-s_branch label_SP_Sum
+-label_SP_Own0:
+-v_pk_mov_b32 v[36:37], v[20:21], v[20:21] op_sel:[0,1]
+-v_pk_mov_b32 v[38:39], v[22:23], v[22:23] op_sel:[0,1]
+-v_pk_mov_b32 v[40:41], v[24:25], v[24:25] op_sel:[0,1]
+-v_pk_mov_b32 v[42:43], v[26:27], v[26:27] op_sel:[0,1]
+-v_pk_mov_b32 v[44:45], v[28:29], v[28:29] op_sel:[0,1]
+-v_pk_mov_b32 v[46:47], v[30:31], v[30:31] op_sel:[0,1]
+-v_pk_mov_b32 v[48:49], v[32:33], v[32:33] op_sel:[0,1]
+-v_pk_mov_b32 v[50:51], v[34:35], v[34:35] op_sel:[0,1]
+-buffer_load_dwordx4 v[52:55], v132, s[76:79], s21 offen offset:0 sc0 sc1
+-buffer_load_dwordx4 v[56:59], v132, s[76:79], s21 offen offset:1024 sc0 sc1
+-buffer_load_dwordx4 v[60:63], v132, s[76:79], s21 offen offset:2048 sc0 sc1
+-buffer_load_dwordx4 v[64:67], v132, s[76:79], s21 offen offset:3072 sc0 sc1
+-buffer_load_dwordx4 v[68:71], v132, s[76:79], s22 offen offset:0 sc0 sc1
+-buffer_load_dwordx4 v[72:75], v132, s[76:79], s22 offen offset:1024 sc0 sc1
+-buffer_load_dwordx4 v[76:79], v132, s[76:79], s22 offen offset:2048 sc0 sc1
+-buffer_load_dwordx4 v[80:83], v132, s[76:79], s22 offen offset:3072 sc0 sc1
+-buffer_load_dwordx4 v[84:87], v132, s[76:79], s23 offen offset:0 sc0 sc1
+-buffer_load_dwordx4 v[88:91], v132, s[76:79], s23 offen offset:1024 sc0 sc1
+-buffer_load_dwordx4 v[92:95], v132, s[76:79], s23 offen offset:2048 sc0 sc1
+-buffer_load_dwordx4 v[96:99], v132, s[76:79], s23 offen offset:3072 sc0 sc1
+-s_waitcnt vmcnt(8) // partials <= 1 landed
+-v_pk_add_f32 v[20:21], v[36:37], v[52:53]
+-v_pk_add_f32 v[22:23], v[38:39], v[54:55]
+-v_pk_add_f32 v[24:25], v[40:41], v[56:57]
+-v_pk_add_f32 v[26:27], v[42:43], v[58:59]
+-v_pk_add_f32 v[28:29], v[44:45], v[60:61]
+-v_pk_add_f32 v[30:31], v[46:47], v[62:63]
+-v_pk_add_f32 v[32:33], v[48:49], v[64:65]
+-v_pk_add_f32 v[34:35], v[50:51], v[66:67]
+-s_waitcnt vmcnt(4) // partials <= 2 landed
+-v_pk_add_f32 v[20:21], v[20:21], v[68:69]
+-v_pk_add_f32 v[22:23], v[22:23], v[70:71]
+-v_pk_add_f32 v[24:25], v[24:25], v[72:73]
+-v_pk_add_f32 v[26:27], v[26:27], v[74:75]
+-v_pk_add_f32 v[28:29], v[28:29], v[76:77]
+-v_pk_add_f32 v[30:31], v[30:31], v[78:79]
+-v_pk_add_f32 v[32:33], v[32:33], v[80:81]
+-v_pk_add_f32 v[34:35], v[34:35], v[82:83]
+-s_waitcnt vmcnt(0) // partials <= 3 landed
+-v_pk_add_f32 v[20:21], v[20:21], v[84:85]
+-v_pk_add_f32 v[22:23], v[22:23], v[86:87]
+-v_pk_add_f32 v[24:25], v[24:25], v[88:89]
+-v_pk_add_f32 v[26:27], v[26:27], v[90:91]
+-v_pk_add_f32 v[28:29], v[28:29], v[92:93]
+-v_pk_add_f32 v[30:31], v[30:31], v[94:95]
+-v_pk_add_f32 v[32:33], v[32:33], v[96:97]
+-v_pk_add_f32 v[34:35], v[34:35], v[98:99]
+-s_branch label_SP_Sum
+-label_SP_Sum:
+-v_pk_mul_f32 v[20:21], s[74:75], v[20:21] op_sel_hi:[0,1,1]
+-v_pk_mul_f32 v[22:23], s[74:75], v[22:23] op_sel_hi:[0,1,1]
+-v_pk_mul_f32 v[24:25], s[74:75], v[24:25] op_sel_hi:[0,1,1]
+-v_pk_mul_f32 v[26:27], s[74:75], v[26:27] op_sel_hi:[0,1,1]
+-v_pk_mul_f32 v[28:29], s[74:75], v[28:29] op_sel_hi:[0,1,1]
+-v_pk_mul_f32 v[30:31], s[74:75], v[30:31] op_sel_hi:[0,1,1]
+-v_pk_mul_f32 v[32:33], s[74:75], v[32:33] op_sel_hi:[0,1,1]
+-v_pk_mul_f32 v[34:35], s[74:75], v[34:35] op_sel_hi:[0,1,1]
+-v_pk_add_f32 v[20:21], 0, v[20:21] // + bias (0.0)
+-v_pk_add_f32 v[22:23], 0, v[22:23] // + bias (0.0)
+-v_pk_add_f32 v[24:25], 0, v[24:25] // + bias (0.0)
+-v_pk_add_f32 v[26:27], 0, v[26:27] // + bias (0.0)
+-v_pk_add_f32 v[28:29], 0, v[28:29] // + bias (0.0)
+-v_pk_add_f32 v[30:31], 0, v[30:31] // + bias (0.0)
+-v_pk_add_f32 v[32:33], 0, v[32:33] // + bias (0.0)
+-v_pk_add_f32 v[34:35], 0, v[34:35] // + bias (0.0)
+-v_cvt_pk_bf16_f32 v40, v20, v21
+-v_cvt_pk_bf16_f32 v41, v22, v23
+-v_cvt_pk_bf16_f32 v42, v24, v25
+-v_cvt_pk_bf16_f32 v43, v26, v27
+-v_cvt_pk_bf16_f32 v44, v28, v29
+-v_cvt_pk_bf16_f32 v45, v30, v31
+-v_cvt_pk_bf16_f32 v46, v32, v33
+-v_cvt_pk_bf16_f32 v47, v34, v35
+-v_and_b32 v120, 16, v0
+-v_cmp_ne_u32 vcc, 0, v120 // odd lane group (v95 is reused by the partial reloads)
++s_mov_b32 s21, 16384
++s_mov_b32 s22, 32768
++s_mov_b32 s23, 49152
++s_mov_b32 s16, 200000
++label_SP_P0:
++buffer_load_dwordx4 v[36:39], v132, s[76:79], s21 offen offset:0 sc0 sc1 // poll
++buffer_load_dwordx4 v[40:43], v132, s[76:79], s22 offen offset:0 sc0 sc1 // poll
++buffer_load_dwordx4 v[44:47], v132, s[76:79], s23 offen offset:0 sc0 sc1 // poll
++s_waitcnt vmcnt(0)
++v_min_u32 v52, v36, v37
++v_min_u32 v52, v52, v38
++v_min_u32 v52, v52, v39
++v_min_u32 v52, v52, v40
++v_min_u32 v52, v52, v41
++v_min_u32 v52, v52, v42
++v_min_u32 v52, v52, v43
++v_min_u32 v52, v52, v44
++v_min_u32 v52, v52, v45
++v_min_u32 v52, v52, v46
++v_min_u32 v52, v52, v47
++v_cmp_eq_u32 vcc, 0, v52 // a slot not written yet?
++s_cbranch_vccz label_SP_G0_36
++s_sub_u32 s16, s16, 1
++s_cmp_eq_u32 s16, 0
++s_cbranch_scc0 label_SP_P0
++label_SP_G0_36:
++v_add_u32 v36, -1, v36
++v_add_u32 v37, -1, v37
++v_add_u32 v38, -1, v38
++v_add_u32 v39, -1, v39
++v_add_u32 v40, -1, v40
++v_add_u32 v41, -1, v41
++v_add_u32 v42, -1, v42
++v_add_u32 v43, -1, v43
++v_add_u32 v44, -1, v44
++v_add_u32 v45, -1, v45
++v_add_u32 v46, -1, v46
++v_add_u32 v47, -1, v47
++v_pk_add_f32 v[56:57], v[20:21], v[36:37]
++v_pk_add_f32 v[58:59], v[22:23], v[38:39]
++v_pk_add_f32 v[56:57], v[56:57], v[40:41]
++v_pk_add_f32 v[58:59], v[58:59], v[42:43]
++v_pk_add_f32 v[56:57], v[56:57], v[44:45]
++v_pk_add_f32 v[58:59], v[58:59], v[46:47]
++v_mov_b32 v52, 0
++v_mov_b32 v53, 0
++v_mov_b32 v54, 0
++v_mov_b32 v55, 0
++buffer_store_dwordx4 v[52:55], v132, s[76:79], s21 offen offset:0  // reset slot to 0
++buffer_store_dwordx4 v[52:55], v132, s[76:79], s22 offen offset:0  // reset slot to 0
++buffer_store_dwordx4 v[52:55], v132, s[76:79], s23 offen offset:0  // reset slot to 0
++v_pk_mul_f32 v[56:57], s[74:75], v[56:57] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[58:59], s[74:75], v[58:59] op_sel_hi:[0,1,1]
++v_pk_add_f32 v[56:57], 0, v[56:57] // + bias (0.0)
++v_pk_add_f32 v[58:59], 0, v[58:59] // + bias (0.0)
++v_cvt_pk_bf16_f32 v60, v56, v57
++v_cvt_pk_bf16_f32 v61, v58, v59
+ v_and_b32 v121, 63, v0
+ v_xor_b32 v121, 16, v121
+-v_lshlrev_b32 v121, 2, v121 // partner lane address
+-v_cndmask_b32 v56, v42, v40, vcc
+-v_cndmask_b32 v57, v43, v41, vcc
+-v_cndmask_b32 v58, v46, v44, vcc
+-v_cndmask_b32 v59, v47, v45, vcc
+-ds_bpermute_b32 v60, v121, v56
+-ds_bpermute_b32 v61, v121, v57
+-ds_bpermute_b32 v62, v121, v58
+-ds_bpermute_b32 v63, v121, v59
+-v_cndmask_b32_e64 v122, 0, 24, vcc
+-v_add_u32 v122, v133, v122 // odd groups: rows 16+8(g/2)
++v_lshlrev_b32 v121, 2, v121 // partner lane l^16
++ds_bpermute_b32 v62, v121, v60
++ds_bpermute_b32 v63, v121, v61
+ s_waitcnt lgkmcnt(0)
+-v_cndmask_b32 v48, v40, v60, vcc
+-v_cndmask_b32 v49, v41, v61, vcc
+-v_cndmask_b32 v50, v60, v42, vcc
+-v_cndmask_b32 v51, v61, v43, vcc
+-v_cndmask_b32 v52, v44, v62, vcc
+-v_cndmask_b32 v53, v45, v63, vcc
+-v_cndmask_b32 v54, v62, v46, vcc
+-v_cndmask_b32 v55, v63, v47, vcc
+-buffer_store_dwordx4 v[48:51], v122, s[64:67], 0 offen offset:0 nt
+-buffer_store_dwordx4 v[52:55], v122, s[64:67], s98 offen offset:0 nt
++s_mov_b32 exec_lo, 0xffff
++s_mov_b32 exec_hi, 0xffff // even lane groups: 8 rows = 16 B
++buffer_store_dwordx4 v[60:63], v133, s[64:67], 0 offen offset:0 nt
++s_endpgm
++label_SP_D1: // split 1: reduces group 1
++v_add_u32_e64 v84, v20, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v85, v21, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v86, v22, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v87, v23, 1 clamp // partial + 1, saturating: never 0
++buffer_store_dwordx4 v[84:87], v132, s[92:95], 0 offen offset:0 // encoded partial
++v_add_u32_e64 v92, v28, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v93, v29, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v94, v30, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v95, v31, 1 clamp // partial + 1, saturating: never 0
++buffer_store_dwordx4 v[92:95], v132, s[92:95], 0 offen offset:2048 // encoded partial
++v_add_u32_e64 v96, v32, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v97, v33, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v98, v34, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v99, v35, 1 clamp // partial + 1, saturating: never 0
++buffer_store_dwordx4 v[96:99], v132, s[92:95], 0 offen offset:3072 // encoded partial
++s_waitcnt lgkmcnt(0) // scalar scales
++v_mov_b32 v6, s44
++v_mul_f32 v6, v6, s74
++v_mul_f32 v6, v6, s75
++s_nop 0
++v_readfirstlane_b32 s74, v6
++s_mov_b32 s75, 0
++s_mov_b32 s22, 32768
++s_mov_b32 s23, 49152
++s_mov_b32 s16, 200000
++label_SP_P1:
++buffer_load_dwordx4 v[36:39], v132, s[76:79], 0 offen offset:1024 sc0 sc1 // poll
++buffer_load_dwordx4 v[40:43], v132, s[76:79], s22 offen offset:1024 sc0 sc1 // poll
++buffer_load_dwordx4 v[44:47], v132, s[76:79], s23 offen offset:1024 sc0 sc1 // poll
++s_waitcnt vmcnt(0)
++v_min_u32 v52, v36, v37
++v_min_u32 v52, v52, v38
++v_min_u32 v52, v52, v39
++v_min_u32 v52, v52, v40
++v_min_u32 v52, v52, v41
++v_min_u32 v52, v52, v42
++v_min_u32 v52, v52, v43
++v_min_u32 v52, v52, v44
++v_min_u32 v52, v52, v45
++v_min_u32 v52, v52, v46
++v_min_u32 v52, v52, v47
++v_cmp_eq_u32 vcc, 0, v52 // a slot not written yet?
++s_cbranch_vccz label_SP_G1_36
++s_sub_u32 s16, s16, 1
++s_cmp_eq_u32 s16, 0
++s_cbranch_scc0 label_SP_P1
++label_SP_G1_36:
++v_add_u32 v36, -1, v36
++v_add_u32 v37, -1, v37
++v_add_u32 v38, -1, v38
++v_add_u32 v39, -1, v39
++v_add_u32 v40, -1, v40
++v_add_u32 v41, -1, v41
++v_add_u32 v42, -1, v42
++v_add_u32 v43, -1, v43
++v_add_u32 v44, -1, v44
++v_add_u32 v45, -1, v45
++v_add_u32 v46, -1, v46
++v_add_u32 v47, -1, v47
++v_pk_add_f32 v[56:57], v[36:37], v[24:25]
++v_pk_add_f32 v[58:59], v[38:39], v[26:27]
++v_pk_add_f32 v[56:57], v[56:57], v[40:41]
++v_pk_add_f32 v[58:59], v[58:59], v[42:43]
++v_pk_add_f32 v[56:57], v[56:57], v[44:45]
++v_pk_add_f32 v[58:59], v[58:59], v[46:47]
++v_mov_b32 v52, 0
++v_mov_b32 v53, 0
++v_mov_b32 v54, 0
++v_mov_b32 v55, 0
++buffer_store_dwordx4 v[52:55], v132, s[76:79], 0 offen offset:1024  // reset slot to 0
++buffer_store_dwordx4 v[52:55], v132, s[76:79], s22 offen offset:1024  // reset slot to 0
++buffer_store_dwordx4 v[52:55], v132, s[76:79], s23 offen offset:1024  // reset slot to 0
++v_pk_mul_f32 v[56:57], s[74:75], v[56:57] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[58:59], s[74:75], v[58:59] op_sel_hi:[0,1,1]
++v_pk_add_f32 v[56:57], 0, v[56:57] // + bias (0.0)
++v_pk_add_f32 v[58:59], 0, v[58:59] // + bias (0.0)
++v_cvt_pk_bf16_f32 v60, v56, v57
++v_cvt_pk_bf16_f32 v61, v58, v59
++v_and_b32 v121, 63, v0
++v_xor_b32 v121, 16, v121
++v_lshlrev_b32 v121, 2, v121 // partner lane l^16
++ds_bpermute_b32 v62, v121, v60
++ds_bpermute_b32 v63, v121, v61
++s_waitcnt lgkmcnt(0)
++s_mov_b32 exec_lo, 0xffff
++s_mov_b32 exec_hi, 0xffff // even lane groups: 8 rows = 16 B
++buffer_store_dwordx4 v[60:63], v133, s[64:67], 0 offen offset:32 nt
++s_endpgm
++label_SP_D2: // split 2: reduces group 2
++v_add_u32_e64 v84, v20, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v85, v21, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v86, v22, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v87, v23, 1 clamp // partial + 1, saturating: never 0
++buffer_store_dwordx4 v[84:87], v132, s[92:95], 0 offen offset:0 // encoded partial
++v_add_u32_e64 v88, v24, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v89, v25, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v90, v26, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v91, v27, 1 clamp // partial + 1, saturating: never 0
++buffer_store_dwordx4 v[88:91], v132, s[92:95], 0 offen offset:1024 // encoded partial
++v_add_u32_e64 v96, v32, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v97, v33, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v98, v34, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v99, v35, 1 clamp // partial + 1, saturating: never 0
++buffer_store_dwordx4 v[96:99], v132, s[92:95], 0 offen offset:3072 // encoded partial
++s_waitcnt lgkmcnt(0) // scalar scales
++v_mov_b32 v6, s44
++v_mul_f32 v6, v6, s74
++v_mul_f32 v6, v6, s75
++s_nop 0
++v_readfirstlane_b32 s74, v6
++s_mov_b32 s75, 0
++s_mov_b32 s22, 16384
++s_mov_b32 s23, 49152
++s_mov_b32 s16, 200000
++label_SP_P2:
++buffer_load_dwordx4 v[36:39], v132, s[76:79], 0 offen offset:2048 sc0 sc1 // poll
++buffer_load_dwordx4 v[40:43], v132, s[76:79], s22 offen offset:2048 sc0 sc1 // poll
++buffer_load_dwordx4 v[44:47], v132, s[76:79], s23 offen offset:2048 sc0 sc1 // poll
++s_waitcnt vmcnt(0)
++v_min_u32 v52, v36, v37
++v_min_u32 v52, v52, v38
++v_min_u32 v52, v52, v39
++v_min_u32 v52, v52, v40
++v_min_u32 v52, v52, v41
++v_min_u32 v52, v52, v42
++v_min_u32 v52, v52, v43
++v_min_u32 v52, v52, v44
++v_min_u32 v52, v52, v45
++v_min_u32 v52, v52, v46
++v_min_u32 v52, v52, v47
++v_cmp_eq_u32 vcc, 0, v52 // a slot not written yet?
++s_cbranch_vccz label_SP_G2_36
++s_sub_u32 s16, s16, 1
++s_cmp_eq_u32 s16, 0
++s_cbranch_scc0 label_SP_P2
++label_SP_G2_36:
++v_add_u32 v36, -1, v36
++v_add_u32 v37, -1, v37
++v_add_u32 v38, -1, v38
++v_add_u32 v39, -1, v39
++v_add_u32 v40, -1, v40
++v_add_u32 v41, -1, v41
++v_add_u32 v42, -1, v42
++v_add_u32 v43, -1, v43
++v_add_u32 v44, -1, v44
++v_add_u32 v45, -1, v45
++v_add_u32 v46, -1, v46
++v_add_u32 v47, -1, v47
++v_pk_add_f32 v[56:57], v[36:37], v[40:41]
++v_pk_add_f32 v[58:59], v[38:39], v[42:43]
++v_pk_add_f32 v[56:57], v[56:57], v[28:29]
++v_pk_add_f32 v[58:59], v[58:59], v[30:31]
++v_pk_add_f32 v[56:57], v[56:57], v[44:45]
++v_pk_add_f32 v[58:59], v[58:59], v[46:47]
++v_mov_b32 v52, 0
++v_mov_b32 v53, 0
++v_mov_b32 v54, 0
++v_mov_b32 v55, 0
++buffer_store_dwordx4 v[52:55], v132, s[76:79], 0 offen offset:2048  // reset slot to 0
++buffer_store_dwordx4 v[52:55], v132, s[76:79], s22 offen offset:2048  // reset slot to 0
++buffer_store_dwordx4 v[52:55], v132, s[76:79], s23 offen offset:2048  // reset slot to 0
++v_pk_mul_f32 v[56:57], s[74:75], v[56:57] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[58:59], s[74:75], v[58:59] op_sel_hi:[0,1,1]
++v_pk_add_f32 v[56:57], 0, v[56:57] // + bias (0.0)
++v_pk_add_f32 v[58:59], 0, v[58:59] // + bias (0.0)
++v_cvt_pk_bf16_f32 v60, v56, v57
++v_cvt_pk_bf16_f32 v61, v58, v59
++v_and_b32 v121, 63, v0
++v_xor_b32 v121, 16, v121
++v_lshlrev_b32 v121, 2, v121 // partner lane l^16
++ds_bpermute_b32 v62, v121, v60
++ds_bpermute_b32 v63, v121, v61
++s_waitcnt lgkmcnt(0)
++s_mov_b32 exec_lo, 0xffff
++s_mov_b32 exec_hi, 0xffff // even lane groups: 8 rows = 16 B
++buffer_store_dwordx4 v[60:63], v133, s[64:67], s98 offen offset:0 nt
++s_endpgm
++label_SP_D3: // split 3: reduces group 3
++v_add_u32_e64 v84, v20, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v85, v21, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v86, v22, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v87, v23, 1 clamp // partial + 1, saturating: never 0
++buffer_store_dwordx4 v[84:87], v132, s[92:95], 0 offen offset:0 // encoded partial
++v_add_u32_e64 v88, v24, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v89, v25, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v90, v26, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v91, v27, 1 clamp // partial + 1, saturating: never 0
++buffer_store_dwordx4 v[88:91], v132, s[92:95], 0 offen offset:1024 // encoded partial
++v_add_u32_e64 v92, v28, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v93, v29, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v94, v30, 1 clamp // partial + 1, saturating: never 0
++v_add_u32_e64 v95, v31, 1 clamp // partial + 1, saturating: never 0
++buffer_store_dwordx4 v[92:95], v132, s[92:95], 0 offen offset:2048 // encoded partial
++s_waitcnt lgkmcnt(0) // scalar scales
++v_mov_b32 v6, s44
++v_mul_f32 v6, v6, s74
++v_mul_f32 v6, v6, s75
++s_nop 0
++v_readfirstlane_b32 s74, v6
++s_mov_b32 s75, 0
++s_mov_b32 s22, 16384
++s_mov_b32 s23, 32768
++s_mov_b32 s16, 200000
++label_SP_P3:
++buffer_load_dwordx4 v[36:39], v132, s[76:79], 0 offen offset:3072 sc0 sc1 // poll
++buffer_load_dwordx4 v[40:43], v132, s[76:79], s22 offen offset:3072 sc0 sc1 // poll
++buffer_load_dwordx4 v[44:47], v132, s[76:79], s23 offen offset:3072 sc0 sc1 // poll
++s_waitcnt vmcnt(0)
++v_min_u32 v52, v36, v37
++v_min_u32 v52, v52, v38
++v_min_u32 v52, v52, v39
++v_min_u32 v52, v52, v40
++v_min_u32 v52, v52, v41
++v_min_u32 v52, v52, v42
++v_min_u32 v52, v52, v43
++v_min_u32 v52, v52, v44
++v_min_u32 v52, v52, v45
++v_min_u32 v52, v52, v46
++v_min_u32 v52, v52, v47
++v_cmp_eq_u32 vcc, 0, v52 // a slot not written yet?
++s_cbranch_vccz label_SP_G3_36
++s_sub_u32 s16, s16, 1
++s_cmp_eq_u32 s16, 0
++s_cbranch_scc0 label_SP_P3
++label_SP_G3_36:
++v_add_u32 v36, -1, v36
++v_add_u32 v37, -1, v37
++v_add_u32 v38, -1, v38
++v_add_u32 v39, -1, v39
++v_add_u32 v40, -1, v40
++v_add_u32 v41, -1, v41
++v_add_u32 v42, -1, v42
++v_add_u32 v43, -1, v43
++v_add_u32 v44, -1, v44
++v_add_u32 v45, -1, v45
++v_add_u32 v46, -1, v46
++v_add_u32 v47, -1, v47
++v_pk_add_f32 v[56:57], v[36:37], v[40:41]
++v_pk_add_f32 v[58:59], v[38:39], v[42:43]
++v_pk_add_f32 v[56:57], v[56:57], v[44:45]
++v_pk_add_f32 v[58:59], v[58:59], v[46:47]
++v_pk_add_f32 v[56:57], v[56:57], v[32:33]
++v_pk_add_f32 v[58:59], v[58:59], v[34:35]
++v_mov_b32 v52, 0
++v_mov_b32 v53, 0
++v_mov_b32 v54, 0
++v_mov_b32 v55, 0
++buffer_store_dwordx4 v[52:55], v132, s[76:79], 0 offen offset:3072  // reset slot to 0
++buffer_store_dwordx4 v[52:55], v132, s[76:79], s22 offen offset:3072  // reset slot to 0
++buffer_store_dwordx4 v[52:55], v132, s[76:79], s23 offen offset:3072  // reset slot to 0
++v_pk_mul_f32 v[56:57], s[74:75], v[56:57] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[58:59], s[74:75], v[58:59] op_sel_hi:[0,1,1]
++v_pk_add_f32 v[56:57], 0, v[56:57] // + bias (0.0)
++v_pk_add_f32 v[58:59], 0, v[58:59] // + bias (0.0)
++v_cvt_pk_bf16_f32 v60, v56, v57
++v_cvt_pk_bf16_f32 v61, v58, v59
++v_and_b32 v121, 63, v0
++v_xor_b32 v121, 16, v121
++v_lshlrev_b32 v121, 2, v121 // partner lane l^16
++ds_bpermute_b32 v62, v121, v60
++ds_bpermute_b32 v63, v121, v61
++s_waitcnt lgkmcnt(0)
++s_mov_b32 exec_lo, 0xffff
++s_mov_b32 exec_hi, 0xffff // even lane groups: 8 rows = 16 B
++buffer_store_dwordx4 v[60:63], v133, s[64:67], s98 offen offset:32 nt
+ s_endpgm
+ label_SP_Idle:
+ s_endpgm
+ label_SP_Late:
+ s_waitcnt vmcnt(0) lgkmcnt(0) // drain early loads before the generic path
+ label_SP_Generic:
+-/* ===== end m128b fast path ===== */
++/* ===== end m128c fast path ===== */
+ /* ===== c128 fast prologue ===== */
+ s_load_dword s97, s[0:1], 0x2c // MXSA hi
+ s_load_dwordx4 s[92:95], s[0:1], 0x30 // B, MXSB

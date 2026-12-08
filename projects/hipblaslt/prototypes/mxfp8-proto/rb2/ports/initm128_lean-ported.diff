@@ -1,0 +1,96 @@
+--- initm128_fast.s
++++ initm128_lean.s
+@@ -3417,6 +3417,24 @@
+ s_addc_u32 s75, s75, 0                             // add high and carry
+ s_setpc_b64 s[74:75]                               // branch to label_KernelEnd
+ label_GSU:
++/* lean: guards -> v101 (1 = lean epilogue) */
++v_mov_b32 v101, 0
++s_cmp_eq_u64 s[82:83], 0 // AddressBias == 0
++s_cbranch_scc0 label_LE_No
++s_cmp_eq_u64 s[80:81], 0 // AddressScaleAlphaVec == 0
++s_cbranch_scc0 label_LE_No
++s_cmp_eq_u32 s[sgprBeta], 0
++s_cbranch_scc0 label_LE_No
++s_cmp_eq_u32 s88, 0 // ActivationType none
++s_cbranch_scc0 label_LE_No
++s_and_b32 s62, s[sgprSizeI], 63
++s_cmp_eq_u32 s62, 0
++s_cbranch_scc0 label_LE_No
++s_and_b32 s62, s[sgprSizeJ], 63
++s_cmp_eq_u32 s62, 0
++s_cbranch_scc0 label_LE_No
++v_mov_b32 v101, 1
++label_LE_No:
+ .set sgprAddressScaleA, 76
+ .set sgprAddressScaleB, 78
+ .set sgprAddressScaleAlphaVec, 80
+@@ -3446,6 +3464,9 @@
+ s_cmp_eq_u64 s[sgprAddressBias+0:sgprAddressBias+0+1], 0 // AddressBias == 0 (null) ?
+ s_cselect_b32 s[sgprSrdBias+2], 0, s62             // num_records = (Address == 0) ? 0 : len
+ 
++v_readfirstlane_b32 s62, v101
++s_cmp_eq_u32 s62, 1
++s_cbranch_scc1 label_Load_Bias_End // lean: no bias/scaleAlphaVec staging
+ label_Load_Biasf32_0:
+ s_cmpk_lg_u32 s[sgprBiasType], 0                   // BiasType != 0
+ s_cbranch_scc1 label_Load_Biasbf16_0               // Branch if true
+@@ -3767,6 +3788,58 @@
+ label_Fixup_E0:  // stub, unreachable after reduce patch
+ label_Fixup_E0_Deferred_Return:  // stub, unreachable after reduce patch
+ label_SK_Store:
++/* lean store */
++v_readfirstlane_b32 s8, v101
++s_cmp_eq_u32 s8, 1
++s_cbranch_scc0 label_LE_Stock
++v_add_lshl_u32 v12, v5, v1, 1 // byte offset of this lane's (m, n) in block (0,0)
++s_lshl_b32 s8, s[sgprStrideD1J], 5 // 16 n-rows in bytes
++v_accvgpr_read_b32 v20, acc0
++v_accvgpr_read_b32 v21, acc1
++v_accvgpr_read_b32 v22, acc2
++v_accvgpr_read_b32 v23, acc3
++v_accvgpr_read_b32 v24, acc4
++v_accvgpr_read_b32 v25, acc5
++v_accvgpr_read_b32 v26, acc6
++v_accvgpr_read_b32 v27, acc7
++v_accvgpr_read_b32 v28, acc8
++v_accvgpr_read_b32 v29, acc9
++v_accvgpr_read_b32 v30, acc10
++v_accvgpr_read_b32 v31, acc11
++v_accvgpr_read_b32 v32, acc12
++v_accvgpr_read_b32 v33, acc13
++v_accvgpr_read_b32 v34, acc14
++v_accvgpr_read_b32 v35, acc15
++v_pk_mul_f32 v[20:21], s[sgprAlpha:sgprAlpha+1], v[20:21] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[22:23], s[sgprAlpha:sgprAlpha+1], v[22:23] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[24:25], s[sgprAlpha:sgprAlpha+1], v[24:25] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[26:27], s[sgprAlpha:sgprAlpha+1], v[26:27] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[28:29], s[sgprAlpha:sgprAlpha+1], v[28:29] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[30:31], s[sgprAlpha:sgprAlpha+1], v[30:31] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[32:33], s[sgprAlpha:sgprAlpha+1], v[32:33] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[34:35], s[sgprAlpha:sgprAlpha+1], v[34:35] op_sel_hi:[0,1,1]
++v_pk_add_f32 v[20:21], 0, v[20:21] // + bias (0.0)
++v_pk_add_f32 v[22:23], 0, v[22:23] // + bias (0.0)
++v_pk_add_f32 v[24:25], 0, v[24:25] // + bias (0.0)
++v_pk_add_f32 v[26:27], 0, v[26:27] // + bias (0.0)
++v_pk_add_f32 v[28:29], 0, v[28:29] // + bias (0.0)
++v_pk_add_f32 v[30:31], 0, v[30:31] // + bias (0.0)
++v_pk_add_f32 v[32:33], 0, v[32:33] // + bias (0.0)
++v_pk_add_f32 v[34:35], 0, v[34:35] // + bias (0.0)
++v_cvt_pk_bf16_f32 v40, v20, v21
++v_cvt_pk_bf16_f32 v41, v22, v23
++v_cvt_pk_bf16_f32 v42, v24, v25
++v_cvt_pk_bf16_f32 v43, v26, v27
++v_cvt_pk_bf16_f32 v44, v28, v29
++v_cvt_pk_bf16_f32 v45, v30, v31
++v_cvt_pk_bf16_f32 v46, v32, v33
++v_cvt_pk_bf16_f32 v47, v34, v35
++buffer_store_dwordx2 v[40:41], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 nt
++buffer_store_dwordx2 v[42:43], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:32 nt
++buffer_store_dwordx2 v[44:45], v12, s[sgprSrdD:sgprSrdD+3], s8 offen offset:0 nt
++buffer_store_dwordx2 v[46:47], v12, s[sgprSrdD:sgprSrdD+3], s8 offen offset:32 nt
++s_branch label_GW_End_1
++label_LE_Stock:
+ s_cmpk_eq_u32 s[sgprBeta], 0                       // Beta == 0
+ s_cbranch_scc0 label_GW_B1_GSU1                    // Branch if Beta is not zero
+ 

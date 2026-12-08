@@ -1,0 +1,169 @@
+--- initm128_lookahead2.s
++++ initm128_p.s
+@@ -1910,7 +1910,7 @@
+ s_lshl_b32 s[sgprSrdA+2], s88, 0                   // buffer_load limit for A (tile-boundary, avoids 32-bit overflow) (multiple bpe)
+ s_mul_hi_u32 s91, s90, s[sgprStrideA0I]            // tlu=0, scaled tile-offset by stride
+ s_mul_i32 s90, s90, s[sgprStrideA0I]               // tlu=0, scaled tile-offset by stride
+-s_mul_i32 s88, s[sgprStreamKLocalStart], 256       // StreamK tile start offset
++s_mul_i32 s88, s[sgprStreamKLocalStart], 4096       // StreamK tile start offset
+ s_mul_hi_u32 s89, s88, constStrideAL               // StreamK tile start offset
+ s_mul_i32 s88, s88, constStrideAL                  // StreamK tile start offset
+ s_add_u32 s90, s90, s88                            // accum GsuOffset term to tilestart
+@@ -2189,6 +2189,14 @@
+ // Agprs used for D mma tile 2: [8, 9, 10, 11]
+ // Agprs used for D mma tile 3: [12, 13, 14, 15]
+ /* ===== t128 ring hack: 3p2i ===== */
++/* preshuffle: A GR lane-linear, wave w loads 16-row group w */
++v_and_b32 v26, 63, v[vgprSerial]
++v_lshlrev_b32 v1, 4, v26 // A GR: lane*16
++v_readfirstlane_b32 s88, v[vgprSerial]
++s_lshr_b32 s88, s88, 6
++s_lshl_b32 s[sgprLocalWriteBaseAddrA], s88, 11 // A LDS: w*2048
++s_mul_i32 s56, s[sgprStrideA0I], s88
++s_lshl_b32 s56, s56, 4 // A soffset: w*16*K
+ v_mov_b32 v102, 0 // earlyk: no early sum pending
+ s_cmp_eq_u32 s[sgprLoopCounterL], 0
+ s_cbranch_scc1 label_SkipToEnd
+@@ -2201,14 +2209,14 @@
+ /* prologue tile 0 */
+ s_add_u32 s62, s[sgprLocalWriteBaseAddrA], s60 // ring: A stage base
+ s_add_u32 s63, s[sgprLocalWriteBaseAddrB], s60 // ring: B stage base
+-s_add_u32 m0, s62, 0
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s62, 8064
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 nt lds // grBaseId = 2, i= 0
+-s_add_u32 m0, s62, 2048
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // grBaseId = 1, i= 0
+-s_add_u32 m0, s62, 10112
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:128 nt lds // grBaseId = 3, i= 0
++s_add_u32 m0, s62, 0 // preshuffle chunk 0
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // preshuffle
++s_add_u32 m0, s62, 0 // preshuffle chunk 1
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:1024 nt lds // preshuffle
++s_add_u32 m0, s62, 6144 // preshuffle chunk 2
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:2048 nt lds // preshuffle
++s_add_u32 m0, s62, 6144 // preshuffle chunk 3
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:3072 nt lds // preshuffle
+ s_add_u32 m0, s63, 0
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s63, 8064
+@@ -2223,7 +2231,7 @@
+ s_add_u32 m0, s60, 33280
+ buffer_load_dwordx4 v14, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+ s_mov_b64 exec, -1
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096            // A: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+@@ -2239,14 +2247,14 @@
+ /* prologue tile 1 */
+ s_add_u32 s62, s[sgprLocalWriteBaseAddrA], s60 // ring: A stage base
+ s_add_u32 s63, s[sgprLocalWriteBaseAddrB], s60 // ring: B stage base
+-s_add_u32 m0, s62, 0
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s62, 8064
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 nt lds // grBaseId = 2, i= 0
+-s_add_u32 m0, s62, 2048
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // grBaseId = 1, i= 0
+-s_add_u32 m0, s62, 10112
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:128 nt lds // grBaseId = 3, i= 0
++s_add_u32 m0, s62, 0 // preshuffle chunk 0
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // preshuffle
++s_add_u32 m0, s62, 0 // preshuffle chunk 1
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:1024 nt lds // preshuffle
++s_add_u32 m0, s62, 6144 // preshuffle chunk 2
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:2048 nt lds // preshuffle
++s_add_u32 m0, s62, 6144 // preshuffle chunk 3
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:3072 nt lds // preshuffle
+ s_add_u32 m0, s63, 0
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s63, 8064
+@@ -2261,7 +2269,7 @@
+ s_add_u32 m0, s60, 33280
+ buffer_load_dwordx4 v14, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+ s_mov_b64 exec, -1
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096            // A: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+@@ -2302,6 +2310,10 @@
+ v_mul_lo_u32 v17, s58, v17
+ v_add_u32 v2, v2, v17                              // A: wave partition LR offset
+ v_add_u32 v4, v4, v17                              // A: wave partition LR offset
++v_and_b32 v26, 63, v[vgprSerial]
++v_lshlrev_b32 v26, 4, v26
++v_add_u32 v2, v26, v17 // preshuffle A LR: lane*16 + (w%2)*4096
++v_add_u32 v4, 1024, v2
+ v_lshrrev_b32 v17, 0x6, v[vgprSerial]              // waveId
+ v_lshrrev_b32 v17, 0x1, v17                        // B: waveId / 2
+ s_mov_b32 s58, 0x1000                              // B: interleave stride
+@@ -2371,14 +2383,14 @@
+ /* refill tile i-1's stage with tile i+N-1 */
+ s_add_u32 s62, s[sgprLocalWriteBaseAddrA], s60 // ring: A stage base
+ s_add_u32 s63, s[sgprLocalWriteBaseAddrB], s60 // ring: B stage base
+-s_add_u32 m0, s62, 0
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s62, 8064
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 nt lds // grBaseId = 2, i= 0
+-s_add_u32 m0, s62, 2048
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // grBaseId = 1, i= 0
+-s_add_u32 m0, s62, 10112
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:128 nt lds // grBaseId = 3, i= 0
++s_add_u32 m0, s62, 0 // preshuffle chunk 0
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // preshuffle
++s_add_u32 m0, s62, 0 // preshuffle chunk 1
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:1024 nt lds // preshuffle
++s_add_u32 m0, s62, 6144 // preshuffle chunk 2
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:2048 nt lds // preshuffle
++s_add_u32 m0, s62, 6144 // preshuffle chunk 3
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:3072 nt lds // preshuffle
+ s_add_u32 m0, s63, 0
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s63, 8064
+@@ -2393,7 +2405,7 @@
+ s_add_u32 m0, s60, 33280
+ buffer_load_dwordx4 v14, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+ s_mov_b64 exec, -1
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096            // A: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+@@ -2740,7 +2752,7 @@
+ ds_read_b128 v[40:43], v4 offset:8192              // SubtileA[0, 1] subIterK=0 read=1
+ ds_read_b128 v[44:47], v2 offset:10240             // SubtileA[1, 1] subIterK=0 read=0
+ ds_read_b128 v[48:51], v4 offset:10240             // SubtileA[1, 1] subIterK=0 read=1
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096            // A: advance SRD by 256 bytes
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[60:67], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ ds_read_b128 v[68:71], v7 offset:8192              // SubtileB[0, 1] subIterK=0 read=0
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+@@ -2829,7 +2841,7 @@
+ ds_read_b128 v[40:43], v4 offset:8192              // SubtileA[0, 1] subIterK=0 read=1
+ ds_read_b128 v[44:47], v2 offset:10240             // SubtileA[1, 1] subIterK=0 read=0
+ ds_read_b128 v[48:51], v4 offset:10240             // SubtileA[1, 1] subIterK=0 read=1
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096            // A: advance SRD by 256 bytes
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ ds_read_b128 v[68:71], v7 offset:8192              // SubtileB[0, 1] subIterK=0 read=0
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+@@ -2921,7 +2933,7 @@
+ ds_read_b128 v[40:43], v4 offset:8192              // SubtileA[0, 1] subIterK=0 read=1
+ ds_read_b128 v[44:47], v2 offset:10240             // SubtileA[1, 1] subIterK=0 read=0
+ ds_read_b128 v[48:51], v4 offset:10240             // SubtileA[1, 1] subIterK=0 read=1
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096            // A: advance SRD by 256 bytes
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[60:67], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ ds_read_b128 v[68:71], v7 offset:8192              // SubtileB[0, 1] subIterK=0 read=0
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+@@ -2978,7 +2990,7 @@
+ ds_read_b128 v[40:43], v4 offset:8192              // SubtileA[0, 1] subIterK=0 read=1
+ ds_read_b128 v[44:47], v2 offset:10240             // SubtileA[1, 1] subIterK=0 read=0
+ ds_read_b128 v[48:51], v4 offset:10240             // SubtileA[1, 1] subIterK=0 read=1
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096            // A: advance SRD by 256 bytes
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ ds_read_b128 v[68:71], v7 offset:8192              // SubtileB[0, 1] subIterK=0 read=0
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry

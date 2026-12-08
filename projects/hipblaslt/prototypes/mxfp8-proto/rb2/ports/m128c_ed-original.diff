@@ -1,0 +1,55 @@
+--- mi355prep-1152-128-m128c_po.s
++++ mi355prep-1152-128-m128c_ed.s
+@@ -848,6 +848,26 @@
+ buffer_load_dwordx4 v1, s[80:83], s56 offen offset:3072 nt lds
+ s_add_u32 s80, s80, 4096
+ s_addc_u32 s81, s81, 0
++s_waitcnt lgkmcnt(0) // scale loads read s[64:65]
++v_lshrrev_b32 v123, 6, v0
++v_and_b32 v121, 1, v123
++v_lshlrev_b32 v121, 5, v121
++v_lshrrev_b32 v122, 4, v95
++v_lshl_add_u32 v121, v122, 2, v121
++s_lshl_b32 s21, s19, 6
++v_add_u32 v121, s21, v121 // coord0
++v_lshrrev_b32 v122, 1, v123
++v_lshlrev_b32 v122, 5, v122
++v_and_b32 v120, 15, v0
++v_add_u32 v122, v122, v120
++s_lshl_b32 s21, s20, 6
++v_add_u32 v122, s21, v122 // coord1
++v_mul_lo_u32 v122, v122, s52
++v_add_lshl_u32 v133, v122, v121, 1 // D byte offset
++s_lshl_b32 s98, s52, 5 // 16 columns of D in bytes
++s_mov_b64 s[64:65], s[48:49] // SrdD
++s_mov_b32 s66, 0xfffff000
++s_mov_b32 s67, 0x20000
+ v_accvgpr_write acc0, 0
+ v_accvgpr_write acc1, 0
+ v_accvgpr_write acc2, 0
+@@ -1013,25 +1033,6 @@
+ v_accvgpr_read_b32 v33, acc13
+ v_accvgpr_read_b32 v34, acc14
+ v_accvgpr_read_b32 v35, acc15
+-v_lshrrev_b32 v123, 6, v0
+-v_and_b32 v121, 1, v123
+-v_lshlrev_b32 v121, 5, v121
+-v_lshrrev_b32 v122, 4, v95
+-v_lshl_add_u32 v121, v122, 2, v121
+-s_lshl_b32 s21, s19, 6
+-v_add_u32 v121, s21, v121 // coord0
+-v_lshrrev_b32 v122, 1, v123
+-v_lshlrev_b32 v122, 5, v122
+-v_and_b32 v120, 15, v0
+-v_add_u32 v122, v122, v120
+-s_lshl_b32 s21, s20, 6
+-v_add_u32 v122, s21, v122 // coord1
+-v_mul_lo_u32 v122, v122, s52
+-v_add_lshl_u32 v133, v122, v121, 1 // D byte offset
+-s_lshl_b32 s98, s52, 5 // 16 columns of D in bytes
+-s_mov_b64 s[64:65], s[48:49] // SrdD
+-s_mov_b32 s66, 0xfffff000
+-s_mov_b32 s67, 0x20000
+ s_cmp_eq_u32 s18, 0
+ s_cbranch_scc1 label_SP_D0
+ s_cmp_eq_u32 s18, 1
