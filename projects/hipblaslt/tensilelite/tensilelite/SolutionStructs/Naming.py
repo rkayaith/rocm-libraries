@@ -231,8 +231,6 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
 
     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
-    # Isolated genpilot code objects retain their exact parent assembly identity.
-    requiredParametersTemp = {p for p in requiredParametersTemp if not p.startswith("GenHack")}
     if state.get("TileProcessingStrategy", "None") != "StreamK":
       requiredParametersTemp.difference_update({"StreamKAtomic", "StreamKFixupTreeReduction", "DebugStreamK"})
     if state.get("TileProcessingStrategy", "None") == "None":

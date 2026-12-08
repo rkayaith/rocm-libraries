@@ -343,8 +343,6 @@ class KernelWriterAssembly(KernelWriter):
         code = self._getKernelSource(kernel)
         from .GenOverheadHook import apply_fastpath_hook
         code = apply_fastpath_hook(code, kernel)
-      from .GenPilot import emitGenPilot
-      code = emitGenPilot(kernel, code)
       code = applyDebugDisableInstrMask(code, kernel.get("DebugDisableInstrMask", 0))
       errcode = 0
     except RuntimeError as e:

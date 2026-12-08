@@ -295,23 +295,6 @@ def makeValidMatrixInstructions():
 
 
 validParameters = { # we need to make sure this matches develop
-    "GenHackAllcu": [False, True],
-    "GenHackRetune": [False, True],
-    "GenHackActivation": [False, True],
-    "GenHackPrefetch": [False, True],
-    "GenHackEntry": [False, True],
-    "GenHackEpilogue": [False, True],
-    "GenHackStores": [False, True],
-    "GenHackScales": [False, True],
-    "GenHackCompact": [False, True],
-    "GenHackKernarg": [False, True],
-    "GenHackPreload": [False, True],
-    "GenHackTrim": [False, True],
-    "GenHackLr": [False, True],
-    "GenHackSpecial": [False, True],
-    "GenHackLean": [False, True],
-    "GenHackDtv": [False, True],
-    "GenHackPreshuffleSerial": [False, True],
     # 0: Global read is along parallel direction in thread level,
     #     each load instruction stride whole threads.
     #                         ----> perp

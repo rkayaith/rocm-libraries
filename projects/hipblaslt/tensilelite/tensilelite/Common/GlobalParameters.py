@@ -753,39 +753,22 @@ defaultBenchmarkCommonParameters = [
 ]
 
 # dictionary of defaults comprised of default option for each parameter
-defaultBenchmarkCommonParameters.append({"GenHackPreshuffleSerial": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackDtv": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackLean": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackSpecial": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackLr": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackTrim": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackPreload": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackKernarg": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackCompact": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackScales": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackStores": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackEpilogue": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackEntry": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackPrefetch": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackActivation": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackRetune": [False]})
 
-defaultBenchmarkCommonParameters.append({"GenHackAllcu": [False]})
 
 defaultSolution = {}
 for paramDict in defaultBenchmarkCommonParameters:
