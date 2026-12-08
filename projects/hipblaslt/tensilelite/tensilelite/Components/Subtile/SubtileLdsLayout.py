@@ -263,6 +263,12 @@ def applyLdsLayout(writer, kernel: dict) -> SubtileLdsLayout:
   # into the LdsNumBytes this line overwrites.
   kernel["LdsNumBytes"] = max(1, int(layout.totalSize * kernel["NumLdsBlk"]),
                               lsuReductionBytes(kernel))
+  if kernel.get("Mxfp8GenPreshuffleRegisters", False):
+    # The actual subtile layout supersedes Solution's provisional LDS size.
+    # Publish this finalized stride to the fixed schedule, and reserve every
+    # activation/scale stage before resource metadata is emitted.
+    kernel["_Mxfp8GenStageBytes"] = int(layout.totalSize)
+    kernel["LdsNumBytes"] = max(kernel["LdsNumBytes"], 5 * int(layout.totalSize))
   if kernel["LdsNumBytes"] > writer.states.archCaps["DeviceLDS"]:
     writer.states.overflowedResources = _LDS_OVERFLOW_RESOURCE_CODE
   return layout

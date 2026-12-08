@@ -1772,6 +1772,11 @@ def mainLoop(writer, kernel):
                                comment="enable expert scheduling mode"))
     module.add(SNop(waitState=0, comment="nop after SSetReg"))
 
+  mxfp8ScheduleEnd = None
+  if kernel.get("Mxfp8GenPreshuffleRegisters", False):
+    from .Mxfp8CaseSchedule import emitCaseSchedule
+    mxfp8ScheduleEnd = Label(writer.labels.getNameInc("Mxfp8CaseScheduleEnd"), "")
+    module.add(emitCaseSchedule(writer, kernel, mxfp8ScheduleEnd))
   module.add(scheduler.emitMainAndExitLoops(writer, kernel, tensorParametersA, tensorParametersB))
 
   # gfx1250: disable expert scheduling mode after NLL.
@@ -1838,6 +1843,8 @@ def mainLoop(writer, kernel):
         kernel, tensorParametersA, tensorParametersB,
         -1, None, emitEndLabelOnly=True))
 
+  if mxfp8ScheduleEnd is not None:
+    module.add(mxfp8ScheduleEnd)
   scheduler.deallocVgprTiles(writer)
 
   if unitScaleVgpr >= 0:

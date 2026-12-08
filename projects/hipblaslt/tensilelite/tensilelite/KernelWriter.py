@@ -6093,6 +6093,9 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
     module.add(Label("ASM_End", "The end of the kernel"))
 
     moduleKernelBody.addBody(module)
+    if kernel.get("Mxfp8GenPreshuffleRegisters",False):
+      from .Components.Subtile.Mxfp8CaseSpacing import spaceCaseFallback
+      spaceCaseFallback(moduleKernelBody.body)
     self.checkResources(kernel, moduleKernelBody) # check resource available or not
     self.applyOverflowVerdict(kernel, moduleKernelBody)
 

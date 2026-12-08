@@ -778,6 +778,8 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenLeanEpilogue": [False]})
 
 defaultBenchmarkCommonParameters.append({"Mxfp8GenKernargPreloadLoads": [False]})
 
+defaultBenchmarkCommonParameters.append({"Mxfp8GenPreshuffleRegisters": [False]})
+
 defaultSolution = {}
 for paramDict in defaultBenchmarkCommonParameters:
     for key, value in paramDict.items():

@@ -231,6 +231,10 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
 
     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
+    if not state.get("Mxfp8GenPreshuffleRegisters", False):
+      requiredParametersTemp.discard("Mxfp8GenPreshuffleRegisters")
+    else:
+      requiredParametersTemp.add("Mxfp8GenPreshuffleRegisters")
     if not state.get("Mxfp8GenKernargPreloadLoads", False):
       requiredParametersTemp.discard("Mxfp8GenKernargPreloadLoads")
     if not state.get("Mxfp8GenLeanEpilogue", False):

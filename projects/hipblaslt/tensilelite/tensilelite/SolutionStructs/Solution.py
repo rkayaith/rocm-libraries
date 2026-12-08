@@ -2805,7 +2805,7 @@ class Solution(collections.abc.Mapping):
     dcpAutoSkip=None
   ):
     """Derive, stepping auto's pair ranking past a pair the LDS check refuses."""
-    if state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
+    if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
       pt = state["ProblemType"]
       matches = (
         tuple(state["ISA"]) == (9, 5, 0)
@@ -2837,6 +2837,17 @@ class Solution(collections.abc.Mapping):
         # Dispatch predicates pin the pilot's contiguous plain-A operand ABI.
         state["AssertStrideAEqual"] = {0: 1, 1: 1280}
         state["AssertSizeEqual"] = {0: 4096, 1: 32, 2: 1, 3: 1280}
+      if state.get("Mxfp8GenPreshuffleRegisters", False):
+        matches = matches and (state["DirectToLdsA"] and state["DirectToLdsB"]
+                               and not state["DirectToVgprA"] and not state["DirectToVgprB"]
+                               and not state["SourceSwap"] and state["GlobalReadVectorWidthA"] == 16
+                               and state["GlobalReadVectorWidthB"] == 16 and state["StaggerU"] == 0
+                               and state["WorkGroupMapping"] == 1 and state["NonTemporalA"] == 4
+                               and state["NonTemporalB"] == 0
+                               and state["MXScaleFormat"] in ("Auto", "HostPreSwizzle"))
+        state["AssertSizeEqual"] = {0: 4096, 1: 32, 2: 1, 3: 1280}
+        state["AssertStrideAEqual"] = {0: 1, 1: 1280}
+        state["AssertStrideBEqual"] = {0: 1, 1: 1280}
       if not matches:
         reject(state, printRejectionReason,
                "MXFP8 generator pilot flags require gfx950 MXFP8 TN MT32x32x256, "
