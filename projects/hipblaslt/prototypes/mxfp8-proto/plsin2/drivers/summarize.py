@@ -24,7 +24,7 @@ for r in rs:
  tables += [f'## M={r["M"]} N={r["N"]} K={r["K"]}','','| Kernel | Produced by | µs | Paired Δ vs previous µs |','|---|---|---:|---:|']
  for ix,(q,v) in enumerate(zip(r['path_rows'],r['variants'])):
   if ix==r['primary_rows']:
-   tables += ['', 'PLSIN0 reference rows from rb4, measured in this same paired run set.', '', '| Kernel | Produced by | µs | Paired Δ vs previous reference row µs |', '|---|---|---:|---:|'];prev=None
+   tables += ['', 'PLSIN0 reference rows from rb4, measured in this same paired run set.', '', '| Kernel | Produced by | µs | Paired Δ vs previous reference row µs |', '|---|---|---:|---:|'];prev=r['variants'][2]['label'];qb=r['path_rows'][2];tables.append(f"| Shared generated chain base ([kernel]({base+qb['kernel_path']})) | generated (TensileLite) | {med(prev):.3f} | — |")
   n=v['label'];path=default['path'] if n=='prod' else q['kernel_path'];h=v.get('sha256');lr=next((x for x in lineage if x['shape']==r['shape'] and x['label']==n),None)
   if h:
    assert hashlib.sha256((W/path).read_bytes()).hexdigest()==h
