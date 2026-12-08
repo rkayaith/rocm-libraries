@@ -1,0 +1,40 @@
+--- ported-parent
++++ 25600-n25600_wide-port.s
+@@ -3719,10 +3719,33 @@
+ v_cvt_pk_bf16_f32 v45, v30, v31
+ v_cvt_pk_bf16_f32 v46, v32, v33
+ v_cvt_pk_bf16_f32 v47, v34, v35
+-buffer_store_dwordx2 v[40:41], v86, s[92:95], 0 offen offset:0 nt
+-buffer_store_dwordx2 v[42:43], v86, s[92:95], 0 offen offset:32 nt
+-buffer_store_dwordx2 v[44:45], v86, s[92:95], s89 offen offset:0 nt
+-buffer_store_dwordx2 v[46:47], v86, s[92:95], s89 offen offset:32 nt
++/* wide-output-store: write the wave's 4 16x16 blocks into the LDS tile, then 16-B chunks of whole lines */
++v_and_b32 v90, 15, v[vgprSerial] // n
++v_bfe_u32 v91, v[vgprSerial], 4, 2 // lane/16
++v_lshrrev_b32 v92, 6, v[vgprSerial] // wave
++v_mul_u32_u24 v93, 272, v90
++v_lshl_add_u32 v93, v92, 6, v93 // + wave*32 cols
++v_lshl_add_u32 v93, v91, 3, v93 // + (lane/16)*4 cols
++v_add_u32 v93, 73728, v93
++ds_write_b64 v93, v[40:41] offset:0
++ds_write_b64 v93, v[42:43] offset:32
++ds_write_b64 v93, v[44:45] offset:4352
++ds_write_b64 v93, v[46:47] offset:4384
++s_waitcnt lgkmcnt(0)
++s_barrier // whole C tile in LDS
++v_lshrrev_b32 v94, 4, v[vgprSerial] // row r (0..15)
++v_and_b32 v95, 15, v[vgprSerial] // 16-B chunk
++v_mul_u32_u24 v20, 272, v94
++v_lshl_add_u32 v20, v95, 4, v20
++v_add_u32 v20, 73728, v20
++ds_read_b128 v[24:27], v20 offset:0
++ds_read_b128 v[28:31], v20 offset:4352
++v_mul_lo_u32 v21, v94, s[sgprStrideD1J]
++v_lshlrev_b32 v21, 1, v21
++v_lshl_add_u32 v21, v95, 4, v21
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[24:27], v21, s[92:95], 0 offen nt
++buffer_store_dwordx4 v[28:31], v21, s[92:95], s89 offen nt
+ s_endpgm
+ label_DTV_Fallback:
+ /* ===== end DTV fast path ===== */

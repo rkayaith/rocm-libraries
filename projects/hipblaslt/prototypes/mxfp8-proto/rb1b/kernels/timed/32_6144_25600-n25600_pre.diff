@@ -1,0 +1,262 @@
+--- kernels/timed/0411fc0a065f62ece91dad5baee79c33137e8eaad45fc0365fd8ebe2a2d82c33.s
++++ kernels/timed/9ec362df67fc6e280c9d4228f1c2d7012333cce6ed152d68147b10b548c8e9ea.s
+@@ -1959,7 +1959,7 @@
+ s_lshl_b32 s[sgprSrdA+2], s84, 0                   // buffer_load limit for A (tile-boundary, avoids 32-bit overflow) (multiple bpe)
+ s_mul_hi_u32 s87, s86, s[sgprStrideA0I]            // tlu=0, scaled tile-offset by stride
+ s_mul_i32 s86, s86, s[sgprStrideA0I]               // tlu=0, scaled tile-offset by stride
+-s_mul_i32 s84, s[sgprStreamKLocalStart], 256       // StreamK tile start offset
++s_mul_i32 s84, s[sgprStreamKLocalStart], 4096       // StreamK tile start offset
+ s_mul_hi_u32 s85, s84, constStrideAL               // StreamK tile start offset
+ s_mul_i32 s84, s84, constStrideAL                  // StreamK tile start offset
+ s_add_u32 s86, s86, s84                            // accum GsuOffset term to tilestart
+@@ -2306,13 +2306,13 @@
+ // rb1b: branch-default cache/address compatibility bridge
+ s_mov_b32 s[sgprPostLoopFusedStore], 0 // rb1b: custom loop does not execute fused NLL store
+ s_mul_i32 s56, 16, s[sgprStrideA0I] // rb1b: original ring 16-row A soffset
+-v_mov_b32 v92, v1
+-v_mov_b32 v93, v2
+-v_mov_b32 v94, v3
+-v_mov_b32 v95, v4
+-v_mov_b32 v96, v5
+-v_mov_b32 v97, v6
+-v_mov_b32 v98, v7
++v_mov_b32 v95, v1
++v_mov_b32 v96, v2
++v_mov_b32 v97, v3
++v_mov_b32 v98, v4
++v_mov_b32 v99, v5
++v_mov_b32 v100, v6
++v_mov_b32 v101, v7
+ v_mov_b32 v32, v8
+ v_mov_b32 v33, v9
+ v_mov_b32 v34, v10
+@@ -2352,6 +2352,16 @@
+ v_mov_b32 v18, v49
+ v_mov_b32 v19, v50
+ /* ===== s25600 ring: N=3 P=2 ===== */
++/* preshuffle: A GR/LR lane-linear */
++v_and_b32 v92, 63, v[vgprSerial]
++v_lshlrev_b32 v92, 4, v92 // lane*16
++v_lshrrev_b32 v93, 6, v[vgprSerial] // wave
++v_mul_lo_u32 v94, s[sgprStrideA0I], v93
++v_lshlrev_b32 v94, 5, v94 // w*32*K
++v_add_u32 v1, v92, v94 // A GR voffset
++v_lshlrev_b32 v94, 12, v93
++v_add_u32 v3, v92, v94 // A LR: wave*4096 + lane*16
++v_add_u32 v5, 1024, v3
+ v_accvgpr_write acc0, 0                            // initD zero-src v0
+ v_accvgpr_write acc1, 0                            // initD zero-src v1
+ v_accvgpr_write acc2, 0                            // initD zero-src v2
+@@ -2376,30 +2386,30 @@
+ s_add_u32 s91, s[sgprLocalWriteBaseAddrB], s88
+ s_add_u32 s92, s[sgprLocalWriteBaseAddrMXSA], s88
+ s_add_u32 s93, s[sgprLocalWriteBaseAddrMXSB], s88
+-s_add_u32 m0, s90, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s90, 1024
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // grBaseId = 0, i= 1
+-s_add_u32 m0, s90, 16256
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 nt lds // grBaseId = 4, i= 0
+-s_add_u32 m0, s90, 17280
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 nt lds // grBaseId = 4, i= 1
+-s_add_u32 m0, s90, 2048
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // grBaseId = 2, i= 0
+-s_add_u32 m0, s90, 3072
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // grBaseId = 2, i= 1
+-s_add_u32 m0, s90, 18304
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:128 nt lds // grBaseId = 6, i= 0
+-s_add_u32 m0, s90, 19328
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], s56 offen offset:128 nt lds // grBaseId = 6, i= 1
++s_add_u32 m0, s90, 0 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // preshuffle
++s_add_u32 m0, s90, 0 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:1024 nt lds // preshuffle
++s_add_u32 m0, s90, 14336 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:2048 nt lds // preshuffle
++s_add_u32 m0, s90, 14336 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:3072 nt lds // preshuffle
++s_add_u32 m0, s90, 2048 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // preshuffle
++s_add_u32 m0, s90, 2048 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:1024 nt lds // preshuffle
++s_add_u32 m0, s90, 16384 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:2048 nt lds // preshuffle
++s_add_u32 m0, s90, 16384 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:3072 nt lds // preshuffle
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -2412,7 +2422,7 @@
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096            // A: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+@@ -2430,30 +2440,30 @@
+ s_add_u32 s91, s[sgprLocalWriteBaseAddrB], s88
+ s_add_u32 s92, s[sgprLocalWriteBaseAddrMXSA], s88
+ s_add_u32 s93, s[sgprLocalWriteBaseAddrMXSB], s88
+-s_add_u32 m0, s90, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s90, 1024
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // grBaseId = 0, i= 1
+-s_add_u32 m0, s90, 16256
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 nt lds // grBaseId = 4, i= 0
+-s_add_u32 m0, s90, 17280
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 nt lds // grBaseId = 4, i= 1
+-s_add_u32 m0, s90, 2048
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // grBaseId = 2, i= 0
+-s_add_u32 m0, s90, 3072
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // grBaseId = 2, i= 1
+-s_add_u32 m0, s90, 18304
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:128 nt lds // grBaseId = 6, i= 0
+-s_add_u32 m0, s90, 19328
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], s56 offen offset:128 nt lds // grBaseId = 6, i= 1
++s_add_u32 m0, s90, 0 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // preshuffle
++s_add_u32 m0, s90, 0 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:1024 nt lds // preshuffle
++s_add_u32 m0, s90, 14336 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:2048 nt lds // preshuffle
++s_add_u32 m0, s90, 14336 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:3072 nt lds // preshuffle
++s_add_u32 m0, s90, 2048 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // preshuffle
++s_add_u32 m0, s90, 2048 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:1024 nt lds // preshuffle
++s_add_u32 m0, s90, 16384 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:2048 nt lds // preshuffle
++s_add_u32 m0, s90, 16384 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:3072 nt lds // preshuffle
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -2466,7 +2476,7 @@
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096            // A: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+@@ -2492,30 +2502,30 @@
+ s_add_u32 s91, s[sgprLocalWriteBaseAddrB], s88
+ s_add_u32 s92, s[sgprLocalWriteBaseAddrMXSA], s88
+ s_add_u32 s93, s[sgprLocalWriteBaseAddrMXSB], s88
+-s_add_u32 m0, s90, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s90, 1024
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // grBaseId = 0, i= 1
+-s_add_u32 m0, s90, 16256
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 nt lds // grBaseId = 4, i= 0
+-s_add_u32 m0, s90, 17280
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 nt lds // grBaseId = 4, i= 1
+-s_add_u32 m0, s90, 2048
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // grBaseId = 2, i= 0
+-s_add_u32 m0, s90, 3072
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // grBaseId = 2, i= 1
+-s_add_u32 m0, s90, 18304
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:128 nt lds // grBaseId = 6, i= 0
+-s_add_u32 m0, s90, 19328
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], s56 offen offset:128 nt lds // grBaseId = 6, i= 1
++s_add_u32 m0, s90, 0 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // preshuffle
++s_add_u32 m0, s90, 0 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:1024 nt lds // preshuffle
++s_add_u32 m0, s90, 14336 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:2048 nt lds // preshuffle
++s_add_u32 m0, s90, 14336 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:3072 nt lds // preshuffle
++s_add_u32 m0, s90, 2048 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 nt lds // preshuffle
++s_add_u32 m0, s90, 2048 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:1024 nt lds // preshuffle
++s_add_u32 m0, s90, 16384 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:2048 nt lds // preshuffle
++s_add_u32 m0, s90, 16384 // preshuffle
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s56 offen offset:3072 nt lds // preshuffle
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -2528,7 +2538,7 @@
+ s_mov_b32 m0, s93        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096            // A: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+@@ -4372,13 +4382,13 @@
+ v_mov_b32 v24, v48
+ v_mov_b32 v25, v49
+ v_mov_b32 v26, v50
+-v_mov_b32 v1, v92
+-v_mov_b32 v2, v93
+-v_mov_b32 v3, v94
+-v_mov_b32 v4, v95
+-v_mov_b32 v5, v96
+-v_mov_b32 v6, v97
+-v_mov_b32 v7, v98
++v_mov_b32 v1, v95
++v_mov_b32 v2, v96
++v_mov_b32 v3, v97
++v_mov_b32 v4, v98
++v_mov_b32 v5, v99
++v_mov_b32 v6, v100
++v_mov_b32 v7, v101
+ 
+ // numIterL = LOCAL_SPLITU * min(sizeL % LOCAL_DEPTHU, DEPTHU / LOCAL_SPLITU)
+ s_and_b32 s[sgprLoopCounterL], 255, s[sgprSizesSum+0] // s[sgprLoopCounterL] = s[sgprSizesSum+0] % 256

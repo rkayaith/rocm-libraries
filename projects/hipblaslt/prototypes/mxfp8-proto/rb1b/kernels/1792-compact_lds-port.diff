@@ -1,0 +1,227 @@
+--- ported-parent
++++ 1792-compact_lds-port.s
+@@ -628,9 +628,9 @@
+ v_xor_b32 v105, 4, v104 // colOffset1
+ v_lshlrev_b32 v103, 7, v100 // row offset
+ v_lshl_add_u32 v9, v104, 4, v103
+-v_add_u32 v9, 8192, v9 // B LR 0
++v_add_u32 v9, 4096, v9 // B LR 0
+ v_lshl_add_u32 v11, v105, 4, v103
+-v_add_u32 v11, 8192, v11 // B LR 1
++v_add_u32 v11, 4096, v11 // B LR 1
+ v_lshlrev_b32 v13, 4, v95 // scale panel lane chunk (contiguous 1280 B per split)
+ v_mov_b32 v16, v13
+ v_lshlrev_b32 v14, 2, v95
+@@ -740,59 +740,59 @@
+ s_mov_b32 m0, 2048 // LDS-DMA adds the instruction offset to the LDS address too
+ buffer_load_dwordx4 v13, s[92:95], 0 offen offset:1024 lds
+ /* B0 -> LDS stage 0 */
+-s_mov_b32 m0, 8192
++s_mov_b32 m0, 4096
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:0 lds
+-s_mov_b32 m0, 9216
++s_mov_b32 m0, 5120
+ buffer_load_dwordx4 v8, s[84:87], 0 offen offset:0 lds
+-s_mov_b32 m0, 12160
++s_mov_b32 m0, 8064
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:128 lds
+-s_mov_b32 m0, 13184
++s_mov_b32 m0, 9088
+ buffer_load_dwordx4 v8, s[84:87], 0 offen offset:128 lds
+-s_mov_b32 m0, 10240
++s_mov_b32 m0, 6144
+ buffer_load_dwordx4 v7, s[84:87], s19 offen offset:0 lds
+-s_mov_b32 m0, 11264
++s_mov_b32 m0, 7168
+ buffer_load_dwordx4 v8, s[84:87], s19 offen offset:0 lds
+-s_mov_b32 m0, 14208
++s_mov_b32 m0, 10112
+ buffer_load_dwordx4 v7, s[84:87], s19 offen offset:128 lds
+-s_mov_b32 m0, 15232
++s_mov_b32 m0, 11136
+ buffer_load_dwordx4 v8, s[84:87], s19 offen offset:128 lds
+ s_add_u32 s84, s84, 256
+ s_addc_u32 s85, s85, 0
+ /* B1 -> LDS stage 1 */
+-s_mov_b32 m0, 26624
++s_mov_b32 m0, 12288
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:0 lds
+-s_mov_b32 m0, 27648
++s_mov_b32 m0, 13312
+ buffer_load_dwordx4 v8, s[84:87], 0 offen offset:0 lds
+-s_mov_b32 m0, 30592
++s_mov_b32 m0, 16256
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:128 lds
+-s_mov_b32 m0, 31616
++s_mov_b32 m0, 17280
+ buffer_load_dwordx4 v8, s[84:87], 0 offen offset:128 lds
+-s_mov_b32 m0, 28672
++s_mov_b32 m0, 14336
+ buffer_load_dwordx4 v7, s[84:87], s19 offen offset:0 lds
+-s_mov_b32 m0, 29696
++s_mov_b32 m0, 15360
+ buffer_load_dwordx4 v8, s[84:87], s19 offen offset:0 lds
+-s_mov_b32 m0, 32640
++s_mov_b32 m0, 18304
+ buffer_load_dwordx4 v7, s[84:87], s19 offen offset:128 lds
+-s_mov_b32 m0, 33664
++s_mov_b32 m0, 19328
+ buffer_load_dwordx4 v8, s[84:87], s19 offen offset:128 lds
+ s_add_u32 s84, s84, 256
+ s_addc_u32 s85, s85, 0
+ /* B2 -> LDS stage 2 */
+-s_mov_b32 m0, 45056
++s_mov_b32 m0, 20480
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:0 lds
+-s_mov_b32 m0, 46080
++s_mov_b32 m0, 21504
+ buffer_load_dwordx4 v8, s[84:87], 0 offen offset:0 lds
+-s_mov_b32 m0, 49024
++s_mov_b32 m0, 24448
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:128 lds
+-s_mov_b32 m0, 50048
++s_mov_b32 m0, 25472
+ buffer_load_dwordx4 v8, s[84:87], 0 offen offset:128 lds
+-s_mov_b32 m0, 47104
++s_mov_b32 m0, 22528
+ buffer_load_dwordx4 v7, s[84:87], s19 offen offset:0 lds
+-s_mov_b32 m0, 48128
++s_mov_b32 m0, 23552
+ buffer_load_dwordx4 v8, s[84:87], s19 offen offset:0 lds
+-s_mov_b32 m0, 51072
++s_mov_b32 m0, 26496
+ buffer_load_dwordx4 v7, s[84:87], s19 offen offset:128 lds
+-s_mov_b32 m0, 52096
++s_mov_b32 m0, 27520
+ buffer_load_dwordx4 v8, s[84:87], s19 offen offset:128 lds
+ s_add_u32 s84, s84, 256
+ s_addc_u32 s85, s85, 0
+@@ -847,21 +847,21 @@
+ s_add_u32 s80, s80, 4096
+ s_addc_u32 s81, s81, 0
+ /* B3 -> LDS stage 0 */
+-s_mov_b32 m0, 8192
++s_mov_b32 m0, 4096
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:0 lds
+-s_mov_b32 m0, 9216
++s_mov_b32 m0, 5120
+ buffer_load_dwordx4 v8, s[84:87], 0 offen offset:0 lds
+-s_mov_b32 m0, 12160
++s_mov_b32 m0, 8064
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:128 lds
+-s_mov_b32 m0, 13184
++s_mov_b32 m0, 9088
+ buffer_load_dwordx4 v8, s[84:87], 0 offen offset:128 lds
+-s_mov_b32 m0, 10240
++s_mov_b32 m0, 6144
+ buffer_load_dwordx4 v7, s[84:87], s19 offen offset:0 lds
+-s_mov_b32 m0, 11264
++s_mov_b32 m0, 7168
+ buffer_load_dwordx4 v8, s[84:87], s19 offen offset:0 lds
+-s_mov_b32 m0, 14208
++s_mov_b32 m0, 10112
+ buffer_load_dwordx4 v7, s[84:87], s19 offen offset:128 lds
+-s_mov_b32 m0, 15232
++s_mov_b32 m0, 11136
+ buffer_load_dwordx4 v8, s[84:87], s19 offen offset:128 lds
+ s_add_u32 s84, s84, 256
+ s_addc_u32 s85, s85, 0
+@@ -876,14 +876,14 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next LDS read / load overwrite
+ s_waitcnt vmcnt(32) // K tile 1 landed
+-ds_read_b128 v[52:55], v9 offset:18432
+-ds_read_b128 v[56:59], v11 offset:18432
+-ds_read_b128 v[60:63], v9 offset:20480
+-ds_read_b128 v[64:67], v11 offset:20480
+-ds_read_b128 v[68:71], v9 offset:22528
+-ds_read_b128 v[72:75], v11 offset:22528
+-ds_read_b128 v[76:79], v9 offset:24576
+-ds_read_b128 v[80:83], v11 offset:24576
++ds_read_b128 v[52:55], v9 offset:8192
++ds_read_b128 v[56:59], v11 offset:8192
++ds_read_b128 v[60:63], v9 offset:10240
++ds_read_b128 v[64:67], v11 offset:10240
++ds_read_b128 v[68:71], v9 offset:12288
++ds_read_b128 v[72:75], v11 offset:12288
++ds_read_b128 v[76:79], v9 offset:14336
++ds_read_b128 v[80:83], v11 offset:14336
+ ds_read_b32 v19, v14 offset:256 // MXSA
+ ds_read_b32 v85, v17 offset:256 // MXSB
+ s_waitcnt lgkmcnt(0)
+@@ -899,21 +899,21 @@
+ s_add_u32 s80, s80, 4096
+ s_addc_u32 s81, s81, 0
+ /* B4 -> LDS stage 1 */
+-s_mov_b32 m0, 26624
++s_mov_b32 m0, 12288
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:0 lds
+-s_mov_b32 m0, 27648
++s_mov_b32 m0, 13312
+ buffer_load_dwordx4 v8, s[84:87], 0 offen offset:0 lds
+-s_mov_b32 m0, 30592
++s_mov_b32 m0, 16256
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:128 lds
+-s_mov_b32 m0, 31616
++s_mov_b32 m0, 17280
+ buffer_load_dwordx4 v8, s[84:87], 0 offen offset:128 lds
+-s_mov_b32 m0, 28672
++s_mov_b32 m0, 14336
+ buffer_load_dwordx4 v7, s[84:87], s19 offen offset:0 lds
+-s_mov_b32 m0, 29696
++s_mov_b32 m0, 15360
+ buffer_load_dwordx4 v8, s[84:87], s19 offen offset:0 lds
+-s_mov_b32 m0, 32640
++s_mov_b32 m0, 18304
+ buffer_load_dwordx4 v7, s[84:87], s19 offen offset:128 lds
+-s_mov_b32 m0, 33664
++s_mov_b32 m0, 19328
+ buffer_load_dwordx4 v8, s[84:87], s19 offen offset:128 lds
+ s_add_u32 s84, s84, 256
+ s_addc_u32 s85, s85, 0
+@@ -928,14 +928,14 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next LDS read / load overwrite
+ s_waitcnt vmcnt(32) // K tile 2 landed
+-ds_read_b128 v[52:55], v9 offset:36864
+-ds_read_b128 v[56:59], v11 offset:36864
+-ds_read_b128 v[60:63], v9 offset:38912
+-ds_read_b128 v[64:67], v11 offset:38912
+-ds_read_b128 v[68:71], v9 offset:40960
+-ds_read_b128 v[72:75], v11 offset:40960
+-ds_read_b128 v[76:79], v9 offset:43008
+-ds_read_b128 v[80:83], v11 offset:43008
++ds_read_b128 v[52:55], v9 offset:16384
++ds_read_b128 v[56:59], v11 offset:16384
++ds_read_b128 v[60:63], v9 offset:18432
++ds_read_b128 v[64:67], v11 offset:18432
++ds_read_b128 v[68:71], v9 offset:20480
++ds_read_b128 v[72:75], v11 offset:20480
++ds_read_b128 v[76:79], v9 offset:22528
++ds_read_b128 v[80:83], v11 offset:22528
+ ds_read_b32 v19, v14 offset:512 // MXSA
+ ds_read_b32 v85, v17 offset:512 // MXSB
+ s_waitcnt lgkmcnt(0)
+@@ -972,14 +972,14 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next LDS read / load overwrite
+ s_waitcnt vmcnt(0) // K tile 4 landed
+-ds_read_b128 v[52:55], v9 offset:18432
+-ds_read_b128 v[56:59], v11 offset:18432
+-ds_read_b128 v[60:63], v9 offset:20480
+-ds_read_b128 v[64:67], v11 offset:20480
+-ds_read_b128 v[68:71], v9 offset:22528
+-ds_read_b128 v[72:75], v11 offset:22528
+-ds_read_b128 v[76:79], v9 offset:24576
+-ds_read_b128 v[80:83], v11 offset:24576
++ds_read_b128 v[52:55], v9 offset:8192
++ds_read_b128 v[56:59], v11 offset:8192
++ds_read_b128 v[60:63], v9 offset:10240
++ds_read_b128 v[64:67], v11 offset:10240
++ds_read_b128 v[68:71], v9 offset:12288
++ds_read_b128 v[72:75], v11 offset:12288
++ds_read_b128 v[76:79], v9 offset:14336
++ds_read_b128 v[80:83], v11 offset:14336
+ ds_read_b32 v19, v14 offset:1024 // MXSA
+ ds_read_b32 v85, v17 offset:1024 // MXSB
+ s_waitcnt lgkmcnt(0)

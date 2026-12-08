@@ -1,0 +1,606 @@
+--- kernels/timed/e5da593e2c6865bb78aae644f7c357803e55ec49e3f5f6a1bdd66bb9742325f9.s
++++ kernels/timed/11a7248af29360bcfdc8c37827997b9b7c512c46a498fbdb8479d4a8c4832d7e.s
+@@ -563,6 +563,515 @@
+ s_mov_b32 s[sgprWGM], s4                           // Preload internal args2
+ s_mov_b32 s59, s5                                  // Load num of WGs
+ label_common_kernel_entry:  /// for both preload/non-preload common code
++
++/* ===== prologue hack: fplcwg ===== */
++.set vgprSerial, 0
++.set sgprKernArgAddress, 0
++.set sgprWorkGroup0, 2
++.set sgprWorkGroup1, 3
++.set sgprWorkGroup2, 4
++.set sgprArgType, 5
++.set sgprStaggerU, 6
++.set sgprWGM, 7
++.set sgprLoopCounterL, 8
++.set sgprOrigLoopCounter, 9
++.set sgprNumWorkGroups0, 10
++.set sgprNumWorkGroups1, 11
++.set sgprSizesFree, 16
++.set sgprSizesSum, 19
++.set sgprAddressA, 20
++.set sgprAddressMXSA, 22
++.set sgprAddressB, 24
++.set sgprAddressMXSB, 26
++.set sgprStridesA, 28
++.set sgprStridesMXSA, 30
++.set sgprStridesB, 32
++.set sgprStridesMXSB, 34
++.set sgprAddressFlags, 36
++.set sgprItersPerTile, 38
++.set sgprMagicNumberItersPerTile, 39
++.set sgprMagicShiftItersPerTile, 40
++.set sgprSKItersPerWG, 41
++.set sgprskGrid, 42
++.set sgprskTiles, 43
++.set sgprAlpha, 44
++.set sgprBeta, 45
++.set sgprAddressWS, 46
++.set sgprAddressD, 48
++.set sgprAddressC, 50
++.set sgprStridesD, 52
++.set sgprStridesC, 54
++.set sgprSrdWS, 56
++.set sgprSwapMXSB, 60
++.set sgprSwapMXSA, 61
++.set sgprSwapB, 62
++.set sgprSwapA, 63
++.set sgprLocalWriteBaseAddrMXSB, 64
++.set sgprLocalWriteBaseAddrMXSA, 65
++.set sgprLocalWriteBaseAddrB, 66
++.set sgprLocalWriteBaseAddrA, 67
++.set sgprStreamKLocalEnd, 68
++.set sgprStreamKLocalStart, 69
++.set sgprPersistentIterationEnd, 70
++.set sgprPersistentIteration, 71
++.set sgprPersistentWorkGroupIndex, 72
++.set sgprScaleGroupSpanMXSA, sgprStridesMXSA+0
++.set sgprScaleGroupSpanMXSB, sgprStridesMXSB+0
++.set sgprSkSplit, sgprskTiles+0
++.set sgprSkPartialIdx, sgprBeta+0
++.set sgprSizeI, sgprSizesFree+0
++.set sgprSizeJ, sgprSizesFree+1
++.set sgprSizeK, sgprSizesFree+2
++.set sgprSizeL, sgprSizesSum+0
++.set constStrideD0I, 1
++.set sgprStrideD1J, sgprStridesD+0
++.set sgprStrideDK, sgprStridesD+1
++.set constStrideC0I, 1
++.set sgprStrideC1J, sgprStridesC+0
++.set sgprStrideCK, sgprStridesC+1
++.set constStrideAL, 1
++.set sgprStrideA0I, sgprStridesA+0
++.set sgprStrideAK, sgprStridesA+1
++.set constStrideBL, 1
++.set sgprStrideB1J, sgprStridesB+0
++.set sgprStrideBK, sgprStridesB+1
++.set constStrideMXSAL, 1
++.set sgprStrideMXSA0I, sgprStridesMXSA+0
++.set sgprStrideMXSAK, sgprStridesMXSA+1
++.set constStrideMXSBL, 1
++.set sgprStrideMXSB1J, sgprStridesMXSB+0
++.set sgprStrideMXSBK, sgprStridesMXSB+1
++.set MT0, 32
++.set MT1, 32
++.set DepthU, 256
++.set SrdShiftLeftA, 0
++.set SrdShiftLeftMXSA, 16
++.set SrdShiftLeftB, 0
++.set SrdShiftLeftMXSB, 16
++.set BufferLimit, 0xffffffff
++.set BufferOOB, 0xfffff000
++.set Srd127_96, 0x20000
++.set LdsOneBlockSize, 16896
++.set LdsBlockEndSize, 33792
++.set sgprSrdA, 12
++.set sgprSrdB, 76
++.set sgprSrdMXSA, 80
++.set sgprSrdMXSB, 84
++s_mov_b32 s2, s13 // FP g: WG id
++s_and_b32 s78, s59, 7 // FP g: G % 8 == 0 ?
++s_cmp_eq_u32 s78, 0
++s_cbranch_scc0 label_FPG_skip
++s_lshr_b32 s78, s59, 3 // P = G / 8
++s_and_b32 s79, s13, 7 // x = h % 8
++s_lshr_b32 s75, s13, 3 // i = h / 8
++s_mul_i32 s79, s79, s78
++s_add_u32 s2, s79, s75 // L = x * P + i
++label_FPG_skip:
++s_add_u32 s10, s16, 31 // FP: nWG0 = ceil(SizeI/32)
++s_lshr_b32 s10, s10, 5
++s_add_u32 s11, s17, 31 // FP: nWG1 = ceil(SizeJ/32)
++s_lshr_b32 s11, s11, 5
++/* FP light hoist: LDS bases, GR lane offsets, scale GR offsets before the kernarg wait */
++/* Compute shared offsets used by m0 in DTL loads */
++v_lshrrev_b32 v1, 0x6, v[vgprSerial]               // Wave Id
++s_mov_b32 s78, 32                                  // A: row offset
++v_mov_b32 v4, 0                                    // A: one wave per partition
++v_mov_b32 v5, v1                                   // A: partition = waveId
++v_lshlrev_b32 v4, 0x3, v4                          // A: local row offset
++v_mul_lo_u32 v5, s78, v5                           // A: wave row offset
++v_add_u32 v2, v4, v5                               // A: row offset
++s_mov_b32 s78, 32                                  // B: row offset
++v_mov_b32 v4, 0                                    // B: one wave per partition
++v_mov_b32 v5, v1                                   // B: partition = waveId
++v_lshlrev_b32 v4, 0x3, v4                          // B: local row offset
++v_mul_lo_u32 v5, s78, v5                           // B: wave row offset
++v_add_u32 v3, v4, v5                               // B: row offset
++v_lshlrev_b32 v2, 0x7, v2                          // Apply wave-specific offset for A
++v_lshlrev_b32 v3, 0x7, v3                          // Apply wave-specific offset for B
++s_nop 0                                            // Wait for VGPR to be ready
++v_readfirstlane_b32 s[sgprLocalWriteBaseAddrA], v2 // Store base LDS offset, will be modified
++v_readfirstlane_b32 s[sgprLocalWriteBaseAddrB], v3 // Store base LDS offset, will be modified
++s_add_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], 0x2000
++s_add_u32 s[sgprSwapA], s[sgprLocalWriteBaseAddrA], 18432
++s_xor_b32 s[sgprSwapA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
++s_add_u32 s[sgprSwapB], s[sgprLocalWriteBaseAddrB], 18432
++s_xor_b32 s[sgprSwapB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
++/* Compute shared offsets used by m0 in DTL loads */
++v_lshrrev_b32 v1, 0x6, v[vgprSerial]               // Wave Id
++v_lshlrev_b32 v1, 0xa, v1                          // Apply wave-specific common offset (1024) for A/B
++s_nop 0                                            // Wait for VGPR to be ready
++v_readfirstlane_b32 s[sgprLocalWriteBaseAddrMXSA], v1 // Store base LDS offset, will be modified
++v_readfirstlane_b32 s[sgprLocalWriteBaseAddrMXSB], v1 // Store base LDS offset, will be modified
++s_add_u32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], 0x4000
++s_add_u32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], 0x4400
++s_add_u32 s[sgprSwapMXSA], s[sgprLocalWriteBaseAddrMXSA], 18432
++s_xor_b32 s[sgprSwapMXSA], s[sgprLocalWriteBaseAddrMXSA], s[sgprSwapMXSA]
++s_add_u32 s[sgprSwapMXSB], s[sgprLocalWriteBaseAddrMXSB], 18432
++s_xor_b32 s[sgprSwapMXSB], s[sgprLocalWriteBaseAddrMXSB], s[sgprSwapMXSB]
++
++v_lshrrev_b32 v24, 6, v[vgprSerial] // FP GR: waveId
++v_and_b32 v25, v[vgprSerial], 63
++v_and_b32 v19, v[vgprSerial], 7 // colId
++v_lshrrev_b32 v21, 3, v25 // row in wave
++v_lshrrev_b32 v26, 4, v25 // lds row id
++v_and_b32 v27, v26, 1
++v_lshlrev_b32 v27, 2, v27
++v_xor_b32 v19, v19, v27 // swizzled colId (A and B)
++v_lshl_add_u32 v34, v24, 5, v21 // row = waveId*32 + rowInWave (A and B)
++v_add_u32 v33, 8, v34 // row + 8
++v_lshlrev_b32 v35, 4, v19 // col0 bytes
++v_and_b32 v27, v19, 4
++v_add_u32 v26, v19, 2
++v_and_b32 v26, v26, 3
++v_or_b32 v26, v26, v27
++v_lshlrev_b32 v36, 4, v26 // col1 bytes
++s_add_u32 s79, s19, 31 // FP: scale group span from K
++s_lshr_b32 s79, s79, 5
++s_add_u32 s79, s79, 7
++s_lshr_b32 s79, s79, 3
++s_lshl_b32 s79, s79, 8
++v_lshrrev_b32 v19, 5, v[vgprSerial]
++v_mul_lo_u32 v19, s79, v19
++v_and_b32 v13, 31, v[vgprSerial]
++v_lshl_add_u32 v13, v13, 4, v19 // MXSA GR offset
++v_mov_b32 v16, v13 // MXSB GR offset (same span)
++s_waitcnt lgkmcnt(0) // FP: kernargs
++s_cmp_eq_u32 s57, 0 // guard: ArgType 0
++s_cbranch_scc0 label_FP_Fallback
++s_cmp_eq_u32 s57, s57 // (guard 1 retired: WGMXCC remap is done above)
++s_cbranch_scc0 label_FP_Fallback
++s_sext_i32_i16 s78, s7 // guard (w): WGM >= 0 (positive WGM is the identity under nWG1 == 1, guarded below)
++s_cmp_lt_i32 s78, 0
++s_cbranch_scc1 label_FP_Fallback
++s_and_b32 s78, s44, 0x7fffffff // guard: alpha != 0
++s_cmp_eq_u32 s78, 0
++s_cbranch_scc1 label_FP_Fallback
++s_cmp_eq_u64 s[36:37], 0 // guard: StreamK synchronizer
++s_cbranch_scc1 label_FP_Fallback
++s_bitcmp1_b32 s40, 29 // guard: uniform summation order off
++s_cbranch_scc1 label_FP_Fallback
++s_cmp_eq_u32 s11, 1 // guard: nWG1 == 1
++s_cbranch_scc0 label_FP_Fallback
++s_cmp_eq_u32 s18, 1 // guard: batch == 1
++s_cbranch_scc0 label_FP_Fallback
++s_cmp_eq_u32 s43, s10 // guard: skTiles == all tiles (no DP tiles)
++s_cbranch_scc0 label_FP_Fallback
++s_mov_b32 s72, s2 // PersistentWorkGroupIndex = (remapped) WG id
++s_mul_i32 s91, s43, s38
++s_mul_i32 s88, s41, s42
++s_sub_u32 s91, s91, s88 // extra iters
++s_mul_i32 s71, s72, s41
++s_add_u32 s71, s71, s91
++s_add_u32 s70, s71, s41
++s_add_u32 s89, s41, 1
++s_mul_i32 s88, s72, s89
++s_add_u32 s89, s88, s89
++s_cmp_lt_u32 s72, s91
++s_cselect_b32 s71, s88, s71
++s_cselect_b32 s70, s89, s70
++s_mul_i32 s91, s43, s38 // total SK iters (= total iters)
++s_min_u32 s70, s70, s91
++s_cmp_lt_u32 s71, s91 // guard: work to do
++s_cbranch_scc0 label_FP_Fallback
++s_mul_hi_u32 s88, s71, s39
++s_lshr_b32 s89, s40, 31
++s_mul_i32 s91, s71, s89
++s_add_u32 s91, s91, s88
++s_and_b32 s89, s40, 0x7fffffff
++s_lshr_b32 s91, s91, s89 // tile
++s_mul_i32 s88, s91, s38
++s_add_u32 s89, s88, s38
++s_sub_u32 s69, s71, s88
++s_min_u32 s68, s70, s89
++s_sub_u32 s68, s68, s88
++s_mov_b32 s71, s89 // next iteration = tile end (SK section, no DP tiles); before S_LC reuses s88/s89
++/* FP: loop counter */
++s_sub_u32 s[sgprLoopCounterL], s[sgprStreamKLocalEnd], s[sgprStreamKLocalStart] // StreamK loop counter = localEnd - localStart
++s_and_b32 s89, 255, s[sgprSizesSum+0]              // s89 = s[sgprSizesSum+0] % 256
++s_cmp_eq_u32 s89, 0                                // numIterL == 0
++s_cselect_b32 s88, 0, 1                            // check if size uses tail loop
++s_cmp_eq_u32 s[sgprStreamKLocalEnd], s[sgprItersPerTile] // Check if WG processes final iteration of tile
++s_cselect_b32 s88, s88, 0                          // this WG runs tail loop
++s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], s88 // Adjust loop counter for tail loop
++s_max_i32 s[sgprLoopCounterL], s[sgprLoopCounterL], 0 // Avoid setting negative value to loopCounter
++s_mov_b32 s[sgprOrigLoopCounter], s[sgprLoopCounterL] // copy loop counter
++s_cmp_eq_u32 s8, 0 // guard: K >= DepthU
++s_cbranch_scc1 label_FP_Fallback
++s_mov_b32 s2, s91 // wg0 = tile (nWG1 == batch == 1)
++s_mov_b32 s3, 0
++s_mov_b32 s4, 0
++s_and_b32 s6, s58, 0xffff0000
++s_lshr_b32 s6, s6, 16 // StaggerU
++s_mov_b32 s5, s57 // ArgType
++s_mov_b32 m0, 0x11000
++s_add_u32 s30, s19, 31 // MXSA group span
++s_lshr_b32 s30, s30, 5
++s_add_u32 s30, s30, 7
++s_lshr_b32 s30, s30, 3
++s_lshl_b32 s30, s30, 8
++s_mov_b32 s34, s30 // MXSB group span
++/* global read addresses: addresses a */
++/* max read offset = size[n] * stride[n-1] */
++s_mul_hi_u32 s91, s[sgprWorkGroup0], 32            // WorkGroup[01] * roundup(MT/1)
++s_mul_i32 s90, s[sgprWorkGroup0], 32               // WorkGroup[01] * roundup(MT/1)
++s_sub_u32 s88, s[sgprSizeI], s90                   // numToEnd = size - WG*MT
++s_min_u32 s88, s88, 32                             // min (numBlkToEnd, roundup(MT/1))
++s_sub_u32 s88, s88, 1                              // numLine = min - 1 (0-based index)
++s_mul_hi_u32 s89, s88, s[sgprStrideA0I]            // numLine * stride
++s_mul_i32 s88, s88, s[sgprStrideA0I]               // numLine * stride
++s_add_u32 s88, s88, 256                            // + DepthU (one K step)
++s_mov_b32 s[sgprSrdA+2], s88 // compact: <<0
++s_mul_hi_u32 s91, s90, s[sgprStrideA0I]            // tlu=0, scaled tile-offset by stride
++s_mul_i32 s90, s90, s[sgprStrideA0I]               // tlu=0, scaled tile-offset by stride
++s_mul_i32 s88, s[sgprStreamKLocalStart], 256       // StreamK tile start offset
++s_mov_b32 s89, 0 // compact: hi(x*1)
++s_add_u32 s90, s90, s88                            // accum GsuOffset term to tilestart
++s_addc_u32 s91, s91, s89                           // accum GsuOffset term to tilestart
++                                                   // tileStart (bpe is 1, do nothing)
++s_add_u32 s[sgprSrdA+0], s[sgprAddressA+0], s90    // SRD base = Address+ tileStart0
++s_addc_u32 s[sgprSrdA+1], s[sgprAddressA+1], s91   // SRD base = Address+ tileStart1
++s_mov_b32 s[sgprSrdA+3], Srd127_96                 // Set bits 127_96 in SRD
++
++/* global read addresses: addresses mxsa */
++/* max read offset = size[n] * stride[n-1] */
++s_mov_b32 s91, 0 // compact: hi(x*1)
++s_mov_b32 s90, s[sgprWorkGroup0] // compact: x*1
++s_add_u32 s88, s[sgprSizeI], 31                    // size + 32 - 1
++s_lshr_b32 s88, s88, 5                             // roundup(size/32)
++s_sub_u32 s88, s88, s90                            // numBlkToEnd = roundUp(size/32) - tileStart_blk
++s_min_u32 s88, s88, 1                              // min (numBlkToEnd, roundup(MT/32))
++s_sub_u32 s88, s88, 1                              // numLine = min - 1 (0-based index)
++s_mul_hi_u32 s89, s88, s[sgprStrideMXSA0I]         // numLine * stride
++s_mul_i32 s88, s88, s[sgprStrideMXSA0I]            // numLine * stride
++s_add_u32 s[sgprSrdMXSA+2], s88, 256               // buffer_load limit for MXSA
++s_mul_hi_u32 s91, s90, s[sgprStrideMXSA0I]         // tlu=0, scaled tile-offset by stride
++s_mul_i32 s90, s90, s[sgprStrideMXSA0I]            // tlu=0, scaled tile-offset by stride
++s_mul_i32 s88, s[sgprStreamKLocalStart], 256       // StreamK tile start offset
++s_mov_b32 s89, 0 // compact: hi(x*1)
++s_add_u32 s90, s90, s88                            // accum GsuOffset term to tilestart
++s_addc_u32 s91, s91, s89                           // accum GsuOffset term to tilestart
++                                                   // tileStart (bpe is 1, do nothing)
++s_add_u32 s[sgprSrdMXSA+0], s[sgprAddressMXSA+0], s90 // SRD base = Address+ tileStart0
++s_addc_u32 s[sgprSrdMXSA+1], s[sgprAddressMXSA+1], s91 // SRD base = Address+ tileStart1
++s_mov_b32 s[sgprSrdMXSA+3], Srd127_96              // Set bits 127_96 in SRD
++
++/* global read addresses: addresses b */
++/* max read offset = size[n] * stride[n-1] */
++s_mul_hi_u32 s91, s[sgprWorkGroup1], 32            // WorkGroup[01] * roundup(MT/1)
++s_mul_i32 s90, s[sgprWorkGroup1], 32               // WorkGroup[01] * roundup(MT/1)
++s_sub_u32 s88, s[sgprSizeJ], s90                   // numToEnd = size - WG*MT
++s_min_u32 s88, s88, 32                             // min (numBlkToEnd, roundup(MT/1))
++s_sub_u32 s88, s88, 1                              // numLine = min - 1 (0-based index)
++s_mul_hi_u32 s89, s88, s[sgprStrideB1J]            // numLine * stride
++s_mul_i32 s88, s88, s[sgprStrideB1J]               // numLine * stride
++s_add_u32 s88, s88, 256                            // + DepthU (one K step)
++s_mov_b32 s[sgprSrdB+2], s88 // compact: <<0
++s_mul_hi_u32 s91, s90, s[sgprStrideB1J]            // tlu=0, scaled tile-offset by stride
++s_mul_i32 s90, s90, s[sgprStrideB1J]               // tlu=0, scaled tile-offset by stride
++s_mul_i32 s88, s[sgprStreamKLocalStart], 256       // StreamK tile start offset
++s_mov_b32 s89, 0 // compact: hi(x*1)
++s_add_u32 s90, s90, s88                            // accum GsuOffset term to tilestart
++s_addc_u32 s91, s91, s89                           // accum GsuOffset term to tilestart
++                                                   // tileStart (bpe is 1, do nothing)
++s_add_u32 s[sgprSrdB+0], s[sgprAddressB+0], s90    // SRD base = Address+ tileStart0
++s_addc_u32 s[sgprSrdB+1], s[sgprAddressB+1], s91   // SRD base = Address+ tileStart1
++s_mov_b32 s[sgprSrdB+3], Srd127_96                 // Set bits 127_96 in SRD
++
++/* global read addresses: addresses mxsb */
++/* max read offset = size[n] * stride[n-1] */
++s_mov_b32 s91, 0 // compact: hi(x*1)
++s_mov_b32 s90, s[sgprWorkGroup1] // compact: x*1
++s_add_u32 s88, s[sgprSizeJ], 31                    // size + 32 - 1
++s_lshr_b32 s88, s88, 5                             // roundup(size/32)
++s_sub_u32 s88, s88, s90                            // numBlkToEnd = roundUp(size/32) - tileStart_blk
++s_min_u32 s88, s88, 1                              // min (numBlkToEnd, roundup(MT/32))
++s_sub_u32 s88, s88, 1                              // numLine = min - 1 (0-based index)
++s_mul_hi_u32 s89, s88, s[sgprStrideMXSB1J]         // numLine * stride
++s_mul_i32 s88, s88, s[sgprStrideMXSB1J]            // numLine * stride
++s_add_u32 s[sgprSrdMXSB+2], s88, 256               // buffer_load limit for MXSB
++s_mul_hi_u32 s91, s90, s[sgprStrideMXSB1J]         // tlu=0, scaled tile-offset by stride
++s_mul_i32 s90, s90, s[sgprStrideMXSB1J]            // tlu=0, scaled tile-offset by stride
++s_mul_i32 s88, s[sgprStreamKLocalStart], 256       // StreamK tile start offset
++s_mov_b32 s89, 0 // compact: hi(x*1)
++s_add_u32 s90, s90, s88                            // accum GsuOffset term to tilestart
++s_addc_u32 s91, s91, s89                           // accum GsuOffset term to tilestart
++                                                   // tileStart (bpe is 1, do nothing)
++s_add_u32 s[sgprSrdMXSB+0], s[sgprAddressMXSB+0], s90 // SRD base = Address+ tileStart0
++s_addc_u32 s[sgprSrdMXSB+1], s[sgprAddressMXSB+1], s91 // SRD base = Address+ tileStart1
++s_mov_b32 s[sgprSrdMXSB+3], Srd127_96              // Set bits 127_96 in SRD
++/* TileInfo(tc=A, geometry=ABTilePair, mmaTileShape=[16, 128], localMMATileGrid=[2, 2], localSubtileGrid=[2, 2]) */
++/* TileInfo(tc=B, geometry=ABTilePair, mmaTileShape=[16, 128], localMMATileGrid=[2, 2], localSubtileGrid=[2, 2]) */
++/* TileInfo(tc=MXSA, geometry=MXScaleTilePair, mmaTileShape=[16, 4], localMMATileGrid=[2, 2], localSubtileGrid=[1, 1]) */
++/* TileInfo(tc=MXSB, geometry=MXScaleTilePair, mmaTileShape=[16, 4], localMMATileGrid=[2, 2], localSubtileGrid=[1, 1]) */
++/* TileInfo(tc=D, geometry=CDTile_1x1, mmaTileShape=[16, 16], localMMATileGrid=[2, 2], localSubtileGrid=[2.0, 2.0]) */
++// Allocating v[1, 2] for A GR
++// Allocating v[3, 5] for A LR
++// Allocating v[4, 6] for A LR Swap
++// Allocating v[7, 8] for B GR
++// Allocating v[9, 11] for B LR
++// Allocating v[10, 12] for B LR Swap
++// Allocating v[13] for MXSA GR
++// Allocating v[14] for MXSA LR
++// Allocating v[15] for MXSA LR Swap
++// Allocating v[16] for MXSB GR
++// Allocating v[17] for MXSB LR
++// Allocating v[18] for MXSB LR Swap
++v_mul_lo_u32 v26, s[sgprStrideA0I], v34 // FP GR A
++v_add_u32 v1, v35, v26
++v_mul_lo_u32 v26, s[sgprStrideA0I], v33
++v_add_u32 v2, v36, v26
++s_mul_i32 s56, 0x10, s[sgprStrideA0I] // A: 16 rows offset
++v_mul_lo_u32 v26, s[sgprStrideB1J], v34 // FP GR B
++v_add_u32 v7, v35, v26
++v_mul_lo_u32 v26, s[sgprStrideB1J], v33
++v_add_u32 v8, v36, v26
++s_mul_i32 s57, 0x10, s[sgprStrideB1J] // B: 16 rows offset
++/* LR Offset Calculation for Subtile Based Tiling */
++v_and_b32 v19, v[vgprSerial], 15                   // lane16 = laneId % 16
++v_and_b32 v20, v[vgprSerial], 63                   // laneId
++v_lshrrev_b32 v20, 0x4, v20                        // lane16Group = laneId // 16
++v_lshrrev_b32 v21, 0x3, v19                        // lane16 >> 3 (1 if M-row >= 8)
++v_lshlrev_b32 v21, 0x1, v21                        // rotation = 2 * (lane16 >> 3)
++v_add_u32 v23, v20, v21                            // lane16Group + rotation
++v_and_b32 v23, v23, 0x3                            // finalColId = (lane16Group + rotation) % 4
++v_lshrrev_b32 v21, 0x1, v19                        // lane16 >> 1
++v_and_b32 v21, v21, 0x1                            // swap_bit
++v_lshlrev_b32 v21, 0x2, v21                        // swap_val = swap_bit * 4
++v_add_u32 v23, v23, v21                            // colOffset_0 = finalColId + swap_val
++v_xor_b32 v24, v23, 0x4                            // colOffset_1 = colOffset_0 ^ 4
++v_lshlrev_b32 v22, 0x7, v19                        // rowOffset = lane16 * 128
++v_lshlrev_b32 v3, 0x4, v23                         // A: col0 * 16
++v_add_u32 v3, v3, v22                              // A: offset[0]
++v_lshlrev_b32 v5, 0x4, v24                         // A: col1 * 16
++v_add_u32 v5, v5, v22                              // A: offset[1]
++v_lshlrev_b32 v9, 0x4, v23                         // B: col0 * 16
++v_add_u32 v9, v9, v22                              // B: offset[0]
++v_lshlrev_b32 v11, 0x4, v24                        // B: col1 * 16
++v_add_u32 v11, v11, v22                            // B: offset[1]
++v_lshrrev_b32 v19, 0x6, v[vgprSerial]              // waveId
++s_mov_b32 s58, 0x1000                              // A: interleave stride
++v_mul_lo_u32 v19, s58, v19
++v_add_u32 v3, v3, v19                              // A: wave partition LR offset
++v_add_u32 v5, v5, v19                              // A: wave partition LR offset
++v_lshrrev_b32 v19, 0x6, v[vgprSerial]              // waveId
++s_mov_b32 s58, 0x1000                              // B: interleave stride
++v_mul_lo_u32 v19, s58, v19
++v_add_u32 v9, v9, v19                              // B: wave partition LR offset
++v_add_u32 v11, v11, v19                            // B: wave partition LR offset
++s_mov_b32 s58, 8192                                // ldsStartOffsetB
++v_add_u32 v9, s58, v9                              // B matrix offset in LDS
++v_add_u32 v11, s58, v11                            // B matrix offset in LDS
++s_mov_b32 s58, 18432                               // Store Total Lds Size for one buffer
++v_add_u32 v4, v3, s58
++v_xor_b32 v4, v3, v4
++v_add_u32 v6, v5, s58
++v_xor_b32 v6, v5, v6
++v_add_u32 v10, v9, s58
++v_xor_b32 v10, v9, v10
++v_add_u32 v12, v11, s58
++v_xor_b32 v12, v11, v12
++// Computing GR Offset for MXSA
++v_lshrrev_b32 v19, 0x4, v[vgprSerial]              // MXSA: groupId = serial / 16, threadId = serial % 16
++v_and_b32 v13, 0xf, v[vgprSerial]                  // MXSA: groupId = serial / 16, threadId = serial % 16
++s_lshl_b32 s58, s[sgprScaleGroupSpanMXSA], 0       // *= bpe (1)
++v_mul_lo_u32 v19, s58, v19                         // Apply scaleMXSA stride to each group
++v_lshlrev_b32 v13, 0x4, v13                        // Scale by load width for each thread in group
++v_add_u32 v13, v13, v19                            // Final offset calc
++// Computing GR Offset for MXSB
++v_lshrrev_b32 v19, 0x4, v[vgprSerial]              // MXSB: groupId = serial / 16, threadId = serial % 16
++v_and_b32 v16, 0xf, v[vgprSerial]                  // MXSB: groupId = serial / 16, threadId = serial % 16
++s_lshl_b32 s58, s[sgprScaleGroupSpanMXSB], 0       // *= bpe (1)
++v_mul_lo_u32 v19, s58, v19                         // Apply scaleMXSB stride to each group
++v_lshlrev_b32 v16, 0x4, v16                        // Scale by load width for each thread in group
++v_add_u32 v16, v16, v19                            // Final offset calc
++/* LR Offset Calculation for Scale Tensors */
++v_lshrrev_b32 v19, 0x6, v[vgprSerial]              // scale: waveId
++v_and_b32 v20, 0, v19                              // scaleMXSA: waveId % 2
++s_mov_b32 s58, 256                                 // scaleMXSA: scale region
++v_mul_lo_u32 v14, s58, v20                         // scaleMXSA: partition offset
++v_lshrrev_b32 v20, 0, v19                          // scaleMXSB: waveId / numWavesM
++s_mov_b32 s58, 256                                 // scaleMXSB: scale region
++v_mul_lo_u32 v17, s58, v20                         // scaleMXSB: partition offset
++v_and_b32 v19, v[vgprSerial], 63                   // scale: laneId
++v_lshlrev_b32 v19, 0x2, v19                        // scale: laneId * 4
++v_add_u32 v14, v19, v14                            // scaleA: lrOffset = laneId * 4
++v_add_u32 v17, v19, v17                            // scaleB: lrOffset = laneId * 4
++s_mov_b32 s58, 0x4000                              // scale: LDS offset for A scale
++v_add_u32 v14, v14, s58                            // scaleA: +=LDS offset
++s_mov_b32 s58, 0x4400                              // scale: LDS offset for B scale
++v_add_u32 v17, v17, s58                            // scaleB: +=LDS offset
++s_mov_b32 s58, 18432                               // scale: total LDS size for swap
++v_add_u32 v15, v14, s58                            // scaleMXSA: LR swap
++v_xor_b32 v15, v14, v15                            // scaleMXSA: LR swap
++v_add_u32 v18, v17, s58                            // scaleMXSB: LR swap
++v_xor_b32 v18, v17, v18                            // scaleMXSB: LR swap
++// rb1b: optimized prologue enters branch-default PRELOOP ABI
++v_mov_b32 v120, v1
++v_mov_b32 v121, v2
++v_mov_b32 v122, v3
++v_mov_b32 v123, v4
++v_mov_b32 v124, v5
++v_mov_b32 v125, v6
++v_mov_b32 v126, v7
++v_mov_b32 v127, v8
++v_mov_b32 v128, v9
++v_mov_b32 v129, v10
++v_mov_b32 v130, v11
++v_mov_b32 v131, v12
++v_mov_b32 v132, v13
++v_mov_b32 v133, v14
++v_mov_b32 v134, v15
++v_mov_b32 v135, v16
++v_mov_b32 v136, v17
++v_mov_b32 v137, v18
++v_mov_b32 v138, v19
++v_mov_b32 v1, s38
++v_mov_b32 v2, s39
++v_mov_b32 v3, s40
++v_mov_b32 v4, s41
++v_mov_b32 v5, s42
++v_mov_b32 v6, s43
++v_mov_b32 v7, s72
++v_mov_b32 v8, v120
++v_mov_b32 v9, v121
++v_mov_b32 v10, v122
++v_mov_b32 v11, v123
++v_mov_b32 v12, v124
++v_mov_b32 v13, v125
++v_mov_b32 v14, v126
++v_mov_b32 v15, v127
++v_mov_b32 v16, v128
++v_mov_b32 v17, v129
++v_mov_b32 v18, v130
++v_mov_b32 v19, v131
++v_mov_b32 v20, v132
++v_mov_b32 v21, v133
++v_mov_b32 v22, v134
++v_mov_b32 v23, v135
++v_mov_b32 v24, v136
++v_mov_b32 v25, v137
++v_mov_b32 v26, v138
++s_mov_b64 s[40:41], s[12:13]
++s_mov_b64 s[42:43], s[14:15]
++s_mov_b64 s[72:73], s[76:77]
++s_mov_b64 s[74:75], s[78:79]
++s_mov_b64 s[76:77], s[80:81]
++s_mov_b64 s[78:79], s[82:83]
++s_mov_b64 s[80:81], s[84:85]
++s_mov_b64 s[82:83], s[86:87]
++s_mov_b32 s12, s11
++s_mov_b32 s11, s10
++s_mov_b32 s10, 0
++s_mul_i32 s13, 16, s[sgprStrideA0I] // rb1b: branch A 16-row soffset
++s_mul_i32 s14, 16, s[sgprStrideB1J] // rb1b: branch B 16-row soffset
++.set sgprNumWorkGroups0, 11
++.set sgprNumWorkGroups1, 12
++.set sgprSrdA, 40
++.set sgprSrdB, 72
++.set sgprSrdMXSA, 76
++.set sgprSrdMXSB, 80
++s_branch label_FP_Join // FP: join at PRELOOP
++label_FP_Fallback:
+ s_mov_b32 s[sgprWorkGroup0+0], s13                 // restore workgroup id
+ s_mov_b32 s[sgprWorkGroup0+1], s14                 // restore workgroup id
+ s_mov_b32 s[sgprWorkGroup0+2], s15                 // restore workgroup id
+@@ -572,15 +1081,71 @@
+ s_mov_b32 m0, 0x9000                               // LDS clamp at 36864 bytes
+ v_mov_b32 v[vgprSerial], v0                        // thread serial id
+ 
+-/* standalone XCD grouping from patch_pro.py g */
+-s_and_b32 s78, s59, 7
+-s_cmp_eq_u32 s78, 0
++/* remap workgroup to XCCs */
++s_lshr_b32 s78, s[sgprWGM], 0x10                   // Get WGMXCC
++s_ff1_i32_b32 s78, s78                             // Get log(WGMXCC)
++s_lshr_b32 s79, s[sgprWGM], 0x16                   // Get CU_Count
++/* remap WGs if WGMXCC > 1 ( log(WGMXCC) > 0 ) */
++s_cmp_gt_i32 s78, 0
+ s_cbranch_scc0 label_skip_WGMXCC
+-s_lshr_b32 s78, s59, 3
+-s_and_b32 s79, s13, 7
+-s_lshr_b32 s75, s13, 3
+-s_mul_i32 s79, s79, s78
+-s_add_u32 s2, s79, s75
++/* only remap WGs in the range */
++s_lshr_b32 s75, s59, s78
++s_lshl_b32 s75, s75, s78
++s_cmp_ge_u32 s[sgprWorkGroup0], s75
++s_cbranch_scc1 label_skip_WGMXCC
++s_cmp_eq_u32 s79, 0                                // CU_Count == 0 ?
++s_cbranch_scc0 label_XCCG_nonzero
++s_lshr_b32 s75, s[sgprWorkGroup0], s78
++s_bfm_b32 s76, s78, 0
++s_and_b32 s76, s[sgprWorkGroup0], s76
++s_lshr_b32 s77, s59, s78
++s_mul_i32 s76, s76, s77
++s_add_u32 s[sgprWorkGroup0], s75, s76
++s_branch label_skip_WGMXCC
++label_XCCG_nonzero:
++/* temp0 = (wg//CU_Count)*CU_Count */
++v_cvt_f64_u32 v[2:3], s79                          // s75 = s[sgprWorkGroup0] / s79
++v_rcp_f64 v[2:3], v[2:3]                           // s75 = s[sgprWorkGroup0] / s79
++v_cvt_f64_u32 v[4:5], s[sgprWorkGroup0]            // s75 = s[sgprWorkGroup0] / s79
++v_mul_f64 v[2:3], v[2:3], v[4:5]                   // s75 = s[sgprWorkGroup0] / s79
++v_cvt_u32_f64 v2, v[2:3]                           // s75 = s[sgprWorkGroup0] / s79
++v_mul_lo_u32 v3, v2, s79                           // s75 = s[sgprWorkGroup0] / s79
++v_sub_u32 v4, s[sgprWorkGroup0], v3                // s75 = s[sgprWorkGroup0] / s79
++v_cmpx_ge_u32 exec, v4, s79                        // s75 = s[sgprWorkGroup0] / s79
++v_add_u32 v2, v2, 1                                // s75 = s[sgprWorkGroup0] / s79
++s_mov_b64 exec, -1                                 // Reset exec
++v_mul_lo_u32 v3, v2, s79                           // s75 = s[sgprWorkGroup0] / s79
++v_sub_u32 v4, s[sgprWorkGroup0], v3                // s75 = s[sgprWorkGroup0] / s79
++v_readfirstlane_b32 s75, v2                        // quotient
++v_readfirstlane_b32 s76, v4                        // remainder
++s_mul_i32 s75, s75, s79
++/* temp1 = (wg%CU_Count)//WGMXCC */
++s_lshr_b32 s76, s76, s78
++/* temp0 = temp0 + temp1 */
++s_add_u32 s75, s75, s76
++/* temp1 = (wg%WGMXCC) * ((WGs - (WGs//CU_Count) * CU_Count) if (wg > (WGs//CU_Count) * CU_Count) else CU_Count)//WGMXCC */
++v_cvt_f64_u32 v[2:3], s79                          // s76 = s59 / s79
++v_rcp_f64 v[2:3], v[2:3]                           // s76 = s59 / s79
++v_cvt_f64_u32 v[4:5], s59                          // s76 = s59 / s79
++v_mul_f64 v[2:3], v[2:3], v[4:5]                   // s76 = s59 / s79
++v_cvt_u32_f64 v2, v[2:3]                           // s76 = s59 / s79
++v_mul_lo_u32 v3, v2, s79                           // s76 = s59 / s79
++v_sub_u32 v4, s59, v3                              // s76 = s59 / s79
++v_cmpx_ge_u32 exec, v4, s79                        // s76 = s59 / s79
++v_add_u32 v2, v2, 1                                // s76 = s59 / s79
++s_mov_b64 exec, -1                                 // Reset exec
++s_nop 1 // hazscan: valu-exec-rwlane
++v_readfirstlane_b32 s76, v2                        // quotient
++s_mul_i32 s76, s76, s79
++s_sub_u32 s77, s59, s76
++s_cmp_gt_u32 s[sgprWorkGroup0], s76
++s_cselect_b32 s76, s77, s79
++s_lshr_b32 s76, s76, s78
++s_bfm_b32 s77, s78, 0
++s_and_b32 s77, s[sgprWorkGroup0], s77
++s_mul_i32 s76, s76, s77
++/* WorkGroup0 = temp0 + temp1 */
++s_add_u32 s[sgprWorkGroup0], s75, s76
+ label_skip_WGMXCC:  /// skip WGMXCC if no enough WGs to remap
+ s_cmp_eq_u32 s57, 3
+ s_cbranch_scc1 label_ArgType3_Routed_To_ArgType0
+@@ -2259,6 +2824,7 @@
+ // Agprs used for D mma tile 1: [4, 5, 6, 7]
+ // Agprs used for D mma tile 2: [8, 9, 10, 11]
+ // Agprs used for D mma tile 3: [12, 13, 14, 15]
++label_FP_Join:
+ s_cmp_eq_u32 s[sgprLoopCounterL], 0                // K < DepthU? skip prefetch GR to initC
+ s_cbranch_scc1 label_SkipPreloopGR                 // K < DepthU: skip prefetch GR, still run initC
+ /* PRELOOP start */

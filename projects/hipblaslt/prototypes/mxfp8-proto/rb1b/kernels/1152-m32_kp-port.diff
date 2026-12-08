@@ -1,0 +1,112 @@
+--- ported-parent
++++ 1152-m32_kp-port.s
+@@ -574,6 +574,28 @@
+ s_mov_b32 s82, 158976
+ s_mov_b32 s83, 0x20000
+ v_lshlrev_b32 v1, 4, v95 // weight lane chunk
++/* W0 -> v[20:51] */
++buffer_load_dwordx4 v[20:23], v1, s[80:83], 0 offen offset:0 nt
++buffer_load_dwordx4 v[24:27], v1, s[80:83], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[28:31], v1, s[80:83], s19 offen offset:0 nt
++buffer_load_dwordx4 v[32:35], v1, s[80:83], s19 offen offset:1024 nt
++buffer_load_dwordx4 v[36:39], v1, s[80:83], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[40:43], v1, s[80:83], 0 offen offset:3072 nt
++buffer_load_dwordx4 v[44:47], v1, s[80:83], s19 offen offset:2048 nt
++buffer_load_dwordx4 v[48:51], v1, s[80:83], s19 offen offset:3072 nt
++s_add_u32 s80, s80, 4096
++s_addc_u32 s81, s81, 0
++/* W1 -> v[112:143] */
++buffer_load_dwordx4 v[112:115], v1, s[80:83], 0 offen offset:0 nt
++buffer_load_dwordx4 v[116:119], v1, s[80:83], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[120:123], v1, s[80:83], s19 offen offset:0 nt
++buffer_load_dwordx4 v[124:127], v1, s[80:83], s19 offen offset:1024 nt
++buffer_load_dwordx4 v[128:131], v1, s[80:83], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[132:135], v1, s[80:83], 0 offen offset:3072 nt
++buffer_load_dwordx4 v[136:139], v1, s[80:83], s19 offen offset:2048 nt
++buffer_load_dwordx4 v[140:143], v1, s[80:83], s19 offen offset:3072 nt
++s_add_u32 s80, s80, 4096
++s_addc_u32 s81, s81, 0
+ s_load_dword s23, s[0:1], 44
+ s_load_dwordx16 s[24:39], s[0:1], 48
+ s_load_dwordx16 s[40:55], s[0:1], 112
+@@ -711,17 +733,6 @@
+ v_add_lshl_u32 v92, v5, v6, 1 // D byte offset
+ v_bfe_u32 v6, v95, 4, 2
+ v_lshl_add_u32 v92, v6, 3, v92 // + lane group * 8
+-/* W0 -> v[20:51] */
+-buffer_load_dwordx4 v[20:23], v1, s[80:83], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[24:27], v1, s[80:83], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[28:31], v1, s[80:83], s19 offen offset:0 nt
+-buffer_load_dwordx4 v[32:35], v1, s[80:83], s19 offen offset:1024 nt
+-buffer_load_dwordx4 v[36:39], v1, s[80:83], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[40:43], v1, s[80:83], 0 offen offset:3072 nt
+-buffer_load_dwordx4 v[44:47], v1, s[80:83], s19 offen offset:2048 nt
+-buffer_load_dwordx4 v[48:51], v1, s[80:83], s19 offen offset:3072 nt
+-s_add_u32 s80, s80, 4096
+-s_addc_u32 s81, s81, 0
+ /* B0 -> LDS stage 0 */
+ s_mov_b32 m0, 8192
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:0 lds
+@@ -749,17 +760,6 @@
+ s_addc_u32 s89, s89, 0
+ s_add_u32 s92, s92, 256
+ s_addc_u32 s93, s93, 0
+-/* W1 -> v[112:143] */
+-buffer_load_dwordx4 v[112:115], v1, s[80:83], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[116:119], v1, s[80:83], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[120:123], v1, s[80:83], s19 offen offset:0 nt
+-buffer_load_dwordx4 v[124:127], v1, s[80:83], s19 offen offset:1024 nt
+-buffer_load_dwordx4 v[128:131], v1, s[80:83], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[132:135], v1, s[80:83], 0 offen offset:3072 nt
+-buffer_load_dwordx4 v[136:139], v1, s[80:83], s19 offen offset:2048 nt
+-buffer_load_dwordx4 v[140:143], v1, s[80:83], s19 offen offset:3072 nt
+-s_add_u32 s80, s80, 4096
+-s_addc_u32 s81, s81, 0
+ /* B1 -> LDS stage 1 */
+ s_mov_b32 m0, 26624
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:0 lds
+@@ -787,17 +787,6 @@
+ s_addc_u32 s89, s89, 0
+ s_add_u32 s92, s92, 256
+ s_addc_u32 s93, s93, 0
+-/* W2 -> v[144:175] */
+-buffer_load_dwordx4 v[144:147], v1, s[80:83], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[148:151], v1, s[80:83], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[152:155], v1, s[80:83], s19 offen offset:0 nt
+-buffer_load_dwordx4 v[156:159], v1, s[80:83], s19 offen offset:1024 nt
+-buffer_load_dwordx4 v[160:163], v1, s[80:83], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[164:167], v1, s[80:83], 0 offen offset:3072 nt
+-buffer_load_dwordx4 v[168:171], v1, s[80:83], s19 offen offset:2048 nt
+-buffer_load_dwordx4 v[172:175], v1, s[80:83], s19 offen offset:3072 nt
+-s_add_u32 s80, s80, 4096
+-s_addc_u32 s81, s81, 0
+ /* B2 -> LDS stage 2 */
+ s_mov_b32 m0, 45056
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:0 lds
+@@ -825,6 +814,17 @@
+ s_addc_u32 s89, s89, 0
+ s_add_u32 s92, s92, 256
+ s_addc_u32 s93, s93, 0
++/* W2 -> v[144:175] */
++buffer_load_dwordx4 v[144:147], v1, s[80:83], 0 offen offset:0 nt
++buffer_load_dwordx4 v[148:151], v1, s[80:83], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[152:155], v1, s[80:83], s19 offen offset:0 nt
++buffer_load_dwordx4 v[156:159], v1, s[80:83], s19 offen offset:1024 nt
++buffer_load_dwordx4 v[160:163], v1, s[80:83], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[164:167], v1, s[80:83], 0 offen offset:3072 nt
++buffer_load_dwordx4 v[168:171], v1, s[80:83], s19 offen offset:2048 nt
++buffer_load_dwordx4 v[172:175], v1, s[80:83], s19 offen offset:3072 nt
++s_add_u32 s80, s80, 4096
++s_addc_u32 s81, s81, 0
+ v_accvgpr_write acc0, 0
+ v_accvgpr_write acc1, 0
+ v_accvgpr_write acc2, 0
+@@ -841,7 +841,7 @@
+ v_accvgpr_write acc13, 0
+ v_accvgpr_write acc14, 0
+ v_accvgpr_write acc15, 0
+-s_waitcnt vmcnt(36) // K tile 0 landed
++s_waitcnt vmcnt(28) // K tile 0 landed
+ ds_read_b128 v[52:55], v9 offset:0
+ ds_read_b128 v[56:59], v11 offset:0
+ ds_read_b128 v[60:63], v9 offset:2048
