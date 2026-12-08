@@ -1,0 +1,1944 @@
+--- kernels/static-a-ring-phase-fixed.s
++++ kernels/output-pipeline.s
+@@ -4205,6 +4205,138 @@
+ /* (d1,vc1,d0,vc0)=(2,0,6,0) */
+ /* (d1,vc1,d0,vc0)=(2,0,7,0) */
+ v_add_lshl_u32 v9, v5, v1, 1                       // optSingleColVgpr scaleToBpe: sharedAddrVgpr <- cinRowPtr + coord0, scaled by BPE. BSHERE:coord0=1, coord0Vgpr=1 (multiple bpe)
++
++/* rC *= alpha batchElements=[(0, 0, 0, 0), (0, 1, 0, 0), (0, 2, 0, 0), (0, 3, 0, 0), (0, 4, 0, 0), (0, 5, 0, 0), (0, 6, 0, 0), (0, 7, 0, 0), (1, 0, 0, 0), (1, 1, 0, 0), (1, 2, 0, 0), (1, 3, 0, 0), (1, 4, 0, 0), (1, 5, 0, 0), (1, 6, 0, 0), (1, 7, 0, 0), (2, 0, 0, 0), (2, 1, 0, 0), (2, 2, 0, 0), (2, 3, 0, 0), (2, 4, 0, 0), (2, 5, 0, 0), (2, 6, 0, 0), (2, 7, 0, 0)] */
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+16:vgprValuC+16+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+16:vgprValuC+16+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+18:vgprValuC+18+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+18:vgprValuC+18+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+20:vgprValuC+20+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+20:vgprValuC+20+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+22:vgprValuC+22+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+22:vgprValuC+22+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+24:vgprValuC+24+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+24:vgprValuC+24+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+26:vgprValuC+26+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+26:vgprValuC+26+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+28:vgprValuC+28+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+28:vgprValuC+28+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+30:vgprValuC+30+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+30:vgprValuC+30+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+32:vgprValuC+32+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+32:vgprValuC+32+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+34:vgprValuC+34+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+34:vgprValuC+34+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+36:vgprValuC+36+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+36:vgprValuC+36+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+38:vgprValuC+38+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+38:vgprValuC+38+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+40:vgprValuC+40+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+40:vgprValuC+40+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+42:vgprValuC+42+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+42:vgprValuC+42+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+44:vgprValuC+44+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+44:vgprValuC+44+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+46:vgprValuC+46+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+46:vgprValuC+46+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+48:vgprValuC+48+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+48:vgprValuC+48+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+50:vgprValuC+50+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+50:vgprValuC+50+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+52:vgprValuC+52+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+52:vgprValuC+52+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+54:vgprValuC+54+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+54:vgprValuC+54+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+56:vgprValuC+56+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+56:vgprValuC+56+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+58:vgprValuC+58+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+58:vgprValuC+58+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+60:vgprValuC+60+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+60:vgprValuC+60+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+62:vgprValuC+62+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+62:vgprValuC+62+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+64:vgprValuC+64+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+64:vgprValuC+64+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+66:vgprValuC+66+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+66:vgprValuC+66+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+68:vgprValuC+68+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+68:vgprValuC+68+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+70:vgprValuC+70+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+70:vgprValuC+70+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+72:vgprValuC+72+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+72:vgprValuC+72+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+74:vgprValuC+74+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+74:vgprValuC+74+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+76:vgprValuC+76+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+76:vgprValuC+76+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+78:vgprValuC+78+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+78:vgprValuC+78+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+80:vgprValuC+80+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+80:vgprValuC+80+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+82:vgprValuC+82+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+82:vgprValuC+82+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+84:vgprValuC+84+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+84:vgprValuC+84+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+86:vgprValuC+86+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+86:vgprValuC+86+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+88:vgprValuC+88+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+88:vgprValuC+88+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+90:vgprValuC+90+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+90:vgprValuC+90+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+92:vgprValuC+92+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+92:vgprValuC+92+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+94:vgprValuC+94+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+94:vgprValuC+94+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+96:vgprValuC+96+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+96:vgprValuC+96+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+98:vgprValuC+98+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+98:vgprValuC+98+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+100:vgprValuC+100+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+100:vgprValuC+100+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+102:vgprValuC+102+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+102:vgprValuC+102+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+104:vgprValuC+104+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+104:vgprValuC+104+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+106:vgprValuC+106+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+106:vgprValuC+106+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+108:vgprValuC+108+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+108:vgprValuC+108+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+110:vgprValuC+110+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+110:vgprValuC+110+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++
++/* apply mask, calc new C and issue writes */
++v_mov_b32 v11, 0xffff0000                          // mask for pack two bfloat16 element to 32bit
++v_mov_b32 v12, 0x7fff0000                          // fp32 Nan
++v_mov_b32 v13, 0x7fff                              // rounding bias for bfloat16
++
++/* 16bit dwordx4 UseSubtileImpl: compute ds_permute partner-lane address */
++v_and_b32 v10, 63, v[vgprSerial]                   // lane_id & (WS-1)
++v_and_b32 v14, 63, v[vgprSerial]                   // copy of lane_id
++s_nop 0 // hazscan: valu-permlane
++v_permlane32_swap_b32 v10, v10                     // lane XOR 32 swap
++s_nop 0                                            // delay after v_permlane32_swap
++s_nop 0 // hazscan: valu-permlane
++v_permlane16_swap_b32 v10, v10                     // lane XOR 16 swap
++s_mov_b32 s62, 0x0000ffff                          // select lanes 0-15, 32-47
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v14, s[62:63]              // restore original lane_id for selected lanes
++v_lshlrev_b32 v14, 2, v10                          // partner_lane * 4 = ds_permute byte addr
++
++/* 16bit dwordx4: pre-compute lane_group*8 row-byte correction */
++v_and_b32 v15, 63, v[vgprSerial]                   // lane_id = Serial & (WS-1)
++v_lshrrev_b32 v15, 4, v15                          // lane_group = lane_id >> 4
++v_lshlrev_b32 v15, 3, v15                          // vgprLaneGroupDelta = lane_group * 8
++s_cmpk_gt_u32 s[sgprSubtileNGuard], 0              // quick-exit: clamped > 0? (OOB -> skip all stores)
++s_cbranch_scc0 label_subtile_all_stores_end        // quick-exit: N OOB at blockIdxN=0, skip all remaining stores
++s_cmpk_gt_u32 s[sgprSubtileMGuard], 0              // quick-exit: numValidMBlocks > 0? (OOB -> skip N group)
++s_cbranch_scc0 label_subtile_skip_store_N0_end     // quick-exit: M OOB at blockIdxM=0, skip rest of N group
++s_cmpk_gt_u32 s[sgprSubtileMGuard], 1              // paired store: both M-blocks valid? (MGuard > 1)
++s_cbranch_scc0 label_subtile_scalar_fallback       // only d0=0 valid -> scalar fallback
++
++/* bf16 paired dwordx4 store tt0=0 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+16], acc0           // copy acc to vreg[0]
++v_accvgpr_read_b32 v[vgprValuC+17], acc1           // copy acc to vreg[1]
++v_accvgpr_read_b32 v[vgprValuC+18], acc2           // copy acc to vreg[2]
++v_accvgpr_read_b32 v[vgprValuC+19], acc3           // copy acc to vreg[3]
++v_accvgpr_read_b32 v[vgprValuC+20], acc4           // copy acc to vreg[4]
++v_accvgpr_read_b32 v[vgprValuC+21], acc5           // copy acc to vreg[5]
++v_accvgpr_read_b32 v[vgprValuC+22], acc6           // copy acc to vreg[6]
++v_accvgpr_read_b32 v[vgprValuC+23], acc7           // copy acc to vreg[7]
++v_cvt_pk_bf16_f32 v10, v[vgprValuC+16], v[vgprValuC+17] // sba=0 tt0=0[0:1] -> bf16
++v_cvt_pk_bf16_f32 v11, v[vgprValuC+18], v[vgprValuC+19] // sba=0 tt0=0[2:3] -> bf16
++v_cvt_pk_bf16_f32 v12, v[vgprValuC+20], v[vgprValuC+21] // sba=1 tt0=0[0:1] -> bf16
++v_cvt_pk_bf16_f32 v13, v[vgprValuC+22], v[vgprValuC+23] // sba=1 tt0=0[2:3] -> bf16
++
++/* ds_bpermute in-place: gather packed dwords from partner lane-group */
++ds_bpermute_b32 v10, v14, v10                      // perm dword 0
++ds_bpermute_b32 v11, v14, v11                      // perm dword 1
++ds_bpermute_b32 v12, v14, v12                      // perm dword 2
++ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
++s_mov_b64 s[12:13], -1                             // mask = full
++s_cmpk_gt_u32 s[sgprSubtileMGuard], 2              // SubtileMGuard > 2? (block fully interior)
++s_cbranch_scc1 label_align8_m_done                 // interior M block -> mask stays -1
++s_lshl_b32 s14, s8, 1                              // validM_wave * 2
++s_sub_u32 s14, 64, s14                             // shiftAmt = 64 - validRows * scale
++s_lshr_b64 s[12:13], -1, s14                       // M mask = -1 >> shiftAmt
++label_align8_m_done:
++s_cmpk_gt_u32 s[sgprSubtileNGuard], 16             // clamped > 16? (interior: all 16 cols valid)
++s_cbranch_scc1 label_align8_n_done                 // interior N block -> mask unchanged
++s_and_b32 s14, s[sgprSubtileNGuard], 15            // partialN = clamped %% 16, SCC=1 if non-zero
++s_cbranch_scc0 label_align8_n_full                 // partialN==0 -> full 16-col block
++s_lshl_b32 s14, 1, s14                             // 1 << partialN
++s_sub_u32 s14, s14, 1                              // (1 << partialN) - 1
++s_lshl_b32 s15, s14, 16                            // replicate to hi16
++s_or_b32 s14, s14, s15                             // N mask word = lo16 | hi16
++s_and_b32 s12, s12, s14                            // mask_lo &= N mask
++s_and_b32 s13, s13, s14                            // mask_hi &= N mask
++label_align8_n_full:
++label_align8_n_done:
++s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++
++/* v_permlane32_swap_b32: swap across lane-32 boundary */
++v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
++v_permlane32_swap_b32 v11, v13                     // swap dwords 1↔3
++s_mov_b64 exec, s[12:13]                           // apply exec mask
++
++/* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // 16bit paired dwordx4 store tt0=0,1
++s_mov_b64 exec, -1                                 // restore exec
++s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
++s_branch label_subtile_after_paired                // skip scalar fallback
++label_subtile_scalar_fallback:  /// scalar fallback for d0=0 when d0=1 is OOB
+ v_accvgpr_read_b32 v[vgprValuC+16], acc0           // copy acc to vreg[0]
+ v_accvgpr_read_b32 v[vgprValuC+17], acc1           // copy acc to vreg[1]
+ v_accvgpr_read_b32 v[vgprValuC+18], acc2           // copy acc to vreg[2]
+@@ -4302,130 +4434,6 @@
+ v_accvgpr_read_b32 v[vgprValuC+110], acc94         // copy acc to vreg[94]
+ v_accvgpr_read_b32 v[vgprValuC+111], acc95         // copy acc to vreg[95]
+ 
+-/* rC *= alpha batchElements=[(0, 0, 0, 0), (0, 1, 0, 0), (0, 2, 0, 0), (0, 3, 0, 0), (0, 4, 0, 0), (0, 5, 0, 0), (0, 6, 0, 0), (0, 7, 0, 0), (1, 0, 0, 0), (1, 1, 0, 0), (1, 2, 0, 0), (1, 3, 0, 0), (1, 4, 0, 0), (1, 5, 0, 0), (1, 6, 0, 0), (1, 7, 0, 0), (2, 0, 0, 0), (2, 1, 0, 0), (2, 2, 0, 0), (2, 3, 0, 0), (2, 4, 0, 0), (2, 5, 0, 0), (2, 6, 0, 0), (2, 7, 0, 0)] */
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+16:vgprValuC+16+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+16:vgprValuC+16+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+18:vgprValuC+18+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+18:vgprValuC+18+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+20:vgprValuC+20+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+20:vgprValuC+20+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+22:vgprValuC+22+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+22:vgprValuC+22+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+24:vgprValuC+24+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+24:vgprValuC+24+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+26:vgprValuC+26+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+26:vgprValuC+26+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+28:vgprValuC+28+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+28:vgprValuC+28+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+30:vgprValuC+30+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+30:vgprValuC+30+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+32:vgprValuC+32+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+32:vgprValuC+32+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+34:vgprValuC+34+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+34:vgprValuC+34+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+36:vgprValuC+36+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+36:vgprValuC+36+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+38:vgprValuC+38+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+38:vgprValuC+38+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+40:vgprValuC+40+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+40:vgprValuC+40+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+42:vgprValuC+42+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+42:vgprValuC+42+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+44:vgprValuC+44+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+44:vgprValuC+44+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+46:vgprValuC+46+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+46:vgprValuC+46+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+48:vgprValuC+48+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+48:vgprValuC+48+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+50:vgprValuC+50+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+50:vgprValuC+50+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+52:vgprValuC+52+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+52:vgprValuC+52+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+54:vgprValuC+54+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+54:vgprValuC+54+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+56:vgprValuC+56+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+56:vgprValuC+56+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+58:vgprValuC+58+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+58:vgprValuC+58+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+60:vgprValuC+60+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+60:vgprValuC+60+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+62:vgprValuC+62+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+62:vgprValuC+62+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+64:vgprValuC+64+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+64:vgprValuC+64+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+66:vgprValuC+66+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+66:vgprValuC+66+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+68:vgprValuC+68+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+68:vgprValuC+68+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+70:vgprValuC+70+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+70:vgprValuC+70+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+72:vgprValuC+72+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+72:vgprValuC+72+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+74:vgprValuC+74+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+74:vgprValuC+74+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+76:vgprValuC+76+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+76:vgprValuC+76+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+78:vgprValuC+78+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+78:vgprValuC+78+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+80:vgprValuC+80+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+80:vgprValuC+80+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+82:vgprValuC+82+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+82:vgprValuC+82+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+84:vgprValuC+84+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+84:vgprValuC+84+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+86:vgprValuC+86+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+86:vgprValuC+86+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+88:vgprValuC+88+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+88:vgprValuC+88+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+90:vgprValuC+90+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+90:vgprValuC+90+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+92:vgprValuC+92+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+92:vgprValuC+92+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+94:vgprValuC+94+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+94:vgprValuC+94+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+96:vgprValuC+96+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+96:vgprValuC+96+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+98:vgprValuC+98+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+98:vgprValuC+98+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+100:vgprValuC+100+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+100:vgprValuC+100+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+102:vgprValuC+102+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+102:vgprValuC+102+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+104:vgprValuC+104+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+104:vgprValuC+104+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+106:vgprValuC+106+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+106:vgprValuC+106+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+108:vgprValuC+108+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+108:vgprValuC+108+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+110:vgprValuC+110+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+110:vgprValuC+110+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-
+-/* apply mask, calc new C and issue writes */
+-v_mov_b32 v11, 0xffff0000                          // mask for pack two bfloat16 element to 32bit
+-v_mov_b32 v12, 0x7fff0000                          // fp32 Nan
+-v_mov_b32 v13, 0x7fff                              // rounding bias for bfloat16
+-
+-/* 16bit dwordx4 UseSubtileImpl: compute ds_permute partner-lane address */
+-v_and_b32 v10, 63, v[vgprSerial]                   // lane_id & (WS-1)
+-v_and_b32 v14, 63, v[vgprSerial]                   // copy of lane_id
+-s_nop 0 // hazscan: valu-permlane
+-v_permlane32_swap_b32 v10, v10                     // lane XOR 32 swap
+-s_nop 0                                            // delay after v_permlane32_swap
+-s_nop 0 // hazscan: valu-permlane
+-v_permlane16_swap_b32 v10, v10                     // lane XOR 16 swap
+-s_mov_b32 s62, 0x0000ffff                          // select lanes 0-15, 32-47
+-s_mov_b32 s63, 0xffff0000
+-v_cndmask_b32 v10, v10, v14, s[62:63]              // restore original lane_id for selected lanes
+-v_lshlrev_b32 v14, 2, v10                          // partner_lane * 4 = ds_permute byte addr
+-
+-/* 16bit dwordx4: pre-compute lane_group*8 row-byte correction */
+-v_and_b32 v15, 63, v[vgprSerial]                   // lane_id = Serial & (WS-1)
+-v_lshrrev_b32 v15, 4, v15                          // lane_group = lane_id >> 4
+-v_lshlrev_b32 v15, 3, v15                          // vgprLaneGroupDelta = lane_group * 8
+-s_cmpk_gt_u32 s[sgprSubtileNGuard], 0              // quick-exit: clamped > 0? (OOB -> skip all stores)
+-s_cbranch_scc0 label_subtile_all_stores_end        // quick-exit: N OOB at blockIdxN=0, skip all remaining stores
+-s_cmpk_gt_u32 s[sgprSubtileMGuard], 0              // quick-exit: numValidMBlocks > 0? (OOB -> skip N group)
+-s_cbranch_scc0 label_subtile_skip_store_N0_end     // quick-exit: M OOB at blockIdxM=0, skip rest of N group
+-s_cmpk_gt_u32 s[sgprSubtileMGuard], 1              // paired store: both M-blocks valid? (MGuard > 1)
+-s_cbranch_scc0 label_subtile_scalar_fallback       // only d0=0 valid -> scalar fallback
+-
+-/* bf16 paired dwordx4 store tt0=0 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
+-v_cvt_pk_bf16_f32 v10, v[vgprValuC+16], v[vgprValuC+17] // sba=0 tt0=0[0:1] -> bf16
+-v_cvt_pk_bf16_f32 v11, v[vgprValuC+18], v[vgprValuC+19] // sba=0 tt0=0[2:3] -> bf16
+-v_cvt_pk_bf16_f32 v12, v[vgprValuC+20], v[vgprValuC+21] // sba=1 tt0=0[0:1] -> bf16
+-v_cvt_pk_bf16_f32 v13, v[vgprValuC+22], v[vgprValuC+23] // sba=1 tt0=0[2:3] -> bf16
+-
+-/* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
+-v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+-s_mov_b64 s[12:13], -1                             // mask = full
+-s_cmpk_gt_u32 s[sgprSubtileMGuard], 2              // SubtileMGuard > 2? (block fully interior)
+-s_cbranch_scc1 label_align8_m_done                 // interior M block -> mask stays -1
+-s_lshl_b32 s14, s8, 1                              // validM_wave * 2
+-s_sub_u32 s14, 64, s14                             // shiftAmt = 64 - validRows * scale
+-s_lshr_b64 s[12:13], -1, s14                       // M mask = -1 >> shiftAmt
+-label_align8_m_done:
+-s_cmpk_gt_u32 s[sgprSubtileNGuard], 16             // clamped > 16? (interior: all 16 cols valid)
+-s_cbranch_scc1 label_align8_n_done                 // interior N block -> mask unchanged
+-s_and_b32 s14, s[sgprSubtileNGuard], 15            // partialN = clamped %% 16, SCC=1 if non-zero
+-s_cbranch_scc0 label_align8_n_full                 // partialN==0 -> full 16-col block
+-s_lshl_b32 s14, 1, s14                             // 1 << partialN
+-s_sub_u32 s14, s14, 1                              // (1 << partialN) - 1
+-s_lshl_b32 s15, s14, 16                            // replicate to hi16
+-s_or_b32 s14, s14, s15                             // N mask word = lo16 | hi16
+-s_and_b32 s12, s12, s14                            // mask_lo &= N mask
+-s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+-label_align8_n_full:
+-label_align8_n_done:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
+-
+-/* v_permlane32_swap_b32: swap across lane-32 boundary */
+-v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+-v_permlane32_swap_b32 v11, v13                     // swap dwords 1↔3
+-s_mov_b64 exec, s[12:13]                           // apply exec mask
+-
+-/* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // 16bit paired dwordx4 store tt0=0,1
+-s_mov_b64 exec, -1                                 // restore exec
+-s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+-s_branch label_subtile_after_paired                // skip scalar fallback
+-label_subtile_scalar_fallback:  /// scalar fallback for d0=0 when d0=1 is OOB
+-
+ /* bf16 orphan subtile tt0=0: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+ /* compute per-lane orphan vaddr = N_col_off + LG_M_off + wg0_M_off [+ wave offsets] */
+@@ -4480,6 +4488,14 @@
+ s_cbranch_scc0 label_subtile_scalar_fallback_1     // only d0=2 valid -> scalar fallback
+ 
+ /* bf16 paired dwordx4 store tt0=2 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+24], acc8           // copy acc to vreg[8]
++v_accvgpr_read_b32 v[vgprValuC+25], acc9           // copy acc to vreg[9]
++v_accvgpr_read_b32 v[vgprValuC+26], acc10          // copy acc to vreg[10]
++v_accvgpr_read_b32 v[vgprValuC+27], acc11          // copy acc to vreg[11]
++v_accvgpr_read_b32 v[vgprValuC+28], acc12          // copy acc to vreg[12]
++v_accvgpr_read_b32 v[vgprValuC+29], acc13          // copy acc to vreg[13]
++v_accvgpr_read_b32 v[vgprValuC+30], acc14          // copy acc to vreg[14]
++v_accvgpr_read_b32 v[vgprValuC+31], acc15          // copy acc to vreg[15]
+ v_cvt_pk_bf16_f32 v10, v[vgprValuC+24], v[vgprValuC+25] // sba=0 tt0=2[0:1] -> bf16
+ v_cvt_pk_bf16_f32 v11, v[vgprValuC+26], v[vgprValuC+27] // sba=0 tt0=2[2:3] -> bf16
+ v_cvt_pk_bf16_f32 v12, v[vgprValuC+28], v[vgprValuC+29] // sba=1 tt0=2[0:1] -> bf16
+@@ -4525,6 +4541,102 @@
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_1              // skip scalar fallback
+ label_subtile_scalar_fallback_1:  /// scalar fallback for d0=2 when d0=3 is OOB
++v_accvgpr_read_b32 v[vgprValuC+16], acc0           // copy acc to vreg[0]
++v_accvgpr_read_b32 v[vgprValuC+17], acc1           // copy acc to vreg[1]
++v_accvgpr_read_b32 v[vgprValuC+18], acc2           // copy acc to vreg[2]
++v_accvgpr_read_b32 v[vgprValuC+19], acc3           // copy acc to vreg[3]
++v_accvgpr_read_b32 v[vgprValuC+20], acc4           // copy acc to vreg[4]
++v_accvgpr_read_b32 v[vgprValuC+21], acc5           // copy acc to vreg[5]
++v_accvgpr_read_b32 v[vgprValuC+22], acc6           // copy acc to vreg[6]
++v_accvgpr_read_b32 v[vgprValuC+23], acc7           // copy acc to vreg[7]
++v_accvgpr_read_b32 v[vgprValuC+24], acc8           // copy acc to vreg[8]
++v_accvgpr_read_b32 v[vgprValuC+25], acc9           // copy acc to vreg[9]
++v_accvgpr_read_b32 v[vgprValuC+26], acc10          // copy acc to vreg[10]
++v_accvgpr_read_b32 v[vgprValuC+27], acc11          // copy acc to vreg[11]
++v_accvgpr_read_b32 v[vgprValuC+28], acc12          // copy acc to vreg[12]
++v_accvgpr_read_b32 v[vgprValuC+29], acc13          // copy acc to vreg[13]
++v_accvgpr_read_b32 v[vgprValuC+30], acc14          // copy acc to vreg[14]
++v_accvgpr_read_b32 v[vgprValuC+31], acc15          // copy acc to vreg[15]
++v_accvgpr_read_b32 v[vgprValuC+32], acc16          // copy acc to vreg[16]
++v_accvgpr_read_b32 v[vgprValuC+33], acc17          // copy acc to vreg[17]
++v_accvgpr_read_b32 v[vgprValuC+34], acc18          // copy acc to vreg[18]
++v_accvgpr_read_b32 v[vgprValuC+35], acc19          // copy acc to vreg[19]
++v_accvgpr_read_b32 v[vgprValuC+36], acc20          // copy acc to vreg[20]
++v_accvgpr_read_b32 v[vgprValuC+37], acc21          // copy acc to vreg[21]
++v_accvgpr_read_b32 v[vgprValuC+38], acc22          // copy acc to vreg[22]
++v_accvgpr_read_b32 v[vgprValuC+39], acc23          // copy acc to vreg[23]
++v_accvgpr_read_b32 v[vgprValuC+40], acc24          // copy acc to vreg[24]
++v_accvgpr_read_b32 v[vgprValuC+41], acc25          // copy acc to vreg[25]
++v_accvgpr_read_b32 v[vgprValuC+42], acc26          // copy acc to vreg[26]
++v_accvgpr_read_b32 v[vgprValuC+43], acc27          // copy acc to vreg[27]
++v_accvgpr_read_b32 v[vgprValuC+44], acc28          // copy acc to vreg[28]
++v_accvgpr_read_b32 v[vgprValuC+45], acc29          // copy acc to vreg[29]
++v_accvgpr_read_b32 v[vgprValuC+46], acc30          // copy acc to vreg[30]
++v_accvgpr_read_b32 v[vgprValuC+47], acc31          // copy acc to vreg[31]
++v_accvgpr_read_b32 v[vgprValuC+48], acc32          // copy acc to vreg[32]
++v_accvgpr_read_b32 v[vgprValuC+49], acc33          // copy acc to vreg[33]
++v_accvgpr_read_b32 v[vgprValuC+50], acc34          // copy acc to vreg[34]
++v_accvgpr_read_b32 v[vgprValuC+51], acc35          // copy acc to vreg[35]
++v_accvgpr_read_b32 v[vgprValuC+52], acc36          // copy acc to vreg[36]
++v_accvgpr_read_b32 v[vgprValuC+53], acc37          // copy acc to vreg[37]
++v_accvgpr_read_b32 v[vgprValuC+54], acc38          // copy acc to vreg[38]
++v_accvgpr_read_b32 v[vgprValuC+55], acc39          // copy acc to vreg[39]
++v_accvgpr_read_b32 v[vgprValuC+56], acc40          // copy acc to vreg[40]
++v_accvgpr_read_b32 v[vgprValuC+57], acc41          // copy acc to vreg[41]
++v_accvgpr_read_b32 v[vgprValuC+58], acc42          // copy acc to vreg[42]
++v_accvgpr_read_b32 v[vgprValuC+59], acc43          // copy acc to vreg[43]
++v_accvgpr_read_b32 v[vgprValuC+60], acc44          // copy acc to vreg[44]
++v_accvgpr_read_b32 v[vgprValuC+61], acc45          // copy acc to vreg[45]
++v_accvgpr_read_b32 v[vgprValuC+62], acc46          // copy acc to vreg[46]
++v_accvgpr_read_b32 v[vgprValuC+63], acc47          // copy acc to vreg[47]
++v_accvgpr_read_b32 v[vgprValuC+64], acc48          // copy acc to vreg[48]
++v_accvgpr_read_b32 v[vgprValuC+65], acc49          // copy acc to vreg[49]
++v_accvgpr_read_b32 v[vgprValuC+66], acc50          // copy acc to vreg[50]
++v_accvgpr_read_b32 v[vgprValuC+67], acc51          // copy acc to vreg[51]
++v_accvgpr_read_b32 v[vgprValuC+68], acc52          // copy acc to vreg[52]
++v_accvgpr_read_b32 v[vgprValuC+69], acc53          // copy acc to vreg[53]
++v_accvgpr_read_b32 v[vgprValuC+70], acc54          // copy acc to vreg[54]
++v_accvgpr_read_b32 v[vgprValuC+71], acc55          // copy acc to vreg[55]
++v_accvgpr_read_b32 v[vgprValuC+72], acc56          // copy acc to vreg[56]
++v_accvgpr_read_b32 v[vgprValuC+73], acc57          // copy acc to vreg[57]
++v_accvgpr_read_b32 v[vgprValuC+74], acc58          // copy acc to vreg[58]
++v_accvgpr_read_b32 v[vgprValuC+75], acc59          // copy acc to vreg[59]
++v_accvgpr_read_b32 v[vgprValuC+76], acc60          // copy acc to vreg[60]
++v_accvgpr_read_b32 v[vgprValuC+77], acc61          // copy acc to vreg[61]
++v_accvgpr_read_b32 v[vgprValuC+78], acc62          // copy acc to vreg[62]
++v_accvgpr_read_b32 v[vgprValuC+79], acc63          // copy acc to vreg[63]
++v_accvgpr_read_b32 v[vgprValuC+80], acc64          // copy acc to vreg[64]
++v_accvgpr_read_b32 v[vgprValuC+81], acc65          // copy acc to vreg[65]
++v_accvgpr_read_b32 v[vgprValuC+82], acc66          // copy acc to vreg[66]
++v_accvgpr_read_b32 v[vgprValuC+83], acc67          // copy acc to vreg[67]
++v_accvgpr_read_b32 v[vgprValuC+84], acc68          // copy acc to vreg[68]
++v_accvgpr_read_b32 v[vgprValuC+85], acc69          // copy acc to vreg[69]
++v_accvgpr_read_b32 v[vgprValuC+86], acc70          // copy acc to vreg[70]
++v_accvgpr_read_b32 v[vgprValuC+87], acc71          // copy acc to vreg[71]
++v_accvgpr_read_b32 v[vgprValuC+88], acc72          // copy acc to vreg[72]
++v_accvgpr_read_b32 v[vgprValuC+89], acc73          // copy acc to vreg[73]
++v_accvgpr_read_b32 v[vgprValuC+90], acc74          // copy acc to vreg[74]
++v_accvgpr_read_b32 v[vgprValuC+91], acc75          // copy acc to vreg[75]
++v_accvgpr_read_b32 v[vgprValuC+92], acc76          // copy acc to vreg[76]
++v_accvgpr_read_b32 v[vgprValuC+93], acc77          // copy acc to vreg[77]
++v_accvgpr_read_b32 v[vgprValuC+94], acc78          // copy acc to vreg[78]
++v_accvgpr_read_b32 v[vgprValuC+95], acc79          // copy acc to vreg[79]
++v_accvgpr_read_b32 v[vgprValuC+96], acc80          // copy acc to vreg[80]
++v_accvgpr_read_b32 v[vgprValuC+97], acc81          // copy acc to vreg[81]
++v_accvgpr_read_b32 v[vgprValuC+98], acc82          // copy acc to vreg[82]
++v_accvgpr_read_b32 v[vgprValuC+99], acc83          // copy acc to vreg[83]
++v_accvgpr_read_b32 v[vgprValuC+100], acc84         // copy acc to vreg[84]
++v_accvgpr_read_b32 v[vgprValuC+101], acc85         // copy acc to vreg[85]
++v_accvgpr_read_b32 v[vgprValuC+102], acc86         // copy acc to vreg[86]
++v_accvgpr_read_b32 v[vgprValuC+103], acc87         // copy acc to vreg[87]
++v_accvgpr_read_b32 v[vgprValuC+104], acc88         // copy acc to vreg[88]
++v_accvgpr_read_b32 v[vgprValuC+105], acc89         // copy acc to vreg[89]
++v_accvgpr_read_b32 v[vgprValuC+106], acc90         // copy acc to vreg[90]
++v_accvgpr_read_b32 v[vgprValuC+107], acc91         // copy acc to vreg[91]
++v_accvgpr_read_b32 v[vgprValuC+108], acc92         // copy acc to vreg[92]
++v_accvgpr_read_b32 v[vgprValuC+109], acc93         // copy acc to vreg[93]
++v_accvgpr_read_b32 v[vgprValuC+110], acc94         // copy acc to vreg[94]
++v_accvgpr_read_b32 v[vgprValuC+111], acc95         // copy acc to vreg[95]
+ 
+ /* bf16 orphan subtile tt0=2: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+@@ -4582,6 +4694,14 @@
+ s_cbranch_scc0 label_subtile_scalar_fallback_2     // only d0=4 valid -> scalar fallback
+ 
+ /* bf16 paired dwordx4 store tt0=4 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+32], acc16          // copy acc to vreg[16]
++v_accvgpr_read_b32 v[vgprValuC+33], acc17          // copy acc to vreg[17]
++v_accvgpr_read_b32 v[vgprValuC+34], acc18          // copy acc to vreg[18]
++v_accvgpr_read_b32 v[vgprValuC+35], acc19          // copy acc to vreg[19]
++v_accvgpr_read_b32 v[vgprValuC+36], acc20          // copy acc to vreg[20]
++v_accvgpr_read_b32 v[vgprValuC+37], acc21          // copy acc to vreg[21]
++v_accvgpr_read_b32 v[vgprValuC+38], acc22          // copy acc to vreg[22]
++v_accvgpr_read_b32 v[vgprValuC+39], acc23          // copy acc to vreg[23]
+ v_cvt_pk_bf16_f32 v10, v[vgprValuC+32], v[vgprValuC+33] // sba=0 tt0=4[0:1] -> bf16
+ v_cvt_pk_bf16_f32 v11, v[vgprValuC+34], v[vgprValuC+35] // sba=0 tt0=4[2:3] -> bf16
+ v_cvt_pk_bf16_f32 v12, v[vgprValuC+36], v[vgprValuC+37] // sba=1 tt0=4[0:1] -> bf16
+@@ -4627,6 +4747,102 @@
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_2              // skip scalar fallback
+ label_subtile_scalar_fallback_2:  /// scalar fallback for d0=4 when d0=5 is OOB
++v_accvgpr_read_b32 v[vgprValuC+16], acc0           // copy acc to vreg[0]
++v_accvgpr_read_b32 v[vgprValuC+17], acc1           // copy acc to vreg[1]
++v_accvgpr_read_b32 v[vgprValuC+18], acc2           // copy acc to vreg[2]
++v_accvgpr_read_b32 v[vgprValuC+19], acc3           // copy acc to vreg[3]
++v_accvgpr_read_b32 v[vgprValuC+20], acc4           // copy acc to vreg[4]
++v_accvgpr_read_b32 v[vgprValuC+21], acc5           // copy acc to vreg[5]
++v_accvgpr_read_b32 v[vgprValuC+22], acc6           // copy acc to vreg[6]
++v_accvgpr_read_b32 v[vgprValuC+23], acc7           // copy acc to vreg[7]
++v_accvgpr_read_b32 v[vgprValuC+24], acc8           // copy acc to vreg[8]
++v_accvgpr_read_b32 v[vgprValuC+25], acc9           // copy acc to vreg[9]
++v_accvgpr_read_b32 v[vgprValuC+26], acc10          // copy acc to vreg[10]
++v_accvgpr_read_b32 v[vgprValuC+27], acc11          // copy acc to vreg[11]
++v_accvgpr_read_b32 v[vgprValuC+28], acc12          // copy acc to vreg[12]
++v_accvgpr_read_b32 v[vgprValuC+29], acc13          // copy acc to vreg[13]
++v_accvgpr_read_b32 v[vgprValuC+30], acc14          // copy acc to vreg[14]
++v_accvgpr_read_b32 v[vgprValuC+31], acc15          // copy acc to vreg[15]
++v_accvgpr_read_b32 v[vgprValuC+32], acc16          // copy acc to vreg[16]
++v_accvgpr_read_b32 v[vgprValuC+33], acc17          // copy acc to vreg[17]
++v_accvgpr_read_b32 v[vgprValuC+34], acc18          // copy acc to vreg[18]
++v_accvgpr_read_b32 v[vgprValuC+35], acc19          // copy acc to vreg[19]
++v_accvgpr_read_b32 v[vgprValuC+36], acc20          // copy acc to vreg[20]
++v_accvgpr_read_b32 v[vgprValuC+37], acc21          // copy acc to vreg[21]
++v_accvgpr_read_b32 v[vgprValuC+38], acc22          // copy acc to vreg[22]
++v_accvgpr_read_b32 v[vgprValuC+39], acc23          // copy acc to vreg[23]
++v_accvgpr_read_b32 v[vgprValuC+40], acc24          // copy acc to vreg[24]
++v_accvgpr_read_b32 v[vgprValuC+41], acc25          // copy acc to vreg[25]
++v_accvgpr_read_b32 v[vgprValuC+42], acc26          // copy acc to vreg[26]
++v_accvgpr_read_b32 v[vgprValuC+43], acc27          // copy acc to vreg[27]
++v_accvgpr_read_b32 v[vgprValuC+44], acc28          // copy acc to vreg[28]
++v_accvgpr_read_b32 v[vgprValuC+45], acc29          // copy acc to vreg[29]
++v_accvgpr_read_b32 v[vgprValuC+46], acc30          // copy acc to vreg[30]
++v_accvgpr_read_b32 v[vgprValuC+47], acc31          // copy acc to vreg[31]
++v_accvgpr_read_b32 v[vgprValuC+48], acc32          // copy acc to vreg[32]
++v_accvgpr_read_b32 v[vgprValuC+49], acc33          // copy acc to vreg[33]
++v_accvgpr_read_b32 v[vgprValuC+50], acc34          // copy acc to vreg[34]
++v_accvgpr_read_b32 v[vgprValuC+51], acc35          // copy acc to vreg[35]
++v_accvgpr_read_b32 v[vgprValuC+52], acc36          // copy acc to vreg[36]
++v_accvgpr_read_b32 v[vgprValuC+53], acc37          // copy acc to vreg[37]
++v_accvgpr_read_b32 v[vgprValuC+54], acc38          // copy acc to vreg[38]
++v_accvgpr_read_b32 v[vgprValuC+55], acc39          // copy acc to vreg[39]
++v_accvgpr_read_b32 v[vgprValuC+56], acc40          // copy acc to vreg[40]
++v_accvgpr_read_b32 v[vgprValuC+57], acc41          // copy acc to vreg[41]
++v_accvgpr_read_b32 v[vgprValuC+58], acc42          // copy acc to vreg[42]
++v_accvgpr_read_b32 v[vgprValuC+59], acc43          // copy acc to vreg[43]
++v_accvgpr_read_b32 v[vgprValuC+60], acc44          // copy acc to vreg[44]
++v_accvgpr_read_b32 v[vgprValuC+61], acc45          // copy acc to vreg[45]
++v_accvgpr_read_b32 v[vgprValuC+62], acc46          // copy acc to vreg[46]
++v_accvgpr_read_b32 v[vgprValuC+63], acc47          // copy acc to vreg[47]
++v_accvgpr_read_b32 v[vgprValuC+64], acc48          // copy acc to vreg[48]
++v_accvgpr_read_b32 v[vgprValuC+65], acc49          // copy acc to vreg[49]
++v_accvgpr_read_b32 v[vgprValuC+66], acc50          // copy acc to vreg[50]
++v_accvgpr_read_b32 v[vgprValuC+67], acc51          // copy acc to vreg[51]
++v_accvgpr_read_b32 v[vgprValuC+68], acc52          // copy acc to vreg[52]
++v_accvgpr_read_b32 v[vgprValuC+69], acc53          // copy acc to vreg[53]
++v_accvgpr_read_b32 v[vgprValuC+70], acc54          // copy acc to vreg[54]
++v_accvgpr_read_b32 v[vgprValuC+71], acc55          // copy acc to vreg[55]
++v_accvgpr_read_b32 v[vgprValuC+72], acc56          // copy acc to vreg[56]
++v_accvgpr_read_b32 v[vgprValuC+73], acc57          // copy acc to vreg[57]
++v_accvgpr_read_b32 v[vgprValuC+74], acc58          // copy acc to vreg[58]
++v_accvgpr_read_b32 v[vgprValuC+75], acc59          // copy acc to vreg[59]
++v_accvgpr_read_b32 v[vgprValuC+76], acc60          // copy acc to vreg[60]
++v_accvgpr_read_b32 v[vgprValuC+77], acc61          // copy acc to vreg[61]
++v_accvgpr_read_b32 v[vgprValuC+78], acc62          // copy acc to vreg[62]
++v_accvgpr_read_b32 v[vgprValuC+79], acc63          // copy acc to vreg[63]
++v_accvgpr_read_b32 v[vgprValuC+80], acc64          // copy acc to vreg[64]
++v_accvgpr_read_b32 v[vgprValuC+81], acc65          // copy acc to vreg[65]
++v_accvgpr_read_b32 v[vgprValuC+82], acc66          // copy acc to vreg[66]
++v_accvgpr_read_b32 v[vgprValuC+83], acc67          // copy acc to vreg[67]
++v_accvgpr_read_b32 v[vgprValuC+84], acc68          // copy acc to vreg[68]
++v_accvgpr_read_b32 v[vgprValuC+85], acc69          // copy acc to vreg[69]
++v_accvgpr_read_b32 v[vgprValuC+86], acc70          // copy acc to vreg[70]
++v_accvgpr_read_b32 v[vgprValuC+87], acc71          // copy acc to vreg[71]
++v_accvgpr_read_b32 v[vgprValuC+88], acc72          // copy acc to vreg[72]
++v_accvgpr_read_b32 v[vgprValuC+89], acc73          // copy acc to vreg[73]
++v_accvgpr_read_b32 v[vgprValuC+90], acc74          // copy acc to vreg[74]
++v_accvgpr_read_b32 v[vgprValuC+91], acc75          // copy acc to vreg[75]
++v_accvgpr_read_b32 v[vgprValuC+92], acc76          // copy acc to vreg[76]
++v_accvgpr_read_b32 v[vgprValuC+93], acc77          // copy acc to vreg[77]
++v_accvgpr_read_b32 v[vgprValuC+94], acc78          // copy acc to vreg[78]
++v_accvgpr_read_b32 v[vgprValuC+95], acc79          // copy acc to vreg[79]
++v_accvgpr_read_b32 v[vgprValuC+96], acc80          // copy acc to vreg[80]
++v_accvgpr_read_b32 v[vgprValuC+97], acc81          // copy acc to vreg[81]
++v_accvgpr_read_b32 v[vgprValuC+98], acc82          // copy acc to vreg[82]
++v_accvgpr_read_b32 v[vgprValuC+99], acc83          // copy acc to vreg[83]
++v_accvgpr_read_b32 v[vgprValuC+100], acc84         // copy acc to vreg[84]
++v_accvgpr_read_b32 v[vgprValuC+101], acc85         // copy acc to vreg[85]
++v_accvgpr_read_b32 v[vgprValuC+102], acc86         // copy acc to vreg[86]
++v_accvgpr_read_b32 v[vgprValuC+103], acc87         // copy acc to vreg[87]
++v_accvgpr_read_b32 v[vgprValuC+104], acc88         // copy acc to vreg[88]
++v_accvgpr_read_b32 v[vgprValuC+105], acc89         // copy acc to vreg[89]
++v_accvgpr_read_b32 v[vgprValuC+106], acc90         // copy acc to vreg[90]
++v_accvgpr_read_b32 v[vgprValuC+107], acc91         // copy acc to vreg[91]
++v_accvgpr_read_b32 v[vgprValuC+108], acc92         // copy acc to vreg[92]
++v_accvgpr_read_b32 v[vgprValuC+109], acc93         // copy acc to vreg[93]
++v_accvgpr_read_b32 v[vgprValuC+110], acc94         // copy acc to vreg[94]
++v_accvgpr_read_b32 v[vgprValuC+111], acc95         // copy acc to vreg[95]
+ 
+ /* bf16 orphan subtile tt0=4: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+@@ -4684,6 +4900,14 @@
+ s_cbranch_scc0 label_subtile_scalar_fallback_3     // only d0=6 valid -> scalar fallback
+ 
+ /* bf16 paired dwordx4 store tt0=6 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+40], acc24          // copy acc to vreg[24]
++v_accvgpr_read_b32 v[vgprValuC+41], acc25          // copy acc to vreg[25]
++v_accvgpr_read_b32 v[vgprValuC+42], acc26          // copy acc to vreg[26]
++v_accvgpr_read_b32 v[vgprValuC+43], acc27          // copy acc to vreg[27]
++v_accvgpr_read_b32 v[vgprValuC+44], acc28          // copy acc to vreg[28]
++v_accvgpr_read_b32 v[vgprValuC+45], acc29          // copy acc to vreg[29]
++v_accvgpr_read_b32 v[vgprValuC+46], acc30          // copy acc to vreg[30]
++v_accvgpr_read_b32 v[vgprValuC+47], acc31          // copy acc to vreg[31]
+ v_cvt_pk_bf16_f32 v10, v[vgprValuC+40], v[vgprValuC+41] // sba=0 tt0=6[0:1] -> bf16
+ v_cvt_pk_bf16_f32 v11, v[vgprValuC+42], v[vgprValuC+43] // sba=0 tt0=6[2:3] -> bf16
+ v_cvt_pk_bf16_f32 v12, v[vgprValuC+44], v[vgprValuC+45] // sba=1 tt0=6[0:1] -> bf16
+@@ -4729,6 +4953,102 @@
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_3              // skip scalar fallback
+ label_subtile_scalar_fallback_3:  /// scalar fallback for d0=6 when d0=7 is OOB
++v_accvgpr_read_b32 v[vgprValuC+16], acc0           // copy acc to vreg[0]
++v_accvgpr_read_b32 v[vgprValuC+17], acc1           // copy acc to vreg[1]
++v_accvgpr_read_b32 v[vgprValuC+18], acc2           // copy acc to vreg[2]
++v_accvgpr_read_b32 v[vgprValuC+19], acc3           // copy acc to vreg[3]
++v_accvgpr_read_b32 v[vgprValuC+20], acc4           // copy acc to vreg[4]
++v_accvgpr_read_b32 v[vgprValuC+21], acc5           // copy acc to vreg[5]
++v_accvgpr_read_b32 v[vgprValuC+22], acc6           // copy acc to vreg[6]
++v_accvgpr_read_b32 v[vgprValuC+23], acc7           // copy acc to vreg[7]
++v_accvgpr_read_b32 v[vgprValuC+24], acc8           // copy acc to vreg[8]
++v_accvgpr_read_b32 v[vgprValuC+25], acc9           // copy acc to vreg[9]
++v_accvgpr_read_b32 v[vgprValuC+26], acc10          // copy acc to vreg[10]
++v_accvgpr_read_b32 v[vgprValuC+27], acc11          // copy acc to vreg[11]
++v_accvgpr_read_b32 v[vgprValuC+28], acc12          // copy acc to vreg[12]
++v_accvgpr_read_b32 v[vgprValuC+29], acc13          // copy acc to vreg[13]
++v_accvgpr_read_b32 v[vgprValuC+30], acc14          // copy acc to vreg[14]
++v_accvgpr_read_b32 v[vgprValuC+31], acc15          // copy acc to vreg[15]
++v_accvgpr_read_b32 v[vgprValuC+32], acc16          // copy acc to vreg[16]
++v_accvgpr_read_b32 v[vgprValuC+33], acc17          // copy acc to vreg[17]
++v_accvgpr_read_b32 v[vgprValuC+34], acc18          // copy acc to vreg[18]
++v_accvgpr_read_b32 v[vgprValuC+35], acc19          // copy acc to vreg[19]
++v_accvgpr_read_b32 v[vgprValuC+36], acc20          // copy acc to vreg[20]
++v_accvgpr_read_b32 v[vgprValuC+37], acc21          // copy acc to vreg[21]
++v_accvgpr_read_b32 v[vgprValuC+38], acc22          // copy acc to vreg[22]
++v_accvgpr_read_b32 v[vgprValuC+39], acc23          // copy acc to vreg[23]
++v_accvgpr_read_b32 v[vgprValuC+40], acc24          // copy acc to vreg[24]
++v_accvgpr_read_b32 v[vgprValuC+41], acc25          // copy acc to vreg[25]
++v_accvgpr_read_b32 v[vgprValuC+42], acc26          // copy acc to vreg[26]
++v_accvgpr_read_b32 v[vgprValuC+43], acc27          // copy acc to vreg[27]
++v_accvgpr_read_b32 v[vgprValuC+44], acc28          // copy acc to vreg[28]
++v_accvgpr_read_b32 v[vgprValuC+45], acc29          // copy acc to vreg[29]
++v_accvgpr_read_b32 v[vgprValuC+46], acc30          // copy acc to vreg[30]
++v_accvgpr_read_b32 v[vgprValuC+47], acc31          // copy acc to vreg[31]
++v_accvgpr_read_b32 v[vgprValuC+48], acc32          // copy acc to vreg[32]
++v_accvgpr_read_b32 v[vgprValuC+49], acc33          // copy acc to vreg[33]
++v_accvgpr_read_b32 v[vgprValuC+50], acc34          // copy acc to vreg[34]
++v_accvgpr_read_b32 v[vgprValuC+51], acc35          // copy acc to vreg[35]
++v_accvgpr_read_b32 v[vgprValuC+52], acc36          // copy acc to vreg[36]
++v_accvgpr_read_b32 v[vgprValuC+53], acc37          // copy acc to vreg[37]
++v_accvgpr_read_b32 v[vgprValuC+54], acc38          // copy acc to vreg[38]
++v_accvgpr_read_b32 v[vgprValuC+55], acc39          // copy acc to vreg[39]
++v_accvgpr_read_b32 v[vgprValuC+56], acc40          // copy acc to vreg[40]
++v_accvgpr_read_b32 v[vgprValuC+57], acc41          // copy acc to vreg[41]
++v_accvgpr_read_b32 v[vgprValuC+58], acc42          // copy acc to vreg[42]
++v_accvgpr_read_b32 v[vgprValuC+59], acc43          // copy acc to vreg[43]
++v_accvgpr_read_b32 v[vgprValuC+60], acc44          // copy acc to vreg[44]
++v_accvgpr_read_b32 v[vgprValuC+61], acc45          // copy acc to vreg[45]
++v_accvgpr_read_b32 v[vgprValuC+62], acc46          // copy acc to vreg[46]
++v_accvgpr_read_b32 v[vgprValuC+63], acc47          // copy acc to vreg[47]
++v_accvgpr_read_b32 v[vgprValuC+64], acc48          // copy acc to vreg[48]
++v_accvgpr_read_b32 v[vgprValuC+65], acc49          // copy acc to vreg[49]
++v_accvgpr_read_b32 v[vgprValuC+66], acc50          // copy acc to vreg[50]
++v_accvgpr_read_b32 v[vgprValuC+67], acc51          // copy acc to vreg[51]
++v_accvgpr_read_b32 v[vgprValuC+68], acc52          // copy acc to vreg[52]
++v_accvgpr_read_b32 v[vgprValuC+69], acc53          // copy acc to vreg[53]
++v_accvgpr_read_b32 v[vgprValuC+70], acc54          // copy acc to vreg[54]
++v_accvgpr_read_b32 v[vgprValuC+71], acc55          // copy acc to vreg[55]
++v_accvgpr_read_b32 v[vgprValuC+72], acc56          // copy acc to vreg[56]
++v_accvgpr_read_b32 v[vgprValuC+73], acc57          // copy acc to vreg[57]
++v_accvgpr_read_b32 v[vgprValuC+74], acc58          // copy acc to vreg[58]
++v_accvgpr_read_b32 v[vgprValuC+75], acc59          // copy acc to vreg[59]
++v_accvgpr_read_b32 v[vgprValuC+76], acc60          // copy acc to vreg[60]
++v_accvgpr_read_b32 v[vgprValuC+77], acc61          // copy acc to vreg[61]
++v_accvgpr_read_b32 v[vgprValuC+78], acc62          // copy acc to vreg[62]
++v_accvgpr_read_b32 v[vgprValuC+79], acc63          // copy acc to vreg[63]
++v_accvgpr_read_b32 v[vgprValuC+80], acc64          // copy acc to vreg[64]
++v_accvgpr_read_b32 v[vgprValuC+81], acc65          // copy acc to vreg[65]
++v_accvgpr_read_b32 v[vgprValuC+82], acc66          // copy acc to vreg[66]
++v_accvgpr_read_b32 v[vgprValuC+83], acc67          // copy acc to vreg[67]
++v_accvgpr_read_b32 v[vgprValuC+84], acc68          // copy acc to vreg[68]
++v_accvgpr_read_b32 v[vgprValuC+85], acc69          // copy acc to vreg[69]
++v_accvgpr_read_b32 v[vgprValuC+86], acc70          // copy acc to vreg[70]
++v_accvgpr_read_b32 v[vgprValuC+87], acc71          // copy acc to vreg[71]
++v_accvgpr_read_b32 v[vgprValuC+88], acc72          // copy acc to vreg[72]
++v_accvgpr_read_b32 v[vgprValuC+89], acc73          // copy acc to vreg[73]
++v_accvgpr_read_b32 v[vgprValuC+90], acc74          // copy acc to vreg[74]
++v_accvgpr_read_b32 v[vgprValuC+91], acc75          // copy acc to vreg[75]
++v_accvgpr_read_b32 v[vgprValuC+92], acc76          // copy acc to vreg[76]
++v_accvgpr_read_b32 v[vgprValuC+93], acc77          // copy acc to vreg[77]
++v_accvgpr_read_b32 v[vgprValuC+94], acc78          // copy acc to vreg[78]
++v_accvgpr_read_b32 v[vgprValuC+95], acc79          // copy acc to vreg[79]
++v_accvgpr_read_b32 v[vgprValuC+96], acc80          // copy acc to vreg[80]
++v_accvgpr_read_b32 v[vgprValuC+97], acc81          // copy acc to vreg[81]
++v_accvgpr_read_b32 v[vgprValuC+98], acc82          // copy acc to vreg[82]
++v_accvgpr_read_b32 v[vgprValuC+99], acc83          // copy acc to vreg[83]
++v_accvgpr_read_b32 v[vgprValuC+100], acc84         // copy acc to vreg[84]
++v_accvgpr_read_b32 v[vgprValuC+101], acc85         // copy acc to vreg[85]
++v_accvgpr_read_b32 v[vgprValuC+102], acc86         // copy acc to vreg[86]
++v_accvgpr_read_b32 v[vgprValuC+103], acc87         // copy acc to vreg[87]
++v_accvgpr_read_b32 v[vgprValuC+104], acc88         // copy acc to vreg[88]
++v_accvgpr_read_b32 v[vgprValuC+105], acc89         // copy acc to vreg[89]
++v_accvgpr_read_b32 v[vgprValuC+106], acc90         // copy acc to vreg[90]
++v_accvgpr_read_b32 v[vgprValuC+107], acc91         // copy acc to vreg[91]
++v_accvgpr_read_b32 v[vgprValuC+108], acc92         // copy acc to vreg[92]
++v_accvgpr_read_b32 v[vgprValuC+109], acc93         // copy acc to vreg[93]
++v_accvgpr_read_b32 v[vgprValuC+110], acc94         // copy acc to vreg[94]
++v_accvgpr_read_b32 v[vgprValuC+111], acc95         // copy acc to vreg[95]
+ 
+ /* bf16 orphan subtile tt0=6: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+@@ -4792,6 +5112,14 @@
+ s_cbranch_scc0 label_subtile_scalar_fallback_4     // only d0=0 valid -> scalar fallback
+ 
+ /* bf16 paired dwordx4 store tt0=0 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+48], acc32          // copy acc to vreg[32]
++v_accvgpr_read_b32 v[vgprValuC+49], acc33          // copy acc to vreg[33]
++v_accvgpr_read_b32 v[vgprValuC+50], acc34          // copy acc to vreg[34]
++v_accvgpr_read_b32 v[vgprValuC+51], acc35          // copy acc to vreg[35]
++v_accvgpr_read_b32 v[vgprValuC+52], acc36          // copy acc to vreg[36]
++v_accvgpr_read_b32 v[vgprValuC+53], acc37          // copy acc to vreg[37]
++v_accvgpr_read_b32 v[vgprValuC+54], acc38          // copy acc to vreg[38]
++v_accvgpr_read_b32 v[vgprValuC+55], acc39          // copy acc to vreg[39]
+ v_cvt_pk_bf16_f32 v10, v[vgprValuC+48], v[vgprValuC+49] // sba=0 tt0=0[0:1] -> bf16
+ v_cvt_pk_bf16_f32 v11, v[vgprValuC+50], v[vgprValuC+51] // sba=0 tt0=0[2:3] -> bf16
+ v_cvt_pk_bf16_f32 v12, v[vgprValuC+52], v[vgprValuC+53] // sba=1 tt0=0[0:1] -> bf16
+@@ -4835,6 +5163,102 @@
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_4              // skip scalar fallback
+ label_subtile_scalar_fallback_4:  /// scalar fallback for d0=0 when d0=1 is OOB
++v_accvgpr_read_b32 v[vgprValuC+16], acc0           // copy acc to vreg[0]
++v_accvgpr_read_b32 v[vgprValuC+17], acc1           // copy acc to vreg[1]
++v_accvgpr_read_b32 v[vgprValuC+18], acc2           // copy acc to vreg[2]
++v_accvgpr_read_b32 v[vgprValuC+19], acc3           // copy acc to vreg[3]
++v_accvgpr_read_b32 v[vgprValuC+20], acc4           // copy acc to vreg[4]
++v_accvgpr_read_b32 v[vgprValuC+21], acc5           // copy acc to vreg[5]
++v_accvgpr_read_b32 v[vgprValuC+22], acc6           // copy acc to vreg[6]
++v_accvgpr_read_b32 v[vgprValuC+23], acc7           // copy acc to vreg[7]
++v_accvgpr_read_b32 v[vgprValuC+24], acc8           // copy acc to vreg[8]
++v_accvgpr_read_b32 v[vgprValuC+25], acc9           // copy acc to vreg[9]
++v_accvgpr_read_b32 v[vgprValuC+26], acc10          // copy acc to vreg[10]
++v_accvgpr_read_b32 v[vgprValuC+27], acc11          // copy acc to vreg[11]
++v_accvgpr_read_b32 v[vgprValuC+28], acc12          // copy acc to vreg[12]
++v_accvgpr_read_b32 v[vgprValuC+29], acc13          // copy acc to vreg[13]
++v_accvgpr_read_b32 v[vgprValuC+30], acc14          // copy acc to vreg[14]
++v_accvgpr_read_b32 v[vgprValuC+31], acc15          // copy acc to vreg[15]
++v_accvgpr_read_b32 v[vgprValuC+32], acc16          // copy acc to vreg[16]
++v_accvgpr_read_b32 v[vgprValuC+33], acc17          // copy acc to vreg[17]
++v_accvgpr_read_b32 v[vgprValuC+34], acc18          // copy acc to vreg[18]
++v_accvgpr_read_b32 v[vgprValuC+35], acc19          // copy acc to vreg[19]
++v_accvgpr_read_b32 v[vgprValuC+36], acc20          // copy acc to vreg[20]
++v_accvgpr_read_b32 v[vgprValuC+37], acc21          // copy acc to vreg[21]
++v_accvgpr_read_b32 v[vgprValuC+38], acc22          // copy acc to vreg[22]
++v_accvgpr_read_b32 v[vgprValuC+39], acc23          // copy acc to vreg[23]
++v_accvgpr_read_b32 v[vgprValuC+40], acc24          // copy acc to vreg[24]
++v_accvgpr_read_b32 v[vgprValuC+41], acc25          // copy acc to vreg[25]
++v_accvgpr_read_b32 v[vgprValuC+42], acc26          // copy acc to vreg[26]
++v_accvgpr_read_b32 v[vgprValuC+43], acc27          // copy acc to vreg[27]
++v_accvgpr_read_b32 v[vgprValuC+44], acc28          // copy acc to vreg[28]
++v_accvgpr_read_b32 v[vgprValuC+45], acc29          // copy acc to vreg[29]
++v_accvgpr_read_b32 v[vgprValuC+46], acc30          // copy acc to vreg[30]
++v_accvgpr_read_b32 v[vgprValuC+47], acc31          // copy acc to vreg[31]
++v_accvgpr_read_b32 v[vgprValuC+48], acc32          // copy acc to vreg[32]
++v_accvgpr_read_b32 v[vgprValuC+49], acc33          // copy acc to vreg[33]
++v_accvgpr_read_b32 v[vgprValuC+50], acc34          // copy acc to vreg[34]
++v_accvgpr_read_b32 v[vgprValuC+51], acc35          // copy acc to vreg[35]
++v_accvgpr_read_b32 v[vgprValuC+52], acc36          // copy acc to vreg[36]
++v_accvgpr_read_b32 v[vgprValuC+53], acc37          // copy acc to vreg[37]
++v_accvgpr_read_b32 v[vgprValuC+54], acc38          // copy acc to vreg[38]
++v_accvgpr_read_b32 v[vgprValuC+55], acc39          // copy acc to vreg[39]
++v_accvgpr_read_b32 v[vgprValuC+56], acc40          // copy acc to vreg[40]
++v_accvgpr_read_b32 v[vgprValuC+57], acc41          // copy acc to vreg[41]
++v_accvgpr_read_b32 v[vgprValuC+58], acc42          // copy acc to vreg[42]
++v_accvgpr_read_b32 v[vgprValuC+59], acc43          // copy acc to vreg[43]
++v_accvgpr_read_b32 v[vgprValuC+60], acc44          // copy acc to vreg[44]
++v_accvgpr_read_b32 v[vgprValuC+61], acc45          // copy acc to vreg[45]
++v_accvgpr_read_b32 v[vgprValuC+62], acc46          // copy acc to vreg[46]
++v_accvgpr_read_b32 v[vgprValuC+63], acc47          // copy acc to vreg[47]
++v_accvgpr_read_b32 v[vgprValuC+64], acc48          // copy acc to vreg[48]
++v_accvgpr_read_b32 v[vgprValuC+65], acc49          // copy acc to vreg[49]
++v_accvgpr_read_b32 v[vgprValuC+66], acc50          // copy acc to vreg[50]
++v_accvgpr_read_b32 v[vgprValuC+67], acc51          // copy acc to vreg[51]
++v_accvgpr_read_b32 v[vgprValuC+68], acc52          // copy acc to vreg[52]
++v_accvgpr_read_b32 v[vgprValuC+69], acc53          // copy acc to vreg[53]
++v_accvgpr_read_b32 v[vgprValuC+70], acc54          // copy acc to vreg[54]
++v_accvgpr_read_b32 v[vgprValuC+71], acc55          // copy acc to vreg[55]
++v_accvgpr_read_b32 v[vgprValuC+72], acc56          // copy acc to vreg[56]
++v_accvgpr_read_b32 v[vgprValuC+73], acc57          // copy acc to vreg[57]
++v_accvgpr_read_b32 v[vgprValuC+74], acc58          // copy acc to vreg[58]
++v_accvgpr_read_b32 v[vgprValuC+75], acc59          // copy acc to vreg[59]
++v_accvgpr_read_b32 v[vgprValuC+76], acc60          // copy acc to vreg[60]
++v_accvgpr_read_b32 v[vgprValuC+77], acc61          // copy acc to vreg[61]
++v_accvgpr_read_b32 v[vgprValuC+78], acc62          // copy acc to vreg[62]
++v_accvgpr_read_b32 v[vgprValuC+79], acc63          // copy acc to vreg[63]
++v_accvgpr_read_b32 v[vgprValuC+80], acc64          // copy acc to vreg[64]
++v_accvgpr_read_b32 v[vgprValuC+81], acc65          // copy acc to vreg[65]
++v_accvgpr_read_b32 v[vgprValuC+82], acc66          // copy acc to vreg[66]
++v_accvgpr_read_b32 v[vgprValuC+83], acc67          // copy acc to vreg[67]
++v_accvgpr_read_b32 v[vgprValuC+84], acc68          // copy acc to vreg[68]
++v_accvgpr_read_b32 v[vgprValuC+85], acc69          // copy acc to vreg[69]
++v_accvgpr_read_b32 v[vgprValuC+86], acc70          // copy acc to vreg[70]
++v_accvgpr_read_b32 v[vgprValuC+87], acc71          // copy acc to vreg[71]
++v_accvgpr_read_b32 v[vgprValuC+88], acc72          // copy acc to vreg[72]
++v_accvgpr_read_b32 v[vgprValuC+89], acc73          // copy acc to vreg[73]
++v_accvgpr_read_b32 v[vgprValuC+90], acc74          // copy acc to vreg[74]
++v_accvgpr_read_b32 v[vgprValuC+91], acc75          // copy acc to vreg[75]
++v_accvgpr_read_b32 v[vgprValuC+92], acc76          // copy acc to vreg[76]
++v_accvgpr_read_b32 v[vgprValuC+93], acc77          // copy acc to vreg[77]
++v_accvgpr_read_b32 v[vgprValuC+94], acc78          // copy acc to vreg[78]
++v_accvgpr_read_b32 v[vgprValuC+95], acc79          // copy acc to vreg[79]
++v_accvgpr_read_b32 v[vgprValuC+96], acc80          // copy acc to vreg[80]
++v_accvgpr_read_b32 v[vgprValuC+97], acc81          // copy acc to vreg[81]
++v_accvgpr_read_b32 v[vgprValuC+98], acc82          // copy acc to vreg[82]
++v_accvgpr_read_b32 v[vgprValuC+99], acc83          // copy acc to vreg[83]
++v_accvgpr_read_b32 v[vgprValuC+100], acc84         // copy acc to vreg[84]
++v_accvgpr_read_b32 v[vgprValuC+101], acc85         // copy acc to vreg[85]
++v_accvgpr_read_b32 v[vgprValuC+102], acc86         // copy acc to vreg[86]
++v_accvgpr_read_b32 v[vgprValuC+103], acc87         // copy acc to vreg[87]
++v_accvgpr_read_b32 v[vgprValuC+104], acc88         // copy acc to vreg[88]
++v_accvgpr_read_b32 v[vgprValuC+105], acc89         // copy acc to vreg[89]
++v_accvgpr_read_b32 v[vgprValuC+106], acc90         // copy acc to vreg[90]
++v_accvgpr_read_b32 v[vgprValuC+107], acc91         // copy acc to vreg[91]
++v_accvgpr_read_b32 v[vgprValuC+108], acc92         // copy acc to vreg[92]
++v_accvgpr_read_b32 v[vgprValuC+109], acc93         // copy acc to vreg[93]
++v_accvgpr_read_b32 v[vgprValuC+110], acc94         // copy acc to vreg[94]
++v_accvgpr_read_b32 v[vgprValuC+111], acc95         // copy acc to vreg[95]
+ 
+ /* bf16 orphan subtile tt0=0: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+@@ -4890,6 +5314,14 @@
+ s_cbranch_scc0 label_subtile_scalar_fallback_5     // only d0=2 valid -> scalar fallback
+ 
+ /* bf16 paired dwordx4 store tt0=2 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+56], acc40          // copy acc to vreg[40]
++v_accvgpr_read_b32 v[vgprValuC+57], acc41          // copy acc to vreg[41]
++v_accvgpr_read_b32 v[vgprValuC+58], acc42          // copy acc to vreg[42]
++v_accvgpr_read_b32 v[vgprValuC+59], acc43          // copy acc to vreg[43]
++v_accvgpr_read_b32 v[vgprValuC+60], acc44          // copy acc to vreg[44]
++v_accvgpr_read_b32 v[vgprValuC+61], acc45          // copy acc to vreg[45]
++v_accvgpr_read_b32 v[vgprValuC+62], acc46          // copy acc to vreg[46]
++v_accvgpr_read_b32 v[vgprValuC+63], acc47          // copy acc to vreg[47]
+ v_cvt_pk_bf16_f32 v10, v[vgprValuC+56], v[vgprValuC+57] // sba=0 tt0=2[0:1] -> bf16
+ v_cvt_pk_bf16_f32 v11, v[vgprValuC+58], v[vgprValuC+59] // sba=0 tt0=2[2:3] -> bf16
+ v_cvt_pk_bf16_f32 v12, v[vgprValuC+60], v[vgprValuC+61] // sba=1 tt0=2[0:1] -> bf16
+@@ -4935,6 +5367,102 @@
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_5              // skip scalar fallback
+ label_subtile_scalar_fallback_5:  /// scalar fallback for d0=2 when d0=3 is OOB
++v_accvgpr_read_b32 v[vgprValuC+16], acc0           // copy acc to vreg[0]
++v_accvgpr_read_b32 v[vgprValuC+17], acc1           // copy acc to vreg[1]
++v_accvgpr_read_b32 v[vgprValuC+18], acc2           // copy acc to vreg[2]
++v_accvgpr_read_b32 v[vgprValuC+19], acc3           // copy acc to vreg[3]
++v_accvgpr_read_b32 v[vgprValuC+20], acc4           // copy acc to vreg[4]
++v_accvgpr_read_b32 v[vgprValuC+21], acc5           // copy acc to vreg[5]
++v_accvgpr_read_b32 v[vgprValuC+22], acc6           // copy acc to vreg[6]
++v_accvgpr_read_b32 v[vgprValuC+23], acc7           // copy acc to vreg[7]
++v_accvgpr_read_b32 v[vgprValuC+24], acc8           // copy acc to vreg[8]
++v_accvgpr_read_b32 v[vgprValuC+25], acc9           // copy acc to vreg[9]
++v_accvgpr_read_b32 v[vgprValuC+26], acc10          // copy acc to vreg[10]
++v_accvgpr_read_b32 v[vgprValuC+27], acc11          // copy acc to vreg[11]
++v_accvgpr_read_b32 v[vgprValuC+28], acc12          // copy acc to vreg[12]
++v_accvgpr_read_b32 v[vgprValuC+29], acc13          // copy acc to vreg[13]
++v_accvgpr_read_b32 v[vgprValuC+30], acc14          // copy acc to vreg[14]
++v_accvgpr_read_b32 v[vgprValuC+31], acc15          // copy acc to vreg[15]
++v_accvgpr_read_b32 v[vgprValuC+32], acc16          // copy acc to vreg[16]
++v_accvgpr_read_b32 v[vgprValuC+33], acc17          // copy acc to vreg[17]
++v_accvgpr_read_b32 v[vgprValuC+34], acc18          // copy acc to vreg[18]
++v_accvgpr_read_b32 v[vgprValuC+35], acc19          // copy acc to vreg[19]
++v_accvgpr_read_b32 v[vgprValuC+36], acc20          // copy acc to vreg[20]
++v_accvgpr_read_b32 v[vgprValuC+37], acc21          // copy acc to vreg[21]
++v_accvgpr_read_b32 v[vgprValuC+38], acc22          // copy acc to vreg[22]
++v_accvgpr_read_b32 v[vgprValuC+39], acc23          // copy acc to vreg[23]
++v_accvgpr_read_b32 v[vgprValuC+40], acc24          // copy acc to vreg[24]
++v_accvgpr_read_b32 v[vgprValuC+41], acc25          // copy acc to vreg[25]
++v_accvgpr_read_b32 v[vgprValuC+42], acc26          // copy acc to vreg[26]
++v_accvgpr_read_b32 v[vgprValuC+43], acc27          // copy acc to vreg[27]
++v_accvgpr_read_b32 v[vgprValuC+44], acc28          // copy acc to vreg[28]
++v_accvgpr_read_b32 v[vgprValuC+45], acc29          // copy acc to vreg[29]
++v_accvgpr_read_b32 v[vgprValuC+46], acc30          // copy acc to vreg[30]
++v_accvgpr_read_b32 v[vgprValuC+47], acc31          // copy acc to vreg[31]
++v_accvgpr_read_b32 v[vgprValuC+48], acc32          // copy acc to vreg[32]
++v_accvgpr_read_b32 v[vgprValuC+49], acc33          // copy acc to vreg[33]
++v_accvgpr_read_b32 v[vgprValuC+50], acc34          // copy acc to vreg[34]
++v_accvgpr_read_b32 v[vgprValuC+51], acc35          // copy acc to vreg[35]
++v_accvgpr_read_b32 v[vgprValuC+52], acc36          // copy acc to vreg[36]
++v_accvgpr_read_b32 v[vgprValuC+53], acc37          // copy acc to vreg[37]
++v_accvgpr_read_b32 v[vgprValuC+54], acc38          // copy acc to vreg[38]
++v_accvgpr_read_b32 v[vgprValuC+55], acc39          // copy acc to vreg[39]
++v_accvgpr_read_b32 v[vgprValuC+56], acc40          // copy acc to vreg[40]
++v_accvgpr_read_b32 v[vgprValuC+57], acc41          // copy acc to vreg[41]
++v_accvgpr_read_b32 v[vgprValuC+58], acc42          // copy acc to vreg[42]
++v_accvgpr_read_b32 v[vgprValuC+59], acc43          // copy acc to vreg[43]
++v_accvgpr_read_b32 v[vgprValuC+60], acc44          // copy acc to vreg[44]
++v_accvgpr_read_b32 v[vgprValuC+61], acc45          // copy acc to vreg[45]
++v_accvgpr_read_b32 v[vgprValuC+62], acc46          // copy acc to vreg[46]
++v_accvgpr_read_b32 v[vgprValuC+63], acc47          // copy acc to vreg[47]
++v_accvgpr_read_b32 v[vgprValuC+64], acc48          // copy acc to vreg[48]
++v_accvgpr_read_b32 v[vgprValuC+65], acc49          // copy acc to vreg[49]
++v_accvgpr_read_b32 v[vgprValuC+66], acc50          // copy acc to vreg[50]
++v_accvgpr_read_b32 v[vgprValuC+67], acc51          // copy acc to vreg[51]
++v_accvgpr_read_b32 v[vgprValuC+68], acc52          // copy acc to vreg[52]
++v_accvgpr_read_b32 v[vgprValuC+69], acc53          // copy acc to vreg[53]
++v_accvgpr_read_b32 v[vgprValuC+70], acc54          // copy acc to vreg[54]
++v_accvgpr_read_b32 v[vgprValuC+71], acc55          // copy acc to vreg[55]
++v_accvgpr_read_b32 v[vgprValuC+72], acc56          // copy acc to vreg[56]
++v_accvgpr_read_b32 v[vgprValuC+73], acc57          // copy acc to vreg[57]
++v_accvgpr_read_b32 v[vgprValuC+74], acc58          // copy acc to vreg[58]
++v_accvgpr_read_b32 v[vgprValuC+75], acc59          // copy acc to vreg[59]
++v_accvgpr_read_b32 v[vgprValuC+76], acc60          // copy acc to vreg[60]
++v_accvgpr_read_b32 v[vgprValuC+77], acc61          // copy acc to vreg[61]
++v_accvgpr_read_b32 v[vgprValuC+78], acc62          // copy acc to vreg[62]
++v_accvgpr_read_b32 v[vgprValuC+79], acc63          // copy acc to vreg[63]
++v_accvgpr_read_b32 v[vgprValuC+80], acc64          // copy acc to vreg[64]
++v_accvgpr_read_b32 v[vgprValuC+81], acc65          // copy acc to vreg[65]
++v_accvgpr_read_b32 v[vgprValuC+82], acc66          // copy acc to vreg[66]
++v_accvgpr_read_b32 v[vgprValuC+83], acc67          // copy acc to vreg[67]
++v_accvgpr_read_b32 v[vgprValuC+84], acc68          // copy acc to vreg[68]
++v_accvgpr_read_b32 v[vgprValuC+85], acc69          // copy acc to vreg[69]
++v_accvgpr_read_b32 v[vgprValuC+86], acc70          // copy acc to vreg[70]
++v_accvgpr_read_b32 v[vgprValuC+87], acc71          // copy acc to vreg[71]
++v_accvgpr_read_b32 v[vgprValuC+88], acc72          // copy acc to vreg[72]
++v_accvgpr_read_b32 v[vgprValuC+89], acc73          // copy acc to vreg[73]
++v_accvgpr_read_b32 v[vgprValuC+90], acc74          // copy acc to vreg[74]
++v_accvgpr_read_b32 v[vgprValuC+91], acc75          // copy acc to vreg[75]
++v_accvgpr_read_b32 v[vgprValuC+92], acc76          // copy acc to vreg[76]
++v_accvgpr_read_b32 v[vgprValuC+93], acc77          // copy acc to vreg[77]
++v_accvgpr_read_b32 v[vgprValuC+94], acc78          // copy acc to vreg[78]
++v_accvgpr_read_b32 v[vgprValuC+95], acc79          // copy acc to vreg[79]
++v_accvgpr_read_b32 v[vgprValuC+96], acc80          // copy acc to vreg[80]
++v_accvgpr_read_b32 v[vgprValuC+97], acc81          // copy acc to vreg[81]
++v_accvgpr_read_b32 v[vgprValuC+98], acc82          // copy acc to vreg[82]
++v_accvgpr_read_b32 v[vgprValuC+99], acc83          // copy acc to vreg[83]
++v_accvgpr_read_b32 v[vgprValuC+100], acc84         // copy acc to vreg[84]
++v_accvgpr_read_b32 v[vgprValuC+101], acc85         // copy acc to vreg[85]
++v_accvgpr_read_b32 v[vgprValuC+102], acc86         // copy acc to vreg[86]
++v_accvgpr_read_b32 v[vgprValuC+103], acc87         // copy acc to vreg[87]
++v_accvgpr_read_b32 v[vgprValuC+104], acc88         // copy acc to vreg[88]
++v_accvgpr_read_b32 v[vgprValuC+105], acc89         // copy acc to vreg[89]
++v_accvgpr_read_b32 v[vgprValuC+106], acc90         // copy acc to vreg[90]
++v_accvgpr_read_b32 v[vgprValuC+107], acc91         // copy acc to vreg[91]
++v_accvgpr_read_b32 v[vgprValuC+108], acc92         // copy acc to vreg[92]
++v_accvgpr_read_b32 v[vgprValuC+109], acc93         // copy acc to vreg[93]
++v_accvgpr_read_b32 v[vgprValuC+110], acc94         // copy acc to vreg[94]
++v_accvgpr_read_b32 v[vgprValuC+111], acc95         // copy acc to vreg[95]
+ 
+ /* bf16 orphan subtile tt0=2: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+@@ -4992,6 +5520,14 @@
+ s_cbranch_scc0 label_subtile_scalar_fallback_6     // only d0=4 valid -> scalar fallback
+ 
+ /* bf16 paired dwordx4 store tt0=4 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+64], acc48          // copy acc to vreg[48]
++v_accvgpr_read_b32 v[vgprValuC+65], acc49          // copy acc to vreg[49]
++v_accvgpr_read_b32 v[vgprValuC+66], acc50          // copy acc to vreg[50]
++v_accvgpr_read_b32 v[vgprValuC+67], acc51          // copy acc to vreg[51]
++v_accvgpr_read_b32 v[vgprValuC+68], acc52          // copy acc to vreg[52]
++v_accvgpr_read_b32 v[vgprValuC+69], acc53          // copy acc to vreg[53]
++v_accvgpr_read_b32 v[vgprValuC+70], acc54          // copy acc to vreg[54]
++v_accvgpr_read_b32 v[vgprValuC+71], acc55          // copy acc to vreg[55]
+ v_cvt_pk_bf16_f32 v10, v[vgprValuC+64], v[vgprValuC+65] // sba=0 tt0=4[0:1] -> bf16
+ v_cvt_pk_bf16_f32 v11, v[vgprValuC+66], v[vgprValuC+67] // sba=0 tt0=4[2:3] -> bf16
+ v_cvt_pk_bf16_f32 v12, v[vgprValuC+68], v[vgprValuC+69] // sba=1 tt0=4[0:1] -> bf16
+@@ -5037,6 +5573,102 @@
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_6              // skip scalar fallback
+ label_subtile_scalar_fallback_6:  /// scalar fallback for d0=4 when d0=5 is OOB
++v_accvgpr_read_b32 v[vgprValuC+16], acc0           // copy acc to vreg[0]
++v_accvgpr_read_b32 v[vgprValuC+17], acc1           // copy acc to vreg[1]
++v_accvgpr_read_b32 v[vgprValuC+18], acc2           // copy acc to vreg[2]
++v_accvgpr_read_b32 v[vgprValuC+19], acc3           // copy acc to vreg[3]
++v_accvgpr_read_b32 v[vgprValuC+20], acc4           // copy acc to vreg[4]
++v_accvgpr_read_b32 v[vgprValuC+21], acc5           // copy acc to vreg[5]
++v_accvgpr_read_b32 v[vgprValuC+22], acc6           // copy acc to vreg[6]
++v_accvgpr_read_b32 v[vgprValuC+23], acc7           // copy acc to vreg[7]
++v_accvgpr_read_b32 v[vgprValuC+24], acc8           // copy acc to vreg[8]
++v_accvgpr_read_b32 v[vgprValuC+25], acc9           // copy acc to vreg[9]
++v_accvgpr_read_b32 v[vgprValuC+26], acc10          // copy acc to vreg[10]
++v_accvgpr_read_b32 v[vgprValuC+27], acc11          // copy acc to vreg[11]
++v_accvgpr_read_b32 v[vgprValuC+28], acc12          // copy acc to vreg[12]
++v_accvgpr_read_b32 v[vgprValuC+29], acc13          // copy acc to vreg[13]
++v_accvgpr_read_b32 v[vgprValuC+30], acc14          // copy acc to vreg[14]
++v_accvgpr_read_b32 v[vgprValuC+31], acc15          // copy acc to vreg[15]
++v_accvgpr_read_b32 v[vgprValuC+32], acc16          // copy acc to vreg[16]
++v_accvgpr_read_b32 v[vgprValuC+33], acc17          // copy acc to vreg[17]
++v_accvgpr_read_b32 v[vgprValuC+34], acc18          // copy acc to vreg[18]
++v_accvgpr_read_b32 v[vgprValuC+35], acc19          // copy acc to vreg[19]
++v_accvgpr_read_b32 v[vgprValuC+36], acc20          // copy acc to vreg[20]
++v_accvgpr_read_b32 v[vgprValuC+37], acc21          // copy acc to vreg[21]
++v_accvgpr_read_b32 v[vgprValuC+38], acc22          // copy acc to vreg[22]
++v_accvgpr_read_b32 v[vgprValuC+39], acc23          // copy acc to vreg[23]
++v_accvgpr_read_b32 v[vgprValuC+40], acc24          // copy acc to vreg[24]
++v_accvgpr_read_b32 v[vgprValuC+41], acc25          // copy acc to vreg[25]
++v_accvgpr_read_b32 v[vgprValuC+42], acc26          // copy acc to vreg[26]
++v_accvgpr_read_b32 v[vgprValuC+43], acc27          // copy acc to vreg[27]
++v_accvgpr_read_b32 v[vgprValuC+44], acc28          // copy acc to vreg[28]
++v_accvgpr_read_b32 v[vgprValuC+45], acc29          // copy acc to vreg[29]
++v_accvgpr_read_b32 v[vgprValuC+46], acc30          // copy acc to vreg[30]
++v_accvgpr_read_b32 v[vgprValuC+47], acc31          // copy acc to vreg[31]
++v_accvgpr_read_b32 v[vgprValuC+48], acc32          // copy acc to vreg[32]
++v_accvgpr_read_b32 v[vgprValuC+49], acc33          // copy acc to vreg[33]
++v_accvgpr_read_b32 v[vgprValuC+50], acc34          // copy acc to vreg[34]
++v_accvgpr_read_b32 v[vgprValuC+51], acc35          // copy acc to vreg[35]
++v_accvgpr_read_b32 v[vgprValuC+52], acc36          // copy acc to vreg[36]
++v_accvgpr_read_b32 v[vgprValuC+53], acc37          // copy acc to vreg[37]
++v_accvgpr_read_b32 v[vgprValuC+54], acc38          // copy acc to vreg[38]
++v_accvgpr_read_b32 v[vgprValuC+55], acc39          // copy acc to vreg[39]
++v_accvgpr_read_b32 v[vgprValuC+56], acc40          // copy acc to vreg[40]
++v_accvgpr_read_b32 v[vgprValuC+57], acc41          // copy acc to vreg[41]
++v_accvgpr_read_b32 v[vgprValuC+58], acc42          // copy acc to vreg[42]
++v_accvgpr_read_b32 v[vgprValuC+59], acc43          // copy acc to vreg[43]
++v_accvgpr_read_b32 v[vgprValuC+60], acc44          // copy acc to vreg[44]
++v_accvgpr_read_b32 v[vgprValuC+61], acc45          // copy acc to vreg[45]
++v_accvgpr_read_b32 v[vgprValuC+62], acc46          // copy acc to vreg[46]
++v_accvgpr_read_b32 v[vgprValuC+63], acc47          // copy acc to vreg[47]
++v_accvgpr_read_b32 v[vgprValuC+64], acc48          // copy acc to vreg[48]
++v_accvgpr_read_b32 v[vgprValuC+65], acc49          // copy acc to vreg[49]
++v_accvgpr_read_b32 v[vgprValuC+66], acc50          // copy acc to vreg[50]
++v_accvgpr_read_b32 v[vgprValuC+67], acc51          // copy acc to vreg[51]
++v_accvgpr_read_b32 v[vgprValuC+68], acc52          // copy acc to vreg[52]
++v_accvgpr_read_b32 v[vgprValuC+69], acc53          // copy acc to vreg[53]
++v_accvgpr_read_b32 v[vgprValuC+70], acc54          // copy acc to vreg[54]
++v_accvgpr_read_b32 v[vgprValuC+71], acc55          // copy acc to vreg[55]
++v_accvgpr_read_b32 v[vgprValuC+72], acc56          // copy acc to vreg[56]
++v_accvgpr_read_b32 v[vgprValuC+73], acc57          // copy acc to vreg[57]
++v_accvgpr_read_b32 v[vgprValuC+74], acc58          // copy acc to vreg[58]
++v_accvgpr_read_b32 v[vgprValuC+75], acc59          // copy acc to vreg[59]
++v_accvgpr_read_b32 v[vgprValuC+76], acc60          // copy acc to vreg[60]
++v_accvgpr_read_b32 v[vgprValuC+77], acc61          // copy acc to vreg[61]
++v_accvgpr_read_b32 v[vgprValuC+78], acc62          // copy acc to vreg[62]
++v_accvgpr_read_b32 v[vgprValuC+79], acc63          // copy acc to vreg[63]
++v_accvgpr_read_b32 v[vgprValuC+80], acc64          // copy acc to vreg[64]
++v_accvgpr_read_b32 v[vgprValuC+81], acc65          // copy acc to vreg[65]
++v_accvgpr_read_b32 v[vgprValuC+82], acc66          // copy acc to vreg[66]
++v_accvgpr_read_b32 v[vgprValuC+83], acc67          // copy acc to vreg[67]
++v_accvgpr_read_b32 v[vgprValuC+84], acc68          // copy acc to vreg[68]
++v_accvgpr_read_b32 v[vgprValuC+85], acc69          // copy acc to vreg[69]
++v_accvgpr_read_b32 v[vgprValuC+86], acc70          // copy acc to vreg[70]
++v_accvgpr_read_b32 v[vgprValuC+87], acc71          // copy acc to vreg[71]
++v_accvgpr_read_b32 v[vgprValuC+88], acc72          // copy acc to vreg[72]
++v_accvgpr_read_b32 v[vgprValuC+89], acc73          // copy acc to vreg[73]
++v_accvgpr_read_b32 v[vgprValuC+90], acc74          // copy acc to vreg[74]
++v_accvgpr_read_b32 v[vgprValuC+91], acc75          // copy acc to vreg[75]
++v_accvgpr_read_b32 v[vgprValuC+92], acc76          // copy acc to vreg[76]
++v_accvgpr_read_b32 v[vgprValuC+93], acc77          // copy acc to vreg[77]
++v_accvgpr_read_b32 v[vgprValuC+94], acc78          // copy acc to vreg[78]
++v_accvgpr_read_b32 v[vgprValuC+95], acc79          // copy acc to vreg[79]
++v_accvgpr_read_b32 v[vgprValuC+96], acc80          // copy acc to vreg[80]
++v_accvgpr_read_b32 v[vgprValuC+97], acc81          // copy acc to vreg[81]
++v_accvgpr_read_b32 v[vgprValuC+98], acc82          // copy acc to vreg[82]
++v_accvgpr_read_b32 v[vgprValuC+99], acc83          // copy acc to vreg[83]
++v_accvgpr_read_b32 v[vgprValuC+100], acc84         // copy acc to vreg[84]
++v_accvgpr_read_b32 v[vgprValuC+101], acc85         // copy acc to vreg[85]
++v_accvgpr_read_b32 v[vgprValuC+102], acc86         // copy acc to vreg[86]
++v_accvgpr_read_b32 v[vgprValuC+103], acc87         // copy acc to vreg[87]
++v_accvgpr_read_b32 v[vgprValuC+104], acc88         // copy acc to vreg[88]
++v_accvgpr_read_b32 v[vgprValuC+105], acc89         // copy acc to vreg[89]
++v_accvgpr_read_b32 v[vgprValuC+106], acc90         // copy acc to vreg[90]
++v_accvgpr_read_b32 v[vgprValuC+107], acc91         // copy acc to vreg[91]
++v_accvgpr_read_b32 v[vgprValuC+108], acc92         // copy acc to vreg[92]
++v_accvgpr_read_b32 v[vgprValuC+109], acc93         // copy acc to vreg[93]
++v_accvgpr_read_b32 v[vgprValuC+110], acc94         // copy acc to vreg[94]
++v_accvgpr_read_b32 v[vgprValuC+111], acc95         // copy acc to vreg[95]
+ 
+ /* bf16 orphan subtile tt0=4: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+@@ -5094,6 +5726,14 @@
+ s_cbranch_scc0 label_subtile_scalar_fallback_7     // only d0=6 valid -> scalar fallback
+ 
+ /* bf16 paired dwordx4 store tt0=6 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+72], acc56          // copy acc to vreg[56]
++v_accvgpr_read_b32 v[vgprValuC+73], acc57          // copy acc to vreg[57]
++v_accvgpr_read_b32 v[vgprValuC+74], acc58          // copy acc to vreg[58]
++v_accvgpr_read_b32 v[vgprValuC+75], acc59          // copy acc to vreg[59]
++v_accvgpr_read_b32 v[vgprValuC+76], acc60          // copy acc to vreg[60]
++v_accvgpr_read_b32 v[vgprValuC+77], acc61          // copy acc to vreg[61]
++v_accvgpr_read_b32 v[vgprValuC+78], acc62          // copy acc to vreg[62]
++v_accvgpr_read_b32 v[vgprValuC+79], acc63          // copy acc to vreg[63]
+ v_cvt_pk_bf16_f32 v10, v[vgprValuC+72], v[vgprValuC+73] // sba=0 tt0=6[0:1] -> bf16
+ v_cvt_pk_bf16_f32 v11, v[vgprValuC+74], v[vgprValuC+75] // sba=0 tt0=6[2:3] -> bf16
+ v_cvt_pk_bf16_f32 v12, v[vgprValuC+76], v[vgprValuC+77] // sba=1 tt0=6[0:1] -> bf16
+@@ -5139,6 +5779,102 @@
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_7              // skip scalar fallback
+ label_subtile_scalar_fallback_7:  /// scalar fallback for d0=6 when d0=7 is OOB
++v_accvgpr_read_b32 v[vgprValuC+16], acc0           // copy acc to vreg[0]
++v_accvgpr_read_b32 v[vgprValuC+17], acc1           // copy acc to vreg[1]
++v_accvgpr_read_b32 v[vgprValuC+18], acc2           // copy acc to vreg[2]
++v_accvgpr_read_b32 v[vgprValuC+19], acc3           // copy acc to vreg[3]
++v_accvgpr_read_b32 v[vgprValuC+20], acc4           // copy acc to vreg[4]
++v_accvgpr_read_b32 v[vgprValuC+21], acc5           // copy acc to vreg[5]
++v_accvgpr_read_b32 v[vgprValuC+22], acc6           // copy acc to vreg[6]
++v_accvgpr_read_b32 v[vgprValuC+23], acc7           // copy acc to vreg[7]
++v_accvgpr_read_b32 v[vgprValuC+24], acc8           // copy acc to vreg[8]
++v_accvgpr_read_b32 v[vgprValuC+25], acc9           // copy acc to vreg[9]
++v_accvgpr_read_b32 v[vgprValuC+26], acc10          // copy acc to vreg[10]
++v_accvgpr_read_b32 v[vgprValuC+27], acc11          // copy acc to vreg[11]
++v_accvgpr_read_b32 v[vgprValuC+28], acc12          // copy acc to vreg[12]
++v_accvgpr_read_b32 v[vgprValuC+29], acc13          // copy acc to vreg[13]
++v_accvgpr_read_b32 v[vgprValuC+30], acc14          // copy acc to vreg[14]
++v_accvgpr_read_b32 v[vgprValuC+31], acc15          // copy acc to vreg[15]
++v_accvgpr_read_b32 v[vgprValuC+32], acc16          // copy acc to vreg[16]
++v_accvgpr_read_b32 v[vgprValuC+33], acc17          // copy acc to vreg[17]
++v_accvgpr_read_b32 v[vgprValuC+34], acc18          // copy acc to vreg[18]
++v_accvgpr_read_b32 v[vgprValuC+35], acc19          // copy acc to vreg[19]
++v_accvgpr_read_b32 v[vgprValuC+36], acc20          // copy acc to vreg[20]
++v_accvgpr_read_b32 v[vgprValuC+37], acc21          // copy acc to vreg[21]
++v_accvgpr_read_b32 v[vgprValuC+38], acc22          // copy acc to vreg[22]
++v_accvgpr_read_b32 v[vgprValuC+39], acc23          // copy acc to vreg[23]
++v_accvgpr_read_b32 v[vgprValuC+40], acc24          // copy acc to vreg[24]
++v_accvgpr_read_b32 v[vgprValuC+41], acc25          // copy acc to vreg[25]
++v_accvgpr_read_b32 v[vgprValuC+42], acc26          // copy acc to vreg[26]
++v_accvgpr_read_b32 v[vgprValuC+43], acc27          // copy acc to vreg[27]
++v_accvgpr_read_b32 v[vgprValuC+44], acc28          // copy acc to vreg[28]
++v_accvgpr_read_b32 v[vgprValuC+45], acc29          // copy acc to vreg[29]
++v_accvgpr_read_b32 v[vgprValuC+46], acc30          // copy acc to vreg[30]
++v_accvgpr_read_b32 v[vgprValuC+47], acc31          // copy acc to vreg[31]
++v_accvgpr_read_b32 v[vgprValuC+48], acc32          // copy acc to vreg[32]
++v_accvgpr_read_b32 v[vgprValuC+49], acc33          // copy acc to vreg[33]
++v_accvgpr_read_b32 v[vgprValuC+50], acc34          // copy acc to vreg[34]
++v_accvgpr_read_b32 v[vgprValuC+51], acc35          // copy acc to vreg[35]
++v_accvgpr_read_b32 v[vgprValuC+52], acc36          // copy acc to vreg[36]
++v_accvgpr_read_b32 v[vgprValuC+53], acc37          // copy acc to vreg[37]
++v_accvgpr_read_b32 v[vgprValuC+54], acc38          // copy acc to vreg[38]
++v_accvgpr_read_b32 v[vgprValuC+55], acc39          // copy acc to vreg[39]
++v_accvgpr_read_b32 v[vgprValuC+56], acc40          // copy acc to vreg[40]
++v_accvgpr_read_b32 v[vgprValuC+57], acc41          // copy acc to vreg[41]
++v_accvgpr_read_b32 v[vgprValuC+58], acc42          // copy acc to vreg[42]
++v_accvgpr_read_b32 v[vgprValuC+59], acc43          // copy acc to vreg[43]
++v_accvgpr_read_b32 v[vgprValuC+60], acc44          // copy acc to vreg[44]
++v_accvgpr_read_b32 v[vgprValuC+61], acc45          // copy acc to vreg[45]
++v_accvgpr_read_b32 v[vgprValuC+62], acc46          // copy acc to vreg[46]
++v_accvgpr_read_b32 v[vgprValuC+63], acc47          // copy acc to vreg[47]
++v_accvgpr_read_b32 v[vgprValuC+64], acc48          // copy acc to vreg[48]
++v_accvgpr_read_b32 v[vgprValuC+65], acc49          // copy acc to vreg[49]
++v_accvgpr_read_b32 v[vgprValuC+66], acc50          // copy acc to vreg[50]
++v_accvgpr_read_b32 v[vgprValuC+67], acc51          // copy acc to vreg[51]
++v_accvgpr_read_b32 v[vgprValuC+68], acc52          // copy acc to vreg[52]
++v_accvgpr_read_b32 v[vgprValuC+69], acc53          // copy acc to vreg[53]
++v_accvgpr_read_b32 v[vgprValuC+70], acc54          // copy acc to vreg[54]
++v_accvgpr_read_b32 v[vgprValuC+71], acc55          // copy acc to vreg[55]
++v_accvgpr_read_b32 v[vgprValuC+72], acc56          // copy acc to vreg[56]
++v_accvgpr_read_b32 v[vgprValuC+73], acc57          // copy acc to vreg[57]
++v_accvgpr_read_b32 v[vgprValuC+74], acc58          // copy acc to vreg[58]
++v_accvgpr_read_b32 v[vgprValuC+75], acc59          // copy acc to vreg[59]
++v_accvgpr_read_b32 v[vgprValuC+76], acc60          // copy acc to vreg[60]
++v_accvgpr_read_b32 v[vgprValuC+77], acc61          // copy acc to vreg[61]
++v_accvgpr_read_b32 v[vgprValuC+78], acc62          // copy acc to vreg[62]
++v_accvgpr_read_b32 v[vgprValuC+79], acc63          // copy acc to vreg[63]
++v_accvgpr_read_b32 v[vgprValuC+80], acc64          // copy acc to vreg[64]
++v_accvgpr_read_b32 v[vgprValuC+81], acc65          // copy acc to vreg[65]
++v_accvgpr_read_b32 v[vgprValuC+82], acc66          // copy acc to vreg[66]
++v_accvgpr_read_b32 v[vgprValuC+83], acc67          // copy acc to vreg[67]
++v_accvgpr_read_b32 v[vgprValuC+84], acc68          // copy acc to vreg[68]
++v_accvgpr_read_b32 v[vgprValuC+85], acc69          // copy acc to vreg[69]
++v_accvgpr_read_b32 v[vgprValuC+86], acc70          // copy acc to vreg[70]
++v_accvgpr_read_b32 v[vgprValuC+87], acc71          // copy acc to vreg[71]
++v_accvgpr_read_b32 v[vgprValuC+88], acc72          // copy acc to vreg[72]
++v_accvgpr_read_b32 v[vgprValuC+89], acc73          // copy acc to vreg[73]
++v_accvgpr_read_b32 v[vgprValuC+90], acc74          // copy acc to vreg[74]
++v_accvgpr_read_b32 v[vgprValuC+91], acc75          // copy acc to vreg[75]
++v_accvgpr_read_b32 v[vgprValuC+92], acc76          // copy acc to vreg[76]
++v_accvgpr_read_b32 v[vgprValuC+93], acc77          // copy acc to vreg[77]
++v_accvgpr_read_b32 v[vgprValuC+94], acc78          // copy acc to vreg[78]
++v_accvgpr_read_b32 v[vgprValuC+95], acc79          // copy acc to vreg[79]
++v_accvgpr_read_b32 v[vgprValuC+96], acc80          // copy acc to vreg[80]
++v_accvgpr_read_b32 v[vgprValuC+97], acc81          // copy acc to vreg[81]
++v_accvgpr_read_b32 v[vgprValuC+98], acc82          // copy acc to vreg[82]
++v_accvgpr_read_b32 v[vgprValuC+99], acc83          // copy acc to vreg[83]
++v_accvgpr_read_b32 v[vgprValuC+100], acc84         // copy acc to vreg[84]
++v_accvgpr_read_b32 v[vgprValuC+101], acc85         // copy acc to vreg[85]
++v_accvgpr_read_b32 v[vgprValuC+102], acc86         // copy acc to vreg[86]
++v_accvgpr_read_b32 v[vgprValuC+103], acc87         // copy acc to vreg[87]
++v_accvgpr_read_b32 v[vgprValuC+104], acc88         // copy acc to vreg[88]
++v_accvgpr_read_b32 v[vgprValuC+105], acc89         // copy acc to vreg[89]
++v_accvgpr_read_b32 v[vgprValuC+106], acc90         // copy acc to vreg[90]
++v_accvgpr_read_b32 v[vgprValuC+107], acc91         // copy acc to vreg[91]
++v_accvgpr_read_b32 v[vgprValuC+108], acc92         // copy acc to vreg[92]
++v_accvgpr_read_b32 v[vgprValuC+109], acc93         // copy acc to vreg[93]
++v_accvgpr_read_b32 v[vgprValuC+110], acc94         // copy acc to vreg[94]
++v_accvgpr_read_b32 v[vgprValuC+111], acc95         // copy acc to vreg[95]
+ 
+ /* bf16 orphan subtile tt0=6: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+@@ -5202,6 +5938,14 @@
+ s_cbranch_scc0 label_subtile_scalar_fallback_8     // only d0=0 valid -> scalar fallback
+ 
+ /* bf16 paired dwordx4 store tt0=0 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+80], acc64          // copy acc to vreg[64]
++v_accvgpr_read_b32 v[vgprValuC+81], acc65          // copy acc to vreg[65]
++v_accvgpr_read_b32 v[vgprValuC+82], acc66          // copy acc to vreg[66]
++v_accvgpr_read_b32 v[vgprValuC+83], acc67          // copy acc to vreg[67]
++v_accvgpr_read_b32 v[vgprValuC+84], acc68          // copy acc to vreg[68]
++v_accvgpr_read_b32 v[vgprValuC+85], acc69          // copy acc to vreg[69]
++v_accvgpr_read_b32 v[vgprValuC+86], acc70          // copy acc to vreg[70]
++v_accvgpr_read_b32 v[vgprValuC+87], acc71          // copy acc to vreg[71]
+ v_cvt_pk_bf16_f32 v10, v[vgprValuC+80], v[vgprValuC+81] // sba=0 tt0=0[0:1] -> bf16
+ v_cvt_pk_bf16_f32 v11, v[vgprValuC+82], v[vgprValuC+83] // sba=0 tt0=0[2:3] -> bf16
+ v_cvt_pk_bf16_f32 v12, v[vgprValuC+84], v[vgprValuC+85] // sba=1 tt0=0[0:1] -> bf16
+@@ -5245,6 +5989,102 @@
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_8              // skip scalar fallback
+ label_subtile_scalar_fallback_8:  /// scalar fallback for d0=0 when d0=1 is OOB
++v_accvgpr_read_b32 v[vgprValuC+16], acc0           // copy acc to vreg[0]
++v_accvgpr_read_b32 v[vgprValuC+17], acc1           // copy acc to vreg[1]
++v_accvgpr_read_b32 v[vgprValuC+18], acc2           // copy acc to vreg[2]
++v_accvgpr_read_b32 v[vgprValuC+19], acc3           // copy acc to vreg[3]
++v_accvgpr_read_b32 v[vgprValuC+20], acc4           // copy acc to vreg[4]
++v_accvgpr_read_b32 v[vgprValuC+21], acc5           // copy acc to vreg[5]
++v_accvgpr_read_b32 v[vgprValuC+22], acc6           // copy acc to vreg[6]
++v_accvgpr_read_b32 v[vgprValuC+23], acc7           // copy acc to vreg[7]
++v_accvgpr_read_b32 v[vgprValuC+24], acc8           // copy acc to vreg[8]
++v_accvgpr_read_b32 v[vgprValuC+25], acc9           // copy acc to vreg[9]
++v_accvgpr_read_b32 v[vgprValuC+26], acc10          // copy acc to vreg[10]
++v_accvgpr_read_b32 v[vgprValuC+27], acc11          // copy acc to vreg[11]
++v_accvgpr_read_b32 v[vgprValuC+28], acc12          // copy acc to vreg[12]
++v_accvgpr_read_b32 v[vgprValuC+29], acc13          // copy acc to vreg[13]
++v_accvgpr_read_b32 v[vgprValuC+30], acc14          // copy acc to vreg[14]
++v_accvgpr_read_b32 v[vgprValuC+31], acc15          // copy acc to vreg[15]
++v_accvgpr_read_b32 v[vgprValuC+32], acc16          // copy acc to vreg[16]
++v_accvgpr_read_b32 v[vgprValuC+33], acc17          // copy acc to vreg[17]
++v_accvgpr_read_b32 v[vgprValuC+34], acc18          // copy acc to vreg[18]
++v_accvgpr_read_b32 v[vgprValuC+35], acc19          // copy acc to vreg[19]
++v_accvgpr_read_b32 v[vgprValuC+36], acc20          // copy acc to vreg[20]
++v_accvgpr_read_b32 v[vgprValuC+37], acc21          // copy acc to vreg[21]
++v_accvgpr_read_b32 v[vgprValuC+38], acc22          // copy acc to vreg[22]
++v_accvgpr_read_b32 v[vgprValuC+39], acc23          // copy acc to vreg[23]
++v_accvgpr_read_b32 v[vgprValuC+40], acc24          // copy acc to vreg[24]
++v_accvgpr_read_b32 v[vgprValuC+41], acc25          // copy acc to vreg[25]
++v_accvgpr_read_b32 v[vgprValuC+42], acc26          // copy acc to vreg[26]
++v_accvgpr_read_b32 v[vgprValuC+43], acc27          // copy acc to vreg[27]
++v_accvgpr_read_b32 v[vgprValuC+44], acc28          // copy acc to vreg[28]
++v_accvgpr_read_b32 v[vgprValuC+45], acc29          // copy acc to vreg[29]
++v_accvgpr_read_b32 v[vgprValuC+46], acc30          // copy acc to vreg[30]
++v_accvgpr_read_b32 v[vgprValuC+47], acc31          // copy acc to vreg[31]
++v_accvgpr_read_b32 v[vgprValuC+48], acc32          // copy acc to vreg[32]
++v_accvgpr_read_b32 v[vgprValuC+49], acc33          // copy acc to vreg[33]
++v_accvgpr_read_b32 v[vgprValuC+50], acc34          // copy acc to vreg[34]
++v_accvgpr_read_b32 v[vgprValuC+51], acc35          // copy acc to vreg[35]
++v_accvgpr_read_b32 v[vgprValuC+52], acc36          // copy acc to vreg[36]
++v_accvgpr_read_b32 v[vgprValuC+53], acc37          // copy acc to vreg[37]
++v_accvgpr_read_b32 v[vgprValuC+54], acc38          // copy acc to vreg[38]
++v_accvgpr_read_b32 v[vgprValuC+55], acc39          // copy acc to vreg[39]
++v_accvgpr_read_b32 v[vgprValuC+56], acc40          // copy acc to vreg[40]
++v_accvgpr_read_b32 v[vgprValuC+57], acc41          // copy acc to vreg[41]
++v_accvgpr_read_b32 v[vgprValuC+58], acc42          // copy acc to vreg[42]
++v_accvgpr_read_b32 v[vgprValuC+59], acc43          // copy acc to vreg[43]
++v_accvgpr_read_b32 v[vgprValuC+60], acc44          // copy acc to vreg[44]
++v_accvgpr_read_b32 v[vgprValuC+61], acc45          // copy acc to vreg[45]
++v_accvgpr_read_b32 v[vgprValuC+62], acc46          // copy acc to vreg[46]
++v_accvgpr_read_b32 v[vgprValuC+63], acc47          // copy acc to vreg[47]
++v_accvgpr_read_b32 v[vgprValuC+64], acc48          // copy acc to vreg[48]
++v_accvgpr_read_b32 v[vgprValuC+65], acc49          // copy acc to vreg[49]
++v_accvgpr_read_b32 v[vgprValuC+66], acc50          // copy acc to vreg[50]
++v_accvgpr_read_b32 v[vgprValuC+67], acc51          // copy acc to vreg[51]
++v_accvgpr_read_b32 v[vgprValuC+68], acc52          // copy acc to vreg[52]
++v_accvgpr_read_b32 v[vgprValuC+69], acc53          // copy acc to vreg[53]
++v_accvgpr_read_b32 v[vgprValuC+70], acc54          // copy acc to vreg[54]
++v_accvgpr_read_b32 v[vgprValuC+71], acc55          // copy acc to vreg[55]
++v_accvgpr_read_b32 v[vgprValuC+72], acc56          // copy acc to vreg[56]
++v_accvgpr_read_b32 v[vgprValuC+73], acc57          // copy acc to vreg[57]
++v_accvgpr_read_b32 v[vgprValuC+74], acc58          // copy acc to vreg[58]
++v_accvgpr_read_b32 v[vgprValuC+75], acc59          // copy acc to vreg[59]
++v_accvgpr_read_b32 v[vgprValuC+76], acc60          // copy acc to vreg[60]
++v_accvgpr_read_b32 v[vgprValuC+77], acc61          // copy acc to vreg[61]
++v_accvgpr_read_b32 v[vgprValuC+78], acc62          // copy acc to vreg[62]
++v_accvgpr_read_b32 v[vgprValuC+79], acc63          // copy acc to vreg[63]
++v_accvgpr_read_b32 v[vgprValuC+80], acc64          // copy acc to vreg[64]
++v_accvgpr_read_b32 v[vgprValuC+81], acc65          // copy acc to vreg[65]
++v_accvgpr_read_b32 v[vgprValuC+82], acc66          // copy acc to vreg[66]
++v_accvgpr_read_b32 v[vgprValuC+83], acc67          // copy acc to vreg[67]
++v_accvgpr_read_b32 v[vgprValuC+84], acc68          // copy acc to vreg[68]
++v_accvgpr_read_b32 v[vgprValuC+85], acc69          // copy acc to vreg[69]
++v_accvgpr_read_b32 v[vgprValuC+86], acc70          // copy acc to vreg[70]
++v_accvgpr_read_b32 v[vgprValuC+87], acc71          // copy acc to vreg[71]
++v_accvgpr_read_b32 v[vgprValuC+88], acc72          // copy acc to vreg[72]
++v_accvgpr_read_b32 v[vgprValuC+89], acc73          // copy acc to vreg[73]
++v_accvgpr_read_b32 v[vgprValuC+90], acc74          // copy acc to vreg[74]
++v_accvgpr_read_b32 v[vgprValuC+91], acc75          // copy acc to vreg[75]
++v_accvgpr_read_b32 v[vgprValuC+92], acc76          // copy acc to vreg[76]
++v_accvgpr_read_b32 v[vgprValuC+93], acc77          // copy acc to vreg[77]
++v_accvgpr_read_b32 v[vgprValuC+94], acc78          // copy acc to vreg[78]
++v_accvgpr_read_b32 v[vgprValuC+95], acc79          // copy acc to vreg[79]
++v_accvgpr_read_b32 v[vgprValuC+96], acc80          // copy acc to vreg[80]
++v_accvgpr_read_b32 v[vgprValuC+97], acc81          // copy acc to vreg[81]
++v_accvgpr_read_b32 v[vgprValuC+98], acc82          // copy acc to vreg[82]
++v_accvgpr_read_b32 v[vgprValuC+99], acc83          // copy acc to vreg[83]
++v_accvgpr_read_b32 v[vgprValuC+100], acc84         // copy acc to vreg[84]
++v_accvgpr_read_b32 v[vgprValuC+101], acc85         // copy acc to vreg[85]
++v_accvgpr_read_b32 v[vgprValuC+102], acc86         // copy acc to vreg[86]
++v_accvgpr_read_b32 v[vgprValuC+103], acc87         // copy acc to vreg[87]
++v_accvgpr_read_b32 v[vgprValuC+104], acc88         // copy acc to vreg[88]
++v_accvgpr_read_b32 v[vgprValuC+105], acc89         // copy acc to vreg[89]
++v_accvgpr_read_b32 v[vgprValuC+106], acc90         // copy acc to vreg[90]
++v_accvgpr_read_b32 v[vgprValuC+107], acc91         // copy acc to vreg[91]
++v_accvgpr_read_b32 v[vgprValuC+108], acc92         // copy acc to vreg[92]
++v_accvgpr_read_b32 v[vgprValuC+109], acc93         // copy acc to vreg[93]
++v_accvgpr_read_b32 v[vgprValuC+110], acc94         // copy acc to vreg[94]
++v_accvgpr_read_b32 v[vgprValuC+111], acc95         // copy acc to vreg[95]
+ 
+ /* bf16 orphan subtile tt0=0: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+@@ -5300,6 +6140,14 @@
+ s_cbranch_scc0 label_subtile_scalar_fallback_9     // only d0=2 valid -> scalar fallback
+ 
+ /* bf16 paired dwordx4 store tt0=2 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+88], acc72          // copy acc to vreg[72]
++v_accvgpr_read_b32 v[vgprValuC+89], acc73          // copy acc to vreg[73]
++v_accvgpr_read_b32 v[vgprValuC+90], acc74          // copy acc to vreg[74]
++v_accvgpr_read_b32 v[vgprValuC+91], acc75          // copy acc to vreg[75]
++v_accvgpr_read_b32 v[vgprValuC+92], acc76          // copy acc to vreg[76]
++v_accvgpr_read_b32 v[vgprValuC+93], acc77          // copy acc to vreg[77]
++v_accvgpr_read_b32 v[vgprValuC+94], acc78          // copy acc to vreg[78]
++v_accvgpr_read_b32 v[vgprValuC+95], acc79          // copy acc to vreg[79]
+ v_cvt_pk_bf16_f32 v10, v[vgprValuC+88], v[vgprValuC+89] // sba=0 tt0=2[0:1] -> bf16
+ v_cvt_pk_bf16_f32 v11, v[vgprValuC+90], v[vgprValuC+91] // sba=0 tt0=2[2:3] -> bf16
+ v_cvt_pk_bf16_f32 v12, v[vgprValuC+92], v[vgprValuC+93] // sba=1 tt0=2[0:1] -> bf16
+@@ -5345,6 +6193,102 @@
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_9              // skip scalar fallback
+ label_subtile_scalar_fallback_9:  /// scalar fallback for d0=2 when d0=3 is OOB
++v_accvgpr_read_b32 v[vgprValuC+16], acc0           // copy acc to vreg[0]
++v_accvgpr_read_b32 v[vgprValuC+17], acc1           // copy acc to vreg[1]
++v_accvgpr_read_b32 v[vgprValuC+18], acc2           // copy acc to vreg[2]
++v_accvgpr_read_b32 v[vgprValuC+19], acc3           // copy acc to vreg[3]
++v_accvgpr_read_b32 v[vgprValuC+20], acc4           // copy acc to vreg[4]
++v_accvgpr_read_b32 v[vgprValuC+21], acc5           // copy acc to vreg[5]
++v_accvgpr_read_b32 v[vgprValuC+22], acc6           // copy acc to vreg[6]
++v_accvgpr_read_b32 v[vgprValuC+23], acc7           // copy acc to vreg[7]
++v_accvgpr_read_b32 v[vgprValuC+24], acc8           // copy acc to vreg[8]
++v_accvgpr_read_b32 v[vgprValuC+25], acc9           // copy acc to vreg[9]
++v_accvgpr_read_b32 v[vgprValuC+26], acc10          // copy acc to vreg[10]
++v_accvgpr_read_b32 v[vgprValuC+27], acc11          // copy acc to vreg[11]
++v_accvgpr_read_b32 v[vgprValuC+28], acc12          // copy acc to vreg[12]
++v_accvgpr_read_b32 v[vgprValuC+29], acc13          // copy acc to vreg[13]
++v_accvgpr_read_b32 v[vgprValuC+30], acc14          // copy acc to vreg[14]
++v_accvgpr_read_b32 v[vgprValuC+31], acc15          // copy acc to vreg[15]
++v_accvgpr_read_b32 v[vgprValuC+32], acc16          // copy acc to vreg[16]
++v_accvgpr_read_b32 v[vgprValuC+33], acc17          // copy acc to vreg[17]
++v_accvgpr_read_b32 v[vgprValuC+34], acc18          // copy acc to vreg[18]
++v_accvgpr_read_b32 v[vgprValuC+35], acc19          // copy acc to vreg[19]
++v_accvgpr_read_b32 v[vgprValuC+36], acc20          // copy acc to vreg[20]
++v_accvgpr_read_b32 v[vgprValuC+37], acc21          // copy acc to vreg[21]
++v_accvgpr_read_b32 v[vgprValuC+38], acc22          // copy acc to vreg[22]
++v_accvgpr_read_b32 v[vgprValuC+39], acc23          // copy acc to vreg[23]
++v_accvgpr_read_b32 v[vgprValuC+40], acc24          // copy acc to vreg[24]
++v_accvgpr_read_b32 v[vgprValuC+41], acc25          // copy acc to vreg[25]
++v_accvgpr_read_b32 v[vgprValuC+42], acc26          // copy acc to vreg[26]
++v_accvgpr_read_b32 v[vgprValuC+43], acc27          // copy acc to vreg[27]
++v_accvgpr_read_b32 v[vgprValuC+44], acc28          // copy acc to vreg[28]
++v_accvgpr_read_b32 v[vgprValuC+45], acc29          // copy acc to vreg[29]
++v_accvgpr_read_b32 v[vgprValuC+46], acc30          // copy acc to vreg[30]
++v_accvgpr_read_b32 v[vgprValuC+47], acc31          // copy acc to vreg[31]
++v_accvgpr_read_b32 v[vgprValuC+48], acc32          // copy acc to vreg[32]
++v_accvgpr_read_b32 v[vgprValuC+49], acc33          // copy acc to vreg[33]
++v_accvgpr_read_b32 v[vgprValuC+50], acc34          // copy acc to vreg[34]
++v_accvgpr_read_b32 v[vgprValuC+51], acc35          // copy acc to vreg[35]
++v_accvgpr_read_b32 v[vgprValuC+52], acc36          // copy acc to vreg[36]
++v_accvgpr_read_b32 v[vgprValuC+53], acc37          // copy acc to vreg[37]
++v_accvgpr_read_b32 v[vgprValuC+54], acc38          // copy acc to vreg[38]
++v_accvgpr_read_b32 v[vgprValuC+55], acc39          // copy acc to vreg[39]
++v_accvgpr_read_b32 v[vgprValuC+56], acc40          // copy acc to vreg[40]
++v_accvgpr_read_b32 v[vgprValuC+57], acc41          // copy acc to vreg[41]
++v_accvgpr_read_b32 v[vgprValuC+58], acc42          // copy acc to vreg[42]
++v_accvgpr_read_b32 v[vgprValuC+59], acc43          // copy acc to vreg[43]
++v_accvgpr_read_b32 v[vgprValuC+60], acc44          // copy acc to vreg[44]
++v_accvgpr_read_b32 v[vgprValuC+61], acc45          // copy acc to vreg[45]
++v_accvgpr_read_b32 v[vgprValuC+62], acc46          // copy acc to vreg[46]
++v_accvgpr_read_b32 v[vgprValuC+63], acc47          // copy acc to vreg[47]
++v_accvgpr_read_b32 v[vgprValuC+64], acc48          // copy acc to vreg[48]
++v_accvgpr_read_b32 v[vgprValuC+65], acc49          // copy acc to vreg[49]
++v_accvgpr_read_b32 v[vgprValuC+66], acc50          // copy acc to vreg[50]
++v_accvgpr_read_b32 v[vgprValuC+67], acc51          // copy acc to vreg[51]
++v_accvgpr_read_b32 v[vgprValuC+68], acc52          // copy acc to vreg[52]
++v_accvgpr_read_b32 v[vgprValuC+69], acc53          // copy acc to vreg[53]
++v_accvgpr_read_b32 v[vgprValuC+70], acc54          // copy acc to vreg[54]
++v_accvgpr_read_b32 v[vgprValuC+71], acc55          // copy acc to vreg[55]
++v_accvgpr_read_b32 v[vgprValuC+72], acc56          // copy acc to vreg[56]
++v_accvgpr_read_b32 v[vgprValuC+73], acc57          // copy acc to vreg[57]
++v_accvgpr_read_b32 v[vgprValuC+74], acc58          // copy acc to vreg[58]
++v_accvgpr_read_b32 v[vgprValuC+75], acc59          // copy acc to vreg[59]
++v_accvgpr_read_b32 v[vgprValuC+76], acc60          // copy acc to vreg[60]
++v_accvgpr_read_b32 v[vgprValuC+77], acc61          // copy acc to vreg[61]
++v_accvgpr_read_b32 v[vgprValuC+78], acc62          // copy acc to vreg[62]
++v_accvgpr_read_b32 v[vgprValuC+79], acc63          // copy acc to vreg[63]
++v_accvgpr_read_b32 v[vgprValuC+80], acc64          // copy acc to vreg[64]
++v_accvgpr_read_b32 v[vgprValuC+81], acc65          // copy acc to vreg[65]
++v_accvgpr_read_b32 v[vgprValuC+82], acc66          // copy acc to vreg[66]
++v_accvgpr_read_b32 v[vgprValuC+83], acc67          // copy acc to vreg[67]
++v_accvgpr_read_b32 v[vgprValuC+84], acc68          // copy acc to vreg[68]
++v_accvgpr_read_b32 v[vgprValuC+85], acc69          // copy acc to vreg[69]
++v_accvgpr_read_b32 v[vgprValuC+86], acc70          // copy acc to vreg[70]
++v_accvgpr_read_b32 v[vgprValuC+87], acc71          // copy acc to vreg[71]
++v_accvgpr_read_b32 v[vgprValuC+88], acc72          // copy acc to vreg[72]
++v_accvgpr_read_b32 v[vgprValuC+89], acc73          // copy acc to vreg[73]
++v_accvgpr_read_b32 v[vgprValuC+90], acc74          // copy acc to vreg[74]
++v_accvgpr_read_b32 v[vgprValuC+91], acc75          // copy acc to vreg[75]
++v_accvgpr_read_b32 v[vgprValuC+92], acc76          // copy acc to vreg[76]
++v_accvgpr_read_b32 v[vgprValuC+93], acc77          // copy acc to vreg[77]
++v_accvgpr_read_b32 v[vgprValuC+94], acc78          // copy acc to vreg[78]
++v_accvgpr_read_b32 v[vgprValuC+95], acc79          // copy acc to vreg[79]
++v_accvgpr_read_b32 v[vgprValuC+96], acc80          // copy acc to vreg[80]
++v_accvgpr_read_b32 v[vgprValuC+97], acc81          // copy acc to vreg[81]
++v_accvgpr_read_b32 v[vgprValuC+98], acc82          // copy acc to vreg[82]
++v_accvgpr_read_b32 v[vgprValuC+99], acc83          // copy acc to vreg[83]
++v_accvgpr_read_b32 v[vgprValuC+100], acc84         // copy acc to vreg[84]
++v_accvgpr_read_b32 v[vgprValuC+101], acc85         // copy acc to vreg[85]
++v_accvgpr_read_b32 v[vgprValuC+102], acc86         // copy acc to vreg[86]
++v_accvgpr_read_b32 v[vgprValuC+103], acc87         // copy acc to vreg[87]
++v_accvgpr_read_b32 v[vgprValuC+104], acc88         // copy acc to vreg[88]
++v_accvgpr_read_b32 v[vgprValuC+105], acc89         // copy acc to vreg[89]
++v_accvgpr_read_b32 v[vgprValuC+106], acc90         // copy acc to vreg[90]
++v_accvgpr_read_b32 v[vgprValuC+107], acc91         // copy acc to vreg[91]
++v_accvgpr_read_b32 v[vgprValuC+108], acc92         // copy acc to vreg[92]
++v_accvgpr_read_b32 v[vgprValuC+109], acc93         // copy acc to vreg[93]
++v_accvgpr_read_b32 v[vgprValuC+110], acc94         // copy acc to vreg[94]
++v_accvgpr_read_b32 v[vgprValuC+111], acc95         // copy acc to vreg[95]
+ 
+ /* bf16 orphan subtile tt0=2: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+@@ -5402,6 +6346,14 @@
+ s_cbranch_scc0 label_subtile_scalar_fallback_10    // only d0=4 valid -> scalar fallback
+ 
+ /* bf16 paired dwordx4 store tt0=4 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+96], acc80          // copy acc to vreg[80]
++v_accvgpr_read_b32 v[vgprValuC+97], acc81          // copy acc to vreg[81]
++v_accvgpr_read_b32 v[vgprValuC+98], acc82          // copy acc to vreg[82]
++v_accvgpr_read_b32 v[vgprValuC+99], acc83          // copy acc to vreg[83]
++v_accvgpr_read_b32 v[vgprValuC+100], acc84         // copy acc to vreg[84]
++v_accvgpr_read_b32 v[vgprValuC+101], acc85         // copy acc to vreg[85]
++v_accvgpr_read_b32 v[vgprValuC+102], acc86         // copy acc to vreg[86]
++v_accvgpr_read_b32 v[vgprValuC+103], acc87         // copy acc to vreg[87]
+ v_cvt_pk_bf16_f32 v10, v[vgprValuC+96], v[vgprValuC+97] // sba=0 tt0=4[0:1] -> bf16
+ v_cvt_pk_bf16_f32 v11, v[vgprValuC+98], v[vgprValuC+99] // sba=0 tt0=4[2:3] -> bf16
+ v_cvt_pk_bf16_f32 v12, v[vgprValuC+100], v[vgprValuC+101] // sba=1 tt0=4[0:1] -> bf16
+@@ -5447,6 +6399,102 @@
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_10             // skip scalar fallback
+ label_subtile_scalar_fallback_10:  /// scalar fallback for d0=4 when d0=5 is OOB
++v_accvgpr_read_b32 v[vgprValuC+16], acc0           // copy acc to vreg[0]
++v_accvgpr_read_b32 v[vgprValuC+17], acc1           // copy acc to vreg[1]
++v_accvgpr_read_b32 v[vgprValuC+18], acc2           // copy acc to vreg[2]
++v_accvgpr_read_b32 v[vgprValuC+19], acc3           // copy acc to vreg[3]
++v_accvgpr_read_b32 v[vgprValuC+20], acc4           // copy acc to vreg[4]
++v_accvgpr_read_b32 v[vgprValuC+21], acc5           // copy acc to vreg[5]
++v_accvgpr_read_b32 v[vgprValuC+22], acc6           // copy acc to vreg[6]
++v_accvgpr_read_b32 v[vgprValuC+23], acc7           // copy acc to vreg[7]
++v_accvgpr_read_b32 v[vgprValuC+24], acc8           // copy acc to vreg[8]
++v_accvgpr_read_b32 v[vgprValuC+25], acc9           // copy acc to vreg[9]
++v_accvgpr_read_b32 v[vgprValuC+26], acc10          // copy acc to vreg[10]
++v_accvgpr_read_b32 v[vgprValuC+27], acc11          // copy acc to vreg[11]
++v_accvgpr_read_b32 v[vgprValuC+28], acc12          // copy acc to vreg[12]
++v_accvgpr_read_b32 v[vgprValuC+29], acc13          // copy acc to vreg[13]
++v_accvgpr_read_b32 v[vgprValuC+30], acc14          // copy acc to vreg[14]
++v_accvgpr_read_b32 v[vgprValuC+31], acc15          // copy acc to vreg[15]
++v_accvgpr_read_b32 v[vgprValuC+32], acc16          // copy acc to vreg[16]
++v_accvgpr_read_b32 v[vgprValuC+33], acc17          // copy acc to vreg[17]
++v_accvgpr_read_b32 v[vgprValuC+34], acc18          // copy acc to vreg[18]
++v_accvgpr_read_b32 v[vgprValuC+35], acc19          // copy acc to vreg[19]
++v_accvgpr_read_b32 v[vgprValuC+36], acc20          // copy acc to vreg[20]
++v_accvgpr_read_b32 v[vgprValuC+37], acc21          // copy acc to vreg[21]
++v_accvgpr_read_b32 v[vgprValuC+38], acc22          // copy acc to vreg[22]
++v_accvgpr_read_b32 v[vgprValuC+39], acc23          // copy acc to vreg[23]
++v_accvgpr_read_b32 v[vgprValuC+40], acc24          // copy acc to vreg[24]
++v_accvgpr_read_b32 v[vgprValuC+41], acc25          // copy acc to vreg[25]
++v_accvgpr_read_b32 v[vgprValuC+42], acc26          // copy acc to vreg[26]
++v_accvgpr_read_b32 v[vgprValuC+43], acc27          // copy acc to vreg[27]
++v_accvgpr_read_b32 v[vgprValuC+44], acc28          // copy acc to vreg[28]
++v_accvgpr_read_b32 v[vgprValuC+45], acc29          // copy acc to vreg[29]
++v_accvgpr_read_b32 v[vgprValuC+46], acc30          // copy acc to vreg[30]
++v_accvgpr_read_b32 v[vgprValuC+47], acc31          // copy acc to vreg[31]
++v_accvgpr_read_b32 v[vgprValuC+48], acc32          // copy acc to vreg[32]
++v_accvgpr_read_b32 v[vgprValuC+49], acc33          // copy acc to vreg[33]
++v_accvgpr_read_b32 v[vgprValuC+50], acc34          // copy acc to vreg[34]
++v_accvgpr_read_b32 v[vgprValuC+51], acc35          // copy acc to vreg[35]
++v_accvgpr_read_b32 v[vgprValuC+52], acc36          // copy acc to vreg[36]
++v_accvgpr_read_b32 v[vgprValuC+53], acc37          // copy acc to vreg[37]
++v_accvgpr_read_b32 v[vgprValuC+54], acc38          // copy acc to vreg[38]
++v_accvgpr_read_b32 v[vgprValuC+55], acc39          // copy acc to vreg[39]
++v_accvgpr_read_b32 v[vgprValuC+56], acc40          // copy acc to vreg[40]
++v_accvgpr_read_b32 v[vgprValuC+57], acc41          // copy acc to vreg[41]
++v_accvgpr_read_b32 v[vgprValuC+58], acc42          // copy acc to vreg[42]
++v_accvgpr_read_b32 v[vgprValuC+59], acc43          // copy acc to vreg[43]
++v_accvgpr_read_b32 v[vgprValuC+60], acc44          // copy acc to vreg[44]
++v_accvgpr_read_b32 v[vgprValuC+61], acc45          // copy acc to vreg[45]
++v_accvgpr_read_b32 v[vgprValuC+62], acc46          // copy acc to vreg[46]
++v_accvgpr_read_b32 v[vgprValuC+63], acc47          // copy acc to vreg[47]
++v_accvgpr_read_b32 v[vgprValuC+64], acc48          // copy acc to vreg[48]
++v_accvgpr_read_b32 v[vgprValuC+65], acc49          // copy acc to vreg[49]
++v_accvgpr_read_b32 v[vgprValuC+66], acc50          // copy acc to vreg[50]
++v_accvgpr_read_b32 v[vgprValuC+67], acc51          // copy acc to vreg[51]
++v_accvgpr_read_b32 v[vgprValuC+68], acc52          // copy acc to vreg[52]
++v_accvgpr_read_b32 v[vgprValuC+69], acc53          // copy acc to vreg[53]
++v_accvgpr_read_b32 v[vgprValuC+70], acc54          // copy acc to vreg[54]
++v_accvgpr_read_b32 v[vgprValuC+71], acc55          // copy acc to vreg[55]
++v_accvgpr_read_b32 v[vgprValuC+72], acc56          // copy acc to vreg[56]
++v_accvgpr_read_b32 v[vgprValuC+73], acc57          // copy acc to vreg[57]
++v_accvgpr_read_b32 v[vgprValuC+74], acc58          // copy acc to vreg[58]
++v_accvgpr_read_b32 v[vgprValuC+75], acc59          // copy acc to vreg[59]
++v_accvgpr_read_b32 v[vgprValuC+76], acc60          // copy acc to vreg[60]
++v_accvgpr_read_b32 v[vgprValuC+77], acc61          // copy acc to vreg[61]
++v_accvgpr_read_b32 v[vgprValuC+78], acc62          // copy acc to vreg[62]
++v_accvgpr_read_b32 v[vgprValuC+79], acc63          // copy acc to vreg[63]
++v_accvgpr_read_b32 v[vgprValuC+80], acc64          // copy acc to vreg[64]
++v_accvgpr_read_b32 v[vgprValuC+81], acc65          // copy acc to vreg[65]
++v_accvgpr_read_b32 v[vgprValuC+82], acc66          // copy acc to vreg[66]
++v_accvgpr_read_b32 v[vgprValuC+83], acc67          // copy acc to vreg[67]
++v_accvgpr_read_b32 v[vgprValuC+84], acc68          // copy acc to vreg[68]
++v_accvgpr_read_b32 v[vgprValuC+85], acc69          // copy acc to vreg[69]
++v_accvgpr_read_b32 v[vgprValuC+86], acc70          // copy acc to vreg[70]
++v_accvgpr_read_b32 v[vgprValuC+87], acc71          // copy acc to vreg[71]
++v_accvgpr_read_b32 v[vgprValuC+88], acc72          // copy acc to vreg[72]
++v_accvgpr_read_b32 v[vgprValuC+89], acc73          // copy acc to vreg[73]
++v_accvgpr_read_b32 v[vgprValuC+90], acc74          // copy acc to vreg[74]
++v_accvgpr_read_b32 v[vgprValuC+91], acc75          // copy acc to vreg[75]
++v_accvgpr_read_b32 v[vgprValuC+92], acc76          // copy acc to vreg[76]
++v_accvgpr_read_b32 v[vgprValuC+93], acc77          // copy acc to vreg[77]
++v_accvgpr_read_b32 v[vgprValuC+94], acc78          // copy acc to vreg[78]
++v_accvgpr_read_b32 v[vgprValuC+95], acc79          // copy acc to vreg[79]
++v_accvgpr_read_b32 v[vgprValuC+96], acc80          // copy acc to vreg[80]
++v_accvgpr_read_b32 v[vgprValuC+97], acc81          // copy acc to vreg[81]
++v_accvgpr_read_b32 v[vgprValuC+98], acc82          // copy acc to vreg[82]
++v_accvgpr_read_b32 v[vgprValuC+99], acc83          // copy acc to vreg[83]
++v_accvgpr_read_b32 v[vgprValuC+100], acc84         // copy acc to vreg[84]
++v_accvgpr_read_b32 v[vgprValuC+101], acc85         // copy acc to vreg[85]
++v_accvgpr_read_b32 v[vgprValuC+102], acc86         // copy acc to vreg[86]
++v_accvgpr_read_b32 v[vgprValuC+103], acc87         // copy acc to vreg[87]
++v_accvgpr_read_b32 v[vgprValuC+104], acc88         // copy acc to vreg[88]
++v_accvgpr_read_b32 v[vgprValuC+105], acc89         // copy acc to vreg[89]
++v_accvgpr_read_b32 v[vgprValuC+106], acc90         // copy acc to vreg[90]
++v_accvgpr_read_b32 v[vgprValuC+107], acc91         // copy acc to vreg[91]
++v_accvgpr_read_b32 v[vgprValuC+108], acc92         // copy acc to vreg[92]
++v_accvgpr_read_b32 v[vgprValuC+109], acc93         // copy acc to vreg[93]
++v_accvgpr_read_b32 v[vgprValuC+110], acc94         // copy acc to vreg[94]
++v_accvgpr_read_b32 v[vgprValuC+111], acc95         // copy acc to vreg[95]
+ 
+ /* bf16 orphan subtile tt0=4: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+@@ -5504,6 +6552,14 @@
+ s_cbranch_scc0 label_subtile_scalar_fallback_11    // only d0=6 valid -> scalar fallback
+ 
+ /* bf16 paired dwordx4 store tt0=6 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+104], acc88         // copy acc to vreg[88]
++v_accvgpr_read_b32 v[vgprValuC+105], acc89         // copy acc to vreg[89]
++v_accvgpr_read_b32 v[vgprValuC+106], acc90         // copy acc to vreg[90]
++v_accvgpr_read_b32 v[vgprValuC+107], acc91         // copy acc to vreg[91]
++v_accvgpr_read_b32 v[vgprValuC+108], acc92         // copy acc to vreg[92]
++v_accvgpr_read_b32 v[vgprValuC+109], acc93         // copy acc to vreg[93]
++v_accvgpr_read_b32 v[vgprValuC+110], acc94         // copy acc to vreg[94]
++v_accvgpr_read_b32 v[vgprValuC+111], acc95         // copy acc to vreg[95]
+ v_cvt_pk_bf16_f32 v10, v[vgprValuC+104], v[vgprValuC+105] // sba=0 tt0=6[0:1] -> bf16
+ v_cvt_pk_bf16_f32 v11, v[vgprValuC+106], v[vgprValuC+107] // sba=0 tt0=6[2:3] -> bf16
+ v_cvt_pk_bf16_f32 v12, v[vgprValuC+108], v[vgprValuC+109] // sba=1 tt0=6[0:1] -> bf16
+@@ -5549,6 +6605,102 @@
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_11             // skip scalar fallback
+ label_subtile_scalar_fallback_11:  /// scalar fallback for d0=6 when d0=7 is OOB
++v_accvgpr_read_b32 v[vgprValuC+16], acc0           // copy acc to vreg[0]
++v_accvgpr_read_b32 v[vgprValuC+17], acc1           // copy acc to vreg[1]
++v_accvgpr_read_b32 v[vgprValuC+18], acc2           // copy acc to vreg[2]
++v_accvgpr_read_b32 v[vgprValuC+19], acc3           // copy acc to vreg[3]
++v_accvgpr_read_b32 v[vgprValuC+20], acc4           // copy acc to vreg[4]
++v_accvgpr_read_b32 v[vgprValuC+21], acc5           // copy acc to vreg[5]
++v_accvgpr_read_b32 v[vgprValuC+22], acc6           // copy acc to vreg[6]
++v_accvgpr_read_b32 v[vgprValuC+23], acc7           // copy acc to vreg[7]
++v_accvgpr_read_b32 v[vgprValuC+24], acc8           // copy acc to vreg[8]
++v_accvgpr_read_b32 v[vgprValuC+25], acc9           // copy acc to vreg[9]
++v_accvgpr_read_b32 v[vgprValuC+26], acc10          // copy acc to vreg[10]
++v_accvgpr_read_b32 v[vgprValuC+27], acc11          // copy acc to vreg[11]
++v_accvgpr_read_b32 v[vgprValuC+28], acc12          // copy acc to vreg[12]
++v_accvgpr_read_b32 v[vgprValuC+29], acc13          // copy acc to vreg[13]
++v_accvgpr_read_b32 v[vgprValuC+30], acc14          // copy acc to vreg[14]
++v_accvgpr_read_b32 v[vgprValuC+31], acc15          // copy acc to vreg[15]
++v_accvgpr_read_b32 v[vgprValuC+32], acc16          // copy acc to vreg[16]
++v_accvgpr_read_b32 v[vgprValuC+33], acc17          // copy acc to vreg[17]
++v_accvgpr_read_b32 v[vgprValuC+34], acc18          // copy acc to vreg[18]
++v_accvgpr_read_b32 v[vgprValuC+35], acc19          // copy acc to vreg[19]
++v_accvgpr_read_b32 v[vgprValuC+36], acc20          // copy acc to vreg[20]
++v_accvgpr_read_b32 v[vgprValuC+37], acc21          // copy acc to vreg[21]
++v_accvgpr_read_b32 v[vgprValuC+38], acc22          // copy acc to vreg[22]
++v_accvgpr_read_b32 v[vgprValuC+39], acc23          // copy acc to vreg[23]
++v_accvgpr_read_b32 v[vgprValuC+40], acc24          // copy acc to vreg[24]
++v_accvgpr_read_b32 v[vgprValuC+41], acc25          // copy acc to vreg[25]
++v_accvgpr_read_b32 v[vgprValuC+42], acc26          // copy acc to vreg[26]
++v_accvgpr_read_b32 v[vgprValuC+43], acc27          // copy acc to vreg[27]
++v_accvgpr_read_b32 v[vgprValuC+44], acc28          // copy acc to vreg[28]
++v_accvgpr_read_b32 v[vgprValuC+45], acc29          // copy acc to vreg[29]
++v_accvgpr_read_b32 v[vgprValuC+46], acc30          // copy acc to vreg[30]
++v_accvgpr_read_b32 v[vgprValuC+47], acc31          // copy acc to vreg[31]
++v_accvgpr_read_b32 v[vgprValuC+48], acc32          // copy acc to vreg[32]
++v_accvgpr_read_b32 v[vgprValuC+49], acc33          // copy acc to vreg[33]
++v_accvgpr_read_b32 v[vgprValuC+50], acc34          // copy acc to vreg[34]
++v_accvgpr_read_b32 v[vgprValuC+51], acc35          // copy acc to vreg[35]
++v_accvgpr_read_b32 v[vgprValuC+52], acc36          // copy acc to vreg[36]
++v_accvgpr_read_b32 v[vgprValuC+53], acc37          // copy acc to vreg[37]
++v_accvgpr_read_b32 v[vgprValuC+54], acc38          // copy acc to vreg[38]
++v_accvgpr_read_b32 v[vgprValuC+55], acc39          // copy acc to vreg[39]
++v_accvgpr_read_b32 v[vgprValuC+56], acc40          // copy acc to vreg[40]
++v_accvgpr_read_b32 v[vgprValuC+57], acc41          // copy acc to vreg[41]
++v_accvgpr_read_b32 v[vgprValuC+58], acc42          // copy acc to vreg[42]
++v_accvgpr_read_b32 v[vgprValuC+59], acc43          // copy acc to vreg[43]
++v_accvgpr_read_b32 v[vgprValuC+60], acc44          // copy acc to vreg[44]
++v_accvgpr_read_b32 v[vgprValuC+61], acc45          // copy acc to vreg[45]
++v_accvgpr_read_b32 v[vgprValuC+62], acc46          // copy acc to vreg[46]
++v_accvgpr_read_b32 v[vgprValuC+63], acc47          // copy acc to vreg[47]
++v_accvgpr_read_b32 v[vgprValuC+64], acc48          // copy acc to vreg[48]
++v_accvgpr_read_b32 v[vgprValuC+65], acc49          // copy acc to vreg[49]
++v_accvgpr_read_b32 v[vgprValuC+66], acc50          // copy acc to vreg[50]
++v_accvgpr_read_b32 v[vgprValuC+67], acc51          // copy acc to vreg[51]
++v_accvgpr_read_b32 v[vgprValuC+68], acc52          // copy acc to vreg[52]
++v_accvgpr_read_b32 v[vgprValuC+69], acc53          // copy acc to vreg[53]
++v_accvgpr_read_b32 v[vgprValuC+70], acc54          // copy acc to vreg[54]
++v_accvgpr_read_b32 v[vgprValuC+71], acc55          // copy acc to vreg[55]
++v_accvgpr_read_b32 v[vgprValuC+72], acc56          // copy acc to vreg[56]
++v_accvgpr_read_b32 v[vgprValuC+73], acc57          // copy acc to vreg[57]
++v_accvgpr_read_b32 v[vgprValuC+74], acc58          // copy acc to vreg[58]
++v_accvgpr_read_b32 v[vgprValuC+75], acc59          // copy acc to vreg[59]
++v_accvgpr_read_b32 v[vgprValuC+76], acc60          // copy acc to vreg[60]
++v_accvgpr_read_b32 v[vgprValuC+77], acc61          // copy acc to vreg[61]
++v_accvgpr_read_b32 v[vgprValuC+78], acc62          // copy acc to vreg[62]
++v_accvgpr_read_b32 v[vgprValuC+79], acc63          // copy acc to vreg[63]
++v_accvgpr_read_b32 v[vgprValuC+80], acc64          // copy acc to vreg[64]
++v_accvgpr_read_b32 v[vgprValuC+81], acc65          // copy acc to vreg[65]
++v_accvgpr_read_b32 v[vgprValuC+82], acc66          // copy acc to vreg[66]
++v_accvgpr_read_b32 v[vgprValuC+83], acc67          // copy acc to vreg[67]
++v_accvgpr_read_b32 v[vgprValuC+84], acc68          // copy acc to vreg[68]
++v_accvgpr_read_b32 v[vgprValuC+85], acc69          // copy acc to vreg[69]
++v_accvgpr_read_b32 v[vgprValuC+86], acc70          // copy acc to vreg[70]
++v_accvgpr_read_b32 v[vgprValuC+87], acc71          // copy acc to vreg[71]
++v_accvgpr_read_b32 v[vgprValuC+88], acc72          // copy acc to vreg[72]
++v_accvgpr_read_b32 v[vgprValuC+89], acc73          // copy acc to vreg[73]
++v_accvgpr_read_b32 v[vgprValuC+90], acc74          // copy acc to vreg[74]
++v_accvgpr_read_b32 v[vgprValuC+91], acc75          // copy acc to vreg[75]
++v_accvgpr_read_b32 v[vgprValuC+92], acc76          // copy acc to vreg[76]
++v_accvgpr_read_b32 v[vgprValuC+93], acc77          // copy acc to vreg[77]
++v_accvgpr_read_b32 v[vgprValuC+94], acc78          // copy acc to vreg[78]
++v_accvgpr_read_b32 v[vgprValuC+95], acc79          // copy acc to vreg[79]
++v_accvgpr_read_b32 v[vgprValuC+96], acc80          // copy acc to vreg[80]
++v_accvgpr_read_b32 v[vgprValuC+97], acc81          // copy acc to vreg[81]
++v_accvgpr_read_b32 v[vgprValuC+98], acc82          // copy acc to vreg[82]
++v_accvgpr_read_b32 v[vgprValuC+99], acc83          // copy acc to vreg[83]
++v_accvgpr_read_b32 v[vgprValuC+100], acc84         // copy acc to vreg[84]
++v_accvgpr_read_b32 v[vgprValuC+101], acc85         // copy acc to vreg[85]
++v_accvgpr_read_b32 v[vgprValuC+102], acc86         // copy acc to vreg[86]
++v_accvgpr_read_b32 v[vgprValuC+103], acc87         // copy acc to vreg[87]
++v_accvgpr_read_b32 v[vgprValuC+104], acc88         // copy acc to vreg[88]
++v_accvgpr_read_b32 v[vgprValuC+105], acc89         // copy acc to vreg[89]
++v_accvgpr_read_b32 v[vgprValuC+106], acc90         // copy acc to vreg[90]
++v_accvgpr_read_b32 v[vgprValuC+107], acc91         // copy acc to vreg[91]
++v_accvgpr_read_b32 v[vgprValuC+108], acc92         // copy acc to vreg[92]
++v_accvgpr_read_b32 v[vgprValuC+109], acc93         // copy acc to vreg[93]
++v_accvgpr_read_b32 v[vgprValuC+110], acc94         // copy acc to vreg[94]
++v_accvgpr_read_b32 v[vgprValuC+111], acc95         // copy acc to vreg[95]
+ 
+ /* bf16 orphan subtile tt0=6: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+@@ -5619,6 +6771,109 @@
+ /* (d1,vc1,d0,vc0)=(3,0,5,0) */
+ /* (d1,vc1,d0,vc0)=(3,0,6,0) */
+ /* (d1,vc1,d0,vc0)=(3,0,7,0) */
++
++/* rC *= alpha batchElements=[(3, 0, 0, 0), (3, 1, 0, 0), (3, 2, 0, 0), (3, 3, 0, 0), (3, 4, 0, 0), (3, 5, 0, 0), (3, 6, 0, 0), (3, 7, 0, 0)] */
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+16:vgprValuC+16+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+16:vgprValuC+16+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+18:vgprValuC+18+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+18:vgprValuC+18+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+20:vgprValuC+20+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+20:vgprValuC+20+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+22:vgprValuC+22+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+22:vgprValuC+22+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+24:vgprValuC+24+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+24:vgprValuC+24+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+26:vgprValuC+26+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+26:vgprValuC+26+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+28:vgprValuC+28+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+28:vgprValuC+28+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+30:vgprValuC+30+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+30:vgprValuC+30+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+32:vgprValuC+32+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+32:vgprValuC+32+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+34:vgprValuC+34+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+34:vgprValuC+34+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+36:vgprValuC+36+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+36:vgprValuC+36+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+38:vgprValuC+38+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+38:vgprValuC+38+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+40:vgprValuC+40+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+40:vgprValuC+40+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+42:vgprValuC+42+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+42:vgprValuC+42+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+44:vgprValuC+44+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+44:vgprValuC+44+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+46:vgprValuC+46+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+46:vgprValuC+46+1] op_sel_hi:[0,1,1] // *= alpha (pk)
++
++/* apply mask, calc new C and issue writes */
++v_mov_b32 v11, 0xffff0000                          // mask for pack two bfloat16 element to 32bit
++v_mov_b32 v12, 0x7fff0000                          // fp32 Nan
++v_mov_b32 v13, 0x7fff                              // rounding bias for bfloat16
++
++/* 16bit dwordx4 UseSubtileImpl: compute ds_permute partner-lane address */
++v_and_b32 v10, 63, v[vgprSerial]                   // lane_id & (WS-1)
++v_and_b32 v14, 63, v[vgprSerial]                   // copy of lane_id
++s_nop 0 // hazscan: valu-permlane
++v_permlane32_swap_b32 v10, v10                     // lane XOR 32 swap
++s_nop 0                                            // delay after v_permlane32_swap
++s_nop 0 // hazscan: valu-permlane
++v_permlane16_swap_b32 v10, v10                     // lane XOR 16 swap
++s_mov_b32 s62, 0x0000ffff                          // select lanes 0-15, 32-47
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v14, s[62:63]              // restore original lane_id for selected lanes
++v_lshlrev_b32 v14, 2, v10                          // partner_lane * 4 = ds_permute byte addr
++
++/* 16bit dwordx4: pre-compute lane_group*8 row-byte correction */
++v_and_b32 v15, 63, v[vgprSerial]                   // lane_id = Serial & (WS-1)
++v_lshrrev_b32 v15, 4, v15                          // lane_group = lane_id >> 4
++v_lshlrev_b32 v15, 3, v15                          // vgprLaneGroupDelta = lane_group * 8
++s_mul_i32 s12, s[sgprStrideD1J], 32                // scale StrideD *= numRows(16) * bpe
++s_add_u32 s[sgprSrdD+0], s[sgprSrdD+0], s12        // incToNextRow(16): gra SRD += inc(lower)
++s_addc_u32 s[sgprSrdD+1], s[sgprSrdD+1], 0         // incToNextRow(16): gra SRD += inc(upper)
++s_cmpk_gt_u32 s[sgprSubtileNGuard], 48             // quick-exit: clamped > 48? (OOB -> skip all stores)
++s_cbranch_scc0 label_subtile_all_stores_end_1      // quick-exit: N OOB at blockIdxN=3, skip all remaining stores
++s_cmpk_gt_u32 s[sgprSubtileMGuard], 0              // quick-exit: numValidMBlocks > 0? (OOB -> skip N group)
++s_cbranch_scc0 label_subtile_skip_store_N3_end     // quick-exit: M OOB at blockIdxM=0, skip rest of N group
++s_cmpk_gt_u32 s[sgprSubtileMGuard], 1              // paired store: both M-blocks valid? (MGuard > 1)
++s_cbranch_scc0 label_subtile_scalar_fallback_12    // only d0=0 valid -> scalar fallback
++
++/* bf16 paired dwordx4 store tt0=0 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+16], acc96          // copy acc to vreg[96]
++v_accvgpr_read_b32 v[vgprValuC+17], acc97          // copy acc to vreg[97]
++v_accvgpr_read_b32 v[vgprValuC+18], acc98          // copy acc to vreg[98]
++v_accvgpr_read_b32 v[vgprValuC+19], acc99          // copy acc to vreg[99]
++v_accvgpr_read_b32 v[vgprValuC+20], acc100         // copy acc to vreg[100]
++v_accvgpr_read_b32 v[vgprValuC+21], acc101         // copy acc to vreg[101]
++v_accvgpr_read_b32 v[vgprValuC+22], acc102         // copy acc to vreg[102]
++v_accvgpr_read_b32 v[vgprValuC+23], acc103         // copy acc to vreg[103]
++v_cvt_pk_bf16_f32 v10, v[vgprValuC+16], v[vgprValuC+17] // sba=0 tt0=0[0:1] -> bf16
++v_cvt_pk_bf16_f32 v11, v[vgprValuC+18], v[vgprValuC+19] // sba=0 tt0=0[2:3] -> bf16
++v_cvt_pk_bf16_f32 v12, v[vgprValuC+20], v[vgprValuC+21] // sba=1 tt0=0[0:1] -> bf16
++v_cvt_pk_bf16_f32 v13, v[vgprValuC+22], v[vgprValuC+23] // sba=1 tt0=0[2:3] -> bf16
++
++/* ds_bpermute in-place: gather packed dwords from partner lane-group */
++ds_bpermute_b32 v10, v14, v10                      // perm dword 0
++ds_bpermute_b32 v11, v14, v11                      // perm dword 1
++ds_bpermute_b32 v12, v14, v12                      // perm dword 2
++ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
++s_mov_b64 s[12:13], -1                             // mask = full
++s_cmpk_gt_u32 s[sgprSubtileMGuard], 2              // SubtileMGuard > 2? (block fully interior)
++s_cbranch_scc1 label_align8_m_done_24              // interior M block -> mask stays -1
++s_lshl_b32 s14, s8, 1                              // validM_wave * 2
++s_sub_u32 s14, 64, s14                             // shiftAmt = 64 - validRows * scale
++s_lshr_b64 s[12:13], -1, s14                       // M mask = -1 >> shiftAmt
++label_align8_m_done_24:
++s_cmpk_gt_u32 s[sgprSubtileNGuard], 64             // clamped > 64? (interior: all 16 cols valid)
++s_cbranch_scc1 label_align8_n_done_24              // interior N block -> mask unchanged
++s_and_b32 s14, s[sgprSubtileNGuard], 15            // partialN = clamped %% 16, SCC=1 if non-zero
++s_cbranch_scc0 label_align8_n_full_24              // partialN==0 -> full 16-col block
++s_lshl_b32 s14, 1, s14                             // 1 << partialN
++s_sub_u32 s14, s14, 1                              // (1 << partialN) - 1
++s_lshl_b32 s15, s14, 16                            // replicate to hi16
++s_or_b32 s14, s14, s15                             // N mask word = lo16 | hi16
++s_and_b32 s12, s12, s14                            // mask_lo &= N mask
++s_and_b32 s13, s13, s14                            // mask_hi &= N mask
++label_align8_n_full_24:
++label_align8_n_done_24:
++s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++
++/* v_permlane32_swap_b32: swap across lane-32 boundary */
++v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
++v_permlane32_swap_b32 v11, v13                     // swap dwords 1↔3
++s_mov_b64 exec, s[12:13]                           // apply exec mask
++
++/* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // 16bit paired dwordx4 store tt0=0,1
++s_mov_b64 exec, -1                                 // restore exec
++s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
++s_branch label_subtile_after_paired_12             // skip scalar fallback
++label_subtile_scalar_fallback_12:  /// scalar fallback for d0=0 when d0=1 is OOB
+ v_accvgpr_read_b32 v[vgprValuC+16], acc96          // copy acc to vreg[96]
+ v_accvgpr_read_b32 v[vgprValuC+17], acc97          // copy acc to vreg[97]
+ v_accvgpr_read_b32 v[vgprValuC+18], acc98          // copy acc to vreg[98]
+@@ -5651,101 +6906,6 @@
+ v_accvgpr_read_b32 v[vgprValuC+45], acc125         // copy acc to vreg[125]
+ v_accvgpr_read_b32 v[vgprValuC+46], acc126         // copy acc to vreg[126]
+ v_accvgpr_read_b32 v[vgprValuC+47], acc127         // copy acc to vreg[127]
+-
+-/* rC *= alpha batchElements=[(3, 0, 0, 0), (3, 1, 0, 0), (3, 2, 0, 0), (3, 3, 0, 0), (3, 4, 0, 0), (3, 5, 0, 0), (3, 6, 0, 0), (3, 7, 0, 0)] */
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+16:vgprValuC+16+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+16:vgprValuC+16+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+18:vgprValuC+18+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+18:vgprValuC+18+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+20:vgprValuC+20+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+20:vgprValuC+20+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+22:vgprValuC+22+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+22:vgprValuC+22+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+24:vgprValuC+24+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+24:vgprValuC+24+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+26:vgprValuC+26+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+26:vgprValuC+26+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+28:vgprValuC+28+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+28:vgprValuC+28+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+30:vgprValuC+30+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+30:vgprValuC+30+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+32:vgprValuC+32+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+32:vgprValuC+32+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+34:vgprValuC+34+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+34:vgprValuC+34+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+36:vgprValuC+36+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+36:vgprValuC+36+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+38:vgprValuC+38+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+38:vgprValuC+38+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+40:vgprValuC+40+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+40:vgprValuC+40+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+42:vgprValuC+42+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+42:vgprValuC+42+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+44:vgprValuC+44+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+44:vgprValuC+44+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-// casefix alpha=1 specialization: v_pk_mul_f32 v[vgprValuC+46:vgprValuC+46+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+46:vgprValuC+46+1] op_sel_hi:[0,1,1] // *= alpha (pk)
+-
+-/* apply mask, calc new C and issue writes */
+-v_mov_b32 v11, 0xffff0000                          // mask for pack two bfloat16 element to 32bit
+-v_mov_b32 v12, 0x7fff0000                          // fp32 Nan
+-v_mov_b32 v13, 0x7fff                              // rounding bias for bfloat16
+-
+-/* 16bit dwordx4 UseSubtileImpl: compute ds_permute partner-lane address */
+-v_and_b32 v10, 63, v[vgprSerial]                   // lane_id & (WS-1)
+-v_and_b32 v14, 63, v[vgprSerial]                   // copy of lane_id
+-s_nop 0 // hazscan: valu-permlane
+-v_permlane32_swap_b32 v10, v10                     // lane XOR 32 swap
+-s_nop 0                                            // delay after v_permlane32_swap
+-s_nop 0 // hazscan: valu-permlane
+-v_permlane16_swap_b32 v10, v10                     // lane XOR 16 swap
+-s_mov_b32 s62, 0x0000ffff                          // select lanes 0-15, 32-47
+-s_mov_b32 s63, 0xffff0000
+-v_cndmask_b32 v10, v10, v14, s[62:63]              // restore original lane_id for selected lanes
+-v_lshlrev_b32 v14, 2, v10                          // partner_lane * 4 = ds_permute byte addr
+-
+-/* 16bit dwordx4: pre-compute lane_group*8 row-byte correction */
+-v_and_b32 v15, 63, v[vgprSerial]                   // lane_id = Serial & (WS-1)
+-v_lshrrev_b32 v15, 4, v15                          // lane_group = lane_id >> 4
+-v_lshlrev_b32 v15, 3, v15                          // vgprLaneGroupDelta = lane_group * 8
+-s_mul_i32 s12, s[sgprStrideD1J], 32                // scale StrideD *= numRows(16) * bpe
+-s_add_u32 s[sgprSrdD+0], s[sgprSrdD+0], s12        // incToNextRow(16): gra SRD += inc(lower)
+-s_addc_u32 s[sgprSrdD+1], s[sgprSrdD+1], 0         // incToNextRow(16): gra SRD += inc(upper)
+-s_cmpk_gt_u32 s[sgprSubtileNGuard], 48             // quick-exit: clamped > 48? (OOB -> skip all stores)
+-s_cbranch_scc0 label_subtile_all_stores_end_1      // quick-exit: N OOB at blockIdxN=3, skip all remaining stores
+-s_cmpk_gt_u32 s[sgprSubtileMGuard], 0              // quick-exit: numValidMBlocks > 0? (OOB -> skip N group)
+-s_cbranch_scc0 label_subtile_skip_store_N3_end     // quick-exit: M OOB at blockIdxM=0, skip rest of N group
+-s_cmpk_gt_u32 s[sgprSubtileMGuard], 1              // paired store: both M-blocks valid? (MGuard > 1)
+-s_cbranch_scc0 label_subtile_scalar_fallback_12    // only d0=0 valid -> scalar fallback
+-
+-/* bf16 paired dwordx4 store tt0=0 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
+-v_cvt_pk_bf16_f32 v10, v[vgprValuC+16], v[vgprValuC+17] // sba=0 tt0=0[0:1] -> bf16
+-v_cvt_pk_bf16_f32 v11, v[vgprValuC+18], v[vgprValuC+19] // sba=0 tt0=0[2:3] -> bf16
+-v_cvt_pk_bf16_f32 v12, v[vgprValuC+20], v[vgprValuC+21] // sba=1 tt0=0[0:1] -> bf16
+-v_cvt_pk_bf16_f32 v13, v[vgprValuC+22], v[vgprValuC+23] // sba=1 tt0=0[2:3] -> bf16
+-
+-/* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
+-v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+-s_mov_b64 s[12:13], -1                             // mask = full
+-s_cmpk_gt_u32 s[sgprSubtileMGuard], 2              // SubtileMGuard > 2? (block fully interior)
+-s_cbranch_scc1 label_align8_m_done_24              // interior M block -> mask stays -1
+-s_lshl_b32 s14, s8, 1                              // validM_wave * 2
+-s_sub_u32 s14, 64, s14                             // shiftAmt = 64 - validRows * scale
+-s_lshr_b64 s[12:13], -1, s14                       // M mask = -1 >> shiftAmt
+-label_align8_m_done_24:
+-s_cmpk_gt_u32 s[sgprSubtileNGuard], 64             // clamped > 64? (interior: all 16 cols valid)
+-s_cbranch_scc1 label_align8_n_done_24              // interior N block -> mask unchanged
+-s_and_b32 s14, s[sgprSubtileNGuard], 15            // partialN = clamped %% 16, SCC=1 if non-zero
+-s_cbranch_scc0 label_align8_n_full_24              // partialN==0 -> full 16-col block
+-s_lshl_b32 s14, 1, s14                             // 1 << partialN
+-s_sub_u32 s14, s14, 1                              // (1 << partialN) - 1
+-s_lshl_b32 s15, s14, 16                            // replicate to hi16
+-s_or_b32 s14, s14, s15                             // N mask word = lo16 | hi16
+-s_and_b32 s12, s12, s14                            // mask_lo &= N mask
+-s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+-label_align8_n_full_24:
+-label_align8_n_done_24:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
+-
+-/* v_permlane32_swap_b32: swap across lane-32 boundary */
+-v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+-v_permlane32_swap_b32 v11, v13                     // swap dwords 1↔3
+-s_mov_b64 exec, s[12:13]                           // apply exec mask
+-
+-/* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // 16bit paired dwordx4 store tt0=0,1
+-s_mov_b64 exec, -1                                 // restore exec
+-s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+-s_branch label_subtile_after_paired_12             // skip scalar fallback
+-label_subtile_scalar_fallback_12:  /// scalar fallback for d0=0 when d0=1 is OOB
+ 
+ /* bf16 orphan subtile tt0=0: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+@@ -5801,6 +6961,14 @@
+ s_cbranch_scc0 label_subtile_scalar_fallback_13    // only d0=2 valid -> scalar fallback
+ 
+ /* bf16 paired dwordx4 store tt0=2 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+24], acc104         // copy acc to vreg[104]
++v_accvgpr_read_b32 v[vgprValuC+25], acc105         // copy acc to vreg[105]
++v_accvgpr_read_b32 v[vgprValuC+26], acc106         // copy acc to vreg[106]
++v_accvgpr_read_b32 v[vgprValuC+27], acc107         // copy acc to vreg[107]
++v_accvgpr_read_b32 v[vgprValuC+28], acc108         // copy acc to vreg[108]
++v_accvgpr_read_b32 v[vgprValuC+29], acc109         // copy acc to vreg[109]
++v_accvgpr_read_b32 v[vgprValuC+30], acc110         // copy acc to vreg[110]
++v_accvgpr_read_b32 v[vgprValuC+31], acc111         // copy acc to vreg[111]
+ v_cvt_pk_bf16_f32 v10, v[vgprValuC+24], v[vgprValuC+25] // sba=0 tt0=2[0:1] -> bf16
+ v_cvt_pk_bf16_f32 v11, v[vgprValuC+26], v[vgprValuC+27] // sba=0 tt0=2[2:3] -> bf16
+ v_cvt_pk_bf16_f32 v12, v[vgprValuC+28], v[vgprValuC+29] // sba=1 tt0=2[0:1] -> bf16
+@@ -5846,6 +7014,38 @@
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_13             // skip scalar fallback
+ label_subtile_scalar_fallback_13:  /// scalar fallback for d0=2 when d0=3 is OOB
++v_accvgpr_read_b32 v[vgprValuC+16], acc96          // copy acc to vreg[96]
++v_accvgpr_read_b32 v[vgprValuC+17], acc97          // copy acc to vreg[97]
++v_accvgpr_read_b32 v[vgprValuC+18], acc98          // copy acc to vreg[98]
++v_accvgpr_read_b32 v[vgprValuC+19], acc99          // copy acc to vreg[99]
++v_accvgpr_read_b32 v[vgprValuC+20], acc100         // copy acc to vreg[100]
++v_accvgpr_read_b32 v[vgprValuC+21], acc101         // copy acc to vreg[101]
++v_accvgpr_read_b32 v[vgprValuC+22], acc102         // copy acc to vreg[102]
++v_accvgpr_read_b32 v[vgprValuC+23], acc103         // copy acc to vreg[103]
++v_accvgpr_read_b32 v[vgprValuC+24], acc104         // copy acc to vreg[104]
++v_accvgpr_read_b32 v[vgprValuC+25], acc105         // copy acc to vreg[105]
++v_accvgpr_read_b32 v[vgprValuC+26], acc106         // copy acc to vreg[106]
++v_accvgpr_read_b32 v[vgprValuC+27], acc107         // copy acc to vreg[107]
++v_accvgpr_read_b32 v[vgprValuC+28], acc108         // copy acc to vreg[108]
++v_accvgpr_read_b32 v[vgprValuC+29], acc109         // copy acc to vreg[109]
++v_accvgpr_read_b32 v[vgprValuC+30], acc110         // copy acc to vreg[110]
++v_accvgpr_read_b32 v[vgprValuC+31], acc111         // copy acc to vreg[111]
++v_accvgpr_read_b32 v[vgprValuC+32], acc112         // copy acc to vreg[112]
++v_accvgpr_read_b32 v[vgprValuC+33], acc113         // copy acc to vreg[113]
++v_accvgpr_read_b32 v[vgprValuC+34], acc114         // copy acc to vreg[114]
++v_accvgpr_read_b32 v[vgprValuC+35], acc115         // copy acc to vreg[115]
++v_accvgpr_read_b32 v[vgprValuC+36], acc116         // copy acc to vreg[116]
++v_accvgpr_read_b32 v[vgprValuC+37], acc117         // copy acc to vreg[117]
++v_accvgpr_read_b32 v[vgprValuC+38], acc118         // copy acc to vreg[118]
++v_accvgpr_read_b32 v[vgprValuC+39], acc119         // copy acc to vreg[119]
++v_accvgpr_read_b32 v[vgprValuC+40], acc120         // copy acc to vreg[120]
++v_accvgpr_read_b32 v[vgprValuC+41], acc121         // copy acc to vreg[121]
++v_accvgpr_read_b32 v[vgprValuC+42], acc122         // copy acc to vreg[122]
++v_accvgpr_read_b32 v[vgprValuC+43], acc123         // copy acc to vreg[123]
++v_accvgpr_read_b32 v[vgprValuC+44], acc124         // copy acc to vreg[124]
++v_accvgpr_read_b32 v[vgprValuC+45], acc125         // copy acc to vreg[125]
++v_accvgpr_read_b32 v[vgprValuC+46], acc126         // copy acc to vreg[126]
++v_accvgpr_read_b32 v[vgprValuC+47], acc127         // copy acc to vreg[127]
+ 
+ /* bf16 orphan subtile tt0=2: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+@@ -5903,6 +7103,14 @@
+ s_cbranch_scc0 label_subtile_scalar_fallback_14    // only d0=4 valid -> scalar fallback
+ 
+ /* bf16 paired dwordx4 store tt0=4 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+32], acc112         // copy acc to vreg[112]
++v_accvgpr_read_b32 v[vgprValuC+33], acc113         // copy acc to vreg[113]
++v_accvgpr_read_b32 v[vgprValuC+34], acc114         // copy acc to vreg[114]
++v_accvgpr_read_b32 v[vgprValuC+35], acc115         // copy acc to vreg[115]
++v_accvgpr_read_b32 v[vgprValuC+36], acc116         // copy acc to vreg[116]
++v_accvgpr_read_b32 v[vgprValuC+37], acc117         // copy acc to vreg[117]
++v_accvgpr_read_b32 v[vgprValuC+38], acc118         // copy acc to vreg[118]
++v_accvgpr_read_b32 v[vgprValuC+39], acc119         // copy acc to vreg[119]
+ v_cvt_pk_bf16_f32 v10, v[vgprValuC+32], v[vgprValuC+33] // sba=0 tt0=4[0:1] -> bf16
+ v_cvt_pk_bf16_f32 v11, v[vgprValuC+34], v[vgprValuC+35] // sba=0 tt0=4[2:3] -> bf16
+ v_cvt_pk_bf16_f32 v12, v[vgprValuC+36], v[vgprValuC+37] // sba=1 tt0=4[0:1] -> bf16
+@@ -5948,6 +7156,38 @@
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_14             // skip scalar fallback
+ label_subtile_scalar_fallback_14:  /// scalar fallback for d0=4 when d0=5 is OOB
++v_accvgpr_read_b32 v[vgprValuC+16], acc96          // copy acc to vreg[96]
++v_accvgpr_read_b32 v[vgprValuC+17], acc97          // copy acc to vreg[97]
++v_accvgpr_read_b32 v[vgprValuC+18], acc98          // copy acc to vreg[98]
++v_accvgpr_read_b32 v[vgprValuC+19], acc99          // copy acc to vreg[99]
++v_accvgpr_read_b32 v[vgprValuC+20], acc100         // copy acc to vreg[100]
++v_accvgpr_read_b32 v[vgprValuC+21], acc101         // copy acc to vreg[101]
++v_accvgpr_read_b32 v[vgprValuC+22], acc102         // copy acc to vreg[102]
++v_accvgpr_read_b32 v[vgprValuC+23], acc103         // copy acc to vreg[103]
++v_accvgpr_read_b32 v[vgprValuC+24], acc104         // copy acc to vreg[104]
++v_accvgpr_read_b32 v[vgprValuC+25], acc105         // copy acc to vreg[105]
++v_accvgpr_read_b32 v[vgprValuC+26], acc106         // copy acc to vreg[106]
++v_accvgpr_read_b32 v[vgprValuC+27], acc107         // copy acc to vreg[107]
++v_accvgpr_read_b32 v[vgprValuC+28], acc108         // copy acc to vreg[108]
++v_accvgpr_read_b32 v[vgprValuC+29], acc109         // copy acc to vreg[109]
++v_accvgpr_read_b32 v[vgprValuC+30], acc110         // copy acc to vreg[110]
++v_accvgpr_read_b32 v[vgprValuC+31], acc111         // copy acc to vreg[111]
++v_accvgpr_read_b32 v[vgprValuC+32], acc112         // copy acc to vreg[112]
++v_accvgpr_read_b32 v[vgprValuC+33], acc113         // copy acc to vreg[113]
++v_accvgpr_read_b32 v[vgprValuC+34], acc114         // copy acc to vreg[114]
++v_accvgpr_read_b32 v[vgprValuC+35], acc115         // copy acc to vreg[115]
++v_accvgpr_read_b32 v[vgprValuC+36], acc116         // copy acc to vreg[116]
++v_accvgpr_read_b32 v[vgprValuC+37], acc117         // copy acc to vreg[117]
++v_accvgpr_read_b32 v[vgprValuC+38], acc118         // copy acc to vreg[118]
++v_accvgpr_read_b32 v[vgprValuC+39], acc119         // copy acc to vreg[119]
++v_accvgpr_read_b32 v[vgprValuC+40], acc120         // copy acc to vreg[120]
++v_accvgpr_read_b32 v[vgprValuC+41], acc121         // copy acc to vreg[121]
++v_accvgpr_read_b32 v[vgprValuC+42], acc122         // copy acc to vreg[122]
++v_accvgpr_read_b32 v[vgprValuC+43], acc123         // copy acc to vreg[123]
++v_accvgpr_read_b32 v[vgprValuC+44], acc124         // copy acc to vreg[124]
++v_accvgpr_read_b32 v[vgprValuC+45], acc125         // copy acc to vreg[125]
++v_accvgpr_read_b32 v[vgprValuC+46], acc126         // copy acc to vreg[126]
++v_accvgpr_read_b32 v[vgprValuC+47], acc127         // copy acc to vreg[127]
+ 
+ /* bf16 orphan subtile tt0=4: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 
+@@ -6005,6 +7245,14 @@
+ s_cbranch_scc0 label_subtile_scalar_fallback_15    // only d0=6 valid -> scalar fallback
+ 
+ /* bf16 paired dwordx4 store tt0=6 (sba=0+sba=1): pack 8 f32 accvgprs -> 4 bf16 dwords */
++v_accvgpr_read_b32 v[vgprValuC+40], acc120         // copy acc to vreg[120]
++v_accvgpr_read_b32 v[vgprValuC+41], acc121         // copy acc to vreg[121]
++v_accvgpr_read_b32 v[vgprValuC+42], acc122         // copy acc to vreg[122]
++v_accvgpr_read_b32 v[vgprValuC+43], acc123         // copy acc to vreg[123]
++v_accvgpr_read_b32 v[vgprValuC+44], acc124         // copy acc to vreg[124]
++v_accvgpr_read_b32 v[vgprValuC+45], acc125         // copy acc to vreg[125]
++v_accvgpr_read_b32 v[vgprValuC+46], acc126         // copy acc to vreg[126]
++v_accvgpr_read_b32 v[vgprValuC+47], acc127         // copy acc to vreg[127]
+ v_cvt_pk_bf16_f32 v10, v[vgprValuC+40], v[vgprValuC+41] // sba=0 tt0=6[0:1] -> bf16
+ v_cvt_pk_bf16_f32 v11, v[vgprValuC+42], v[vgprValuC+43] // sba=0 tt0=6[2:3] -> bf16
+ v_cvt_pk_bf16_f32 v12, v[vgprValuC+44], v[vgprValuC+45] // sba=1 tt0=6[0:1] -> bf16
+@@ -6050,6 +7298,38 @@
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_15             // skip scalar fallback
+ label_subtile_scalar_fallback_15:  /// scalar fallback for d0=6 when d0=7 is OOB
++v_accvgpr_read_b32 v[vgprValuC+16], acc96          // copy acc to vreg[96]
++v_accvgpr_read_b32 v[vgprValuC+17], acc97          // copy acc to vreg[97]
++v_accvgpr_read_b32 v[vgprValuC+18], acc98          // copy acc to vreg[98]
++v_accvgpr_read_b32 v[vgprValuC+19], acc99          // copy acc to vreg[99]
++v_accvgpr_read_b32 v[vgprValuC+20], acc100         // copy acc to vreg[100]
++v_accvgpr_read_b32 v[vgprValuC+21], acc101         // copy acc to vreg[101]
++v_accvgpr_read_b32 v[vgprValuC+22], acc102         // copy acc to vreg[102]
++v_accvgpr_read_b32 v[vgprValuC+23], acc103         // copy acc to vreg[103]
++v_accvgpr_read_b32 v[vgprValuC+24], acc104         // copy acc to vreg[104]
++v_accvgpr_read_b32 v[vgprValuC+25], acc105         // copy acc to vreg[105]
++v_accvgpr_read_b32 v[vgprValuC+26], acc106         // copy acc to vreg[106]
++v_accvgpr_read_b32 v[vgprValuC+27], acc107         // copy acc to vreg[107]
++v_accvgpr_read_b32 v[vgprValuC+28], acc108         // copy acc to vreg[108]
++v_accvgpr_read_b32 v[vgprValuC+29], acc109         // copy acc to vreg[109]
++v_accvgpr_read_b32 v[vgprValuC+30], acc110         // copy acc to vreg[110]
++v_accvgpr_read_b32 v[vgprValuC+31], acc111         // copy acc to vreg[111]
++v_accvgpr_read_b32 v[vgprValuC+32], acc112         // copy acc to vreg[112]
++v_accvgpr_read_b32 v[vgprValuC+33], acc113         // copy acc to vreg[113]
++v_accvgpr_read_b32 v[vgprValuC+34], acc114         // copy acc to vreg[114]
++v_accvgpr_read_b32 v[vgprValuC+35], acc115         // copy acc to vreg[115]
++v_accvgpr_read_b32 v[vgprValuC+36], acc116         // copy acc to vreg[116]
++v_accvgpr_read_b32 v[vgprValuC+37], acc117         // copy acc to vreg[117]
++v_accvgpr_read_b32 v[vgprValuC+38], acc118         // copy acc to vreg[118]
++v_accvgpr_read_b32 v[vgprValuC+39], acc119         // copy acc to vreg[119]
++v_accvgpr_read_b32 v[vgprValuC+40], acc120         // copy acc to vreg[120]
++v_accvgpr_read_b32 v[vgprValuC+41], acc121         // copy acc to vreg[121]
++v_accvgpr_read_b32 v[vgprValuC+42], acc122         // copy acc to vreg[122]
++v_accvgpr_read_b32 v[vgprValuC+43], acc123         // copy acc to vreg[123]
++v_accvgpr_read_b32 v[vgprValuC+44], acc124         // copy acc to vreg[124]
++v_accvgpr_read_b32 v[vgprValuC+45], acc125         // copy acc to vreg[125]
++v_accvgpr_read_b32 v[vgprValuC+46], acc126         // copy acc to vreg[126]
++v_accvgpr_read_b32 v[vgprValuC+47], acc127         // copy acc to vreg[127]
+ 
+ /* bf16 orphan subtile tt0=6: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+ 

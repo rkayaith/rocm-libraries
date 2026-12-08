@@ -1,0 +1,15 @@
+{
+  "parent": "kernels/output-permlane-pipeline-fixed.s",
+  "parent_sha256": "9ba129de3426578e1759f16bae5d737508f736ed854bfaf3b3519df0ec74fde7",
+  "output": "kernels/vector-operands.s",
+  "output_sha256": "422d6ebf220dd48e28a2ab659c08332e74f51b807f44d470c1c7b4afbc38c42d",
+  "description": "Advance fixed-shape global offsets in VGPRs instead of per-tile SRD base/carry updates.\n\nFor M=25600 N=8192 K=6144 only, all 46 main tiles are full and every operand offset is below 2^32. A/B move v1/v6 by128 per tile; native scale addresses move v125/v126 by256 at the 23 two-tile epochs. Preserve absolute global addresses, loads and all waits. At the final-two-tile entry reconcile each changed descriptor and vector offset by5888 bytes, including native scale num_records, so the inherited tail sees exactly its original state. Head/tail unmapped guards validate bounds.\n",
+  "roles": [
+    "A",
+    "B"
+  ],
+  "static_counts": {
+    "A": 6,
+    "B": 6
+  }
+}

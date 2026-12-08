@@ -1,0 +1,38 @@
+[
+  {
+    "label": "mfma-lds-interleave",
+    "parent": "kernels/inherited-eight/w2x4-alpha.s",
+    "parent_sha256": "daa9cdad52d158e2dff18b66d63bd36f75553ced9b239fb7ae5a8783e5436126",
+    "output": "kernels/mfma-lds-interleave.s",
+    "output_sha256": "1f1082c02eba1f8827915e9cd5448df8668f5df1848c254bc21266385b4d8a6f",
+    "diff": "kernels/mfma-lds-interleave.diff",
+    "description": "Scales first; MFMA dependency-derived partial waits, all LDS reads drained before reuse barriers."
+  },
+  {
+    "label": "coalesced-lds-reuse",
+    "parent": "kernels/mfma-lds-interleave.s",
+    "parent_sha256": "1f1082c02eba1f8827915e9cd5448df8668f5df1848c254bc21266385b4d8a6f",
+    "output": "kernels/coalesced-lds-reuse.s",
+    "output_sha256": "21309ac245b447b9f2c29d2008d6a0684ffc81cda8c473edcab7a37af6f1d8f8",
+    "diff": "kernels/coalesced-lds-reuse.diff",
+    "description": "Pull A6/A7 reads before first overwrite; merge two reuse barriers, retain availability barrier."
+  },
+  {
+    "label": "cross-tile-lds-prefetch",
+    "parent": "kernels/coalesced-lds-reuse.s",
+    "parent_sha256": "21309ac245b447b9f2c29d2008d6a0684ffc81cda8c473edcab7a37af6f1d8f8",
+    "output": "kernels/cross-tile-lds-prefetch.s",
+    "output_sha256": "9c2213b427ebde4186c0d4b24af6525050a288bddf8f14a94603075eebda06fa",
+    "diff": "kernels/cross-tile-lds-prefetch.diff",
+    "description": "Wait vmcnt(6) at p2 for every preceding next-tile DMA; A0-A3 reads overlap p2 MFMA after last use in p1, no added registers."
+  },
+  {
+    "label": "k-loop-unroll4",
+    "parent": "kernels/cross-tile-lds-prefetch.s",
+    "parent_sha256": "9c2213b427ebde4186c0d4b24af6525050a288bddf8f14a94603075eebda06fa",
+    "output": "kernels/k-loop-unroll4.s",
+    "output_sha256": "7211522916542fc876150987eadf0c61aa3610e080c8e742abcfe109a9457684",
+    "diff": "kernels/k-loop-unroll4.diff",
+    "description": "Four-copy unroll specialized K6144/DU128=48, nosk=1, preserving final two-copy path."
+  }
+]

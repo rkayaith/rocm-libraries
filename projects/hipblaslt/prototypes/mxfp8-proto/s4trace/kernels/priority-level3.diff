@@ -1,0 +1,218 @@
+--- kernels/static-a-ring-phase-fixed.s
++++ kernels/priority-level3.s
+@@ -2447,7 +2447,7 @@
+ ds_read_b128 v[72:75], v4 offset:12288             // SubtileA[6, 0] subIterK=0 read=1
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+@@ -2484,7 +2484,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=0] * B[1,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=1 subIterK=0 */
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=0] * B[3,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=0] * B[2,K=0]
+@@ -2510,7 +2510,7 @@
+ s_barrier                                          // Barrier
+ v_add_u32 v2, 32768, v2 // static A read phase
+ v_add_u32 v4, 32768, v4
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=0] * B[0,K=0]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+@@ -2551,7 +2551,7 @@
+ v_add_u32 v127, v126, s[sgprScaleGroupSpanMXSB]
+ buffer_load_dword v124, v127, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen
+ 
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=0] * B[2,K=0]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+@@ -2586,7 +2586,7 @@
+ ds_read_b128 v[72:75], v4 offset:12288             // SubtileA[6, 0] subIterK=0 read=1
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+@@ -2623,7 +2623,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=1] * B[1,K=1]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=1 subIterK=0 */
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=1] * B[3,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=1] * B[2,K=1]
+@@ -2644,7 +2644,7 @@
+ s_barrier                                          // Barrier
+ v_add_u32 v2, 32768, v2 // static A read phase
+ v_add_u32 v4, 32768, v4
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=1] * B[0,K=1]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+@@ -2667,7 +2667,7 @@
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ ds_read_b128 v[48:51], v4 offset:6144              // SubtileA[3, 0] subIterK=0 read=1
+ /* partition=3 subIterK=0 */
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=1] * B[2,K=1]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+@@ -2712,7 +2712,7 @@
+ ds_read_b128 v[72:75], v4 offset:12288             // SubtileA[6, 0] subIterK=0 read=1
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+@@ -2749,7 +2749,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=0] * B[1,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=1 subIterK=0 */
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=0] * B[3,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=0] * B[2,K=0]
+@@ -2775,7 +2775,7 @@
+ s_barrier                                          // Barrier
+ v_add_u32 v2, -65536, v2 // static A read phase
+ v_add_u32 v4, -65536, v4
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=0] * B[0,K=0]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+@@ -2816,7 +2816,7 @@
+ v_add_u32 v127, v126, s[sgprScaleGroupSpanMXSB]
+ buffer_load_dword v124, v127, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen
+ 
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=0] * B[2,K=0]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+@@ -2851,7 +2851,7 @@
+ ds_read_b128 v[72:75], v4 offset:12288             // SubtileA[6, 0] subIterK=0 read=1
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+@@ -2888,7 +2888,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=1] * B[1,K=1]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=1 subIterK=0 */
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=1] * B[3,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=1] * B[2,K=1]
+@@ -2909,7 +2909,7 @@
+ s_barrier                                          // Barrier
+ v_add_u32 v2, 32768, v2 // static A read phase
+ v_add_u32 v4, 32768, v4
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=1] * B[0,K=1]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+@@ -2932,7 +2932,7 @@
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ ds_read_b128 v[48:51], v4 offset:6144              // SubtileA[3, 0] subIterK=0 read=1
+ /* partition=3 subIterK=0 */
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=1] * B[2,K=1]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+@@ -2977,7 +2977,7 @@
+ ds_read_b128 v[72:75], v4 offset:12288             // SubtileA[6, 0] subIterK=0 read=1
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+@@ -3014,7 +3014,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=0] * B[1,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=1 subIterK=0 */
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=0] * B[3,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=0] * B[2,K=0]
+@@ -3040,7 +3040,7 @@
+ s_barrier                                          // Barrier
+ v_add_u32 v2, 32768, v2 // static A read phase
+ v_add_u32 v4, 32768, v4
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=0] * B[0,K=0]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+@@ -3081,7 +3081,7 @@
+ v_add_u32 v127, v126, s[sgprScaleGroupSpanMXSB]
+ buffer_load_dword v124, v127, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen
+ 
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=0] * B[2,K=0]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+@@ -3116,7 +3116,7 @@
+ ds_read_b128 v[72:75], v4 offset:12288             // SubtileA[6, 0] subIterK=0 read=1
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+@@ -3153,7 +3153,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=1] * B[1,K=1]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=1 subIterK=0 */
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=1] * B[3,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=1] * B[2,K=1]
+@@ -3174,7 +3174,7 @@
+ s_barrier                                          // Barrier
+ v_add_u32 v2, -65536, v2 // static A read phase
+ v_add_u32 v4, -65536, v4
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=1] * B[0,K=1]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+@@ -3197,7 +3197,7 @@
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ ds_read_b128 v[48:51], v4 offset:6144              // SubtileA[3, 0] subIterK=0 read=1
+ /* partition=3 subIterK=0 */
+-s_setprio 1 // s4trace: prioritize current MFMA partition
++s_setprio 3 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=1] * B[2,K=1]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */

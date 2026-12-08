@@ -1,0 +1,272 @@
+--- kernels/scale-async-prefetch-fixed.s
++++ kernels/a-ring3.s
+@@ -1864,10 +1864,10 @@
+ s_nop 0                                            // Wait for VGPR to be ready
+ v_readfirstlane_b32 s[sgprLocalWriteBaseAddrA], v2 // Store base LDS offset, will be modified
+ v_readfirstlane_b32 s[sgprLocalWriteBaseAddrB], v3 // Store base LDS offset, will be modified
+-s_add_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], 0x8000
+-s_add_u32 s[sgprSwapA], s[sgprLocalWriteBaseAddrA], 81920
++s_add_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], 0x18000
++s_add_u32 s[sgprSwapA], s[sgprLocalWriteBaseAddrA], 32768
+ s_xor_b32 s[sgprSwapA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
+-s_add_u32 s[sgprSwapB], s[sgprLocalWriteBaseAddrB], 81920
++s_add_u32 s[sgprSwapB], s[sgprLocalWriteBaseAddrB], 32768
+ s_xor_b32 s[sgprSwapB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+ /* Compute shared offsets used by m0 in DTL loads */
+ v_lshrrev_b32 v1, 0x6, v[vgprSerial]               // Wave Id
+@@ -1877,9 +1877,9 @@
+ v_readfirstlane_b32 s[sgprLocalWriteBaseAddrMXSB], v1 // Store base LDS offset, will be modified
+ s_add_u32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], 0x10000
+ s_add_u32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], 0x12000
+-s_add_u32 s[sgprSwapMXSA], s[sgprLocalWriteBaseAddrMXSA], 81920
++s_add_u32 s[sgprSwapMXSA], s[sgprLocalWriteBaseAddrMXSA], 32768
+ s_xor_b32 s[sgprSwapMXSA], s[sgprLocalWriteBaseAddrMXSA], s[sgprSwapMXSA]
+-s_add_u32 s[sgprSwapMXSB], s[sgprLocalWriteBaseAddrMXSB], 81920
++s_add_u32 s[sgprSwapMXSB], s[sgprLocalWriteBaseAddrMXSB], 32768
+ s_xor_b32 s[sgprSwapMXSB], s[sgprLocalWriteBaseAddrMXSB], s[sgprSwapMXSB]
+ 
+ /* global read addresses: addresses a */
+@@ -2186,10 +2186,10 @@
+ v_mul_lo_u32 v17, s91, v17
+ v_add_u32 v7, v7, v17                              // B: wave partition LR offset
+ v_add_u32 v9, v9, v17                              // B: wave partition LR offset
+-s_mov_b32 s91, 32768                               // ldsStartOffsetB
++s_mov_b32 s91, 98304                               // ldsStartOffsetB
+ v_add_u32 v7, s91, v7                              // B matrix offset in LDS
+ v_add_u32 v9, s91, v9                              // B matrix offset in LDS
+-s_mov_b32 s91, 81920                               // Store Total Lds Size for one buffer
++s_mov_b32 s91, 32768                               // Store Total Lds Size for one buffer
+ v_add_u32 v3, v2, s91
+ v_xor_b32 v3, v2, v3
+ v_add_u32 v5, v4, s91
+@@ -2228,7 +2228,7 @@
+ v_add_u32 v12, v12, s91                            // scaleA: +=LDS offset
+ s_mov_b32 s91, 0x12000                             // scale: LDS offset for B scale
+ v_add_u32 v15, v15, s91                            // scaleB: +=LDS offset
+-s_mov_b32 s91, 81920                               // scale: total LDS size for swap
++s_mov_b32 s91, 32768                               // scale: total LDS size for swap
+ v_add_u32 v13, v12, s91                            // scaleMXSA: LR swap
+ v_xor_b32 v13, v12, v13                            // scaleMXSA: LR swap
+ v_add_u32 v16, v15, s91                            // scaleMXSB: LR swap
+@@ -2336,7 +2336,10 @@
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128            // A: advance SRD by 128 bytes
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ /* Emit code to swap A GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
++s_add_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], 32768
++s_cmp_ge_u32 s[sgprLocalWriteBaseAddrA], 98304
++s_cselect_b32 s[sgprSwapA], 98304, 0
++s_sub_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+ /* Emit code to swap B GR m0 offsets */
+@@ -2453,7 +2456,10 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ /* Emit code to swap A GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
++s_add_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], 32768
++s_cmp_ge_u32 s[sgprLocalWriteBaseAddrA], 98304
++s_cselect_b32 s[sgprSwapA], 98304, 0
++s_sub_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=0] * B[0,K=0]
+@@ -2500,8 +2506,14 @@
+ /* partition=2 subIterK=0 */
+ s_waitcnt vmcnt(6)                                 // Wait GR (per-subIterK): A=4 B=4 SA=1 SB=0 // p2: four A plus two B newer DMAs
+ s_barrier                                          // Barrier
+-v_xor_b32 v2, v2, v3
+-v_xor_b32 v4, v4, v5
++v_add_u32 v2, 32768, v2 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v2
++v_cmp_le_u32 vcc, 98304, v2
++v_cndmask_b32 v2, v2, v12, vcc
++v_add_u32 v4, 32768, v4 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v4
++v_cmp_le_u32 vcc, 98304, v4
++v_cndmask_b32 v4, v4, v12, vcc
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=0] * B[0,K=0]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+@@ -2587,7 +2599,10 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* Emit code to swap A GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
++s_add_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], 32768
++s_cmp_ge_u32 s[sgprLocalWriteBaseAddrA], 98304
++s_cselect_b32 s[sgprSwapA], 98304, 0
++s_sub_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=1] * B[0,K=1]
+@@ -2629,8 +2644,14 @@
+ /* partition=2 subIterK=0 */
+ s_waitcnt vmcnt(6)                                 // Wait GR (per-subIterK): A=4 B=4 SA=0 SB=0 // p2: four A plus two B newer DMAs
+ s_barrier                                          // Barrier
+-v_xor_b32 v2, v2, v3
+-v_xor_b32 v4, v4, v5
++v_add_u32 v2, 32768, v2 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v2
++v_cmp_le_u32 vcc, 98304, v2
++v_cndmask_b32 v2, v2, v12, vcc
++v_add_u32 v4, 32768, v4 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v4
++v_cmp_le_u32 vcc, 98304, v4
++v_cndmask_b32 v4, v4, v12, vcc
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=1] * B[0,K=1]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+@@ -2708,7 +2729,10 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ /* Emit code to swap A GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
++s_add_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], 32768
++s_cmp_ge_u32 s[sgprLocalWriteBaseAddrA], 98304
++s_cselect_b32 s[sgprSwapA], 98304, 0
++s_sub_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=0] * B[0,K=0]
+@@ -2755,8 +2779,14 @@
+ /* partition=2 subIterK=0 */
+ s_waitcnt vmcnt(6)                                 // Wait GR (per-subIterK): A=4 B=4 SA=1 SB=0 // p2: four A plus two B newer DMAs
+ s_barrier                                          // Barrier
+-v_xor_b32 v2, v2, v3
+-v_xor_b32 v4, v4, v5
++v_add_u32 v2, 32768, v2 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v2
++v_cmp_le_u32 vcc, 98304, v2
++v_cndmask_b32 v2, v2, v12, vcc
++v_add_u32 v4, 32768, v4 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v4
++v_cmp_le_u32 vcc, 98304, v4
++v_cndmask_b32 v4, v4, v12, vcc
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=0] * B[0,K=0]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+@@ -2842,7 +2872,10 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* Emit code to swap A GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
++s_add_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], 32768
++s_cmp_ge_u32 s[sgprLocalWriteBaseAddrA], 98304
++s_cselect_b32 s[sgprSwapA], 98304, 0
++s_sub_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=1] * B[0,K=1]
+@@ -2884,8 +2917,14 @@
+ /* partition=2 subIterK=0 */
+ s_waitcnt vmcnt(6)                                 // Wait GR (per-subIterK): A=4 B=4 SA=0 SB=0 // p2: four A plus two B newer DMAs
+ s_barrier                                          // Barrier
+-v_xor_b32 v2, v2, v3
+-v_xor_b32 v4, v4, v5
++v_add_u32 v2, 32768, v2 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v2
++v_cmp_le_u32 vcc, 98304, v2
++v_cndmask_b32 v2, v2, v12, vcc
++v_add_u32 v4, 32768, v4 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v4
++v_cmp_le_u32 vcc, 98304, v4
++v_cndmask_b32 v4, v4, v12, vcc
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=1] * B[0,K=1]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+@@ -2962,7 +3001,10 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ /* Emit code to swap A GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
++s_add_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], 32768
++s_cmp_ge_u32 s[sgprLocalWriteBaseAddrA], 98304
++s_cselect_b32 s[sgprSwapA], 98304, 0
++s_sub_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+@@ -3014,8 +3056,14 @@
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+ /* Emit code to swap A LR vgpr offsets */
+-v_xor_b32 v2, v2, v3
+-v_xor_b32 v4, v4, v5
++v_add_u32 v2, 32768, v2 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v2
++v_cmp_le_u32 vcc, 98304, v2
++v_cndmask_b32 v2, v2, v12, vcc
++v_add_u32 v4, 32768, v4 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v4
++v_cmp_le_u32 vcc, 98304, v4
++v_cndmask_b32 v4, v4, v12, vcc
+ /* Emit code to swap B LR vgpr offsets */
+ v_xor_b32 v7, v7, v8
+ v_xor_b32 v9, v9, v10
+@@ -3097,9 +3145,15 @@
+ s_barrier                                          // Barrier
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[88:91], v[68:75], v[100:107], acc[88:91], v116, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,2] += A[6,K=1] * B[2,K=1]
+ /* Emit code to swap A LR vgpr offsets */
+-v_xor_b32 v2, v2, v3
++v_add_u32 v2, 32768, v2 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v2
++v_cmp_le_u32 vcc, 98304, v2
++v_cndmask_b32 v2, v2, v12, vcc
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[120:123], v[68:75], v[108:115], acc[120:123], v116, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,3] += A[6,K=1] * B[3,K=1]
+-v_xor_b32 v4, v4, v5
++v_add_u32 v4, 32768, v4 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v4
++v_cmp_le_u32 vcc, 98304, v4
++v_cndmask_b32 v4, v4, v12, vcc
+ /* Emit code to swap B LR vgpr offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[76:83], v[100:107], acc[92:95], v116, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=1] * B[2,K=1]
+ v_xor_b32 v7, v7, v8
+@@ -3128,7 +3182,10 @@
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* Emit code to swap A GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
++s_add_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], 32768
++s_cmp_ge_u32 s[sgprLocalWriteBaseAddrA], 98304
++s_cselect_b32 s[sgprSwapA], 98304, 0
++s_sub_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+@@ -3170,8 +3227,14 @@
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+ /* Emit code to swap A LR vgpr offsets */
+-v_xor_b32 v2, v2, v3
+-v_xor_b32 v4, v4, v5
++v_add_u32 v2, 32768, v2 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v2
++v_cmp_le_u32 vcc, 98304, v2
++v_cndmask_b32 v2, v2, v12, vcc
++v_add_u32 v4, 32768, v4 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v4
++v_cmp_le_u32 vcc, 98304, v4
++v_cndmask_b32 v4, v4, v12, vcc
+ /* Emit code to swap B LR vgpr offsets */
+ v_xor_b32 v7, v7, v8
+ v_xor_b32 v9, v9, v10
+@@ -3264,9 +3327,15 @@
+ s_barrier                                          // Barrier
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[88:91], v[68:75], v[100:107], acc[88:91], v116, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,2] += A[6,K=0] * B[2,K=0]
+ /* Emit code to swap A LR vgpr offsets */
+-v_xor_b32 v2, v2, v3
++v_add_u32 v2, 32768, v2 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v2
++v_cmp_le_u32 vcc, 98304, v2
++v_cndmask_b32 v2, v2, v12, vcc
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[120:123], v[68:75], v[108:115], acc[120:123], v116, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,3] += A[6,K=0] * B[3,K=0]
+-v_xor_b32 v4, v4, v5
++v_add_u32 v4, 32768, v4 // s4trace: next A ring slot
++v_subrev_u32 v12, 98304, v4
++v_cmp_le_u32 vcc, 98304, v4
++v_cndmask_b32 v4, v4, v12, vcc
+ /* Emit code to swap B LR vgpr offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[76:83], v[100:107], acc[92:95], v116, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=0] * B[2,K=0]
+ v_xor_b32 v7, v7, v8

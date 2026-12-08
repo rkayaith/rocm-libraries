@@ -1,0 +1,29 @@
+[
+  {
+    "name": "mfma-priority",
+    "parent": "kernels/k-loop-unroll4.s",
+    "parent_sha256": "7211522916542fc876150987eadf0c61aa3610e080c8e742abcfe109a9457684",
+    "output": "kernels/mfma-priority.s",
+    "output_sha256": "7ad15a7910a69895903b43764963956215ce9261843a30131e022cacf043ce30",
+    "diff": "kernels/mfma-priority.diff",
+    "description": "Use FlyDSL priority 1 during each eight-MFMA partition, restore 0 afterward. At this step existing interleaved transport also shares the partition priority; next row forms separate MFMA bursts."
+  },
+  {
+    "name": "mfma-bursts",
+    "parent": "kernels/mfma-priority.s",
+    "parent_sha256": "7ad15a7910a69895903b43764963956215ce9261843a30131e022cacf043ce30",
+    "output": "kernels/mfma-bursts.s",
+    "output_sha256": "26c9826651263bf44801a9ab2f161abf96102d6f4954d3d8d0c388b3e34b7c13",
+    "diff": "kernels/mfma-bursts.diff",
+    "description": "Move each partition interleaved scalar/DMA/prefetch sequence before its eight contiguous MFMAs; preserve DMA, LDS-read and accumulator update order. Read destinations in the moved sequence do not overlap any operand of the current partition."
+  },
+  {
+    "name": "mfma-burst-tail",
+    "parent": "kernels/mfma-priority.s",
+    "parent_sha256": "7ad15a7910a69895903b43764963956215ce9261843a30131e022cacf043ce30",
+    "output": "kernels/mfma-burst-tail.s",
+    "output_sha256": "ae630181e0681a9842342e5c7c293ae348e914841ddb0a43f5c1731c570006a4",
+    "diff": "kernels/mfma-burst-tail.diff",
+    "description": "Keep current operand reads and availability waits before each eight-MFMA priority burst; move interleaved transport to the end of the partition, following FlyDSL compute-then-issue phase order. Preserve MFMA/DMA/LDS read order and operand lifetimes."
+  }
+]

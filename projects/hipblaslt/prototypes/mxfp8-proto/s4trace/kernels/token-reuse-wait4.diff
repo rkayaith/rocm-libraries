@@ -1,0 +1,206 @@
+--- kernels/static-a-ring-phase-fixed.s
++++ kernels/token-reuse-wait4.s
+@@ -2448,7 +2448,6 @@
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
+@@ -2465,14 +2464,15 @@
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 12288
+ s_nop 0
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s58 offen offset:0 lds // A lookahead vector 3
++s_waitcnt lgkmcnt(14) // s4trace: exact operand completion
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[84:91], acc[0:3], v17, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-s_waitcnt lgkmcnt(12) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(12) // s4trace: exact operand completion
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[20:27], v[92:99], acc[32:35], v17, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ /* Emit code to swap A GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=0] * B[0,K=0]
+-s_waitcnt lgkmcnt(0) // s4trace: drain reads before existing barrier
++s_waitcnt lgkmcnt(4) // s4trace: complete B reads; current A slot is not overwritten
+ s_barrier // s4eight: single reuse barrier before first DMA
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=0] * B[0,K=0]
+@@ -2507,6 +2507,7 @@
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=2 subIterK=0 */
+ s_waitcnt vmcnt(6)                                 // Wait GR (per-subIterK): A=4 B=4 SA=1 SB=0 // p2: four A plus two B newer DMAs
++s_waitcnt lgkmcnt(0) // s4trace: complete remaining current A reads before availability; next-wave lookahead may reuse this slot
+ s_barrier                                          // Barrier
+ v_add_u32 v2, 32768, v2 // static A read phase
+ v_add_u32 v4, 32768, v4
+@@ -2587,7 +2588,6 @@
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
+@@ -2604,14 +2604,15 @@
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 12288
+ s_nop 0
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s58 offen offset:0 lds // A lookahead vector 3
++s_waitcnt lgkmcnt(14) // s4trace: exact operand completion
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[84:91], acc[0:3], v17, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-s_waitcnt lgkmcnt(12) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(12) // s4trace: exact operand completion
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[20:27], v[92:99], acc[32:35], v17, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* Emit code to swap A GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=1] * B[0,K=1]
+-s_waitcnt lgkmcnt(0) // s4trace: drain reads before existing barrier
++s_waitcnt lgkmcnt(4) // s4trace: complete B reads; current A slot is not overwritten
+ s_barrier // s4eight: single reuse barrier before first DMA
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=1] * B[0,K=1]
+@@ -2641,6 +2642,7 @@
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=2 subIterK=0 */
+ s_waitcnt vmcnt(6)                                 // Wait GR (per-subIterK): A=4 B=4 SA=0 SB=0 // p2: four A plus two B newer DMAs
++s_waitcnt lgkmcnt(0) // s4trace: complete remaining current A reads before availability; next-wave lookahead may reuse this slot
+ s_barrier                                          // Barrier
+ v_add_u32 v2, 32768, v2 // static A read phase
+ v_add_u32 v4, 32768, v4
+@@ -2713,7 +2715,6 @@
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
+@@ -2730,14 +2731,15 @@
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 12288
+ s_nop 0
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s58 offen offset:0 lds // A lookahead vector 3
++s_waitcnt lgkmcnt(14) // s4trace: exact operand completion
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[84:91], acc[0:3], v17, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-s_waitcnt lgkmcnt(12) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(12) // s4trace: exact operand completion
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[20:27], v[92:99], acc[32:35], v17, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ /* Emit code to swap A GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=0] * B[0,K=0]
+-s_waitcnt lgkmcnt(0) // s4trace: drain reads before existing barrier
++s_waitcnt lgkmcnt(4) // s4trace: complete B reads; current A slot is not overwritten
+ s_barrier // s4eight: single reuse barrier before first DMA
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=0] * B[0,K=0]
+@@ -2772,6 +2774,7 @@
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=2 subIterK=0 */
+ s_waitcnt vmcnt(6)                                 // Wait GR (per-subIterK): A=4 B=4 SA=1 SB=0 // p2: four A plus two B newer DMAs
++s_waitcnt lgkmcnt(0) // s4trace: complete remaining current A reads before availability; next-wave lookahead may reuse this slot
+ s_barrier                                          // Barrier
+ v_add_u32 v2, -65536, v2 // static A read phase
+ v_add_u32 v4, -65536, v4
+@@ -2852,7 +2855,6 @@
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
+@@ -2869,14 +2871,15 @@
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 12288
+ s_nop 0
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s58 offen offset:0 lds // A lookahead vector 3
++s_waitcnt lgkmcnt(14) // s4trace: exact operand completion
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[84:91], acc[0:3], v17, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-s_waitcnt lgkmcnt(12) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(12) // s4trace: exact operand completion
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[20:27], v[92:99], acc[32:35], v17, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* Emit code to swap A GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=1] * B[0,K=1]
+-s_waitcnt lgkmcnt(0) // s4trace: drain reads before existing barrier
++s_waitcnt lgkmcnt(4) // s4trace: complete B reads; current A slot is not overwritten
+ s_barrier // s4eight: single reuse barrier before first DMA
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=1] * B[0,K=1]
+@@ -2906,6 +2909,7 @@
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=2 subIterK=0 */
+ s_waitcnt vmcnt(6)                                 // Wait GR (per-subIterK): A=4 B=4 SA=0 SB=0 // p2: four A plus two B newer DMAs
++s_waitcnt lgkmcnt(0) // s4trace: complete remaining current A reads before availability; next-wave lookahead may reuse this slot
+ s_barrier                                          // Barrier
+ v_add_u32 v2, 32768, v2 // static A read phase
+ v_add_u32 v4, 32768, v4
+@@ -2978,7 +2982,6 @@
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
+@@ -2995,14 +2998,15 @@
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 12288
+ s_nop 0
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s58 offen offset:0 lds // A lookahead vector 3
++s_waitcnt lgkmcnt(14) // s4trace: exact operand completion
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[84:91], acc[0:3], v17, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-s_waitcnt lgkmcnt(12) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(12) // s4trace: exact operand completion
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[20:27], v[92:99], acc[32:35], v17, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ /* Emit code to swap A GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=0] * B[0,K=0]
+-s_waitcnt lgkmcnt(0) // s4trace: drain reads before existing barrier
++s_waitcnt lgkmcnt(4) // s4trace: complete B reads; current A slot is not overwritten
+ s_barrier // s4eight: single reuse barrier before first DMA
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=0] * B[0,K=0]
+@@ -3037,6 +3041,7 @@
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=2 subIterK=0 */
+ s_waitcnt vmcnt(6)                                 // Wait GR (per-subIterK): A=4 B=4 SA=1 SB=0 // p2: four A plus two B newer DMAs
++s_waitcnt lgkmcnt(0) // s4trace: complete remaining current A reads before availability; next-wave lookahead may reuse this slot
+ s_barrier                                          // Barrier
+ v_add_u32 v2, 32768, v2 // static A read phase
+ v_add_u32 v4, 32768, v4
+@@ -3117,7 +3122,6 @@
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
+@@ -3134,14 +3138,15 @@
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 12288
+ s_nop 0
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s58 offen offset:0 lds // A lookahead vector 3
++s_waitcnt lgkmcnt(14) // s4trace: exact operand completion
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[84:91], acc[0:3], v17, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-s_waitcnt lgkmcnt(12) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(12) // s4trace: exact operand completion
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[20:27], v[92:99], acc[32:35], v17, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* Emit code to swap A GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=1] * B[0,K=1]
+-s_waitcnt lgkmcnt(0) // s4trace: drain reads before existing barrier
++s_waitcnt lgkmcnt(4) // s4trace: complete B reads; current A slot is not overwritten
+ s_barrier // s4eight: single reuse barrier before first DMA
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=1] * B[0,K=1]
+@@ -3171,6 +3176,7 @@
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=2 subIterK=0 */
+ s_waitcnt vmcnt(6)                                 // Wait GR (per-subIterK): A=4 B=4 SA=0 SB=0 // p2: four A plus two B newer DMAs
++s_waitcnt lgkmcnt(0) // s4trace: complete remaining current A reads before availability; next-wave lookahead may reuse this slot
+ s_barrier                                          // Barrier
+ v_add_u32 v2, -65536, v2 // static A read phase
+ v_add_u32 v4, -65536, v4

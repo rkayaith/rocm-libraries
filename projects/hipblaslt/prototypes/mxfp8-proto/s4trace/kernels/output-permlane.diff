@@ -1,0 +1,610 @@
+--- kernels/static-a-ring-phase-fixed.s
++++ kernels/output-permlane.s
+@@ -4388,10 +4388,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+22], v[vgprValuC+23] // sba=1 tt0=0[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 2              // SubtileMGuard > 2? (block fully interior)
+@@ -4412,7 +4426,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full:
+ label_align8_n_done:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -4486,10 +4500,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+30], v[vgprValuC+31] // sba=1 tt0=2[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 4              // SubtileMGuard > 4? (block fully interior)
+@@ -4512,7 +4540,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_2:
+ label_align8_n_done_2:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -4588,10 +4616,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+38], v[vgprValuC+39] // sba=1 tt0=4[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 6              // SubtileMGuard > 6? (block fully interior)
+@@ -4614,7 +4656,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_4:
+ label_align8_n_done_4:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -4690,10 +4732,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+46], v[vgprValuC+47] // sba=1 tt0=6[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 8              // SubtileMGuard > 8? (block fully interior)
+@@ -4716,7 +4772,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_6:
+ label_align8_n_done_6:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -4798,10 +4854,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+54], v[vgprValuC+55] // sba=1 tt0=0[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 2              // SubtileMGuard > 2? (block fully interior)
+@@ -4822,7 +4892,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_8:
+ label_align8_n_done_8:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -4896,10 +4966,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+62], v[vgprValuC+63] // sba=1 tt0=2[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 4              // SubtileMGuard > 4? (block fully interior)
+@@ -4922,7 +5006,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_10:
+ label_align8_n_done_10:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -4998,10 +5082,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+70], v[vgprValuC+71] // sba=1 tt0=4[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 6              // SubtileMGuard > 6? (block fully interior)
+@@ -5024,7 +5122,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_12:
+ label_align8_n_done_12:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -5100,10 +5198,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+78], v[vgprValuC+79] // sba=1 tt0=6[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 8              // SubtileMGuard > 8? (block fully interior)
+@@ -5126,7 +5238,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_14:
+ label_align8_n_done_14:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -5208,10 +5320,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+86], v[vgprValuC+87] // sba=1 tt0=0[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 2              // SubtileMGuard > 2? (block fully interior)
+@@ -5232,7 +5358,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_16:
+ label_align8_n_done_16:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -5306,10 +5432,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+94], v[vgprValuC+95] // sba=1 tt0=2[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 4              // SubtileMGuard > 4? (block fully interior)
+@@ -5332,7 +5472,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_18:
+ label_align8_n_done_18:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -5408,10 +5548,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+102], v[vgprValuC+103] // sba=1 tt0=4[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 6              // SubtileMGuard > 6? (block fully interior)
+@@ -5434,7 +5588,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_20:
+ label_align8_n_done_20:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -5510,10 +5664,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+110], v[vgprValuC+111] // sba=1 tt0=6[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 8              // SubtileMGuard > 8? (block fully interior)
+@@ -5536,7 +5704,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_22:
+ label_align8_n_done_22:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -5709,10 +5877,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+22], v[vgprValuC+23] // sba=1 tt0=0[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 2              // SubtileMGuard > 2? (block fully interior)
+@@ -5733,7 +5915,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_24:
+ label_align8_n_done_24:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -5807,10 +5989,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+30], v[vgprValuC+31] // sba=1 tt0=2[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 4              // SubtileMGuard > 4? (block fully interior)
+@@ -5833,7 +6029,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_26:
+ label_align8_n_done_26:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -5909,10 +6105,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+38], v[vgprValuC+39] // sba=1 tt0=4[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 6              // SubtileMGuard > 6? (block fully interior)
+@@ -5935,7 +6145,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_28:
+ label_align8_n_done_28:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2
+@@ -6011,10 +6221,24 @@
+ v_cvt_pk_bf16_f32 v13, v[vgprValuC+46], v[vgprValuC+47] // sba=1 tt0=6[2:3] -> bf16
+ 
+ /* ds_bpermute in-place: gather packed dwords from partner lane-group */
+-ds_bpermute_b32 v10, v14, v10                      // perm dword 0
+-ds_bpermute_b32 v11, v14, v11                      // perm dword 1
+-ds_bpermute_b32 v12, v14, v12                      // perm dword 2
+-ds_bpermute_b32 v13, v14, v13                      // perm dword 3
++v_mov_b32 v4, v10 // preserve original output lane
++v_mov_b32 v5, v11 // preserve original output lane
++v_mov_b32 v6, v12 // preserve original output lane
++v_mov_b32 v7, v13 // preserve original output lane
++v_permlane32_swap_b32 v10, v10
++v_permlane32_swap_b32 v11, v11
++v_permlane32_swap_b32 v12, v12
++v_permlane32_swap_b32 v13, v13
++v_permlane16_swap_b32 v10, v10
++v_permlane16_swap_b32 v11, v11
++v_permlane16_swap_b32 v12, v12
++v_permlane16_swap_b32 v13, v13
++s_mov_b32 s62, 0x0000ffff
++s_mov_b32 s63, 0xffff0000
++v_cndmask_b32 v10, v10, v4, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v11, v11, v5, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v12, v12, v6, s[62:63] // restore lane groups zero/two
++v_cndmask_b32 v13, v13, v7, s[62:63] // restore lane groups zero/two
+ v_add_u32 v16, v9, v15                             // adjusted D addr = addrDVgpr + lane_group*8
+ s_mov_b64 s[12:13], -1                             // mask = full
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 8              // SubtileMGuard > 8? (block fully interior)
+@@ -6037,7 +6261,7 @@
+ s_and_b32 s13, s13, s14                            // mask_hi &= N mask
+ label_align8_n_full_30:
+ label_align8_n_done_30:
+-s_waitcnt lgkmcnt(0)                               // wait for ds_bpermute (lgkmcnt=0)
++// register-only permutation: no LDS completion wait
+ 
+ /* v_permlane32_swap_b32: swap across lane-32 boundary */
+ v_permlane32_swap_b32 v10, v12                     // swap dwords 0↔2

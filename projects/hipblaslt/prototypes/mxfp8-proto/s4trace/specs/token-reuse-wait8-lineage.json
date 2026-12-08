@@ -1,0 +1,9 @@
+{
+  "parent": "kernels/static-a-ring-phase-fixed.s",
+  "parent_sha256": "9a513ef0cd4b8e197ac9ce3acffbbbeabbbd80e231a4c79098609961b351f14b",
+  "output": "kernels/token-reuse-wait8.s",
+  "output_sha256": "46b4353670fcab83ed0f6ac63117f779c48e65e91277d5f84add57bcc872ecde",
+  "description": "Wait only for token-data LDS reads at the reuse barrier; current weights use a third slot.\n\nThe original queue is A4/A5, B2/B3, A6/A7. lgkmcnt(4) leaves only current A6/A7 pending. Moving the four B2/B3 reads before all eight higher-A reads permits lgkmcnt(8), leaving all current higher-A reads pending. Every wave completes all current B reads before it signals the B overwrite barrier. No current A slot is overwritten. Complete the remaining current A reads before the availability barrier, proving the old A slot free before any wave starts its next lookahead. Derive all operand waits from the pending queue; preserve final two-tile paths.\n",
+  "reuse_limit": 8,
+  "B_reads_first": true
+}

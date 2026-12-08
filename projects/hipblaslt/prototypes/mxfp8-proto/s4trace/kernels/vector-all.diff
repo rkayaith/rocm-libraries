@@ -1,0 +1,221 @@
+--- kernels/output-permlane-pipeline-fixed.s
++++ kernels/vector-all.s
+@@ -2423,6 +2423,8 @@
+ /* PRELOOP end */
+ /* MAINLOOP */
+ .align 16
++s_add_u32 s[sgprSrdA+2], s[sgprSrdA+2], 5888 // extend fixed-shape vaddr bound for all main tiles
++s_add_u32 s[sgprSrdB+2], s[sgprSrdB+2], 5888 // extend fixed-shape vaddr bound for all main tiles
+ label_LoopBeginL:
+ /* MAINLOOP_C0 start */
+ /* partition=0 subIterK=0 */
+@@ -2450,8 +2452,7 @@
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+ s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+-s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
++v_add_u32 v1, 128, v1 // fixed-shape global offset advance
+ s_add_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], 32768 // static A write phase
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+ s_nop 0
+@@ -2477,8 +2478,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=0] * B[0,K=0]
+ s_nop 0 // hazscan: m0-ldsdma
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++v_add_u32 v6, 128, v6 // fixed-shape global offset advance
+ /* Emit code to swap B GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=0] * B[1,K=0]
+@@ -2499,9 +2499,7 @@
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s88 offen offset:0 lds // grBaseId = 1, i= 0
+ /* Scale SRD update: MXSA += 256 */
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+-s_sub_u32 s[sgprSrdMXSA+2], s[sgprSrdMXSA+2], 256  // shrink num_records in lock-step with base advance
++v_add_u32 v125, 256, v125 // fixed-shape global offset advance
+ /* Emit code to swap MXSA GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[108:111], v[44:51], v[108:115], acc[108:111], v18, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,3] += A[3,K=0] * B[3,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+@@ -2531,9 +2529,7 @@
+ /* Scale SRD update: MXSB += 256 */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=0] * B[0,K=0]
+ ds_read_b128 v[44:47], v2 offset:6144              // SubtileA[3, 0] subIterK=0 read=0
+-s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+-s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256  // shrink num_records in lock-step with base advance
++v_add_u32 v126, 256, v126 // fixed-shape global offset advance
+ /* Emit code to swap MXSB GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=0] * B[1,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+@@ -2589,8 +2585,7 @@
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+ s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+-s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
++v_add_u32 v1, 128, v1 // fixed-shape global offset advance
+ s_add_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], -65536 // static A write phase
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+ s_nop 0
+@@ -2616,8 +2611,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=1] * B[0,K=1]
+ s_nop 0 // hazscan: m0-ldsdma
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++v_add_u32 v6, 128, v6 // fixed-shape global offset advance
+ /* Emit code to swap B GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=1] * B[1,K=1]
+@@ -2715,8 +2709,7 @@
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+ s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+-s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
++v_add_u32 v1, 128, v1 // fixed-shape global offset advance
+ s_add_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], 32768 // static A write phase
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+ s_nop 0
+@@ -2742,8 +2735,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=0] * B[0,K=0]
+ s_nop 0 // hazscan: m0-ldsdma
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++v_add_u32 v6, 128, v6 // fixed-shape global offset advance
+ /* Emit code to swap B GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=0] * B[1,K=0]
+@@ -2764,9 +2756,7 @@
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s88 offen offset:0 lds // grBaseId = 1, i= 0
+ /* Scale SRD update: MXSA += 256 */
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+-s_sub_u32 s[sgprSrdMXSA+2], s[sgprSrdMXSA+2], 256  // shrink num_records in lock-step with base advance
++v_add_u32 v125, 256, v125 // fixed-shape global offset advance
+ /* Emit code to swap MXSA GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[108:111], v[44:51], v[108:115], acc[108:111], v18, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,3] += A[3,K=0] * B[3,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+@@ -2796,9 +2786,7 @@
+ /* Scale SRD update: MXSB += 256 */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=0] * B[0,K=0]
+ ds_read_b128 v[44:47], v2 offset:6144              // SubtileA[3, 0] subIterK=0 read=0
+-s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+-s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256  // shrink num_records in lock-step with base advance
++v_add_u32 v126, 256, v126 // fixed-shape global offset advance
+ /* Emit code to swap MXSB GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=0] * B[1,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+@@ -2854,8 +2842,7 @@
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+ s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+-s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
++v_add_u32 v1, 128, v1 // fixed-shape global offset advance
+ s_add_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], 32768 // static A write phase
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+ s_nop 0
+@@ -2881,8 +2868,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=1] * B[0,K=1]
+ s_nop 0 // hazscan: m0-ldsdma
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++v_add_u32 v6, 128, v6 // fixed-shape global offset advance
+ /* Emit code to swap B GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=1] * B[1,K=1]
+@@ -2980,8 +2966,7 @@
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+ s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+-s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
++v_add_u32 v1, 128, v1 // fixed-shape global offset advance
+ s_add_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], -65536 // static A write phase
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+ s_nop 0
+@@ -3007,8 +2992,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=0] * B[0,K=0]
+ s_nop 0 // hazscan: m0-ldsdma
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++v_add_u32 v6, 128, v6 // fixed-shape global offset advance
+ /* Emit code to swap B GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=0] * B[1,K=0]
+@@ -3029,9 +3013,7 @@
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s88 offen offset:0 lds // grBaseId = 1, i= 0
+ /* Scale SRD update: MXSA += 256 */
+-s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+-s_sub_u32 s[sgprSrdMXSA+2], s[sgprSrdMXSA+2], 256  // shrink num_records in lock-step with base advance
++v_add_u32 v125, 256, v125 // fixed-shape global offset advance
+ /* Emit code to swap MXSA GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[108:111], v[44:51], v[108:115], acc[108:111], v18, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,3] += A[3,K=0] * B[3,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+@@ -3061,9 +3043,7 @@
+ /* Scale SRD update: MXSB += 256 */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=0] * B[0,K=0]
+ ds_read_b128 v[44:47], v2 offset:6144              // SubtileA[3, 0] subIterK=0 read=0
+-s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+-s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+-s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256  // shrink num_records in lock-step with base advance
++v_add_u32 v126, 256, v126 // fixed-shape global offset advance
+ /* Emit code to swap MXSB GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=0] * B[1,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+@@ -3119,8 +3099,7 @@
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+ s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+-s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+-s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
++v_add_u32 v1, 128, v1 // fixed-shape global offset advance
+ s_add_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], 32768 // static A write phase
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+ s_nop 0
+@@ -3146,8 +3125,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=1] * B[0,K=1]
+ s_nop 0 // hazscan: m0-ldsdma
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++v_add_u32 v6, 128, v6 // fixed-shape global offset advance
+ /* Emit code to swap B GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=1] * B[1,K=1]
+@@ -3221,6 +3199,23 @@
+ s_cbranch_scc1 label_SkipMainloop
+ s_branch label_LoopBeginL
+ label_SkipMainloop:
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 5888
++s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
++v_add_u32 v1, -5888, v1
++s_sub_u32 s[sgprSrdA+2], s[sgprSrdA+2], 5888 // restore original tile-relative bound
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 5888
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++v_add_u32 v6, -5888, v6
++s_sub_u32 s[sgprSrdB+2], s[sgprSrdB+2], 5888 // restore original tile-relative bound
++s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 5888
++s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0
++v_add_u32 v125, -5888, v125
++s_sub_u32 s[sgprSrdMXSA+2], s[sgprSrdMXSA+2], 5888
++s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 5888
++s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0
++v_add_u32 v126, -5888, v126
++s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 5888
++
+ label_SkipToNGLL:
+ /* NGLL_C1 */
+ /* NGLL_C1 start */

@@ -1,0 +1,1282 @@
+--- kernels/scalar-a-ring-chained-fixed.s
++++ kernels/output-sc1-chained-fixed.s
+@@ -4181,7 +4181,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // 16bit paired dwordx4 store tt0=0,1
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // 16bit paired dwordx4 store tt0=0,1
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired                // skip scalar fallback
+@@ -4232,7 +4232,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired:  /// after paired/fallback store tt0=1
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 2              // quick-exit: numValidMBlocks > 2? (OOB -> skip N group)
+@@ -4281,7 +4281,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 // 16bit paired dwordx4 store tt0=2,3
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 sc1 // 16bit paired dwordx4 store tt0=2,3
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_1              // skip scalar fallback
+@@ -4334,7 +4334,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 // orphan tt0=2 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 sc1 // orphan tt0=2 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_1:  /// after paired/fallback store tt0=3
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 4              // quick-exit: numValidMBlocks > 4? (OOB -> skip N group)
+@@ -4383,7 +4383,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 // 16bit paired dwordx4 store tt0=4,5
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 sc1 // 16bit paired dwordx4 store tt0=4,5
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_2              // skip scalar fallback
+@@ -4436,7 +4436,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 // orphan tt0=4 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 sc1 // orphan tt0=4 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_2:  /// after paired/fallback store tt0=5
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 6              // quick-exit: numValidMBlocks > 6? (OOB -> skip N group)
+@@ -4485,7 +4485,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 // 16bit paired dwordx4 store tt0=6,7
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 sc1 // 16bit paired dwordx4 store tt0=6,7
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_3              // skip scalar fallback
+@@ -4538,7 +4538,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 // orphan tt0=6 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 sc1 // orphan tt0=6 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_3:  /// after paired/fallback store tt0=7
+ label_subtile_skip_store_N0_end:  /// end of N group blockIdxN=0 (M cbranch target)
+@@ -4591,7 +4591,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // 16bit paired dwordx4 store tt0=0,1
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // 16bit paired dwordx4 store tt0=0,1
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_4              // skip scalar fallback
+@@ -4642,7 +4642,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_4:  /// after paired/fallback store tt0=1
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 2              // quick-exit: numValidMBlocks > 2? (OOB -> skip N group)
+@@ -4691,7 +4691,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 // 16bit paired dwordx4 store tt0=2,3
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 sc1 // 16bit paired dwordx4 store tt0=2,3
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_5              // skip scalar fallback
+@@ -4744,7 +4744,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 // orphan tt0=2 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 sc1 // orphan tt0=2 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_5:  /// after paired/fallback store tt0=3
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 4              // quick-exit: numValidMBlocks > 4? (OOB -> skip N group)
+@@ -4793,7 +4793,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 // 16bit paired dwordx4 store tt0=4,5
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 sc1 // 16bit paired dwordx4 store tt0=4,5
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_6              // skip scalar fallback
+@@ -4846,7 +4846,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 // orphan tt0=4 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 sc1 // orphan tt0=4 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_6:  /// after paired/fallback store tt0=5
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 6              // quick-exit: numValidMBlocks > 6? (OOB -> skip N group)
+@@ -4895,7 +4895,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 // 16bit paired dwordx4 store tt0=6,7
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 sc1 // 16bit paired dwordx4 store tt0=6,7
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_7              // skip scalar fallback
+@@ -4948,7 +4948,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 // orphan tt0=6 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 sc1 // orphan tt0=6 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_7:  /// after paired/fallback store tt0=7
+ label_subtile_skip_store_N1_end:  /// end of N group blockIdxN=1 (M cbranch target)
+@@ -5001,7 +5001,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // 16bit paired dwordx4 store tt0=0,1
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // 16bit paired dwordx4 store tt0=0,1
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_8              // skip scalar fallback
+@@ -5052,7 +5052,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_8:  /// after paired/fallback store tt0=1
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 2              // quick-exit: numValidMBlocks > 2? (OOB -> skip N group)
+@@ -5101,7 +5101,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 // 16bit paired dwordx4 store tt0=2,3
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 sc1 // 16bit paired dwordx4 store tt0=2,3
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_9              // skip scalar fallback
+@@ -5154,7 +5154,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 // orphan tt0=2 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 sc1 // orphan tt0=2 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_9:  /// after paired/fallback store tt0=3
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 4              // quick-exit: numValidMBlocks > 4? (OOB -> skip N group)
+@@ -5203,7 +5203,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 // 16bit paired dwordx4 store tt0=4,5
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 sc1 // 16bit paired dwordx4 store tt0=4,5
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_10             // skip scalar fallback
+@@ -5256,7 +5256,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 // orphan tt0=4 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 sc1 // orphan tt0=4 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_10:  /// after paired/fallback store tt0=5
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 6              // quick-exit: numValidMBlocks > 6? (OOB -> skip N group)
+@@ -5305,7 +5305,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 // 16bit paired dwordx4 store tt0=6,7
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 sc1 // 16bit paired dwordx4 store tt0=6,7
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_11             // skip scalar fallback
+@@ -5358,7 +5358,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 // orphan tt0=6 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 sc1 // orphan tt0=6 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_11:  /// after paired/fallback store tt0=7
+ label_subtile_skip_store_N2_end:  /// end of N group blockIdxN=2 (M cbranch target)
+@@ -5502,7 +5502,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // 16bit paired dwordx4 store tt0=0,1
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // 16bit paired dwordx4 store tt0=0,1
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_12             // skip scalar fallback
+@@ -5553,7 +5553,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_12:  /// after paired/fallback store tt0=1
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 2              // quick-exit: numValidMBlocks > 2? (OOB -> skip N group)
+@@ -5602,7 +5602,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 // 16bit paired dwordx4 store tt0=2,3
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 sc1 // 16bit paired dwordx4 store tt0=2,3
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_13             // skip scalar fallback
+@@ -5655,7 +5655,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 // orphan tt0=2 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 sc1 // orphan tt0=2 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_13:  /// after paired/fallback store tt0=3
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 4              // quick-exit: numValidMBlocks > 4? (OOB -> skip N group)
+@@ -5704,7 +5704,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 // 16bit paired dwordx4 store tt0=4,5
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 sc1 // 16bit paired dwordx4 store tt0=4,5
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_14             // skip scalar fallback
+@@ -5757,7 +5757,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 // orphan tt0=4 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 sc1 // orphan tt0=4 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_14:  /// after paired/fallback store tt0=5
+ s_cmpk_gt_u32 s[sgprSubtileMGuard], 6              // quick-exit: numValidMBlocks > 6? (OOB -> skip N group)
+@@ -5806,7 +5806,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+-buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 // 16bit paired dwordx4 store tt0=6,7
++buffer_store_dwordx4 v[10:13], v16, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 sc1 // 16bit paired dwordx4 store tt0=6,7
+ s_mov_b64 exec, -1                                 // restore exec
+ s_nop 0                                            // 1 wait state: WAR hazard between store src and next pack dst
+ s_branch label_subtile_after_paired_15             // skip scalar fallback
+@@ -5859,7 +5859,7 @@
+ s_mov_b64 exec, s[12:13]                           // apply exec mask
+ 
+ /* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 // orphan tt0=6 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[10:11], v12, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 sc1 // orphan tt0=6 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_mov_b64 exec, -1                                 // restore exec
+ label_subtile_after_paired_15:  /// after paired/fallback store tt0=7
+ label_subtile_skip_store_N3_end:  /// end of N group blockIdxN=3 (M cbranch target)
+@@ -6850,38 +6850,38 @@
+ /* rC *= alpha batchElements=[(0, 0, 0, 0), (0, 0, 0, 1), (0, 0, 0, 2), (0, 0, 0, 3), (0, 1, 0, 0), (0, 1, 0, 1), (0, 1, 0, 2), (0, 1, 0, 3), (0, 2, 0, 0), (0, 2, 0, 1), (0, 2, 0, 2), (0, 2, 0, 3), (0, 3, 0, 0), (0, 3, 0, 1), (0, 3, 0, 2), (0, 3, 0, 3), (0, 4, 0, 0), (0, 4, 0, 1), (0, 4, 0, 2), (0, 4, 0, 3), (0, 5, 0, 0), (0, 5, 0, 1), (0, 5, 0, 2), (0, 5, 0, 3), (0, 6, 0, 0), (0, 6, 0, 1), (0, 6, 0, 2), (0, 6, 0, 3), (0, 7, 0, 0), (0, 7, 0, 1), (0, 7, 0, 2), (0, 7, 0, 3)] */
+ 
+ /* apply mask, calc new C and issue writes */
+-buffer_store_dword v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dword v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ /* optSingleColVgpr=0 optSharedColVgpr=0 optSGPRUsage=BufferLoad_Edge_Mask optSrdIncForRow=0 factorDim=0 */
+ 
+@@ -7173,38 +7173,38 @@
+ /* rC *= alpha batchElements=[(1, 0, 0, 0), (1, 0, 0, 1), (1, 0, 0, 2), (1, 0, 0, 3), (1, 1, 0, 0), (1, 1, 0, 1), (1, 1, 0, 2), (1, 1, 0, 3), (1, 2, 0, 0), (1, 2, 0, 1), (1, 2, 0, 2), (1, 2, 0, 3), (1, 3, 0, 0), (1, 3, 0, 1), (1, 3, 0, 2), (1, 3, 0, 3), (1, 4, 0, 0), (1, 4, 0, 1), (1, 4, 0, 2), (1, 4, 0, 3), (1, 5, 0, 0), (1, 5, 0, 1), (1, 5, 0, 2), (1, 5, 0, 3), (1, 6, 0, 0), (1, 6, 0, 1), (1, 6, 0, 2), (1, 6, 0, 3), (1, 7, 0, 0), (1, 7, 0, 1), (1, 7, 0, 2), (1, 7, 0, 3)] */
+ 
+ /* apply mask, calc new C and issue writes */
+-buffer_store_dword v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dword v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ /* optSingleColVgpr=0 optSharedColVgpr=0 optSGPRUsage=BufferLoad_Edge_Mask optSrdIncForRow=0 factorDim=0 */
+ 
+@@ -7496,38 +7496,38 @@
+ /* rC *= alpha batchElements=[(2, 0, 0, 0), (2, 0, 0, 1), (2, 0, 0, 2), (2, 0, 0, 3), (2, 1, 0, 0), (2, 1, 0, 1), (2, 1, 0, 2), (2, 1, 0, 3), (2, 2, 0, 0), (2, 2, 0, 1), (2, 2, 0, 2), (2, 2, 0, 3), (2, 3, 0, 0), (2, 3, 0, 1), (2, 3, 0, 2), (2, 3, 0, 3), (2, 4, 0, 0), (2, 4, 0, 1), (2, 4, 0, 2), (2, 4, 0, 3), (2, 5, 0, 0), (2, 5, 0, 1), (2, 5, 0, 2), (2, 5, 0, 3), (2, 6, 0, 0), (2, 6, 0, 1), (2, 6, 0, 2), (2, 6, 0, 3), (2, 7, 0, 0), (2, 7, 0, 1), (2, 7, 0, 2), (2, 7, 0, 3)] */
+ 
+ /* apply mask, calc new C and issue writes */
+-buffer_store_dword v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dword v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ /* optSingleColVgpr=0 optSharedColVgpr=0 optSGPRUsage=BufferLoad_Edge_Mask optSrdIncForRow=0 factorDim=0 */
+ 
+@@ -7819,38 +7819,38 @@
+ /* rC *= alpha batchElements=[(3, 0, 0, 0), (3, 0, 0, 1), (3, 0, 0, 2), (3, 0, 0, 3), (3, 1, 0, 0), (3, 1, 0, 1), (3, 1, 0, 2), (3, 1, 0, 3), (3, 2, 0, 0), (3, 2, 0, 1), (3, 2, 0, 2), (3, 2, 0, 3), (3, 3, 0, 0), (3, 3, 0, 1), (3, 3, 0, 2), (3, 3, 0, 3), (3, 4, 0, 0), (3, 4, 0, 1), (3, 4, 0, 2), (3, 4, 0, 3), (3, 5, 0, 0), (3, 5, 0, 1), (3, 5, 0, 2), (3, 5, 0, 3), (3, 6, 0, 0), (3, 6, 0, 1), (3, 6, 0, 2), (3, 6, 0, 3), (3, 7, 0, 0), (3, 7, 0, 1), (3, 7, 0, 2), (3, 7, 0, 3)] */
+ 
+ /* apply mask, calc new C and issue writes */
+-buffer_store_dword v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dword v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dword v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dword v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ // jump to end
+ s_getpc_b64 s[12:13]                               // addr of next instr
+@@ -8068,22 +8068,22 @@
+ /* rC *= alpha batchElements=[(0, 0, 0, 0), (0, 1, 0, 0), (0, 2, 0, 0), (0, 3, 0, 0), (0, 4, 0, 0), (0, 5, 0, 0), (0, 6, 0, 0), (0, 7, 0, 0), (1, 0, 0, 0), (1, 1, 0, 0), (1, 2, 0, 0), (1, 3, 0, 0), (1, 4, 0, 0), (1, 5, 0, 0), (1, 6, 0, 0), (1, 7, 0, 0)] */
+ 
+ /* apply mask, calc new C and issue writes */
+-buffer_store_dwordx4 v[20:23], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[24:27], v17, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[28:31], v18, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[32:35], v19, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[36:39], v84, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[40:43], v85, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[44:47], v86, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[48:51], v87, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[52:55], v88, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[56:59], v89, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[60:63], v90, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[64:67], v91, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[68:71], v92, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[72:75], v93, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[76:79], v94, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[80:83], v95, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx4 v[20:23], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[24:27], v17, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[28:31], v18, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[32:35], v19, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[36:39], v84, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[40:43], v85, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[44:47], v86, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[48:51], v87, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[52:55], v88, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[56:59], v89, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[60:63], v90, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[64:67], v91, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[68:71], v92, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[72:75], v93, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[76:79], v94, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[80:83], v95, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ /* optSingleColVgpr=0 optSharedColVgpr=0 optSGPRUsage=BufferLoad_Edge_Mask optSrdIncForRow=0 factorDim=0 */
+ 
+@@ -8292,22 +8292,22 @@
+ /* rC *= alpha batchElements=[(2, 0, 0, 0), (2, 1, 0, 0), (2, 2, 0, 0), (2, 3, 0, 0), (2, 4, 0, 0), (2, 5, 0, 0), (2, 6, 0, 0), (2, 7, 0, 0), (3, 0, 0, 0), (3, 1, 0, 0), (3, 2, 0, 0), (3, 3, 0, 0), (3, 4, 0, 0), (3, 5, 0, 0), (3, 6, 0, 0), (3, 7, 0, 0)] */
+ 
+ /* apply mask, calc new C and issue writes */
+-buffer_store_dwordx4 v[20:23], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[24:27], v17, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[28:31], v18, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[32:35], v19, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[36:39], v84, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[40:43], v85, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[44:47], v86, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[48:51], v87, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[52:55], v88, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[56:59], v89, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[60:63], v90, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[64:67], v91, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[68:71], v92, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[72:75], v93, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[76:79], v94, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[80:83], v95, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx4 v[20:23], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[24:27], v17, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[28:31], v18, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[32:35], v19, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[36:39], v84, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[40:43], v85, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[44:47], v86, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[48:51], v87, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[52:55], v88, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[56:59], v89, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[60:63], v90, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[64:67], v91, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[68:71], v92, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[72:75], v93, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[76:79], v94, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[80:83], v95, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ // jump to end
+ s_getpc_b64 s[12:13]                               // addr of next instr
+@@ -8629,69 +8629,69 @@
+ v_mov_b32 v12, 0x7fff0000                          // fp32 Nan
+ v_mov_b32 v13, 0x7fff                              // rounding bias for bfloat16
+ v_cvt_pk_bf16_f32 v9, v[vgprValuC+5], v[vgprValuC+5] // convert C to bf16 in gwvw==1
+-buffer_store_short v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v17, v[vgprValuC+13], v[vgprValuC+13] // convert C to bf16 in gwvw==1
+-buffer_store_short v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v18, v[vgprValuC+14], v[vgprValuC+14] // convert C to bf16 in gwvw==1
+-buffer_store_short v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v19, v[vgprValuC+15], v[vgprValuC+15] // convert C to bf16 in gwvw==1
+-buffer_store_short v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v20, v[vgprValuC+16], v[vgprValuC+16] // convert C to bf16 in gwvw==1
+-buffer_store_short v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v21, v[vgprValuC+17], v[vgprValuC+17] // convert C to bf16 in gwvw==1
+-buffer_store_short v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v22, v[vgprValuC+18], v[vgprValuC+18] // convert C to bf16 in gwvw==1
+-buffer_store_short v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v23, v[vgprValuC+19], v[vgprValuC+19] // convert C to bf16 in gwvw==1
+-buffer_store_short v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v24, v[vgprValuC+20], v[vgprValuC+20] // convert C to bf16 in gwvw==1
+-buffer_store_short v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v25, v[vgprValuC+21], v[vgprValuC+21] // convert C to bf16 in gwvw==1
+-buffer_store_short v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v26, v[vgprValuC+22], v[vgprValuC+22] // convert C to bf16 in gwvw==1
+-buffer_store_short v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v27, v[vgprValuC+23], v[vgprValuC+23] // convert C to bf16 in gwvw==1
+-buffer_store_short v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v28, v[vgprValuC+24], v[vgprValuC+24] // convert C to bf16 in gwvw==1
+-buffer_store_short v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v29, v[vgprValuC+25], v[vgprValuC+25] // convert C to bf16 in gwvw==1
+-buffer_store_short v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v30, v[vgprValuC+26], v[vgprValuC+26] // convert C to bf16 in gwvw==1
+-buffer_store_short v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v31, v[vgprValuC+27], v[vgprValuC+27] // convert C to bf16 in gwvw==1
+-buffer_store_short v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v32, v[vgprValuC+28], v[vgprValuC+28] // convert C to bf16 in gwvw==1
+-buffer_store_short v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v33, v[vgprValuC+29], v[vgprValuC+29] // convert C to bf16 in gwvw==1
+-buffer_store_short v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v34, v[vgprValuC+30], v[vgprValuC+30] // convert C to bf16 in gwvw==1
+-buffer_store_short v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v35, v[vgprValuC+31], v[vgprValuC+31] // convert C to bf16 in gwvw==1
+-buffer_store_short v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v36, v[vgprValuC+32], v[vgprValuC+32] // convert C to bf16 in gwvw==1
+-buffer_store_short v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v37, v[vgprValuC+33], v[vgprValuC+33] // convert C to bf16 in gwvw==1
+-buffer_store_short v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v38, v[vgprValuC+34], v[vgprValuC+34] // convert C to bf16 in gwvw==1
+-buffer_store_short v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v39, v[vgprValuC+35], v[vgprValuC+35] // convert C to bf16 in gwvw==1
+-buffer_store_short v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v40, v[vgprValuC+36], v[vgprValuC+36] // convert C to bf16 in gwvw==1
+-buffer_store_short v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v41, v[vgprValuC+37], v[vgprValuC+37] // convert C to bf16 in gwvw==1
+-buffer_store_short v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v42, v[vgprValuC+38], v[vgprValuC+38] // convert C to bf16 in gwvw==1
+-buffer_store_short v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v43, v[vgprValuC+39], v[vgprValuC+39] // convert C to bf16 in gwvw==1
+-buffer_store_short v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v44, v[vgprValuC+40], v[vgprValuC+40] // convert C to bf16 in gwvw==1
+-buffer_store_short v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v45, v[vgprValuC+41], v[vgprValuC+41] // convert C to bf16 in gwvw==1
+-buffer_store_short v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v46, v[vgprValuC+42], v[vgprValuC+42] // convert C to bf16 in gwvw==1
+-buffer_store_short v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v47, v[vgprValuC+43], v[vgprValuC+43] // convert C to bf16 in gwvw==1
+-buffer_store_short v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ /* optSingleColVgpr=0 optSharedColVgpr=0 optSGPRUsage=BufferLoad_Edge_Mask optSrdIncForRow=0 factorDim=0 */
+ 
+@@ -9004,69 +9004,69 @@
+ v_mov_b32 v12, 0x7fff0000                          // fp32 Nan
+ v_mov_b32 v13, 0x7fff                              // rounding bias for bfloat16
+ v_cvt_pk_bf16_f32 v9, v[vgprValuC+5], v[vgprValuC+5] // convert C to bf16 in gwvw==1
+-buffer_store_short v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v17, v[vgprValuC+13], v[vgprValuC+13] // convert C to bf16 in gwvw==1
+-buffer_store_short v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v18, v[vgprValuC+14], v[vgprValuC+14] // convert C to bf16 in gwvw==1
+-buffer_store_short v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v19, v[vgprValuC+15], v[vgprValuC+15] // convert C to bf16 in gwvw==1
+-buffer_store_short v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v20, v[vgprValuC+16], v[vgprValuC+16] // convert C to bf16 in gwvw==1
+-buffer_store_short v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v21, v[vgprValuC+17], v[vgprValuC+17] // convert C to bf16 in gwvw==1
+-buffer_store_short v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v22, v[vgprValuC+18], v[vgprValuC+18] // convert C to bf16 in gwvw==1
+-buffer_store_short v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v23, v[vgprValuC+19], v[vgprValuC+19] // convert C to bf16 in gwvw==1
+-buffer_store_short v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v24, v[vgprValuC+20], v[vgprValuC+20] // convert C to bf16 in gwvw==1
+-buffer_store_short v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v25, v[vgprValuC+21], v[vgprValuC+21] // convert C to bf16 in gwvw==1
+-buffer_store_short v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v26, v[vgprValuC+22], v[vgprValuC+22] // convert C to bf16 in gwvw==1
+-buffer_store_short v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v27, v[vgprValuC+23], v[vgprValuC+23] // convert C to bf16 in gwvw==1
+-buffer_store_short v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v28, v[vgprValuC+24], v[vgprValuC+24] // convert C to bf16 in gwvw==1
+-buffer_store_short v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v29, v[vgprValuC+25], v[vgprValuC+25] // convert C to bf16 in gwvw==1
+-buffer_store_short v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v30, v[vgprValuC+26], v[vgprValuC+26] // convert C to bf16 in gwvw==1
+-buffer_store_short v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v31, v[vgprValuC+27], v[vgprValuC+27] // convert C to bf16 in gwvw==1
+-buffer_store_short v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v32, v[vgprValuC+28], v[vgprValuC+28] // convert C to bf16 in gwvw==1
+-buffer_store_short v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v33, v[vgprValuC+29], v[vgprValuC+29] // convert C to bf16 in gwvw==1
+-buffer_store_short v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v34, v[vgprValuC+30], v[vgprValuC+30] // convert C to bf16 in gwvw==1
+-buffer_store_short v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v35, v[vgprValuC+31], v[vgprValuC+31] // convert C to bf16 in gwvw==1
+-buffer_store_short v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v36, v[vgprValuC+32], v[vgprValuC+32] // convert C to bf16 in gwvw==1
+-buffer_store_short v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v37, v[vgprValuC+33], v[vgprValuC+33] // convert C to bf16 in gwvw==1
+-buffer_store_short v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v38, v[vgprValuC+34], v[vgprValuC+34] // convert C to bf16 in gwvw==1
+-buffer_store_short v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v39, v[vgprValuC+35], v[vgprValuC+35] // convert C to bf16 in gwvw==1
+-buffer_store_short v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v40, v[vgprValuC+36], v[vgprValuC+36] // convert C to bf16 in gwvw==1
+-buffer_store_short v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v41, v[vgprValuC+37], v[vgprValuC+37] // convert C to bf16 in gwvw==1
+-buffer_store_short v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v42, v[vgprValuC+38], v[vgprValuC+38] // convert C to bf16 in gwvw==1
+-buffer_store_short v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v43, v[vgprValuC+39], v[vgprValuC+39] // convert C to bf16 in gwvw==1
+-buffer_store_short v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v44, v[vgprValuC+40], v[vgprValuC+40] // convert C to bf16 in gwvw==1
+-buffer_store_short v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v45, v[vgprValuC+41], v[vgprValuC+41] // convert C to bf16 in gwvw==1
+-buffer_store_short v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v46, v[vgprValuC+42], v[vgprValuC+42] // convert C to bf16 in gwvw==1
+-buffer_store_short v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v47, v[vgprValuC+43], v[vgprValuC+43] // convert C to bf16 in gwvw==1
+-buffer_store_short v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ /* optSingleColVgpr=0 optSharedColVgpr=0 optSGPRUsage=BufferLoad_Edge_Mask optSrdIncForRow=0 factorDim=0 */
+ 
+@@ -9379,69 +9379,69 @@
+ v_mov_b32 v12, 0x7fff0000                          // fp32 Nan
+ v_mov_b32 v13, 0x7fff                              // rounding bias for bfloat16
+ v_cvt_pk_bf16_f32 v9, v[vgprValuC+5], v[vgprValuC+5] // convert C to bf16 in gwvw==1
+-buffer_store_short v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v17, v[vgprValuC+13], v[vgprValuC+13] // convert C to bf16 in gwvw==1
+-buffer_store_short v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v18, v[vgprValuC+14], v[vgprValuC+14] // convert C to bf16 in gwvw==1
+-buffer_store_short v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v19, v[vgprValuC+15], v[vgprValuC+15] // convert C to bf16 in gwvw==1
+-buffer_store_short v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v20, v[vgprValuC+16], v[vgprValuC+16] // convert C to bf16 in gwvw==1
+-buffer_store_short v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v21, v[vgprValuC+17], v[vgprValuC+17] // convert C to bf16 in gwvw==1
+-buffer_store_short v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v22, v[vgprValuC+18], v[vgprValuC+18] // convert C to bf16 in gwvw==1
+-buffer_store_short v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v23, v[vgprValuC+19], v[vgprValuC+19] // convert C to bf16 in gwvw==1
+-buffer_store_short v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v24, v[vgprValuC+20], v[vgprValuC+20] // convert C to bf16 in gwvw==1
+-buffer_store_short v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v25, v[vgprValuC+21], v[vgprValuC+21] // convert C to bf16 in gwvw==1
+-buffer_store_short v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v26, v[vgprValuC+22], v[vgprValuC+22] // convert C to bf16 in gwvw==1
+-buffer_store_short v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v27, v[vgprValuC+23], v[vgprValuC+23] // convert C to bf16 in gwvw==1
+-buffer_store_short v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v28, v[vgprValuC+24], v[vgprValuC+24] // convert C to bf16 in gwvw==1
+-buffer_store_short v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v29, v[vgprValuC+25], v[vgprValuC+25] // convert C to bf16 in gwvw==1
+-buffer_store_short v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v30, v[vgprValuC+26], v[vgprValuC+26] // convert C to bf16 in gwvw==1
+-buffer_store_short v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v31, v[vgprValuC+27], v[vgprValuC+27] // convert C to bf16 in gwvw==1
+-buffer_store_short v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v32, v[vgprValuC+28], v[vgprValuC+28] // convert C to bf16 in gwvw==1
+-buffer_store_short v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v33, v[vgprValuC+29], v[vgprValuC+29] // convert C to bf16 in gwvw==1
+-buffer_store_short v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v34, v[vgprValuC+30], v[vgprValuC+30] // convert C to bf16 in gwvw==1
+-buffer_store_short v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v35, v[vgprValuC+31], v[vgprValuC+31] // convert C to bf16 in gwvw==1
+-buffer_store_short v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v36, v[vgprValuC+32], v[vgprValuC+32] // convert C to bf16 in gwvw==1
+-buffer_store_short v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v37, v[vgprValuC+33], v[vgprValuC+33] // convert C to bf16 in gwvw==1
+-buffer_store_short v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v38, v[vgprValuC+34], v[vgprValuC+34] // convert C to bf16 in gwvw==1
+-buffer_store_short v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v39, v[vgprValuC+35], v[vgprValuC+35] // convert C to bf16 in gwvw==1
+-buffer_store_short v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v40, v[vgprValuC+36], v[vgprValuC+36] // convert C to bf16 in gwvw==1
+-buffer_store_short v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v41, v[vgprValuC+37], v[vgprValuC+37] // convert C to bf16 in gwvw==1
+-buffer_store_short v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v42, v[vgprValuC+38], v[vgprValuC+38] // convert C to bf16 in gwvw==1
+-buffer_store_short v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v43, v[vgprValuC+39], v[vgprValuC+39] // convert C to bf16 in gwvw==1
+-buffer_store_short v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v44, v[vgprValuC+40], v[vgprValuC+40] // convert C to bf16 in gwvw==1
+-buffer_store_short v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v45, v[vgprValuC+41], v[vgprValuC+41] // convert C to bf16 in gwvw==1
+-buffer_store_short v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v46, v[vgprValuC+42], v[vgprValuC+42] // convert C to bf16 in gwvw==1
+-buffer_store_short v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v47, v[vgprValuC+43], v[vgprValuC+43] // convert C to bf16 in gwvw==1
+-buffer_store_short v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ /* optSingleColVgpr=0 optSharedColVgpr=0 optSGPRUsage=BufferLoad_Edge_Mask optSrdIncForRow=0 factorDim=0 */
+ 
+@@ -9754,69 +9754,69 @@
+ v_mov_b32 v12, 0x7fff0000                          // fp32 Nan
+ v_mov_b32 v13, 0x7fff                              // rounding bias for bfloat16
+ v_cvt_pk_bf16_f32 v9, v[vgprValuC+5], v[vgprValuC+5] // convert C to bf16 in gwvw==1
+-buffer_store_short v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v9, v48, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v17, v[vgprValuC+13], v[vgprValuC+13] // convert C to bf16 in gwvw==1
+-buffer_store_short v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v17, v49, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v18, v[vgprValuC+14], v[vgprValuC+14] // convert C to bf16 in gwvw==1
+-buffer_store_short v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v18, v50, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v19, v[vgprValuC+15], v[vgprValuC+15] // convert C to bf16 in gwvw==1
+-buffer_store_short v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v19, v51, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v20, v[vgprValuC+16], v[vgprValuC+16] // convert C to bf16 in gwvw==1
+-buffer_store_short v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v20, v52, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v21, v[vgprValuC+17], v[vgprValuC+17] // convert C to bf16 in gwvw==1
+-buffer_store_short v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v21, v53, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v22, v[vgprValuC+18], v[vgprValuC+18] // convert C to bf16 in gwvw==1
+-buffer_store_short v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v22, v54, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v23, v[vgprValuC+19], v[vgprValuC+19] // convert C to bf16 in gwvw==1
+-buffer_store_short v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v23, v55, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v24, v[vgprValuC+20], v[vgprValuC+20] // convert C to bf16 in gwvw==1
+-buffer_store_short v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v24, v56, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v25, v[vgprValuC+21], v[vgprValuC+21] // convert C to bf16 in gwvw==1
+-buffer_store_short v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v25, v57, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v26, v[vgprValuC+22], v[vgprValuC+22] // convert C to bf16 in gwvw==1
+-buffer_store_short v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v26, v58, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v27, v[vgprValuC+23], v[vgprValuC+23] // convert C to bf16 in gwvw==1
+-buffer_store_short v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v27, v59, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v28, v[vgprValuC+24], v[vgprValuC+24] // convert C to bf16 in gwvw==1
+-buffer_store_short v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v28, v60, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v29, v[vgprValuC+25], v[vgprValuC+25] // convert C to bf16 in gwvw==1
+-buffer_store_short v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v29, v61, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v30, v[vgprValuC+26], v[vgprValuC+26] // convert C to bf16 in gwvw==1
+-buffer_store_short v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v30, v62, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v31, v[vgprValuC+27], v[vgprValuC+27] // convert C to bf16 in gwvw==1
+-buffer_store_short v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v31, v63, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v32, v[vgprValuC+28], v[vgprValuC+28] // convert C to bf16 in gwvw==1
+-buffer_store_short v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v32, v64, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v33, v[vgprValuC+29], v[vgprValuC+29] // convert C to bf16 in gwvw==1
+-buffer_store_short v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v33, v65, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v34, v[vgprValuC+30], v[vgprValuC+30] // convert C to bf16 in gwvw==1
+-buffer_store_short v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v34, v66, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v35, v[vgprValuC+31], v[vgprValuC+31] // convert C to bf16 in gwvw==1
+-buffer_store_short v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v35, v67, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v36, v[vgprValuC+32], v[vgprValuC+32] // convert C to bf16 in gwvw==1
+-buffer_store_short v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v36, v68, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v37, v[vgprValuC+33], v[vgprValuC+33] // convert C to bf16 in gwvw==1
+-buffer_store_short v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v37, v69, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v38, v[vgprValuC+34], v[vgprValuC+34] // convert C to bf16 in gwvw==1
+-buffer_store_short v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v38, v70, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v39, v[vgprValuC+35], v[vgprValuC+35] // convert C to bf16 in gwvw==1
+-buffer_store_short v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v39, v71, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v40, v[vgprValuC+36], v[vgprValuC+36] // convert C to bf16 in gwvw==1
+-buffer_store_short v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v40, v72, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v41, v[vgprValuC+37], v[vgprValuC+37] // convert C to bf16 in gwvw==1
+-buffer_store_short v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v41, v73, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v42, v[vgprValuC+38], v[vgprValuC+38] // convert C to bf16 in gwvw==1
+-buffer_store_short v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v42, v74, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v43, v[vgprValuC+39], v[vgprValuC+39] // convert C to bf16 in gwvw==1
+-buffer_store_short v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v43, v75, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v44, v[vgprValuC+40], v[vgprValuC+40] // convert C to bf16 in gwvw==1
+-buffer_store_short v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v44, v76, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v45, v[vgprValuC+41], v[vgprValuC+41] // convert C to bf16 in gwvw==1
+-buffer_store_short v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v45, v77, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v46, v[vgprValuC+42], v[vgprValuC+42] // convert C to bf16 in gwvw==1
+-buffer_store_short v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v46, v78, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v47, v[vgprValuC+43], v[vgprValuC+43] // convert C to bf16 in gwvw==1
+-buffer_store_short v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_short v47, v79, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ // jump to end
+ s_getpc_b64 s[12:13]                               // addr of next instr
+@@ -10071,52 +10071,52 @@
+ v_mov_b32 v13, 0x7fff                              // rounding bias for bfloat16
+ v_cvt_pk_bf16_f32 v20, v[vgprValuC+16], v[vgprValuC+17] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v21, v[vgprValuC+18], v[vgprValuC+19] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[20:21], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[20:21], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v24, v[vgprValuC+20], v[vgprValuC+21] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v25, v[vgprValuC+22], v[vgprValuC+23] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[24:25], v17, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[24:25], v17, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v28, v[vgprValuC+24], v[vgprValuC+25] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v29, v[vgprValuC+26], v[vgprValuC+27] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[28:29], v18, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[28:29], v18, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v32, v[vgprValuC+28], v[vgprValuC+29] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v33, v[vgprValuC+30], v[vgprValuC+31] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[32:33], v19, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[32:33], v19, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v36, v[vgprValuC+32], v[vgprValuC+33] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v37, v[vgprValuC+34], v[vgprValuC+35] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[36:37], v84, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[36:37], v84, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v40, v[vgprValuC+36], v[vgprValuC+37] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v41, v[vgprValuC+38], v[vgprValuC+39] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[40:41], v85, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[40:41], v85, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v44, v[vgprValuC+40], v[vgprValuC+41] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v45, v[vgprValuC+42], v[vgprValuC+43] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[44:45], v86, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[44:45], v86, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v48, v[vgprValuC+44], v[vgprValuC+45] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v49, v[vgprValuC+46], v[vgprValuC+47] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[48:49], v87, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[48:49], v87, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v52, v[vgprValuC+48], v[vgprValuC+49] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v53, v[vgprValuC+50], v[vgprValuC+51] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[52:53], v88, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[52:53], v88, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v56, v[vgprValuC+52], v[vgprValuC+53] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v57, v[vgprValuC+54], v[vgprValuC+55] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[56:57], v89, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[56:57], v89, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v60, v[vgprValuC+56], v[vgprValuC+57] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v61, v[vgprValuC+58], v[vgprValuC+59] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[60:61], v90, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[60:61], v90, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v64, v[vgprValuC+60], v[vgprValuC+61] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v65, v[vgprValuC+62], v[vgprValuC+63] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[64:65], v91, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[64:65], v91, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v68, v[vgprValuC+64], v[vgprValuC+65] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v69, v[vgprValuC+66], v[vgprValuC+67] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[68:69], v92, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[68:69], v92, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v72, v[vgprValuC+68], v[vgprValuC+69] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v73, v[vgprValuC+70], v[vgprValuC+71] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[72:73], v93, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[72:73], v93, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v76, v[vgprValuC+72], v[vgprValuC+73] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v77, v[vgprValuC+74], v[vgprValuC+75] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[76:77], v94, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[76:77], v94, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v80, v[vgprValuC+76], v[vgprValuC+77] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v81, v[vgprValuC+78], v[vgprValuC+79] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[80:81], v95, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[80:81], v95, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ /* optSingleColVgpr=0 optSharedColVgpr=0 optSGPRUsage=BufferLoad_Edge_Mask optSrdIncForRow=0 factorDim=0 */
+ 
+@@ -10362,52 +10362,52 @@
+ v_mov_b32 v13, 0x7fff                              // rounding bias for bfloat16
+ v_cvt_pk_bf16_f32 v20, v[vgprValuC+16], v[vgprValuC+17] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v21, v[vgprValuC+18], v[vgprValuC+19] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[20:21], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[20:21], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v24, v[vgprValuC+20], v[vgprValuC+21] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v25, v[vgprValuC+22], v[vgprValuC+23] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[24:25], v17, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[24:25], v17, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v28, v[vgprValuC+24], v[vgprValuC+25] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v29, v[vgprValuC+26], v[vgprValuC+27] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[28:29], v18, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[28:29], v18, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v32, v[vgprValuC+28], v[vgprValuC+29] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v33, v[vgprValuC+30], v[vgprValuC+31] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[32:33], v19, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[32:33], v19, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v36, v[vgprValuC+32], v[vgprValuC+33] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v37, v[vgprValuC+34], v[vgprValuC+35] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[36:37], v84, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[36:37], v84, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v40, v[vgprValuC+36], v[vgprValuC+37] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v41, v[vgprValuC+38], v[vgprValuC+39] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[40:41], v85, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[40:41], v85, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v44, v[vgprValuC+40], v[vgprValuC+41] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v45, v[vgprValuC+42], v[vgprValuC+43] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[44:45], v86, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[44:45], v86, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v48, v[vgprValuC+44], v[vgprValuC+45] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v49, v[vgprValuC+46], v[vgprValuC+47] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[48:49], v87, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[48:49], v87, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v52, v[vgprValuC+48], v[vgprValuC+49] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v53, v[vgprValuC+50], v[vgprValuC+51] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[52:53], v88, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[52:53], v88, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v56, v[vgprValuC+52], v[vgprValuC+53] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v57, v[vgprValuC+54], v[vgprValuC+55] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[56:57], v89, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[56:57], v89, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v60, v[vgprValuC+56], v[vgprValuC+57] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v61, v[vgprValuC+58], v[vgprValuC+59] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[60:61], v90, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[60:61], v90, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v64, v[vgprValuC+60], v[vgprValuC+61] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v65, v[vgprValuC+62], v[vgprValuC+63] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[64:65], v91, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[64:65], v91, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v68, v[vgprValuC+64], v[vgprValuC+65] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v69, v[vgprValuC+66], v[vgprValuC+67] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[68:69], v92, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[68:69], v92, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v72, v[vgprValuC+68], v[vgprValuC+69] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v73, v[vgprValuC+70], v[vgprValuC+71] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[72:73], v93, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[72:73], v93, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v76, v[vgprValuC+72], v[vgprValuC+73] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v77, v[vgprValuC+74], v[vgprValuC+75] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[76:77], v94, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[76:77], v94, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ v_cvt_pk_bf16_f32 v80, v[vgprValuC+76], v[vgprValuC+77] // convert C to bf16 and Pack with neighbor
+ v_cvt_pk_bf16_f32 v81, v[vgprValuC+78], v[vgprValuC+79] // convert C to bf16 and Pack with neighbor
+-buffer_store_dwordx2 v[80:81], v95, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
++buffer_store_dwordx2 v[80:81], v95, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ // jump to end
+ s_getpc_b64 s[12:13]                               // addr of next instr
+@@ -10847,36 +10847,36 @@
+ /* rC *= alpha batchElements=[(0, 0, 0, 0), (0, 1, 0, 0), (0, 2, 0, 0), (0, 3, 0, 0), (0, 4, 0, 0), (0, 5, 0, 0), (0, 6, 0, 0), (0, 7, 0, 0), (1, 0, 0, 0), (1, 1, 0, 0), (1, 2, 0, 0), (1, 3, 0, 0), (1, 4, 0, 0), (1, 5, 0, 0), (1, 6, 0, 0), (1, 7, 0, 0), (2, 0, 0, 0), (2, 1, 0, 0), (2, 2, 0, 0), (2, 3, 0, 0), (2, 4, 0, 0), (2, 5, 0, 0), (2, 6, 0, 0), (2, 7, 0, 0)] */
+ 
+ /* apply mask, calc new C and issue writes */
+-buffer_store_dwordx4 v[20:23], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[24:27], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 // store D
+-buffer_store_dwordx4 v[28:31], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 // store D
+-buffer_store_dwordx4 v[32:35], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 // store D
+-buffer_store_dwordx4 v[36:39], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:256 // store D
+-buffer_store_dwordx4 v[40:43], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:320 // store D
+-buffer_store_dwordx4 v[44:47], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:384 // store D
+-buffer_store_dwordx4 v[48:51], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:448 // store D
++buffer_store_dwordx4 v[20:23], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[24:27], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 sc1 // store D
++buffer_store_dwordx4 v[28:31], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 sc1 // store D
++buffer_store_dwordx4 v[32:35], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 sc1 // store D
++buffer_store_dwordx4 v[36:39], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:256 sc1 // store D
++buffer_store_dwordx4 v[40:43], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:320 sc1 // store D
++buffer_store_dwordx4 v[44:47], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:384 sc1 // store D
++buffer_store_dwordx4 v[48:51], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:448 sc1 // store D
+ s_mul_i32 s12, s[sgprStrideD1J], 64                // scale StrideD *= numRows(16) * bpe
+ s_add_u32 s[sgprSrdD+0], s[sgprSrdD+0], s12        // incToNextRow(16): gra SRD += inc(lower)
+ s_addc_u32 s[sgprSrdD+1], s[sgprSrdD+1], 0         // incToNextRow(16): gra SRD += inc(upper)
+-buffer_store_dwordx4 v[52:55], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[56:59], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 // store D
+-buffer_store_dwordx4 v[60:63], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 // store D
+-buffer_store_dwordx4 v[64:67], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 // store D
+-buffer_store_dwordx4 v[68:71], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:256 // store D
+-buffer_store_dwordx4 v[72:75], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:320 // store D
+-buffer_store_dwordx4 v[76:79], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:384 // store D
+-buffer_store_dwordx4 v[80:83], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:448 // store D
++buffer_store_dwordx4 v[52:55], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[56:59], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 sc1 // store D
++buffer_store_dwordx4 v[60:63], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 sc1 // store D
++buffer_store_dwordx4 v[64:67], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 sc1 // store D
++buffer_store_dwordx4 v[68:71], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:256 sc1 // store D
++buffer_store_dwordx4 v[72:75], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:320 sc1 // store D
++buffer_store_dwordx4 v[76:79], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:384 sc1 // store D
++buffer_store_dwordx4 v[80:83], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:448 sc1 // store D
+ s_mul_i32 s12, s[sgprStrideD1J], 64                // scale StrideD *= numRows(16) * bpe
+ s_add_u32 s[sgprSrdD+0], s[sgprSrdD+0], s12        // incToNextRow(16): gra SRD += inc(lower)
+ s_addc_u32 s[sgprSrdD+1], s[sgprSrdD+1], 0         // incToNextRow(16): gra SRD += inc(upper)
+-buffer_store_dwordx4 v[84:87], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[88:91], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 // store D
+-buffer_store_dwordx4 v[92:95], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 // store D
+-buffer_store_dwordx4 v[96:99], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 // store D
+-buffer_store_dwordx4 v[100:103], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:256 // store D
+-buffer_store_dwordx4 v[104:107], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:320 // store D
+-buffer_store_dwordx4 v[108:111], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:384 // store D
+-buffer_store_dwordx4 v[112:115], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:448 // store D
++buffer_store_dwordx4 v[84:87], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[88:91], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 sc1 // store D
++buffer_store_dwordx4 v[92:95], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 sc1 // store D
++buffer_store_dwordx4 v[96:99], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 sc1 // store D
++buffer_store_dwordx4 v[100:103], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:256 sc1 // store D
++buffer_store_dwordx4 v[104:107], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:320 sc1 // store D
++buffer_store_dwordx4 v[108:111], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:384 sc1 // store D
++buffer_store_dwordx4 v[112:115], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:448 sc1 // store D
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ /* optSingleColVgpr=1 optSharedColVgpr=0 optSGPRUsage=BufferLoad_Mask optSrdIncForRow=1 factorDim=0 */
+ 
+@@ -10933,14 +10933,14 @@
+ s_mul_i32 s12, s[sgprStrideD1J], 64                // scale StrideD *= numRows(16) * bpe
+ s_add_u32 s[sgprSrdD+0], s[sgprSrdD+0], s12        // incToNextRow(16): gra SRD += inc(lower)
+ s_addc_u32 s[sgprSrdD+1], s[sgprSrdD+1], 0         // incToNextRow(16): gra SRD += inc(upper)
+-buffer_store_dwordx4 v[20:23], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // store D
+-buffer_store_dwordx4 v[24:27], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 // store D
+-buffer_store_dwordx4 v[28:31], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 // store D
+-buffer_store_dwordx4 v[32:35], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 // store D
+-buffer_store_dwordx4 v[36:39], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:256 // store D
+-buffer_store_dwordx4 v[40:43], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:320 // store D
+-buffer_store_dwordx4 v[44:47], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:384 // store D
+-buffer_store_dwordx4 v[48:51], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:448 // store D
++buffer_store_dwordx4 v[20:23], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 sc1 // store D
++buffer_store_dwordx4 v[24:27], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:64 sc1 // store D
++buffer_store_dwordx4 v[28:31], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:128 sc1 // store D
++buffer_store_dwordx4 v[32:35], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:192 sc1 // store D
++buffer_store_dwordx4 v[36:39], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:256 sc1 // store D
++buffer_store_dwordx4 v[40:43], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:320 sc1 // store D
++buffer_store_dwordx4 v[44:47], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:384 sc1 // store D
++buffer_store_dwordx4 v[48:51], v9, s[sgprSrdD:sgprSrdD+3], 0 offen offset:448 sc1 // store D
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ s_branch label_GW_End                              // jump to end
+ label_GW_B0_FD0_VW4_MB_NonEdgeEnd:

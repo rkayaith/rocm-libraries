@@ -1,0 +1,791 @@
+--- kernels/output-permlane-pipeline-fixed.s
++++ kernels/token-reuse-order.s
+@@ -2435,20 +2435,20 @@
+ v_mov_b32 v117, v123 // s4trace: use prefetched scale
+ v_mov_b32 v118, v124 // s4trace: use prefetched scale
+ /* Emit code to swap MXSB LR vgpr offsets */
++ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
++ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
++ds_read_b128 v[108:111], v7 offset:6144            // SubtileB[3, 0] subIterK=0 read=0
++ds_read_b128 v[112:115], v9 offset:6144            // SubtileB[3, 0] subIterK=0 read=1
+ ds_read_b128 v[52:55], v2 offset:8192              // SubtileA[4, 0] subIterK=0 read=0
+ ds_read_b128 v[56:59], v4 offset:8192              // SubtileA[4, 0] subIterK=0 read=1
+ ds_read_b128 v[60:63], v2 offset:10240             // SubtileA[5, 0] subIterK=0 read=0
+ ds_read_b128 v[64:67], v4 offset:10240             // SubtileA[5, 0] subIterK=0 read=1
+-ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
+-ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
+-ds_read_b128 v[108:111], v7 offset:6144            // SubtileB[3, 0] subIterK=0 read=0
+-ds_read_b128 v[112:115], v9 offset:6144            // SubtileB[3, 0] subIterK=0 read=1
+ ds_read_b128 v[68:71], v2 offset:12288             // SubtileA[6, 0] subIterK=0 read=0
+ ds_read_b128 v[72:75], v4 offset:12288             // SubtileA[6, 0] subIterK=0 read=1
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(8) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
+@@ -2466,32 +2466,32 @@
+ s_nop 0
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s58 offen offset:0 lds // A lookahead vector 3
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[84:91], acc[0:3], v17, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-s_waitcnt lgkmcnt(12) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(8) // s4trace: exact operand readiness
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[20:27], v[92:99], acc[32:35], v17, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ /* Emit code to swap A GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+ s_waitcnt lgkmcnt(0) // s4trace: drain reads before existing barrier
+ s_barrier // s4eight: single reuse barrier before first DMA
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=0] * B[3,K=0]
+ s_nop 0 // hazscan: m0-ldsdma
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+ /* Emit code to swap B GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[100:103], v[28:35], v[108:115], acc[100:103], v17, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,3] += A[1,K=0] * B[3,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=1 subIterK=0 */
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=0] * B[3,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=0] * B[2,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[100:103], v[28:35], v[108:115], acc[100:103], v17, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,3] += A[1,K=0] * B[3,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[72:75], v[36:43], v[100:107], acc[72:75], v18, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,2] += A[2,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[44:51], v[100:107], acc[76:79], v18, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=0] * B[2,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[104:107], v[36:43], v[108:115], acc[104:107], v18, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,3] += A[2,K=0] * B[3,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[44:51], v[100:107], acc[76:79], v18, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=0] * B[2,K=0]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -2514,28 +2514,28 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=0] * B[0,K=0]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[48:51], v[52:59], v[92:99], acc[48:51], v19, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,1] += A[4,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[60:67], v[84:91], acc[20:23], v19, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,0] += A[5,K=0] * B[0,K=0]
+ ds_read_b128 v[24:27], v4 offset:0                 // SubtileA[0, 0] subIterK=0 read=1
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s89 offen offset:0 lds // grBaseId = 2, i= 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[60:67], v[84:91], acc[20:23], v19, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,0] += A[5,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[48:51], v[52:59], v[92:99], acc[48:51], v19, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,1] += A[4,K=0] * B[1,K=0]
+ ds_read_b128 v[28:31], v2 offset:2048              // SubtileA[1, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 6144
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[52:55], v[60:67], v[92:99], acc[52:55], v19, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,1] += A[5,K=0] * B[1,K=0]
+ ds_read_b128 v[32:35], v4 offset:2048              // SubtileA[1, 0] subIterK=0 read=1
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s90 offen offset:0 lds // grBaseId = 3, i= 0
+ /* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[68:75], v[84:91], acc[24:27], v116, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,0] += A[6,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=0] * B[2,K=0]
+ ds_read_b128 v[36:39], v2 offset:4096              // SubtileA[2, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[56:59], v[68:75], v[92:99], acc[56:59], v116, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,1] += A[6,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[84:87], v[60:67], v[100:107], acc[84:87], v19, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,2] += A[5,K=0] * B[2,K=0]
+ ds_read_b128 v[40:43], v4 offset:4096              // SubtileA[2, 0] subIterK=0 read=1
+ /* Scale SRD update: MXSB += 256 */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[112:115], v[52:59], v[108:115], acc[112:115], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,3] += A[4,K=0] * B[3,K=0]
+ ds_read_b128 v[44:47], v2 offset:6144              // SubtileA[3, 0] subIterK=0 read=0
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256  // shrink num_records in lock-step with base advance
+ /* Emit code to swap MXSB GR m0 offsets */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[116:119], v[60:67], v[108:115], acc[116:119], v19, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,3] += A[5,K=0] * B[3,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ ds_read_b128 v[48:51], v4 offset:6144              // SubtileA[3, 0] subIterK=0 read=1
+ /* partition=3 subIterK=0 */
+@@ -2552,42 +2552,42 @@
+ buffer_load_dword v124, v127, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen
+ 
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[68:75], v[84:91], acc[24:27], v116, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,0] += A[6,K=0] * B[0,K=0]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+ v_xor_b32 v7, v7, v8
+ v_xor_b32 v9, v9, v10
++/* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[56:59], v[68:75], v[92:99], acc[56:59], v116, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,1] += A[6,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[88:91], v[68:75], v[100:107], acc[88:91], v116, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,2] += A[6,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[76:83], v[100:107], acc[92:95], v116, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[120:123], v[68:75], v[108:115], acc[120:123], v116, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,3] += A[6,K=0] * B[3,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[76:83], v[108:115], acc[124:127], v116, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=0] * B[3,K=0]
+ ds_read_b128 v[84:87], v7 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+-/* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[112:115], v[52:59], v[108:115], acc[112:115], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,3] += A[4,K=0] * B[3,K=0]
+ ds_read_b128 v[88:91], v9 offset:0                 // SubtileB[0, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[84:87], v[60:67], v[100:107], acc[84:87], v19, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,2] += A[5,K=0] * B[2,K=0]
+ ds_read_b128 v[92:95], v7 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[116:119], v[60:67], v[108:115], acc[116:119], v19, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,3] += A[5,K=0] * B[3,K=0]
+ ds_read_b128 v[96:99], v9 offset:2048              // SubtileB[1, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[88:91], v[68:75], v[100:107], acc[88:91], v116, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,2] += A[6,K=0] * B[2,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[120:123], v[68:75], v[108:115], acc[120:123], v116, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,3] += A[6,K=0] * B[3,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[76:83], v[100:107], acc[92:95], v116, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=0] * B[2,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[76:83], v[108:115], acc[124:127], v116, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=0] * B[3,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* MAINLOOP_C0 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1
+ /* MAINLOOP_C1 start */
+ /* partition=0 subIterK=0 */
++ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
++ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
++ds_read_b128 v[108:111], v7 offset:6144            // SubtileB[3, 0] subIterK=0 read=0
++ds_read_b128 v[112:115], v9 offset:6144            // SubtileB[3, 0] subIterK=0 read=1
+ ds_read_b128 v[52:55], v2 offset:8192              // SubtileA[4, 0] subIterK=0 read=0
+ ds_read_b128 v[56:59], v4 offset:8192              // SubtileA[4, 0] subIterK=0 read=1
+ ds_read_b128 v[60:63], v2 offset:10240             // SubtileA[5, 0] subIterK=0 read=0
+ ds_read_b128 v[64:67], v4 offset:10240             // SubtileA[5, 0] subIterK=0 read=1
+-ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
+-ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
+-ds_read_b128 v[108:111], v7 offset:6144            // SubtileB[3, 0] subIterK=0 read=0
+-ds_read_b128 v[112:115], v9 offset:6144            // SubtileB[3, 0] subIterK=0 read=1
+ ds_read_b128 v[68:71], v2 offset:12288             // SubtileA[6, 0] subIterK=0 read=0
+ ds_read_b128 v[72:75], v4 offset:12288             // SubtileA[6, 0] subIterK=0 read=1
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(8) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
+@@ -2605,32 +2605,32 @@
+ s_nop 0
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s58 offen offset:0 lds // A lookahead vector 3
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[84:91], acc[0:3], v17, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-s_waitcnt lgkmcnt(12) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(8) // s4trace: exact operand readiness
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[20:27], v[92:99], acc[32:35], v17, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* Emit code to swap A GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ s_waitcnt lgkmcnt(0) // s4trace: drain reads before existing barrier
+ s_barrier // s4eight: single reuse barrier before first DMA
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=1] * B[3,K=1]
+ s_nop 0 // hazscan: m0-ldsdma
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+ /* Emit code to swap B GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[100:103], v[28:35], v[108:115], acc[100:103], v17, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,3] += A[1,K=1] * B[3,K=1]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=1 subIterK=0 */
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=1] * B[3,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=1] * B[2,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[100:103], v[28:35], v[108:115], acc[100:103], v17, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,3] += A[1,K=1] * B[3,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[72:75], v[36:43], v[100:107], acc[72:75], v18, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,2] += A[2,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[44:51], v[100:107], acc[76:79], v18, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=1] * B[2,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[104:107], v[36:43], v[108:115], acc[104:107], v18, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,3] += A[2,K=1] * B[3,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[44:51], v[100:107], acc[76:79], v18, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=1] * B[2,K=1]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -2648,42 +2648,42 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=1] * B[0,K=1]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[48:51], v[52:59], v[92:99], acc[48:51], v19, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,1] += A[4,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[60:67], v[84:91], acc[20:23], v19, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,0] += A[5,K=1] * B[0,K=1]
+ ds_read_b128 v[24:27], v4 offset:0                 // SubtileA[0, 0] subIterK=0 read=1
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s89 offen offset:0 lds // grBaseId = 2, i= 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[60:67], v[84:91], acc[20:23], v19, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,0] += A[5,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[48:51], v[52:59], v[92:99], acc[48:51], v19, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,1] += A[4,K=1] * B[1,K=1]
+ ds_read_b128 v[28:31], v2 offset:2048              // SubtileA[1, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 6144
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[52:55], v[60:67], v[92:99], acc[52:55], v19, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,1] += A[5,K=1] * B[1,K=1]
+ ds_read_b128 v[32:35], v4 offset:2048              // SubtileA[1, 0] subIterK=0 read=1
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s90 offen offset:0 lds // grBaseId = 3, i= 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[68:75], v[84:91], acc[24:27], v116, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,0] += A[6,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=1] * B[2,K=1]
+ ds_read_b128 v[36:39], v2 offset:4096              // SubtileA[2, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[56:59], v[68:75], v[92:99], acc[56:59], v116, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,1] += A[6,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[84:87], v[60:67], v[100:107], acc[84:87], v19, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,2] += A[5,K=1] * B[2,K=1]
+ ds_read_b128 v[40:43], v4 offset:4096              // SubtileA[2, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[112:115], v[52:59], v[108:115], acc[112:115], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,3] += A[4,K=1] * B[3,K=1]
+ ds_read_b128 v[44:47], v2 offset:6144              // SubtileA[3, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[116:119], v[60:67], v[108:115], acc[116:119], v19, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,3] += A[5,K=1] * B[3,K=1]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ ds_read_b128 v[48:51], v4 offset:6144              // SubtileA[3, 0] subIterK=0 read=1
+ /* partition=3 subIterK=0 */
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[68:75], v[84:91], acc[24:27], v116, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,0] += A[6,K=1] * B[0,K=1]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+ v_xor_b32 v7, v7, v8
+ v_xor_b32 v9, v9, v10
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[56:59], v[68:75], v[92:99], acc[56:59], v116, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,1] += A[6,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[88:91], v[68:75], v[100:107], acc[88:91], v116, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,2] += A[6,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[76:83], v[100:107], acc[92:95], v116, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[120:123], v[68:75], v[108:115], acc[120:123], v116, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,3] += A[6,K=1] * B[3,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[76:83], v[108:115], acc[124:127], v116, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=1] * B[3,K=1]
+ ds_read_b128 v[84:87], v7 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[112:115], v[52:59], v[108:115], acc[112:115], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,3] += A[4,K=1] * B[3,K=1]
+ ds_read_b128 v[88:91], v9 offset:0                 // SubtileB[0, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[84:87], v[60:67], v[100:107], acc[84:87], v19, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,2] += A[5,K=1] * B[2,K=1]
+ ds_read_b128 v[92:95], v7 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[116:119], v[60:67], v[108:115], acc[116:119], v19, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,3] += A[5,K=1] * B[3,K=1]
+ ds_read_b128 v[96:99], v9 offset:2048              // SubtileB[1, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[88:91], v[68:75], v[100:107], acc[88:91], v116, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,2] += A[6,K=1] * B[2,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[120:123], v[68:75], v[108:115], acc[120:123], v116, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,3] += A[6,K=1] * B[3,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[76:83], v[100:107], acc[92:95], v116, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=1] * B[2,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[76:83], v[108:115], acc[124:127], v116, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=1] * B[3,K=1]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* MAINLOOP_C1 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1
+@@ -2700,20 +2700,20 @@
+ v_mov_b32 v117, v123 // s4trace: use prefetched scale
+ v_mov_b32 v118, v124 // s4trace: use prefetched scale
+ /* Emit code to swap MXSB LR vgpr offsets */
++ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
++ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
++ds_read_b128 v[108:111], v7 offset:6144            // SubtileB[3, 0] subIterK=0 read=0
++ds_read_b128 v[112:115], v9 offset:6144            // SubtileB[3, 0] subIterK=0 read=1
+ ds_read_b128 v[52:55], v2 offset:8192              // SubtileA[4, 0] subIterK=0 read=0
+ ds_read_b128 v[56:59], v4 offset:8192              // SubtileA[4, 0] subIterK=0 read=1
+ ds_read_b128 v[60:63], v2 offset:10240             // SubtileA[5, 0] subIterK=0 read=0
+ ds_read_b128 v[64:67], v4 offset:10240             // SubtileA[5, 0] subIterK=0 read=1
+-ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
+-ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
+-ds_read_b128 v[108:111], v7 offset:6144            // SubtileB[3, 0] subIterK=0 read=0
+-ds_read_b128 v[112:115], v9 offset:6144            // SubtileB[3, 0] subIterK=0 read=1
+ ds_read_b128 v[68:71], v2 offset:12288             // SubtileA[6, 0] subIterK=0 read=0
+ ds_read_b128 v[72:75], v4 offset:12288             // SubtileA[6, 0] subIterK=0 read=1
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(8) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
+@@ -2731,32 +2731,32 @@
+ s_nop 0
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s58 offen offset:0 lds // A lookahead vector 3
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[84:91], acc[0:3], v17, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-s_waitcnt lgkmcnt(12) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(8) // s4trace: exact operand readiness
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[20:27], v[92:99], acc[32:35], v17, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ /* Emit code to swap A GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+ s_waitcnt lgkmcnt(0) // s4trace: drain reads before existing barrier
+ s_barrier // s4eight: single reuse barrier before first DMA
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=0] * B[3,K=0]
+ s_nop 0 // hazscan: m0-ldsdma
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+ /* Emit code to swap B GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[100:103], v[28:35], v[108:115], acc[100:103], v17, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,3] += A[1,K=0] * B[3,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=1 subIterK=0 */
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=0] * B[3,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=0] * B[2,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[100:103], v[28:35], v[108:115], acc[100:103], v17, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,3] += A[1,K=0] * B[3,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[72:75], v[36:43], v[100:107], acc[72:75], v18, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,2] += A[2,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[44:51], v[100:107], acc[76:79], v18, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=0] * B[2,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[104:107], v[36:43], v[108:115], acc[104:107], v18, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,3] += A[2,K=0] * B[3,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[44:51], v[100:107], acc[76:79], v18, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=0] * B[2,K=0]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -2779,28 +2779,28 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=0] * B[0,K=0]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[48:51], v[52:59], v[92:99], acc[48:51], v19, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,1] += A[4,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[60:67], v[84:91], acc[20:23], v19, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,0] += A[5,K=0] * B[0,K=0]
+ ds_read_b128 v[24:27], v4 offset:0                 // SubtileA[0, 0] subIterK=0 read=1
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s89 offen offset:0 lds // grBaseId = 2, i= 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[60:67], v[84:91], acc[20:23], v19, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,0] += A[5,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[48:51], v[52:59], v[92:99], acc[48:51], v19, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,1] += A[4,K=0] * B[1,K=0]
+ ds_read_b128 v[28:31], v2 offset:2048              // SubtileA[1, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 6144
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[52:55], v[60:67], v[92:99], acc[52:55], v19, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,1] += A[5,K=0] * B[1,K=0]
+ ds_read_b128 v[32:35], v4 offset:2048              // SubtileA[1, 0] subIterK=0 read=1
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s90 offen offset:0 lds // grBaseId = 3, i= 0
+ /* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[68:75], v[84:91], acc[24:27], v116, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,0] += A[6,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=0] * B[2,K=0]
+ ds_read_b128 v[36:39], v2 offset:4096              // SubtileA[2, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[56:59], v[68:75], v[92:99], acc[56:59], v116, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,1] += A[6,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[84:87], v[60:67], v[100:107], acc[84:87], v19, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,2] += A[5,K=0] * B[2,K=0]
+ ds_read_b128 v[40:43], v4 offset:4096              // SubtileA[2, 0] subIterK=0 read=1
+ /* Scale SRD update: MXSB += 256 */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[112:115], v[52:59], v[108:115], acc[112:115], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,3] += A[4,K=0] * B[3,K=0]
+ ds_read_b128 v[44:47], v2 offset:6144              // SubtileA[3, 0] subIterK=0 read=0
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256  // shrink num_records in lock-step with base advance
+ /* Emit code to swap MXSB GR m0 offsets */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[116:119], v[60:67], v[108:115], acc[116:119], v19, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,3] += A[5,K=0] * B[3,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ ds_read_b128 v[48:51], v4 offset:6144              // SubtileA[3, 0] subIterK=0 read=1
+ /* partition=3 subIterK=0 */
+@@ -2817,42 +2817,42 @@
+ buffer_load_dword v124, v127, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen
+ 
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[68:75], v[84:91], acc[24:27], v116, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,0] += A[6,K=0] * B[0,K=0]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+ v_xor_b32 v7, v7, v8
+ v_xor_b32 v9, v9, v10
++/* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[56:59], v[68:75], v[92:99], acc[56:59], v116, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,1] += A[6,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[88:91], v[68:75], v[100:107], acc[88:91], v116, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,2] += A[6,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[76:83], v[100:107], acc[92:95], v116, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[120:123], v[68:75], v[108:115], acc[120:123], v116, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,3] += A[6,K=0] * B[3,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[76:83], v[108:115], acc[124:127], v116, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=0] * B[3,K=0]
+ ds_read_b128 v[84:87], v7 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+-/* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[112:115], v[52:59], v[108:115], acc[112:115], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,3] += A[4,K=0] * B[3,K=0]
+ ds_read_b128 v[88:91], v9 offset:0                 // SubtileB[0, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[84:87], v[60:67], v[100:107], acc[84:87], v19, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,2] += A[5,K=0] * B[2,K=0]
+ ds_read_b128 v[92:95], v7 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[116:119], v[60:67], v[108:115], acc[116:119], v19, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,3] += A[5,K=0] * B[3,K=0]
+ ds_read_b128 v[96:99], v9 offset:2048              // SubtileB[1, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[88:91], v[68:75], v[100:107], acc[88:91], v116, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,2] += A[6,K=0] * B[2,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[120:123], v[68:75], v[108:115], acc[120:123], v116, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,3] += A[6,K=0] * B[3,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[76:83], v[100:107], acc[92:95], v116, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=0] * B[2,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[76:83], v[108:115], acc[124:127], v116, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=0] * B[3,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* MAINLOOP_C0 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1
+ /* MAINLOOP_C1 start */
+ /* partition=0 subIterK=0 */
++ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
++ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
++ds_read_b128 v[108:111], v7 offset:6144            // SubtileB[3, 0] subIterK=0 read=0
++ds_read_b128 v[112:115], v9 offset:6144            // SubtileB[3, 0] subIterK=0 read=1
+ ds_read_b128 v[52:55], v2 offset:8192              // SubtileA[4, 0] subIterK=0 read=0
+ ds_read_b128 v[56:59], v4 offset:8192              // SubtileA[4, 0] subIterK=0 read=1
+ ds_read_b128 v[60:63], v2 offset:10240             // SubtileA[5, 0] subIterK=0 read=0
+ ds_read_b128 v[64:67], v4 offset:10240             // SubtileA[5, 0] subIterK=0 read=1
+-ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
+-ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
+-ds_read_b128 v[108:111], v7 offset:6144            // SubtileB[3, 0] subIterK=0 read=0
+-ds_read_b128 v[112:115], v9 offset:6144            // SubtileB[3, 0] subIterK=0 read=1
+ ds_read_b128 v[68:71], v2 offset:12288             // SubtileA[6, 0] subIterK=0 read=0
+ ds_read_b128 v[72:75], v4 offset:12288             // SubtileA[6, 0] subIterK=0 read=1
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(8) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
+@@ -2870,32 +2870,32 @@
+ s_nop 0
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s58 offen offset:0 lds // A lookahead vector 3
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[84:91], acc[0:3], v17, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-s_waitcnt lgkmcnt(12) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(8) // s4trace: exact operand readiness
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[20:27], v[92:99], acc[32:35], v17, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* Emit code to swap A GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ s_waitcnt lgkmcnt(0) // s4trace: drain reads before existing barrier
+ s_barrier // s4eight: single reuse barrier before first DMA
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=1] * B[3,K=1]
+ s_nop 0 // hazscan: m0-ldsdma
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+ /* Emit code to swap B GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[100:103], v[28:35], v[108:115], acc[100:103], v17, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,3] += A[1,K=1] * B[3,K=1]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=1 subIterK=0 */
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=1] * B[3,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=1] * B[2,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[100:103], v[28:35], v[108:115], acc[100:103], v17, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,3] += A[1,K=1] * B[3,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[72:75], v[36:43], v[100:107], acc[72:75], v18, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,2] += A[2,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[44:51], v[100:107], acc[76:79], v18, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=1] * B[2,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[104:107], v[36:43], v[108:115], acc[104:107], v18, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,3] += A[2,K=1] * B[3,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[44:51], v[100:107], acc[76:79], v18, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=1] * B[2,K=1]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -2913,42 +2913,42 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=1] * B[0,K=1]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[48:51], v[52:59], v[92:99], acc[48:51], v19, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,1] += A[4,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[60:67], v[84:91], acc[20:23], v19, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,0] += A[5,K=1] * B[0,K=1]
+ ds_read_b128 v[24:27], v4 offset:0                 // SubtileA[0, 0] subIterK=0 read=1
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s89 offen offset:0 lds // grBaseId = 2, i= 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[60:67], v[84:91], acc[20:23], v19, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,0] += A[5,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[48:51], v[52:59], v[92:99], acc[48:51], v19, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,1] += A[4,K=1] * B[1,K=1]
+ ds_read_b128 v[28:31], v2 offset:2048              // SubtileA[1, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 6144
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[52:55], v[60:67], v[92:99], acc[52:55], v19, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,1] += A[5,K=1] * B[1,K=1]
+ ds_read_b128 v[32:35], v4 offset:2048              // SubtileA[1, 0] subIterK=0 read=1
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s90 offen offset:0 lds // grBaseId = 3, i= 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[68:75], v[84:91], acc[24:27], v116, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,0] += A[6,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=1] * B[2,K=1]
+ ds_read_b128 v[36:39], v2 offset:4096              // SubtileA[2, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[56:59], v[68:75], v[92:99], acc[56:59], v116, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,1] += A[6,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[84:87], v[60:67], v[100:107], acc[84:87], v19, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,2] += A[5,K=1] * B[2,K=1]
+ ds_read_b128 v[40:43], v4 offset:4096              // SubtileA[2, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[112:115], v[52:59], v[108:115], acc[112:115], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,3] += A[4,K=1] * B[3,K=1]
+ ds_read_b128 v[44:47], v2 offset:6144              // SubtileA[3, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[116:119], v[60:67], v[108:115], acc[116:119], v19, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,3] += A[5,K=1] * B[3,K=1]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ ds_read_b128 v[48:51], v4 offset:6144              // SubtileA[3, 0] subIterK=0 read=1
+ /* partition=3 subIterK=0 */
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[68:75], v[84:91], acc[24:27], v116, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,0] += A[6,K=1] * B[0,K=1]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+ v_xor_b32 v7, v7, v8
+ v_xor_b32 v9, v9, v10
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[56:59], v[68:75], v[92:99], acc[56:59], v116, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,1] += A[6,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[88:91], v[68:75], v[100:107], acc[88:91], v116, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,2] += A[6,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[76:83], v[100:107], acc[92:95], v116, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[120:123], v[68:75], v[108:115], acc[120:123], v116, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,3] += A[6,K=1] * B[3,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[76:83], v[108:115], acc[124:127], v116, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=1] * B[3,K=1]
+ ds_read_b128 v[84:87], v7 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[112:115], v[52:59], v[108:115], acc[112:115], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,3] += A[4,K=1] * B[3,K=1]
+ ds_read_b128 v[88:91], v9 offset:0                 // SubtileB[0, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[84:87], v[60:67], v[100:107], acc[84:87], v19, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,2] += A[5,K=1] * B[2,K=1]
+ ds_read_b128 v[92:95], v7 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[116:119], v[60:67], v[108:115], acc[116:119], v19, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,3] += A[5,K=1] * B[3,K=1]
+ ds_read_b128 v[96:99], v9 offset:2048              // SubtileB[1, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[88:91], v[68:75], v[100:107], acc[88:91], v116, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,2] += A[6,K=1] * B[2,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[120:123], v[68:75], v[108:115], acc[120:123], v116, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,3] += A[6,K=1] * B[3,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[76:83], v[100:107], acc[92:95], v116, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=1] * B[2,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[76:83], v[108:115], acc[124:127], v116, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=1] * B[3,K=1]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* MAINLOOP_C1 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1
+@@ -2965,20 +2965,20 @@
+ v_mov_b32 v117, v123 // s4trace: use prefetched scale
+ v_mov_b32 v118, v124 // s4trace: use prefetched scale
+ /* Emit code to swap MXSB LR vgpr offsets */
++ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
++ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
++ds_read_b128 v[108:111], v7 offset:6144            // SubtileB[3, 0] subIterK=0 read=0
++ds_read_b128 v[112:115], v9 offset:6144            // SubtileB[3, 0] subIterK=0 read=1
+ ds_read_b128 v[52:55], v2 offset:8192              // SubtileA[4, 0] subIterK=0 read=0
+ ds_read_b128 v[56:59], v4 offset:8192              // SubtileA[4, 0] subIterK=0 read=1
+ ds_read_b128 v[60:63], v2 offset:10240             // SubtileA[5, 0] subIterK=0 read=0
+ ds_read_b128 v[64:67], v4 offset:10240             // SubtileA[5, 0] subIterK=0 read=1
+-ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
+-ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
+-ds_read_b128 v[108:111], v7 offset:6144            // SubtileB[3, 0] subIterK=0 read=0
+-ds_read_b128 v[112:115], v9 offset:6144            // SubtileB[3, 0] subIterK=0 read=1
+ ds_read_b128 v[68:71], v2 offset:12288             // SubtileA[6, 0] subIterK=0 read=0
+ ds_read_b128 v[72:75], v4 offset:12288             // SubtileA[6, 0] subIterK=0 read=1
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(8) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
+@@ -2996,32 +2996,32 @@
+ s_nop 0
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s58 offen offset:0 lds // A lookahead vector 3
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[84:91], acc[0:3], v17, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-s_waitcnt lgkmcnt(12) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(8) // s4trace: exact operand readiness
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[20:27], v[92:99], acc[32:35], v17, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ /* Emit code to swap A GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+ s_waitcnt lgkmcnt(0) // s4trace: drain reads before existing barrier
+ s_barrier // s4eight: single reuse barrier before first DMA
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=0] * B[1,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=0] * B[3,K=0]
+ s_nop 0 // hazscan: m0-ldsdma
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+ /* Emit code to swap B GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[100:103], v[28:35], v[108:115], acc[100:103], v17, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,3] += A[1,K=0] * B[3,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=1 subIterK=0 */
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=0] * B[3,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=0] * B[2,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[100:103], v[28:35], v[108:115], acc[100:103], v17, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,3] += A[1,K=0] * B[3,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[72:75], v[36:43], v[100:107], acc[72:75], v18, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,2] += A[2,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[44:51], v[100:107], acc[76:79], v18, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=0] * B[2,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[104:107], v[36:43], v[108:115], acc[104:107], v18, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[2,3] += A[2,K=0] * B[3,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[44:51], v[100:107], acc[76:79], v18, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=0] * B[2,K=0]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -3044,28 +3044,28 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=0] * B[0,K=0]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[48:51], v[52:59], v[92:99], acc[48:51], v19, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,1] += A[4,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[60:67], v[84:91], acc[20:23], v19, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,0] += A[5,K=0] * B[0,K=0]
+ ds_read_b128 v[24:27], v4 offset:0                 // SubtileA[0, 0] subIterK=0 read=1
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s89 offen offset:0 lds // grBaseId = 2, i= 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[60:67], v[84:91], acc[20:23], v19, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,0] += A[5,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[48:51], v[52:59], v[92:99], acc[48:51], v19, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,1] += A[4,K=0] * B[1,K=0]
+ ds_read_b128 v[28:31], v2 offset:2048              // SubtileA[1, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 6144
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[52:55], v[60:67], v[92:99], acc[52:55], v19, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,1] += A[5,K=0] * B[1,K=0]
+ ds_read_b128 v[32:35], v4 offset:2048              // SubtileA[1, 0] subIterK=0 read=1
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s90 offen offset:0 lds // grBaseId = 3, i= 0
+ /* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[68:75], v[84:91], acc[24:27], v116, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,0] += A[6,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=0] * B[2,K=0]
+ ds_read_b128 v[36:39], v2 offset:4096              // SubtileA[2, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[56:59], v[68:75], v[92:99], acc[56:59], v116, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,1] += A[6,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[84:87], v[60:67], v[100:107], acc[84:87], v19, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,2] += A[5,K=0] * B[2,K=0]
+ ds_read_b128 v[40:43], v4 offset:4096              // SubtileA[2, 0] subIterK=0 read=1
+ /* Scale SRD update: MXSB += 256 */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[112:115], v[52:59], v[108:115], acc[112:115], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,3] += A[4,K=0] * B[3,K=0]
+ ds_read_b128 v[44:47], v2 offset:6144              // SubtileA[3, 0] subIterK=0 read=0
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256  // shrink num_records in lock-step with base advance
+ /* Emit code to swap MXSB GR m0 offsets */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[116:119], v[60:67], v[108:115], acc[116:119], v19, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,3] += A[5,K=0] * B[3,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ ds_read_b128 v[48:51], v4 offset:6144              // SubtileA[3, 0] subIterK=0 read=1
+ /* partition=3 subIterK=0 */
+@@ -3082,42 +3082,42 @@
+ buffer_load_dword v124, v127, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen
+ 
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[68:75], v[84:91], acc[24:27], v116, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,0] += A[6,K=0] * B[0,K=0]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+ v_xor_b32 v7, v7, v8
+ v_xor_b32 v9, v9, v10
++/* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[56:59], v[68:75], v[92:99], acc[56:59], v116, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,1] += A[6,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[88:91], v[68:75], v[100:107], acc[88:91], v116, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,2] += A[6,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[76:83], v[100:107], acc[92:95], v116, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[120:123], v[68:75], v[108:115], acc[120:123], v116, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,3] += A[6,K=0] * B[3,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[76:83], v[108:115], acc[124:127], v116, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=0] * B[3,K=0]
+ ds_read_b128 v[84:87], v7 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+-/* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[112:115], v[52:59], v[108:115], acc[112:115], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[4,3] += A[4,K=0] * B[3,K=0]
+ ds_read_b128 v[88:91], v9 offset:0                 // SubtileB[0, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[84:87], v[60:67], v[100:107], acc[84:87], v19, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,2] += A[5,K=0] * B[2,K=0]
+ ds_read_b128 v[92:95], v7 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[116:119], v[60:67], v[108:115], acc[116:119], v19, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[5,3] += A[5,K=0] * B[3,K=0]
+ ds_read_b128 v[96:99], v9 offset:2048              // SubtileB[1, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[88:91], v[68:75], v[100:107], acc[88:91], v116, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,2] += A[6,K=0] * B[2,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[120:123], v[68:75], v[108:115], acc[120:123], v116, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[6,3] += A[6,K=0] * B[3,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[76:83], v[100:107], acc[92:95], v116, v118 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=0] * B[2,K=0]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[76:83], v[108:115], acc[124:127], v116, v118 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=0] * B[3,K=0]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* MAINLOOP_C0 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1
+ /* MAINLOOP_C1 start */
+ /* partition=0 subIterK=0 */
++ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
++ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
++ds_read_b128 v[108:111], v7 offset:6144            // SubtileB[3, 0] subIterK=0 read=0
++ds_read_b128 v[112:115], v9 offset:6144            // SubtileB[3, 0] subIterK=0 read=1
+ ds_read_b128 v[52:55], v2 offset:8192              // SubtileA[4, 0] subIterK=0 read=0
+ ds_read_b128 v[56:59], v4 offset:8192              // SubtileA[4, 0] subIterK=0 read=1
+ ds_read_b128 v[60:63], v2 offset:10240             // SubtileA[5, 0] subIterK=0 read=0
+ ds_read_b128 v[64:67], v4 offset:10240             // SubtileA[5, 0] subIterK=0 read=1
+-ds_read_b128 v[100:103], v7 offset:4096            // SubtileB[2, 0] subIterK=0 read=0
+-ds_read_b128 v[104:107], v9 offset:4096            // SubtileB[2, 0] subIterK=0 read=1
+-ds_read_b128 v[108:111], v7 offset:6144            // SubtileB[3, 0] subIterK=0 read=0
+-ds_read_b128 v[112:115], v9 offset:6144            // SubtileB[3, 0] subIterK=0 read=1
+ ds_read_b128 v[68:71], v2 offset:12288             // SubtileA[6, 0] subIterK=0 read=0
+ ds_read_b128 v[72:75], v4 offset:12288             // SubtileA[6, 0] subIterK=0 read=1
+ ds_read_b128 v[76:79], v2 offset:14336             // SubtileA[7, 0] subIterK=0 read=0
+ ds_read_b128 v[80:83], v4 offset:14336             // SubtileA[7, 0] subIterK=0 read=1
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-s_waitcnt lgkmcnt(14) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(8) // s4trace: exact operand readiness
+ // s4trace: issue A lookahead into the third ring slot
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0
+@@ -3135,32 +3135,32 @@
+ s_nop 0
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], s58 offen offset:0 lds // A lookahead vector 3
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[84:91], acc[0:3], v17, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-s_waitcnt lgkmcnt(12) // s4trace: exact operand readiness
++s_waitcnt lgkmcnt(8) // s4trace: exact operand readiness
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[20:27], v[92:99], acc[32:35], v17, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[84:91], acc[4:7], v17, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* Emit code to swap A GR m0 offsets */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[28:35], v[92:99], acc[36:39], v17, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ s_waitcnt lgkmcnt(0) // s4trace: drain reads before existing barrier
+ s_barrier // s4eight: single reuse barrier before first DMA
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=1] * B[1,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=1] * B[3,K=1]
+ s_nop 0 // hazscan: m0-ldsdma
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 128            // B: advance SRD by 128 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+ /* Emit code to swap B GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[100:103], v[28:35], v[108:115], acc[100:103], v17, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,3] += A[1,K=1] * B[3,K=1]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* partition=1 subIterK=0 */
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[64:67], v[20:27], v[100:107], acc[64:67], v17, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[96:99], v[20:27], v[108:115], acc[96:99], v17, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,3] += A[0,K=1] * B[3,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[68:71], v[28:35], v[100:107], acc[68:71], v17, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,2] += A[1,K=1] * B[2,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[100:103], v[28:35], v[108:115], acc[100:103], v17, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,3] += A[1,K=1] * B[3,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[84:91], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,0] += A[2,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[84:91], acc[12:15], v18, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,0] += A[3,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[36:43], v[92:99], acc[40:43], v18, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,1] += A[2,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[44:51], v[92:99], acc[44:47], v18, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,1] += A[3,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[72:75], v[36:43], v[100:107], acc[72:75], v18, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,2] += A[2,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[44:51], v[100:107], acc[76:79], v18, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=1] * B[2,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[104:107], v[36:43], v[108:115], acc[104:107], v18, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[2,3] += A[2,K=1] * B[3,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[76:79], v[44:51], v[100:107], acc[76:79], v18, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,2] += A[3,K=1] * B[2,K=1]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -3178,42 +3178,42 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[52:59], v[84:91], acc[16:19], v19, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,0] += A[4,K=1] * B[0,K=1]
+ ds_read_b128 v[20:23], v2 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[48:51], v[52:59], v[92:99], acc[48:51], v19, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,1] += A[4,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[60:67], v[84:91], acc[20:23], v19, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,0] += A[5,K=1] * B[0,K=1]
+ ds_read_b128 v[24:27], v4 offset:0                 // SubtileA[0, 0] subIterK=0 read=1
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s89 offen offset:0 lds // grBaseId = 2, i= 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[60:67], v[84:91], acc[20:23], v19, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,0] += A[5,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[48:51], v[52:59], v[92:99], acc[48:51], v19, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,1] += A[4,K=1] * B[1,K=1]
+ ds_read_b128 v[28:31], v2 offset:2048              // SubtileA[1, 0] subIterK=0 read=0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 6144
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[52:55], v[60:67], v[92:99], acc[52:55], v19, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,1] += A[5,K=1] * B[1,K=1]
+ ds_read_b128 v[32:35], v4 offset:2048              // SubtileA[1, 0] subIterK=0 read=1
+ buffer_load_dwordx4 v6, s[sgprSrdB:sgprSrdB+3], s90 offen offset:0 lds // grBaseId = 3, i= 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[68:75], v[84:91], acc[24:27], v116, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,0] += A[6,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=1] * B[2,K=1]
+ ds_read_b128 v[36:39], v2 offset:4096              // SubtileA[2, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[56:59], v[68:75], v[92:99], acc[56:59], v116, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,1] += A[6,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[84:87], v[60:67], v[100:107], acc[84:87], v19, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,2] += A[5,K=1] * B[2,K=1]
+ ds_read_b128 v[40:43], v4 offset:4096              // SubtileA[2, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[112:115], v[52:59], v[108:115], acc[112:115], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,3] += A[4,K=1] * B[3,K=1]
+ ds_read_b128 v[44:47], v2 offset:6144              // SubtileA[3, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[116:119], v[60:67], v[108:115], acc[116:119], v19, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,3] += A[5,K=1] * B[3,K=1]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ ds_read_b128 v[48:51], v4 offset:6144              // SubtileA[3, 0] subIterK=0 read=1
+ /* partition=3 subIterK=0 */
+ s_setprio 1 // s4trace: prioritize current MFMA partition
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[80:83], v[52:59], v[100:107], acc[80:83], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,2] += A[4,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[68:75], v[84:91], acc[24:27], v116, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,0] += A[6,K=1] * B[0,K=1]
+ /* Emit code to swap A LR vgpr offsets */
+ /* Emit code to swap B LR vgpr offsets */
+ v_xor_b32 v7, v7, v8
+ v_xor_b32 v9, v9, v10
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[76:83], v[84:91], acc[28:31], v116, v117 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,0] += A[7,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[56:59], v[68:75], v[92:99], acc[56:59], v116, v117 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,1] += A[6,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[60:63], v[76:83], v[92:99], acc[60:63], v116, v117 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,1] += A[7,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[88:91], v[68:75], v[100:107], acc[88:91], v116, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,2] += A[6,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[76:83], v[100:107], acc[92:95], v116, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[120:123], v[68:75], v[108:115], acc[120:123], v116, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,3] += A[6,K=1] * B[3,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[76:83], v[108:115], acc[124:127], v116, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=1] * B[3,K=1]
+ ds_read_b128 v[84:87], v7 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[112:115], v[52:59], v[108:115], acc[112:115], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[4,3] += A[4,K=1] * B[3,K=1]
+ ds_read_b128 v[88:91], v9 offset:0                 // SubtileB[0, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[84:87], v[60:67], v[100:107], acc[84:87], v19, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,2] += A[5,K=1] * B[2,K=1]
+ ds_read_b128 v[92:95], v7 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[116:119], v[60:67], v[108:115], acc[116:119], v19, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[5,3] += A[5,K=1] * B[3,K=1]
+ ds_read_b128 v[96:99], v9 offset:2048              // SubtileB[1, 0] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[88:91], v[68:75], v[100:107], acc[88:91], v116, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,2] += A[6,K=1] * B[2,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[120:123], v[68:75], v[108:115], acc[120:123], v116, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[6,3] += A[6,K=1] * B[3,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[92:95], v[76:83], v[100:107], acc[92:95], v116, v118 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,2] += A[7,K=1] * B[2,K=1]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[124:127], v[76:83], v[108:115], acc[124:127], v116, v118 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[7,3] += A[7,K=1] * B[3,K=1]
+ s_setprio 0 // s4trace: restore ordinary issue priority
+ /* MAINLOOP_C1 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1

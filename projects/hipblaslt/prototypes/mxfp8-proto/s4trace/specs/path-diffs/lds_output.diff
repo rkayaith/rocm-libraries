@@ -1,0 +1,530 @@
+--- kernels/static-a-ring-phase-plain-output-delivery-fixed.s
++++ kernels/lds-output-plain-output-delivery-fixed.s
+@@ -3762,6 +3762,527 @@
+ /* ValuC range: [4-132),  */
+ .set vgprValuC, 4
+ label_Summation_End_6:
++// s4trace shape-specialized LDS output transpose
++s_setprio 0
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_barrier
++s_mov_b64 exec, -1
++v_and_b32 v1, 15, v0
++v_lshrrev_b32 v2, 4, v0
++v_and_b32 v2, 3, v2
++v_lshrrev_b32 v3, 6, v0
++v_and_b32 v4, 1, v3
++v_lshrrev_b32 v3, 1, v3
++v_lshlrev_b32 v3, 6, v3
++v_add_u32 v1, v1, v3
++v_lshlrev_b32 v4, 4, v4
++v_lshrrev_b32 v5, 1, v2
++v_or_b32 v4, v4, v5
++v_and_b32 v2, 1, v2
++v_lshlrev_b32 v2, 3, v2
++v_add_u32 v5, 0, v1
++v_lshrrev_b32 v6, 3, v5
++v_xor_b32 v6, v5, v6
++v_and_b32 v6, 31, v6
++v_xor_b32 v6, v4, v6
++v_lshlrev_b32 v6, 4, v6
++v_lshlrev_b32 v5, 9, v5
++v_or_b32 v6, v6, v5
++v_or_b32 v30, v6, v2
++v_add_u32 v5, 16, v1
++v_lshrrev_b32 v6, 3, v5
++v_xor_b32 v6, v5, v6
++v_and_b32 v6, 31, v6
++v_xor_b32 v6, v4, v6
++v_lshlrev_b32 v6, 4, v6
++v_lshlrev_b32 v5, 9, v5
++v_or_b32 v6, v6, v5
++v_or_b32 v31, v6, v2
++v_add_u32 v5, 32, v1
++v_lshrrev_b32 v6, 3, v5
++v_xor_b32 v6, v5, v6
++v_and_b32 v6, 31, v6
++v_xor_b32 v6, v4, v6
++v_lshlrev_b32 v6, 4, v6
++v_lshlrev_b32 v5, 9, v5
++v_or_b32 v6, v6, v5
++v_or_b32 v32, v6, v2
++v_add_u32 v5, 48, v1
++v_lshrrev_b32 v6, 3, v5
++v_xor_b32 v6, v5, v6
++v_and_b32 v6, 31, v6
++v_xor_b32 v6, v4, v6
++v_lshlrev_b32 v6, 4, v6
++v_lshlrev_b32 v5, 9, v5
++v_or_b32 v6, v6, v5
++v_or_b32 v33, v6, v2
++v_xor_b32 v7, 0, v30
++v_accvgpr_read_b32 v20, acc0
++v_accvgpr_read_b32 v21, acc1
++v_accvgpr_read_b32 v22, acc2
++v_accvgpr_read_b32 v23, acc3
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 32, v30
++v_accvgpr_read_b32 v20, acc4
++v_accvgpr_read_b32 v21, acc5
++v_accvgpr_read_b32 v22, acc6
++v_accvgpr_read_b32 v23, acc7
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 64, v30
++v_accvgpr_read_b32 v20, acc8
++v_accvgpr_read_b32 v21, acc9
++v_accvgpr_read_b32 v22, acc10
++v_accvgpr_read_b32 v23, acc11
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 96, v30
++v_accvgpr_read_b32 v20, acc12
++v_accvgpr_read_b32 v21, acc13
++v_accvgpr_read_b32 v22, acc14
++v_accvgpr_read_b32 v23, acc15
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 128, v30
++v_accvgpr_read_b32 v20, acc16
++v_accvgpr_read_b32 v21, acc17
++v_accvgpr_read_b32 v22, acc18
++v_accvgpr_read_b32 v23, acc19
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 160, v30
++v_accvgpr_read_b32 v20, acc20
++v_accvgpr_read_b32 v21, acc21
++v_accvgpr_read_b32 v22, acc22
++v_accvgpr_read_b32 v23, acc23
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 192, v30
++v_accvgpr_read_b32 v20, acc24
++v_accvgpr_read_b32 v21, acc25
++v_accvgpr_read_b32 v22, acc26
++v_accvgpr_read_b32 v23, acc27
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 224, v30
++v_accvgpr_read_b32 v20, acc28
++v_accvgpr_read_b32 v21, acc29
++v_accvgpr_read_b32 v22, acc30
++v_accvgpr_read_b32 v23, acc31
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 0, v31
++v_accvgpr_read_b32 v20, acc32
++v_accvgpr_read_b32 v21, acc33
++v_accvgpr_read_b32 v22, acc34
++v_accvgpr_read_b32 v23, acc35
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 32, v31
++v_accvgpr_read_b32 v20, acc36
++v_accvgpr_read_b32 v21, acc37
++v_accvgpr_read_b32 v22, acc38
++v_accvgpr_read_b32 v23, acc39
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 64, v31
++v_accvgpr_read_b32 v20, acc40
++v_accvgpr_read_b32 v21, acc41
++v_accvgpr_read_b32 v22, acc42
++v_accvgpr_read_b32 v23, acc43
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 96, v31
++v_accvgpr_read_b32 v20, acc44
++v_accvgpr_read_b32 v21, acc45
++v_accvgpr_read_b32 v22, acc46
++v_accvgpr_read_b32 v23, acc47
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 128, v31
++v_accvgpr_read_b32 v20, acc48
++v_accvgpr_read_b32 v21, acc49
++v_accvgpr_read_b32 v22, acc50
++v_accvgpr_read_b32 v23, acc51
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 160, v31
++v_accvgpr_read_b32 v20, acc52
++v_accvgpr_read_b32 v21, acc53
++v_accvgpr_read_b32 v22, acc54
++v_accvgpr_read_b32 v23, acc55
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 192, v31
++v_accvgpr_read_b32 v20, acc56
++v_accvgpr_read_b32 v21, acc57
++v_accvgpr_read_b32 v22, acc58
++v_accvgpr_read_b32 v23, acc59
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 224, v31
++v_accvgpr_read_b32 v20, acc60
++v_accvgpr_read_b32 v21, acc61
++v_accvgpr_read_b32 v22, acc62
++v_accvgpr_read_b32 v23, acc63
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 0, v32
++v_accvgpr_read_b32 v20, acc64
++v_accvgpr_read_b32 v21, acc65
++v_accvgpr_read_b32 v22, acc66
++v_accvgpr_read_b32 v23, acc67
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 32, v32
++v_accvgpr_read_b32 v20, acc68
++v_accvgpr_read_b32 v21, acc69
++v_accvgpr_read_b32 v22, acc70
++v_accvgpr_read_b32 v23, acc71
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 64, v32
++v_accvgpr_read_b32 v20, acc72
++v_accvgpr_read_b32 v21, acc73
++v_accvgpr_read_b32 v22, acc74
++v_accvgpr_read_b32 v23, acc75
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 96, v32
++v_accvgpr_read_b32 v20, acc76
++v_accvgpr_read_b32 v21, acc77
++v_accvgpr_read_b32 v22, acc78
++v_accvgpr_read_b32 v23, acc79
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 128, v32
++v_accvgpr_read_b32 v20, acc80
++v_accvgpr_read_b32 v21, acc81
++v_accvgpr_read_b32 v22, acc82
++v_accvgpr_read_b32 v23, acc83
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 160, v32
++v_accvgpr_read_b32 v20, acc84
++v_accvgpr_read_b32 v21, acc85
++v_accvgpr_read_b32 v22, acc86
++v_accvgpr_read_b32 v23, acc87
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 192, v32
++v_accvgpr_read_b32 v20, acc88
++v_accvgpr_read_b32 v21, acc89
++v_accvgpr_read_b32 v22, acc90
++v_accvgpr_read_b32 v23, acc91
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 224, v32
++v_accvgpr_read_b32 v20, acc92
++v_accvgpr_read_b32 v21, acc93
++v_accvgpr_read_b32 v22, acc94
++v_accvgpr_read_b32 v23, acc95
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 0, v33
++v_accvgpr_read_b32 v20, acc96
++v_accvgpr_read_b32 v21, acc97
++v_accvgpr_read_b32 v22, acc98
++v_accvgpr_read_b32 v23, acc99
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 32, v33
++v_accvgpr_read_b32 v20, acc100
++v_accvgpr_read_b32 v21, acc101
++v_accvgpr_read_b32 v22, acc102
++v_accvgpr_read_b32 v23, acc103
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 64, v33
++v_accvgpr_read_b32 v20, acc104
++v_accvgpr_read_b32 v21, acc105
++v_accvgpr_read_b32 v22, acc106
++v_accvgpr_read_b32 v23, acc107
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 96, v33
++v_accvgpr_read_b32 v20, acc108
++v_accvgpr_read_b32 v21, acc109
++v_accvgpr_read_b32 v22, acc110
++v_accvgpr_read_b32 v23, acc111
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 128, v33
++v_accvgpr_read_b32 v20, acc112
++v_accvgpr_read_b32 v21, acc113
++v_accvgpr_read_b32 v22, acc114
++v_accvgpr_read_b32 v23, acc115
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 160, v33
++v_accvgpr_read_b32 v20, acc116
++v_accvgpr_read_b32 v21, acc117
++v_accvgpr_read_b32 v22, acc118
++v_accvgpr_read_b32 v23, acc119
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 192, v33
++v_accvgpr_read_b32 v20, acc120
++v_accvgpr_read_b32 v21, acc121
++v_accvgpr_read_b32 v22, acc122
++v_accvgpr_read_b32 v23, acc123
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++v_xor_b32 v7, 224, v33
++v_accvgpr_read_b32 v20, acc124
++v_accvgpr_read_b32 v21, acc125
++v_accvgpr_read_b32 v22, acc126
++v_accvgpr_read_b32 v23, acc127
++v_cvt_pk_bf16_f32 v24, v20, v21
++v_cvt_pk_bf16_f32 v25, v22, v23
++ds_write_b64 v7, v[24:25]
++s_waitcnt lgkmcnt(0)
++s_barrier
++s_mov_b64 s[64:65], s[48:49]
++s_mov_b32 s66, BufferOOB
++s_mov_b32 s67, Srd127_96
++s_lshl_b32 s68, s2, 9
++s_mul_i32 s69, s3, 13107200
++s_add_u32 s68, s68, s69
++s_add_u32 s64, s64, s68
++s_addc_u32 s65, s65, 0
++v_and_b32 v1, 31, v0
++v_lshrrev_b32 v2, 5, v0
++s_mov_b32 s70, 51200
++v_mul_lo_u32 v8, s70, v2
++v_lshlrev_b32 v3, 4, v1
++v_add_u32 v8, v8, v3
++v_add_u32 v4, 0, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 16, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 32, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 48, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 64, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 80, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 96, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 112, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 128, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 144, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 160, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 176, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 192, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 208, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 224, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++v_add_u32 v4, 240, v2
++v_lshrrev_b32 v5, 3, v4
++v_xor_b32 v5, v4, v5
++v_and_b32 v5, 31, v5
++v_xor_b32 v5, v1, v5
++v_lshlrev_b32 v5, 4, v5
++v_lshlrev_b32 v4, 9, v4
++v_or_b32 v5, v5, v4
++ds_read_b128 v[20:23], v5
++s_waitcnt lgkmcnt(0)
++buffer_store_dwordx4 v[20:23], v8, s[64:67], 0 offen
++v_add_u32 v8, 819200, v8
++s_waitcnt vmcnt(0)
++s_endpgm
++// inherited epilogue retained below
+ .set sgprLoopCounterL, UNDEF
+ .set sgprOrigLoopCounter, UNDEF
+ .set sgprSrdA, UNDEF

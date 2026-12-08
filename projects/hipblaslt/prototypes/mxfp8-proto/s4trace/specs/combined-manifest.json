@@ -1,0 +1,90 @@
+[
+  {
+    "id": "s4trace-ring",
+    "shape": "8192_6144_25600",
+    "M": 25600,
+    "N": 8192,
+    "K": 6144,
+    "slots": 3,
+    "sustained_required": true,
+    "variants": [
+      {
+        "label": "prod",
+        "spec": "prod=plain:prod:0:0"
+      },
+      {
+        "label": "a_load_lookahead",
+        "spec": "a_load_lookahead=plain:/workspace/kernels/a-load-lookahead-fixed.s:3200:8196:block=512,info0=0,nosk=1",
+        "sha256": "a672c52dca21b65b97cb94724f35b9971f75f274470fcef30ed076f03a9e9963"
+      },
+      {
+        "label": "scalar_a_ring",
+        "spec": "scalar_a_ring=plain:/workspace/kernels/scalar-a-ring-chained-fixed.s:3200:8196:block=512,info0=0,nosk=1",
+        "sha256": "8b159d237b8b396aee9881c7002f77ab2c2fbf5451c7f43b39ef79fe7359d6b0"
+      },
+      {
+        "label": "output_sc1",
+        "spec": "output_sc1=plain:/workspace/kernels/output-sc1-chained-fixed.s:3200:8196:block=512,info0=0,nosk=1",
+        "sha256": "3cf6a032eb901940ad3635b9707e8c8c9854e176caa529cc42e3217dca605b4b"
+      },
+      {
+        "label": "four_final",
+        "spec": "four_final=plain:/workspace/kernels/four-wave-final.s:3200:8196:block=256,info0=0,nosk=1",
+        "sha256": "69054563a7ebdc3936d2ca0e595ef7caf11f48f649a51f2cc15db75b1abc0013"
+      }
+    ],
+    "path_rows": [
+      {
+        "label": "prod",
+        "description": "hipBLASLt default (`hipb_mm`)",
+        "produced_by": "generated (TensileLite)"
+      },
+      {
+        "label": "eight_base",
+        "description": "Tuned: generated eight-wave 2\u00d74 MT256\u00d7256\u00d7128",
+        "produced_by": "generated (TensileLite)"
+      },
+      {
+        "label": "eight_lean",
+        "description": "lean-epilogue",
+        "produced_by": "hand-patched assembly"
+      },
+      {
+        "label": "eight_alpha",
+        "description": "epilogue-trim: alpha=1",
+        "produced_by": "hand-patched assembly"
+      },
+      {
+        "label": "mfma_lds_interleave",
+        "description": "mfma-lds-interleave",
+        "produced_by": "hand-patched assembly"
+      },
+      {
+        "label": "coalesced_lds_reuse",
+        "description": "coalesced-lds-reuse",
+        "produced_by": "hand-patched assembly"
+      },
+      {
+        "label": "cross_tile_lds_prefetch",
+        "description": "cross-tile-lds-prefetch",
+        "produced_by": "hand-patched assembly"
+      },
+      {
+        "label": "k_loop_unroll4",
+        "description": "k-loop-unroll4",
+        "produced_by": "hand-patched assembly"
+      },
+      {
+        "label": "mfma_priority",
+        "description": "mfma-priority",
+        "produced_by": "hand-patched assembly"
+      },
+      {
+        "label": "mfma_bursts",
+        "description": "mfma-bursts",
+        "produced_by": "hand-patched assembly"
+      }
+    ],
+    "final": "mfma_bursts"
+  }
+]
