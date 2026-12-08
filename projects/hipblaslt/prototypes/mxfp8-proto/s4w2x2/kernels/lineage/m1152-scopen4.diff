@@ -1,0 +1,28 @@
+--- kernels/sumn4-fixed.s
++++ kernels/scopen4-fixed.s
+@@ -1034,14 +1034,14 @@
+ v_accvgpr_read_b32 v22, acc2
+ v_accvgpr_read_b32 v23, acc3
+ v_lshlrev_b32 v94, 4, v0 // wave-major, 4 KiB partial slot
+-buffer_store_dwordx4 v[20:23], v94, s[56:59], 0 offen offset:0 sc0 sc1
++buffer_store_dwordx4 v[20:23], v94, s[56:59], 0 offen offset:0
+ s_waitcnt vmcnt(0) // all this wave partial stores complete
+ s_barrier // all four waves publish before election
+ s_cmp_eq_u32 s99, 0
+ s_cbranch_scc0 label_SP_Broadcast
+ v_mov_b32 v11, 1
+ s_mov_b64 exec, 1
+-buffer_atomic_add v11, off, s[60:63], s97 offset:0 sc0 sc1
++buffer_atomic_add v11, off, s[60:63], s97 offset:0 sc0
+ s_waitcnt vmcnt(0)
+ v_mov_b32 v102, 32768
+ ds_write_b32 v102, v11
+@@ -1061,7 +1061,7 @@
+ s_cbranch_scc0 label_SP_NoReset
+ v_mov_b32 v11, 0
+ s_mov_b64 exec, 1
+-buffer_store_dword v11, off, s[60:63], s97 offset:0 sc0 sc1
++buffer_store_dword v11, off, s[60:63], s97 offset:0
+ s_mov_b64 exec, -1
+ label_SP_NoReset:
+ s_mov_b32 s22, 0

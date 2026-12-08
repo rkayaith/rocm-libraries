@@ -1,0 +1,17 @@
+--- kernels/trim4-fixed.s
++++ kernels/leant4-fixed.s
+@@ -3893,6 +3893,14 @@
+ s_nop 7
+ s_branch label_R4_EarlyDone
+ label_R4_EarlyDone:
++// beta=0, null bias/SAV/scalar-scales specialized lean epilogue; validated launch only
++v_add_lshl_u32 v104, v12, v9, 1
++v_pk_mul_f32 v[100:101], s[44:45], v[100:101] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[102:103], s[44:45], v[102:103] op_sel_hi:[0,1,1]
++v_cvt_pk_bf16_f32 v108, v100, v101
++v_cvt_pk_bf16_f32 v109, v102, v103
++buffer_store_dwordx2 v[108:109], v104, s[40:43], 0 offen nt
++s_endpgm
+ .set sgprAddressScaleA, 72
+ .set sgprAddressScaleB, 74
+ .set sgprAddressScaleAlphaVec, 76

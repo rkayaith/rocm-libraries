@@ -1,0 +1,60 @@
+--- kernels/dtvn4-fixed.s
++++ kernels/kpn4-fixed.s
+@@ -569,6 +569,20 @@
+ s_sub_u32 s82, 81920, s22
+ s_mov_b32 s83, 0x20000
+ v_lshlrev_b32 v1, 4, v95 // weight lane chunk
++/* W0 -> v[20:51] */
++buffer_load_dwordx4 v[20:23], v1, s[80:83], 0 offen offset:0 nt
++buffer_load_dwordx4 v[24:27], v1, s[80:83], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[28:31], v1, s[80:83], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[32:35], v1, s[80:83], 0 offen offset:3072 nt
++s_add_u32 s80, s80, 4096
++s_addc_u32 s81, s81, 0
++/* W1 -> v[112:143] */
++buffer_load_dwordx4 v[112:115], v1, s[80:83], 0 offen offset:0 nt
++buffer_load_dwordx4 v[116:119], v1, s[80:83], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[120:123], v1, s[80:83], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[124:127], v1, s[80:83], 0 offen offset:3072 nt
++s_add_u32 s80, s80, 4096
++s_addc_u32 s81, s81, 0
+ s_load_dword s23, s[0:1], 44
+ s_load_dwordx16 s[24:39], s[0:1], 48
+ s_load_dwordx16 s[40:55], s[0:1], 112
+@@ -715,13 +729,6 @@
+ s_mul_i32 s22, s101, 32
+ s_mul_i32 s22, s22, s52
+ v_add_u32 v92, s22, v92
+-/* W0 -> v[20:51] */
+-buffer_load_dwordx4 v[20:23], v1, s[80:83], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[24:27], v1, s[80:83], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[28:31], v1, s[80:83], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[32:35], v1, s[80:83], 0 offen offset:3072 nt
+-s_add_u32 s80, s80, 4096
+-s_addc_u32 s81, s81, 0
+ v_lshrrev_b32 v108, 3, v95
+ s_lshl_b32 s22, s99, 3
+ v_add_u32 v108, s22, v108
+@@ -747,13 +754,6 @@
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:128 lds
+ s_add_u32 s84, s84, 256
+ s_addc_u32 s85, s85, 0
+-/* W1 -> v[112:143] */
+-buffer_load_dwordx4 v[112:115], v1, s[80:83], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[116:119], v1, s[80:83], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[120:123], v1, s[80:83], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[124:127], v1, s[80:83], 0 offen offset:3072 nt
+-s_add_u32 s80, s80, 4096
+-s_addc_u32 s81, s81, 0
+ v_lshrrev_b32 v108, 3, v95
+ s_lshl_b32 s22, s99, 3
+ v_add_u32 v108, s22, v108
+@@ -815,7 +815,7 @@
+ v_accvgpr_write acc1, 0
+ v_accvgpr_write acc2, 0
+ v_accvgpr_write acc3, 0
+-s_waitcnt vmcnt(12) // K tile 0 landed
++s_waitcnt vmcnt(8) // K tile 0 landed
+ s_barrier // all four waves publish shared B tile
+ ds_read_b128 v[52:55], v9 offset:0
+ ds_read_b128 v[56:59], v11 offset:0
