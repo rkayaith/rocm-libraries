@@ -1,3 +1,5 @@
-# invretime-b frozen sources
+# MI355X investigated-family remeasurement
 
-Exact casefix variant/control assembly sources for the 16 assigned investigated-family rows, unchanged at their recorded SHA256s. The source ledger preserves the original replay specifications and family/control associations. Final MI355X validation and paired timings are delivered in a follow-up commit.
+RESULTS.md summarizes all 16 assigned family rows; results.json preserves every candidate/control result, paired delta and empirical noise. The exact 65 assembly sources remain identical to the frozen casefix manifest, and the original family/control associations are retained. The activation-lookahead prose discrepancy is recorded explicitly.
+
+The pinned CI image and read-only /opt/rocm prefix are from mi355prep/ENV_READY.md. Each task uses its own container, workspace, Python environment, JIT cache, prototypes and fresh captures. Historical ABI captures are copied into the task-owned read-only prototypes mount; their textual metadata and archive checksum are recorded, while capture binaries/tensors and installed packages are excluded. drivers/setup.sh creates the owned GPU 7 environment from those immutable shared resources. drivers/static.py repeats the source/hazard audit, drivers/batch.py specs/investigated-manifest.json performs idle-gated validation and paired measurements, and drivers/summarize.py accepts complete gated sets only.
