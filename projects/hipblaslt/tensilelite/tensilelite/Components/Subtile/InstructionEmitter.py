@@ -389,6 +389,14 @@ class InstructionEmitter:
         tensor = placement.tensor
         if tensor in ('A', 'B'):
             ti = self.tileInfoMap[tensor]
+            early = (self.kernel.get("Mxfp8GenKernargPreloadLoads", False)
+                     and getattr(self, "_mxfp8Preloop", False)
+                     and tensor == 'A' and placement.mtIteration == 0)
+            skip = None
+            if early:
+                skip = Label(self.writer.labels.getNameInc("Mxfp8ConsumeEarlyA"), "")
+                module.add(SCmpEQU32(src0=sgpr("Mxfp8EarlyA"), src1=1))
+                module.add(SCBranchSCC1(labelName=skip.getLabelName()))
             grGran = self.config.grA if tensor == 'A' else self.config.grB
             uid_k_base = placement.unrollId * grGran.k
             subtileShapeK = int(ti.subtileShape[1])
@@ -397,6 +405,8 @@ class InstructionEmitter:
                     subtileK = (k - uid_k_base) // subtileShapeK
                     module.add(emitSingleBufferLoad(ti, self.kernel, tileId, subtileK,
                                                     writer=self.writer))
+            if skip is not None:
+                module.add(skip)
         elif tensor in ('SA', 'SB'):
             # Dual-period MXFP8: one scale epoch (256 K) feeds scaleReuse data
             # iterations.  Prefetch the next epoch's scales (SRD advance + DTL

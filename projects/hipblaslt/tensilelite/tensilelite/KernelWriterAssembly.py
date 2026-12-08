@@ -4025,6 +4025,10 @@ class KernelWriterAssembly(KernelWriter):
             break
           self.states.preloadGuard.append(tmpSgpr)
 
+      if kernel.get("Mxfp8GenKernargPreloadLoads", False):
+        module.add(self.defineSgpr("Mxfp8EarlyA", 1))
+        moduleArgs.add(SMovB32(dst=sgpr("Mxfp8EarlyA"), src=0))
+
       if kernel["ProblemType"]["StochasticRounding"] and not self.states.asmCaps["v_prng_b32"]:
         module.add(self.defineSgpr("RNDSeed", 1))
 
@@ -4124,6 +4128,8 @@ class KernelWriterAssembly(KernelWriter):
           for i in range(64 - total_inst_dwords):
             moduleArgs.add(SNop(waitState=0, comment=""))
         moduleArgs.add(Label("Preload_Offset_Start", ""))
+        if kernel.get("Mxfp8GenKernargPreloadLoads", False):
+          moduleArgs.add(SMovB32(dst=sgpr("Mxfp8EarlyA"), src=0))
         # Common args preload
         preloadSgprStartIdx = self.states.rpga
         moduleArgs.add(SAndB32(dst=sgpr(sgprNumsOfGemm), src0=hex(0x3FFFFFFF), src1=sgpr(preloadSgprStartIdx), comment="Get nums of gemm"))
@@ -4165,6 +4171,8 @@ class KernelWriterAssembly(KernelWriter):
           else:
             moduleArgs.add(SMovB32(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum), src=sgpr(preloadSgprStartIdx+i), comment="move preload data to correct sgpr"))
             i += 1
+        if kernel.get("Mxfp8GenKernargPreloadLoads", False):
+          moduleArgs.add(self.emitMxfp8KernargPreloadLoads(kernel, preloadSgprStartIdx, sgprArgType, sgprPackedArgs, sgprNumsOfGemm))
         moduleArgs.add(SBranch(labelName=perloadLabelLoadEnd.getLabelName()))
         moduleArgs.add(preloadLabelHBM)
         moduleArgs.add(SMovB64(dst=sgpr("KernArgAddress", 2), src=sgpr(preloadSgprStartIdx+4, 2), comment="Load address of kernel arguments"))
@@ -18626,6 +18634,79 @@ class KernelWriterAssembly(KernelWriter):
       module.addModuleAsFlatItems(self.argLoader.loadAllKernArg(startVgprName, "KernArgAddress", numStoreSgprToLoad))
       self.argLoader.setOffset(argOffset) # Restore offset
     return module, definedNames
+
+  def emitMxfp8KernargPreloadLoads(self, kernel, preloadStart, argType, packed, gemms):
+    """Prefetch the first plain-A DepthU tile while deferred kernargs load.
+
+    This exact-shape pilot keeps the current contiguous operand and grid ABI.
+    Unlike the rb4 three-tile preshuffled ring, the normal PGR2 generator owns
+    two LDS slots; only the first tile is hoisted, without changing that ring.
+    The named flag makes the preloop consume the hoisted tile once.
+    """
+    module = Module("Mxfp8KernargPreloadLoads")
+    done = Label(self.labels.getNameInc("Mxfp8EarlyADone"), "")
+    rawWg = preloadStart + self.states.numSgprPreload
+    with self.allocTmpSgpr(4, alignment=4, tag="mxfp8EarlySrd") as sr, \
+         self.allocTmpSgpr(2, alignment=2, tag="mxfp8EarlyScratch") as sc:
+      srd, scratch = sr.idx, sc.idx
+      # Require the exact internal, single-gemm, one-tile-per-WG launch.
+      for reg, value in [(argType, 0), (gemms, 1), (packed, 0),
+                         (preloadStart+3, 128), (preloadStart+2, 0x40010001),
+                         (self.sgprs["SizesFree"], 4096),
+                         (self.sgprs["SizesFree"]+1, 32),
+                         (self.sgprs["SizesFree"]+2, 1),
+                         (self.sgprs["SizesSum"], 1280), (rawWg+1, 0), (rawWg+2, 0)]:
+        module.add(SMovB32(dst=sgpr(scratch), src=value))
+        module.add(SCmpEQU32(src0=sgpr(reg), src1=sgpr(scratch)))
+        module.add(SCBranchSCC0(labelName=done.getLabelName()))
+      module.add(SCmpLtU32(src0=sgpr(rawWg), src1=128))
+      module.add(SCBranchSCC0(labelName=done.getLabelName()))
+      module.add(SMovB64(dst=sgpr(srd, 2), src=sgpr("AddressA", 2)))
+      module.add(SMulI32(dst=sgpr(scratch), src0=sgpr(rawWg), src1=32*1280))
+      module.add(SAddU32(dst=sgpr(srd), src0=sgpr(srd), src1=sgpr(scratch)))
+      module.add(SAddCU32(dst=sgpr(srd+1), src0=sgpr(srd+1), src1=0))
+      module.add(SMovB32(dst=sgpr(srd+2), src=32*1280))
+      module.add(SMovB32(dst=sgpr(srd+3), src="Srd127_96"))
+      v = self.vgprPool.checkOut(5, tag="mxfp8EarlyCoordinates")
+      wave, col, row, offset, tmp = [v+i for i in range(5)]
+      # Serial is the generator's named entry ABI VGPR, before its self move.
+      module.add(VLShiftRightB32(dst=vgpr(wave), shiftHex=6, src=vgpr("Serial")))
+      module.add(VAndB32(dst=vgpr(row), src0=63, src1=vgpr("Serial")))
+      module.add(VLShiftRightB32(dst=vgpr(row), shiftHex=3, src=vgpr(row)))
+      module.add(VAndB32(dst=vgpr(col), src0=7, src1=vgpr("Serial")))
+      module.add(VLShiftRightB32(dst=vgpr(tmp), shiftHex=1, src=vgpr(row)))
+      module.add(VAndB32(dst=vgpr(tmp), src0=1, src1=vgpr(tmp)))
+      module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=2, src=vgpr(tmp)))
+      module.add(VXorB32(dst=vgpr(col), src0=vgpr(col), src1=vgpr(tmp)))
+      module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=4, src=vgpr(wave)))
+      module.add(VAddU32(dst=vgpr(row), src0=vgpr(row), src1=vgpr(tmp)))
+      module.add(VLShiftLeftB32(dst=vgpr(wave), shiftHex=11, src=vgpr(wave)))
+      module.add(SNop(waitState=0))
+      module.add(VReadfirstlaneB32(dst=sgpr(scratch+1), src=vgpr(wave)))
+      module.add(SNop(waitState=0))
+      module.add(SMovB32(dst=sgpr(scratch), src=1280))
+      for read in range(2):
+        if read:
+          module.add(VAddU32(dst=vgpr(row), src0=8, src1=vgpr(row)))
+          # The second 128-bit round rotates the lower two K-group bits.
+          module.add(VAndB32(dst=vgpr(tmp), src0=3, src1=vgpr(col)))
+          module.add(VAddU32(dst=vgpr(tmp), src0=2, src1=vgpr(tmp)))
+          module.add(VAndB32(dst=vgpr(tmp), src0=3, src1=vgpr(tmp)))
+          module.add(VAndB32(dst=vgpr(col), src0=4, src1=vgpr(col)))
+          module.add(VAddU32(dst=vgpr(col), src0=vgpr(col), src1=vgpr(tmp)))
+        module.add(VMulLOU32(dst=vgpr(offset), src0=sgpr(scratch), src1=vgpr(row)))
+        module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=4, src=vgpr(col)))
+        module.add(VAddU32(dst=vgpr(offset), src0=vgpr(offset), src1=vgpr(tmp)))
+        for window in range(2):
+          module.add(SAddU32(dst=mgpr(0), src0=sgpr(scratch+1), src1=read*1024+window*4096-window*128))
+          module.add(SNop(waitState=0, comment="gfx950 M0 to LDS-DMA"))
+          module.add(BufferLoadB128(dst=None, vaddr=vgpr(offset), saddr=sgpr(srd, 4), soffset=0,
+                                   mubuf=MUBUFModifiers(offen=True, lds=True, nt=bool(kernel["NonTemporalA"] & 4), offset12=window*128),
+                                   comment="kernarg-preload first A tile"))
+      module.add(SMovB32(dst=sgpr("Mxfp8EarlyA"), src=1))
+      self.vgprPool.checkIn(v)
+    module.add(done)
+    return module
 
   def emitMxfp8LeanEpilogue(self, kernel, guarded=True):
     """Whole 32x32 tile store from the generator's D tiles and pooled resources.
