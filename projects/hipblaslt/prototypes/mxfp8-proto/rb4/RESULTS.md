@@ -135,4 +135,3 @@ Run-to-run noise: largest spread of adjacent-chain or default/tuned/final-vs-Fly
 Paired Δ vs FlyDSL: default +4.491 µs; tuned +2.014 µs; final -0.275 µs.
 
 Run-to-run noise: largest spread of adjacent-chain or default/tuned/final-vs-FlyDSL paired Δ is 0.088 µs; accepted orders 3; sacrificial-copy spread 0.006 µs. Maximum sampled power 756.0 W. Window method: standard windows.
-
