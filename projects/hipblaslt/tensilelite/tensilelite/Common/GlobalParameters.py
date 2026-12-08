@@ -773,6 +773,8 @@ defaultBenchmarkCommonParameters.append({"GenHackCompact": [False]})
 
 defaultBenchmarkCommonParameters.append({"GenHackScales": [False]})
 
+defaultBenchmarkCommonParameters.append({"GenHackStores": [False]})
+
 defaultSolution = {}
 for paramDict in defaultBenchmarkCommonParameters:
     for key, value in paramDict.items():

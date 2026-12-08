@@ -6328,3 +6328,49 @@ def emitGenHackScales(code):
     return code
 
 STEPS.append(('GenHackScales', 'a2fcfc873f0b4bb2ca5d138b8db8b3b5b20fd42cb1d22b6daf2f9a000ca4a405', '556bd84d3b028abe5c650139193efcf4cd8f63d8edfb032ae0a7dd23c75ddc1d', emitGenHackScales))
+
+
+def emitGenHackStores(code):
+    code = _emit(code, (
+        'v_cvt_pk_bf16_f32 v33, v26, v27\n'
+        'v_cvt_pk_bf16_f32 v34, v28, v29\n'
+        'v_cvt_pk_bf16_f32 v35, v30, v31\n'
+        'buffer_store_dwordx2 v[32:33], v21, s[60:63], 0 offen offset:0 nt // tokens 0-15\n'
+        's_add_u32 s60, s60, 131072 // + 16 tokens * M * 2 B\n'
+        's_addc_u32 s61, s61, 0\n'
+        'buffer_store_dwordx2 v[34:35], v21, s[60:63], 0 offen offset:0 nt // tokens 16-31\n'
+        's_endpgm\n'
+        'label_FP_Fallback:\n'
+        's_trap 2 // fast path not taken (strict build, 1-wave launch or compact scales: no generic path)\n'
+    ), (
+        'v_cvt_pk_bf16_f32 v33, v26, v27\n'
+        'v_cvt_pk_bf16_f32 v34, v28, v29\n'
+        'v_cvt_pk_bf16_f32 v35, v30, v31\n'
+        'buffer_store_dwordx2 v[32:33], v21, s[60:63], 0 offen offset:0 // tokens 0-15\n'
+        's_add_u32 s60, s60, 131072 // + 16 tokens * M * 2 B\n'
+        's_addc_u32 s61, s61, 0\n'
+        'buffer_store_dwordx2 v[34:35], v21, s[60:63], 0 offen offset:0 // tokens 16-31\n'
+        's_endpgm\n'
+        'label_FP_Fallback:\n'
+        's_trap 2 // fast path not taken (strict build, 1-wave launch or compact scales: no generic path)\n'
+    ))
+    code = _emit(code, (
+        's_nop 0\n'
+        's_nop 0\n'
+        'label_Preload_Offset_Start:\n'
+        '/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=0 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */\n'
+        's_mov_b32 s92, 0\n'
+        's_xor_b32 s94, s2, 1\n'
+        's_or_b32 s92, s92, s94\n'
+    ), (
+        's_nop 0\n'
+        's_nop 0\n'
+        'label_Preload_Offset_Start:\n'
+        '/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=0 vacc=0 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */\n'
+        's_mov_b32 s92, 0\n'
+        's_xor_b32 s94, s2, 1\n'
+        's_or_b32 s92, s92, s94\n'
+    ))
+    return code
+
+STEPS.append(('GenHackStores', '556bd84d3b028abe5c650139193efcf4cd8f63d8edfb032ae0a7dd23c75ddc1d', 'e27c744652281c0963ff9f2eff2239f26ef7a0f02c121478cece3a448aac84dd', emitGenHackStores))
