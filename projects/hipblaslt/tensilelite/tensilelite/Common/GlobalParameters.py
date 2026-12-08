@@ -753,6 +753,8 @@ defaultBenchmarkCommonParameters = [
 ]
 
 # dictionary of defaults comprised of default option for each parameter
+defaultBenchmarkCommonParameters.append({"GenHackPreshuffleSerial": [False]})
+
 defaultSolution = {}
 for paramDict in defaultBenchmarkCommonParameters:
     for key, value in paramDict.items():
