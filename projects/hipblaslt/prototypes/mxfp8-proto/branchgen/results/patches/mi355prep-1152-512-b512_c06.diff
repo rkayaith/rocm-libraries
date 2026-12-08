@@ -1,0 +1,49 @@
+--- timed-parent
++++ branch-parent
+@@ -3186,11 +3186,41 @@
+ v_add_f32 v131, 0, v131
+ v_cvt_pk_bf16_f32 v146, v128, v129
+ v_cvt_pk_bf16_f32 v147, v130, v131
+-buffer_store_dwordx2 v[142:143], v141, s[72:75], 0 offen offset:0
+-v_add_u32 v148, s77, v141
+-buffer_store_dwordx2 v[144:145], v148, s[72:75], 0 offen offset:0
+-v_add_u32 v149, s78, v141
+-buffer_store_dwordx2 v[146:147], v149, s[72:75], 0 offen offset:0
++/* route512: LDS-staged full-line store */
++s_barrier                                   // every wave is past its last LDS read
++v_and_b32 v150, 15, v136                     // token within MFMA tile (l % 16)
++v_mul_u32_u24 v150, 144, v150
++v_lshlrev_b32 v151, 1, v137                  // 2 * (16*w)
++v_lshlrev_b32 v152, 1, v138                  // 2 * (4*g)
++v_add3_u32 v150, v150, v151, v152            // LDS byte address of (token l%16, row 16w+4g)
++ds_write_b64 v150, v[142:143] offset:0
++ds_write_b64 v150, v[144:145] offset:2304
++ds_write_b64 v150, v[146:147] offset:4608
++v_lshrrev_b32 v153, 3, v[vgprSerial]          // token j = c / 8
++v_and_b32 v154, 7, v[vgprSerial]             // part = c % 8
++v_mul_u32_u24 v155, 144, v153
++v_lshlrev_b32 v156, 4, v154
++v_add_u32 v155, v155, v156   // LDS chunk address
++s_mul_i32 s76, s[sgprWorkGroup1], 48
++v_add_u32 v157, s76, v153              // token n
++v_mul_lo_u32 v157, v157, s[sgprStridesD]
++s_lshl_b32 s76, s[sgprWorkGroup0], 6
++v_add_u32 v157, s76, v157
++v_lshlrev_b32 v157, 1, v157
++v_add_u32 v157, v157, v156                 // D byte offset of the chunk
++s_lshl_b32 s77, s[sgprStridesD], 6           // 32 tokens * 2 B * strideD (chunk c + 256)
++v_add_u32 v158, s77, v157
++s_waitcnt lgkmcnt(0)
++s_barrier
++ds_read_b128 v[160:163], v155
++ds_read_b128 v[164:167], v155 offset:4608    // chunk c + 256 (token + 32)
++s_waitcnt lgkmcnt(1)
++buffer_store_dwordx4 v[160:163], v157, s[72:75], 0 offen offset:0
++s_waitcnt lgkmcnt(0)
++v_cmp_gt_u32 vcc, 128, v[vgprSerial]
++s_and_saveexec_b64 s[76:77], vcc
++buffer_store_dwordx4 v[164:167], v158, s[72:75], 0 offen offset:0
++s_mov_b64 exec, -1
+ s_endpgm
+ label_LS_Stock:
+ /* Check if custom structure pointer is null */

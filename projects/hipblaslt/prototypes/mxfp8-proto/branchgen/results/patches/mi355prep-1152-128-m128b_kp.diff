@@ -1,0 +1,55 @@
+--- timed-parent
++++ branch-parent
+@@ -590,6 +590,21 @@
+ buffer_load_dwordx4 v1, s[80:83], s56 offen offset:3072 nt lds
+ s_add_u32 s80, s80, 4096
+ s_addc_u32 s81, s81, 0
++/* A1 (weights) -> stage 1 */
++s_add_u32 m0, s58, 33792
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[80:83], s56 offen offset:0 nt lds
++s_add_u32 m0, s58, 33792
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[80:83], s56 offen offset:1024 nt lds
++s_add_u32 m0, s58, 39936
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[80:83], s56 offen offset:2048 nt lds
++s_add_u32 m0, s58, 39936
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v1, s[80:83], s56 offen offset:3072 nt lds
++s_add_u32 s80, s80, 4096
++s_addc_u32 s81, s81, 0
+ s_and_b32 s59, s99, 1
+ s_lshl_b32 s59, s59, 10
+ s_lshr_b32 s21, s99, 1
+@@ -773,21 +788,6 @@
+ s_mov_b64 exec, -1
+ s_add_u32 s88, s88, 256
+ s_addc_u32 s89, s89, 0
+-/* A1 (weights) -> stage 1 */
+-s_add_u32 m0, s58, 33792
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[80:83], s56 offen offset:0 nt lds
+-s_add_u32 m0, s58, 33792
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[80:83], s56 offen offset:1024 nt lds
+-s_add_u32 m0, s58, 39936
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[80:83], s56 offen offset:2048 nt lds
+-s_add_u32 m0, s58, 39936
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[80:83], s56 offen offset:3072 nt lds
+-s_add_u32 s80, s80, 4096
+-s_addc_u32 s81, s81, 0
+ /* B1 (activations) -> stage 1 */
+ s_add_u32 m0, s59, 33792
+ s_nop 0 // hazscan: m0-ldsdma
+@@ -827,7 +827,7 @@
+ v_accvgpr_write acc13, 0
+ v_accvgpr_write acc14, 0
+ v_accvgpr_write acc15, 0
+-s_waitcnt vmcnt(9) // K tile 0 landed (own loads)
++s_waitcnt vmcnt(5) // K tile 0 landed (own loads)
+ s_waitcnt lgkmcnt(0)
+ s_barrier // K tile 0: all waves landed; previous stage consumed
+ /* A2 (weights) -> stage 2 */

@@ -1,0 +1,64 @@
+--- timed-parent
++++ branch-parent
+@@ -568,11 +568,12 @@
+ s_sext_i32_i16 s56, s4 // WGM >= numWG1 (2)
+ s_cmp_ge_i32 s56, 2
+ s_cbranch_scc0 label_C128_FPEnd
+-s_lshr_b32 s57, 144, s98
+-s_and_b32 s96, s13, s99
+-s_mul_i32 s96, s96, s57
+-s_lshr_b32 s56, s13, s98
+-s_add_u32 s56, s56, s96 // wg' = wg>>log + (144>>log)*(wg&mask)
++s_and_b32 s96, s13, 7
++s_mul_i32 s96, s96, 20
++s_lshr_b32 s56, s13, 3
++s_add_u32 s56, s56, s96 // wg' = (wg%8)*20 + wg/8 (XCD-local splits)
++s_cmp_ge_u32 s56, 144
++s_cbranch_scc1 label_C128_Exit // padding WG (no tile)
+ s_lshr_b32 s57, s56, 2 // tile
+ s_and_b32 s58, s56, 3
+ s_mul_i32 s58, s58, 5 // K-tile start
+@@ -643,11 +644,10 @@
+ v_lshlrev_b32 v11, 4, v11
+ v_add_u32 v11, v11, v17
+ v_mov_b32 v14, v11
+-s_lshr_b32 s56, 144, s98
+-s_and_b32 s96, s13, s99
+-s_mul_i32 s96, s96, s56
+-s_lshr_b32 s56, s13, s98
+-s_add_u32 s56, s56, s96 // wg' = wg>>log + (144>>log)*(wg&mask)
++s_and_b32 s96, s13, 7
++s_mul_i32 s96, s96, 20
++s_lshr_b32 s56, s13, 3
++s_add_u32 s56, s56, s96 // wg' = (wg%8)*20 + wg/8 (XCD-local splits)
+ s_bfe_u32 s96, s56, 0x10002 // wg1 = (wg'>>2)&1
+ s_waitcnt lgkmcnt(0)
+ s_mul_i32 s98, s96, 327680
+@@ -773,11 +773,10 @@
+ s_ff1_i32_b32 s98, s98
+ s_max_i32 s98, s98, 0
+ s_bfm_b32 s99, s98, 0
+-s_lshr_b32 s56, 144, s98
+-s_and_b32 s96, s13, s99
+-s_mul_i32 s96, s96, s56
+-s_lshr_b32 s72, s13, s98
+-s_add_u32 s72, s72, s96 // wg' = wg>>log + (144>>log)*(wg&mask)
++s_and_b32 s96, s13, 7
++s_mul_i32 s96, s96, 20
++s_lshr_b32 s72, s13, 3
++s_add_u32 s72, s72, s96 // wg' = (wg%8)*20 + wg/8 (XCD-local splits)
+ s_mul_i32 s70, s72, 5
+ s_add_u32 s70, s70, 5 // PersistentIterationEnd
+ s_lshr_b32 s71, s72, 2
+@@ -862,6 +861,11 @@
+ v_readlane_b32 s12, v221, 12
+ s_branch label_C128_FPEnd
+ label_C128_FPEnd:
++s_cmp_lt_u32 s13, 144 // generic path: WGs >= 144 have no work
++s_cbranch_scc1 label_C128_GenOk
++label_C128_Exit:
++s_endpgm
++label_C128_GenOk:
+ /* ===== end c128 fast prologue ===== */
+ s_and_b32 s56, 0x3fffffff, s2                      // Get nums of gemm
+ s_lshr_b32 s57, s2, 0x1e                           // Get arg type

@@ -1,0 +1,47 @@
+--- timed-parent
++++ branch-parent
+@@ -1767,6 +1767,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[76:83], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ /* NLL_C0 end */
+ label_SkipToEnd:
++s_branch label_R512_Lean                         // route512: straight to the lean store
+ 
+ // numIterL = LOCAL_SPLITU * min(sizeL % LOCAL_DEPTHU, DEPTHU / LOCAL_SPLITU)
+ s_and_b32 s[sgprLoopCounterL], 255, s[sgprSizesSum+0] // s[sgprLoopCounterL] = s[sgprSizesSum+0] % 256
+@@ -1951,16 +1952,8 @@
+ s_cmp_eq_u32 s11, 1                                // GSU == 1 ?
+ s_cbranch_scc0 label_GSU_2                         // branch if GSU != 1
+ /* ===== lean no-split store (close512 asm prototype) ===== */
+-s_and_b32 s76, s[sgprArgType], 0xff
+-s_cmp_eq_u32 s76, 2
+-s_cbranch_scc1 label_LS_Stock
+-s_and_b32 s76, s[sgprSizesFree+0], 63
+-s_cmp_eq_u32 s76, 0
+-s_cbranch_scc0 label_LS_Stock
+-s_cmp_eq_u32 s[sgprBeta], 0
+-s_cbranch_scc0 label_LS_Stock
+-s_load_dwordx8 s[20:27], s[sgprKernArgAddress:sgprKernArgAddress+1], 120 // scaleA/B, scaleAlphaVec, bias
+-s_load_dword s32, s[sgprKernArgAddress:sgprKernArgAddress+1], 168 // activation type
++label_R512_Lean:
++// route512: lean-store guards removed (launch-specific)
+ s_nop 15
+ s_nop 15
+ v_accvgpr_read_b32 v120, acc0
+@@ -1975,17 +1968,6 @@
+ v_accvgpr_read_b32 v129, acc9
+ v_accvgpr_read_b32 v130, acc10
+ v_accvgpr_read_b32 v131, acc11
+-s_waitcnt lgkmcnt(0)
+-s_or_b32 s76, s20, s21
+-s_or_b32 s76, s76, s22
+-s_or_b32 s76, s76, s23
+-s_or_b32 s76, s76, s24
+-s_or_b32 s76, s76, s25
+-s_or_b32 s76, s76, s26
+-s_or_b32 s76, s76, s27
+-s_or_b32 s76, s76, s32
+-s_cmp_eq_u32 s76, 0
+-s_cbranch_scc0 label_LS_Stock
+ v_and_b32 v136, 63, v[vgprSerial]
+ v_lshrrev_b32 v137, 6, v[vgprSerial]
+ v_lshlrev_b32 v137, 4, v137   // 16*w

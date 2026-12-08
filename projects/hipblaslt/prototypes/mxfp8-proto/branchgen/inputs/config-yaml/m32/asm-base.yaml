@@ -1,0 +1,103 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
+GlobalParameters:
+  MinimumRequiredVersion: 5.0.0
+  PrintLevel: 1
+  Device: 0
+  CMakeBuildType: Release
+  KernelTime: true
+  KeepBuildTmp: true
+  NumElementsToValidate: -1
+  BoundsCheck: 0
+  DataInitTypeA: 3
+  DataInitTypeB: 3
+  DataInitTypeC: 0
+  DataInitTypeMXSA: 3
+  DataInitTypeMXSB: 3
+  DataInitTypeAlpha: 1
+  DataInitTypeBeta: 0
+  DataInitTypeScaleAlphaVec: 1
+  DataInitTypeBias: 0
+  MXScaleFormat: 1
+  SyncsPerBenchmark: 1
+  NumBenchmarks: 3
+  EnqueuesPerSync: 20
+  NumWarmups: 20
+  SleepPercent: 0
+  RotatingBufferSize: 512
+  PrintSolutionRejectionReason: true
+  CpuThreads: 16
+  LibraryFormat: msgpack
+BenchmarkProblems:
+- - OperationType: GEMM
+    DataType: F8
+    DestDataType: B
+    ComputeDataType: s
+    HighPrecisionAccumulate: true
+    MXBlockA: 32
+    MXBlockB: 32
+    TransposeA: true
+    TransposeB: false
+    UseBeta: true
+    Batched: true
+    UseScaleAlphaVec: 1
+    UseScaleAB: Scalar
+    UseBias: 1
+    Activation: true
+    ActivationHPA: true
+    ActivationType: hipblaslt_all
+  - InitialSolutionParameters: null
+    BenchmarkCommonParameters:
+    - KernelLanguage:
+      - Assembly
+    ForkParameters:
+    - MatrixInstruction:
+      - - 16
+        - 16
+        - 128
+        - 1
+        - 1
+        - 2
+        - 2
+        - 1
+        - 1
+    - PrefetchLocalRead:
+      - 1
+    - ScheduleIterAlg:
+      - 3
+    - TransposeLDS:
+      - 1
+    - DirectToLds:
+      - 1
+    - StreamK:
+      - 3
+    - NonTemporalD:
+      - 4
+    - WorkGroupMapping:
+      - 1
+    - MaxOccupancy:
+      - 40
+    - StaggerU:
+      - 0
+    - InnerUnroll:
+      - 1
+    - UseSubtileImpl:
+      - true
+    - DepthU:
+      - 256
+    - PrefetchGlobalRead:
+      - 2
+    - NonTemporalA:
+      - 4
+    - PersistentXCCMapping:
+      - 0
+    BenchmarkJoinParameters: null
+    BenchmarkFinalParameters:
+    - ProblemSizes:
+      - Exact:
+        - 1152
+        - 32
+        - 1
+        - 5120
+    - BiasTypeArgs:
+      - S

@@ -1,0 +1,112 @@
+--- timed-parent
++++ branch-parent
+@@ -3718,6 +3718,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 23 */
++s_load_dwordx8 s[88:95], s[sgprKernArgAddress:sgprKernArgAddress+1], 160 // lean: scaleA/B, scaleAlphaVec, bias
++s_load_dword s98, s[sgprKernArgAddress:sgprKernArgAddress+1], 208 // lean: activation type
+ s_waitcnt vmcnt(0) // tile 23 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+ v_add_u32 v88, 49152, v8
+@@ -3746,7 +3748,99 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+-s_branch label_SkipToEnd
++/* lean epilogue */
++s_waitcnt lgkmcnt(0)
++s_or_b32 s88, s88, s89
++s_or_b32 s88, s88, s90
++s_or_b32 s88, s88, s91
++s_or_b32 s88, s88, s92
++s_or_b32 s88, s88, s93
++s_or_b32 s88, s88, s94
++s_or_b32 s88, s88, s95
++s_or_b32 s88, s88, s98
++s_or_b32 s88, s88, s[sgprBeta]
++s_and_b32 s89, s[sgprArgType], 0xff
++s_or_b32 s88, s88, s89
++s_and_b32 s89, s[sgprSizeI], 127
++s_or_b32 s88, s88, s89
++s_and_b32 s89, s[sgprSizeJ], 31
++s_or_b32 s88, s88, s89
++s_or_b32 s88, s88, s[sgprStreamKLocalStart]
++s_cmp_eq_u32 s88, 0
++s_cbranch_scc0 label_SkipToEnd
++s_cmp_eq_u32 s[sgprSizesFree+2], 1
++s_cbranch_scc0 label_SkipToEnd
++s_cmp_eq_u32 s[sgprStreamKLocalEnd], s[sgprItersPerTile]
++s_cbranch_scc0 label_SkipToEnd
++s_cmp_eq_u32 s[sgprskGrid], s[sgprskTiles]
++s_cbranch_scc0 label_SkipToEnd
++/* D SRD: AddressD + (WG1*32*StrideD1J + WG0*128) * 2 */
++s_mul_i32 s89, s[sgprWorkGroup1], 32
++s_mul_i32 s89, s89, s[sgprStrideD1J]
++s_mul_i32 s90, s[sgprWorkGroup0], 128
++s_add_u32 s89, s89, s90
++s_lshl_b32 s89, s89, 1
++s_add_u32 s92, s[sgprAddressD], s89
++s_addc_u32 s93, s[sgprAddressD+1], 0
++s_mov_b32 s94, BufferOOB
++s_mov_b32 s95, Srd127_96
++/* lane offset: ((wave%4)*32 + (lane/16)*4 + (lane%16)*StrideD1J) * 2 */
++v_lshrrev_b32 v86, 6, v[vgprSerial]
++v_and_b32 v86, 3, v86
++v_lshlrev_b32 v86, 5, v86
++v_and_b32 v87, 63, v[vgprSerial]
++v_lshrrev_b32 v87, 4, v87
++v_lshl_add_u32 v86, v87, 2, v86
++v_and_b32 v87, 15, v[vgprSerial]
++v_mul_lo_u32 v87, v87, s[sgprStrideD1J]
++v_add_u32 v86, v86, v87
++v_lshlrev_b32 v86, 1, v86
++s_lshl_b32 s89, s[sgprStrideD1J], 5 // 16 N columns in bytes
++v_accvgpr_read_b32 v20, acc0
++v_accvgpr_read_b32 v21, acc1
++v_accvgpr_read_b32 v22, acc2
++v_accvgpr_read_b32 v23, acc3
++v_accvgpr_read_b32 v24, acc4
++v_accvgpr_read_b32 v25, acc5
++v_accvgpr_read_b32 v26, acc6
++v_accvgpr_read_b32 v27, acc7
++v_accvgpr_read_b32 v28, acc8
++v_accvgpr_read_b32 v29, acc9
++v_accvgpr_read_b32 v30, acc10
++v_accvgpr_read_b32 v31, acc11
++v_accvgpr_read_b32 v32, acc12
++v_accvgpr_read_b32 v33, acc13
++v_accvgpr_read_b32 v34, acc14
++v_accvgpr_read_b32 v35, acc15
++v_pk_mul_f32 v[20:21], s[sgprAlpha:sgprAlpha+1], v[20:21] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[22:23], s[sgprAlpha:sgprAlpha+1], v[22:23] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[24:25], s[sgprAlpha:sgprAlpha+1], v[24:25] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[26:27], s[sgprAlpha:sgprAlpha+1], v[26:27] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[28:29], s[sgprAlpha:sgprAlpha+1], v[28:29] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[30:31], s[sgprAlpha:sgprAlpha+1], v[30:31] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[32:33], s[sgprAlpha:sgprAlpha+1], v[32:33] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[34:35], s[sgprAlpha:sgprAlpha+1], v[34:35] op_sel_hi:[0,1,1]
++v_pk_add_f32 v[20:21], 0, v[20:21] // + bias (0.0)
++v_pk_add_f32 v[22:23], 0, v[22:23] // + bias (0.0)
++v_pk_add_f32 v[24:25], 0, v[24:25] // + bias (0.0)
++v_pk_add_f32 v[26:27], 0, v[26:27] // + bias (0.0)
++v_pk_add_f32 v[28:29], 0, v[28:29] // + bias (0.0)
++v_pk_add_f32 v[30:31], 0, v[30:31] // + bias (0.0)
++v_pk_add_f32 v[32:33], 0, v[32:33] // + bias (0.0)
++v_pk_add_f32 v[34:35], 0, v[34:35] // + bias (0.0)
++v_cvt_pk_bf16_f32 v40, v20, v21
++v_cvt_pk_bf16_f32 v41, v22, v23
++v_cvt_pk_bf16_f32 v42, v24, v25
++v_cvt_pk_bf16_f32 v43, v26, v27
++v_cvt_pk_bf16_f32 v44, v28, v29
++v_cvt_pk_bf16_f32 v45, v30, v31
++v_cvt_pk_bf16_f32 v46, v32, v33
++v_cvt_pk_bf16_f32 v47, v34, v35
++buffer_store_dwordx2 v[40:41], v86, s[92:95], 0 offen offset:0 nt
++buffer_store_dwordx2 v[42:43], v86, s[92:95], 0 offen offset:32 nt
++buffer_store_dwordx2 v[44:45], v86, s[92:95], s89 offen offset:0 nt
++buffer_store_dwordx2 v[46:47], v86, s[92:95], s89 offen offset:32 nt
++s_endpgm
+ label_DTV_Fallback:
+ /* ===== end DTV fast path ===== */
+ v_accvgpr_write acc0, 0                            // initD zero-src v0

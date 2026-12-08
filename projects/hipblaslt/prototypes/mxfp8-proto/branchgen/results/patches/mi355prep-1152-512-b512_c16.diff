@@ -1,0 +1,101 @@
+--- timed-parent
++++ branch-parent
+@@ -1687,7 +1687,35 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[92:99], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 19 kh1 j0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 19 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 19 kh1 j2
+-s_branch label_R512_Lean
++/* n512c lean store: addresses under the last MFMAs */
++v_and_b32 v40, 63, v0
++v_lshrrev_b32 v41, 6, v0
++v_lshlrev_b32 v41, 5, v41                 // 2 * 16w
++v_lshrrev_b32 v42, 4, v40
++v_lshlrev_b32 v42, 3, v42                 // 2 * 4g
++v_and_b32 v43, 15, v40
++v_mul_u32_u24 v43, 144, v43
++v_add3_u32 v44, v43, v41, v42             // LDS staging write address (token l%16, row 16w+4g)
++v_lshrrev_b32 v45, 3, v0                  // token j = c / 8
++v_and_b32 v46, 7, v0
++v_lshlrev_b32 v46, 4, v46                 // 16 * part
++v_mul_u32_u24 v47, 144, v45
++v_add_u32 v47, v47, v46                   // LDS chunk address
++s_mul_i32 s76, s3, 48
++v_add_u32 v48, s76, v45
++v_mul_lo_u32 v48, v48, s42
++s_lshl_b32 s76, s2, 6
++v_add_u32 v48, s76, v48
++v_lshlrev_b32 v48, 1, v48
++v_add_u32 v48, v48, v46                   // D byte offset of the chunk
++s_lshl_b32 s77, s42, 6
++v_add_u32 v49, s77, v48                   // chunk c + 256 (token + 32)
++s_mov_b64 s[72:73], s[38:39]
++s_mul_i32 s74, s17, s42
++s_lshl_b32 s74, s74, 1                    // D bytes, rows >= N dropped
++s_mov_b32 s75, Srd127_96
++s_nop 15
++s_branch label_N512_Lean
+ label_SkipToEnd:
+ s_branch label_R512_Lean                         // route512: straight to the lean store
+ 
+@@ -1870,6 +1898,61 @@
+ s_cmp_eq_u32 s11, 1                                // GSU == 1 ?
+ s_cbranch_scc0 label_GSU_2                         // branch if GSU != 1
+ /* ===== lean no-split store (close512 asm prototype) ===== */
++label_N512_Lean:
++s_nop 6 // hazscan: mfma-raw
++v_accvgpr_read_b32 v20, acc0
++s_nop 5 // hazscan: mfma-raw
++v_accvgpr_read_b32 v21, acc1
++s_nop 4 // hazscan: mfma-raw
++v_accvgpr_read_b32 v22, acc2
++s_nop 3 // hazscan: mfma-raw
++v_accvgpr_read_b32 v23, acc3
++s_nop 3 // hazscan: mfma-raw
++v_accvgpr_read_b32 v24, acc4
++s_nop 2 // hazscan: mfma-raw
++v_accvgpr_read_b32 v25, acc5
++s_nop 1 // hazscan: mfma-raw
++v_accvgpr_read_b32 v26, acc6
++s_nop 0 // hazscan: mfma-raw
++v_accvgpr_read_b32 v27, acc7
++s_nop 0 // hazscan: mfma-raw
++v_accvgpr_read_b32 v28, acc8
++v_accvgpr_read_b32 v29, acc9
++v_accvgpr_read_b32 v30, acc10
++v_accvgpr_read_b32 v31, acc11
++v_pk_mul_f32 v[20:21], s[36:37], v[20:21] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[22:23], s[36:37], v[22:23] op_sel_hi:[0,1,1]
++v_pk_add_f32 v[20:21], v[20:21], 0
++v_pk_add_f32 v[22:23], v[22:23], 0
++v_cvt_pk_bf16_f32 v32, v20, v21
++v_cvt_pk_bf16_f32 v33, v22, v23
++v_pk_mul_f32 v[24:25], s[36:37], v[24:25] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[26:27], s[36:37], v[26:27] op_sel_hi:[0,1,1]
++v_pk_add_f32 v[24:25], v[24:25], 0
++v_pk_add_f32 v[26:27], v[26:27], 0
++v_cvt_pk_bf16_f32 v34, v24, v25
++v_cvt_pk_bf16_f32 v35, v26, v27
++v_pk_mul_f32 v[28:29], s[36:37], v[28:29] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[30:31], s[36:37], v[30:31] op_sel_hi:[0,1,1]
++v_pk_add_f32 v[28:29], v[28:29], 0
++v_pk_add_f32 v[30:31], v[30:31], 0
++v_cvt_pk_bf16_f32 v36, v28, v29
++v_cvt_pk_bf16_f32 v37, v30, v31
++ds_write_b64 v44, v[32:33] offset:0
++ds_write_b64 v44, v[34:35] offset:2304
++ds_write_b64 v44, v[36:37] offset:4608
++s_waitcnt lgkmcnt(0)
++s_barrier
++ds_read_b128 v[52:55], v47
++ds_read_b128 v[56:59], v47 offset:4608
++s_waitcnt lgkmcnt(1)
++buffer_store_dwordx4 v[52:55], v48, s[72:75], 0 offen offset:0
++s_waitcnt lgkmcnt(0)
++v_cmp_gt_u32 vcc, 128, v0
++s_and_saveexec_b64 s[76:77], vcc
++buffer_store_dwordx4 v[56:59], v49, s[72:75], 0 offen offset:0
++s_mov_b64 exec, -1
++s_endpgm
+ label_R512_Lean:
+ // route512: lean-store guards removed (launch-specific)
+ s_nop 15

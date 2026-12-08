@@ -1,0 +1,82 @@
+--- timed-parent
++++ branch-parent
+@@ -572,71 +572,15 @@
+ s_mov_b32 m0, 0x9000                               // LDS clamp at 36864 bytes
+ v_mov_b32 v[vgprSerial], v0                        // thread serial id
+ 
+-/* remap workgroup to XCCs */
+-s_lshr_b32 s78, s[sgprWGM], 0x10                   // Get WGMXCC
+-s_ff1_i32_b32 s78, s78                             // Get log(WGMXCC)
+-s_lshr_b32 s79, s[sgprWGM], 0x16                   // Get CU_Count
+-/* remap WGs if WGMXCC > 1 ( log(WGMXCC) > 0 ) */
+-s_cmp_gt_i32 s78, 0
++/* standalone XCD grouping from patch_pro.py g */
++s_and_b32 s78, s59, 7
++s_cmp_eq_u32 s78, 0
+ s_cbranch_scc0 label_skip_WGMXCC
+-/* only remap WGs in the range */
+-s_lshr_b32 s75, s59, s78
+-s_lshl_b32 s75, s75, s78
+-s_cmp_ge_u32 s[sgprWorkGroup0], s75
+-s_cbranch_scc1 label_skip_WGMXCC
+-s_cmp_eq_u32 s79, 0                                // CU_Count == 0 ?
+-s_cbranch_scc0 label_XCCG_nonzero
+-s_lshr_b32 s75, s[sgprWorkGroup0], s78
+-s_bfm_b32 s76, s78, 0
+-s_and_b32 s76, s[sgprWorkGroup0], s76
+-s_lshr_b32 s77, s59, s78
+-s_mul_i32 s76, s76, s77
+-s_add_u32 s[sgprWorkGroup0], s75, s76
+-s_branch label_skip_WGMXCC
+-label_XCCG_nonzero:
+-/* temp0 = (wg//CU_Count)*CU_Count */
+-v_cvt_f64_u32 v[2:3], s79                          // s75 = s[sgprWorkGroup0] / s79
+-v_rcp_f64 v[2:3], v[2:3]                           // s75 = s[sgprWorkGroup0] / s79
+-v_cvt_f64_u32 v[4:5], s[sgprWorkGroup0]            // s75 = s[sgprWorkGroup0] / s79
+-v_mul_f64 v[2:3], v[2:3], v[4:5]                   // s75 = s[sgprWorkGroup0] / s79
+-v_cvt_u32_f64 v2, v[2:3]                           // s75 = s[sgprWorkGroup0] / s79
+-v_mul_lo_u32 v3, v2, s79                           // s75 = s[sgprWorkGroup0] / s79
+-v_sub_u32 v4, s[sgprWorkGroup0], v3                // s75 = s[sgprWorkGroup0] / s79
+-v_cmpx_ge_u32 exec, v4, s79                        // s75 = s[sgprWorkGroup0] / s79
+-v_add_u32 v2, v2, 1                                // s75 = s[sgprWorkGroup0] / s79
+-s_mov_b64 exec, -1                                 // Reset exec
+-v_mul_lo_u32 v3, v2, s79                           // s75 = s[sgprWorkGroup0] / s79
+-v_sub_u32 v4, s[sgprWorkGroup0], v3                // s75 = s[sgprWorkGroup0] / s79
+-v_readfirstlane_b32 s75, v2                        // quotient
+-v_readfirstlane_b32 s76, v4                        // remainder
+-s_mul_i32 s75, s75, s79
+-/* temp1 = (wg%CU_Count)//WGMXCC */
+-s_lshr_b32 s76, s76, s78
+-/* temp0 = temp0 + temp1 */
+-s_add_u32 s75, s75, s76
+-/* temp1 = (wg%WGMXCC) * ((WGs - (WGs//CU_Count) * CU_Count) if (wg > (WGs//CU_Count) * CU_Count) else CU_Count)//WGMXCC */
+-v_cvt_f64_u32 v[2:3], s79                          // s76 = s59 / s79
+-v_rcp_f64 v[2:3], v[2:3]                           // s76 = s59 / s79
+-v_cvt_f64_u32 v[4:5], s59                          // s76 = s59 / s79
+-v_mul_f64 v[2:3], v[2:3], v[4:5]                   // s76 = s59 / s79
+-v_cvt_u32_f64 v2, v[2:3]                           // s76 = s59 / s79
+-v_mul_lo_u32 v3, v2, s79                           // s76 = s59 / s79
+-v_sub_u32 v4, s59, v3                              // s76 = s59 / s79
+-v_cmpx_ge_u32 exec, v4, s79                        // s76 = s59 / s79
+-v_add_u32 v2, v2, 1                                // s76 = s59 / s79
+-s_mov_b64 exec, -1                                 // Reset exec
+-s_nop 1 // hazscan: valu-exec-rwlane
+-v_readfirstlane_b32 s76, v2                        // quotient
+-s_mul_i32 s76, s76, s79
+-s_sub_u32 s77, s59, s76
+-s_cmp_gt_u32 s[sgprWorkGroup0], s76
+-s_cselect_b32 s76, s77, s79
+-s_lshr_b32 s76, s76, s78
+-s_bfm_b32 s77, s78, 0
+-s_and_b32 s77, s[sgprWorkGroup0], s77
+-s_mul_i32 s76, s76, s77
+-/* WorkGroup0 = temp0 + temp1 */
+-s_add_u32 s[sgprWorkGroup0], s75, s76
++s_lshr_b32 s78, s59, 3
++s_and_b32 s79, s13, 7
++s_lshr_b32 s75, s13, 3
++s_mul_i32 s79, s79, s78
++s_add_u32 s2, s79, s75
+ label_skip_WGMXCC:  /// skip WGMXCC if no enough WGs to remap
+ s_cmp_eq_u32 s57, 3
+ s_cbranch_scc1 label_ArgType3_Routed_To_ArgType0

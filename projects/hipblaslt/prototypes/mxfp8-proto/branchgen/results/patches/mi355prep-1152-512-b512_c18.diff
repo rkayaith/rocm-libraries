@@ -1,0 +1,173 @@
+--- timed-parent
++++ branch-parent
+@@ -675,7 +675,9 @@
+ v_bfe_u32 v186, v0, 6, 1
+ v_lshrrev_b32 v187, 7, v0
+ v_lshlrev_b32 v187, 8, v187
+-v_add3_u32 v13, v185, v186, v187
++v_add_u32 v13, v185, v187     // aligned-scale-reads: omit odd-wave byte offset
++v_readfirstlane_b32 s79, v186 // wave & 1 (uniform within a wave)
++s_lshl_b32 s79, s79, 3       // 8*(wave & 1)
+ v_add_u32 v13, 0x8000, v13
+ v_and_b32 v185, 15, v0
+ v_bfe_u32 v186, v185, 1, 1
+@@ -971,6 +973,7 @@
+ ds_read_b32 v116, v16 offset:0     // MXSB(0) group 0
+ ds_read_b32 v117, v16 offset:256     // MXSB(0) group 1
+ s_waitcnt vmcnt(24) lgkmcnt(0)    // iter 0: B(1) landed, RB(0) read
++v_lshrrev_b32 v18, s79, v18 // aligned-scale-reads: tile 0
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (0)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+@@ -1014,6 +1017,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 0 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 0 kh1 j2
+ s_waitcnt vmcnt(28) lgkmcnt(0)    // iter 1: B(2) landed, RB(1) read
++v_lshrrev_b32 v19, s79, v19 // aligned-scale-reads: tile 1
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (1)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+@@ -1057,6 +1061,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 1 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 1 kh1 j2
+ s_waitcnt vmcnt(32) lgkmcnt(0)    // iter 2: B(3) landed, RB(2) read
++v_lshrrev_b32 v18, s79, v18 // aligned-scale-reads: tile 2
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (2)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+@@ -1100,6 +1105,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 2 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 2 kh1 j2
+ s_waitcnt vmcnt(36) lgkmcnt(0)    // iter 3: B(4) landed, RB(3) read
++v_lshrrev_b32 v19, s79, v19 // aligned-scale-reads: tile 3
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (3)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+@@ -1143,6 +1149,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 3 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 3 kh1 j2
+ s_waitcnt vmcnt(40) lgkmcnt(0)    // iter 4: B(5) landed, RB(4) read
++v_lshrrev_b32 v18, s79, v18 // aligned-scale-reads: tile 4
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (4)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+@@ -1186,6 +1193,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 4 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 4 kh1 j2
+ s_waitcnt vmcnt(44) lgkmcnt(0)    // iter 5: B(6) landed, RB(5) read
++v_lshrrev_b32 v19, s79, v19 // aligned-scale-reads: tile 5
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (5)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+@@ -1229,6 +1237,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 5 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 5 kh1 j2
+ s_waitcnt vmcnt(48) lgkmcnt(0)    // iter 6: B(7) landed, RB(6) read
++v_lshrrev_b32 v18, s79, v18 // aligned-scale-reads: tile 6
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (6)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+@@ -1272,6 +1281,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 6 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 6 kh1 j2
+ s_waitcnt vmcnt(52) lgkmcnt(0)    // iter 7: B(8) landed, RB(7) read
++v_lshrrev_b32 v19, s79, v19 // aligned-scale-reads: tile 7
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (7)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+@@ -1315,6 +1325,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 7 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 7 kh1 j2
+ s_waitcnt vmcnt(56) lgkmcnt(0)    // iter 8: B(9) landed, RB(8) read
++v_lshrrev_b32 v18, s79, v18 // aligned-scale-reads: tile 8
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (8)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+@@ -1358,6 +1369,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 8 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 8 kh1 j2
+ s_waitcnt vmcnt(60) lgkmcnt(0)    // iter 9: B(10) landed, RB(9) read
++v_lshrrev_b32 v19, s79, v19 // aligned-scale-reads: tile 9
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (9)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+@@ -1401,6 +1413,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 9 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 9 kh1 j2
+ s_waitcnt vmcnt(60) lgkmcnt(0)    // iter 10: B(11) landed, RB(10) read
++v_lshrrev_b32 v18, s79, v18 // aligned-scale-reads: tile 10
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (10)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+@@ -1433,6 +1446,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 10 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 10 kh1 j2
+ s_waitcnt vmcnt(57) lgkmcnt(0)    // iter 11: B(12) landed, RB(11) read
++v_lshrrev_b32 v19, s79, v19 // aligned-scale-reads: tile 11
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (11)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+@@ -1465,6 +1479,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 11 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 11 kh1 j2
+ s_waitcnt vmcnt(54) lgkmcnt(0)    // iter 12: B(13) landed, RB(12) read
++v_lshrrev_b32 v18, s79, v18 // aligned-scale-reads: tile 12
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (12)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+@@ -1497,6 +1512,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 12 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 12 kh1 j2
+ s_waitcnt vmcnt(51) lgkmcnt(0)    // iter 13: B(14) landed, RB(13) read
++v_lshrrev_b32 v19, s79, v19 // aligned-scale-reads: tile 13
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (13)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+@@ -1529,6 +1545,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 13 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 13 kh1 j2
+ s_waitcnt vmcnt(48) lgkmcnt(0)    // iter 14: B(15) landed, RB(14) read
++v_lshrrev_b32 v18, s79, v18 // aligned-scale-reads: tile 14
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (14)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+@@ -1561,6 +1578,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 14 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 14 kh1 j2
+ s_waitcnt vmcnt(45) lgkmcnt(0)    // iter 15: B(16) landed, RB(15) read
++v_lshrrev_b32 v19, s79, v19 // aligned-scale-reads: tile 15
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (15)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+@@ -1593,6 +1611,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 15 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 15 kh1 j2
+ s_waitcnt vmcnt(42) lgkmcnt(0)    // iter 16: B(17) landed, RB(16) read
++v_lshrrev_b32 v18, s79, v18 // aligned-scale-reads: tile 16
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (16)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+@@ -1625,6 +1644,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 16 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 16 kh1 j2
+ s_waitcnt vmcnt(39) lgkmcnt(0)    // iter 17: B(18) landed, RB(17) read
++v_lshrrev_b32 v19, s79, v19 // aligned-scale-reads: tile 17
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (17)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+@@ -1651,6 +1671,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 17 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 17 kh1 j2
+ s_waitcnt vmcnt(32) lgkmcnt(0)    // iter 18: B(19) landed, RB(18) read
++v_lshrrev_b32 v18, s79, v18 // aligned-scale-reads: tile 18
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (18)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+@@ -1677,6 +1698,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 18 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 18 kh1 j2
+ s_waitcnt lgkmcnt(0)
++v_lshrrev_b32 v19, s79, v19 // aligned-scale-reads: tile 19
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (19)
+ v_perm_b32 v119, v119, v119, s83
+ s_waitcnt vmcnt(0)    // W(19) landed

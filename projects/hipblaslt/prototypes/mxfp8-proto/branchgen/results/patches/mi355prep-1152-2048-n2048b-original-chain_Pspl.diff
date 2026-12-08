@@ -1,0 +1,222 @@
+--- timed-parent
++++ branch-parent
+@@ -2995,6 +2995,219 @@
+ s_addc_u32 s75, s75, 0                             // add high and carry
+ s_setpc_b64 s[74:75]                               // branch to label_KernelEnd
+ label_GSU:
++/* ===== lean full-tile store (n2048 asm prototype) ===== */
++s_waitcnt lgkmcnt(0)
++s_and_b32 s8, s[sgprArgType], 0xff
++s_cmp_eq_u32 s8, 2
++s_cbranch_scc1 label_LS96_Stock
++s_cmp_eq_u32 s[sgprStreamKLocalStart], 0
++s_cbranch_scc0 label_LS96_Stock
++s_cmp_eq_u32 s[sgprStreamKLocalEnd], s[sgprItersPerTile]
++s_cbranch_scc0 label_LS96_Stock
++s_cmp_eq_u32 s[sgprBeta], 0
++s_cbranch_scc0 label_LS96_Stock
++s_or_b32 s8, s76, s77
++s_or_b32 s8, s8, s78
++s_or_b32 s8, s8, s79
++s_or_b32 s8, s8, s80
++s_or_b32 s8, s8, s81
++s_or_b32 s8, s8, s82
++s_or_b32 s8, s8, s83
++s_or_b32 s8, s8, s88
++s_cmp_eq_u32 s8, 0
++s_cbranch_scc0 label_LS96_Stock
++s_mul_i32 s8, s[sgprWorkGroup0], 128
++s_sub_u32 s8, s[sgprSizesFree+0], s8
++s_cmp_ge_u32 s8, 128
++s_cbranch_scc0 label_LS96_Stock
++s_mul_i32 s8, s[sgprWorkGroup1], 96
++s_sub_u32 s8, s[sgprSizesFree+1], s8
++s_cmp_ge_u32 s8, 96
++s_cbranch_scc0 label_LS96_Stock
++v_accvgpr_read_b32 v120, acc0
++v_accvgpr_read_b32 v121, acc1
++v_accvgpr_read_b32 v122, acc2
++v_accvgpr_read_b32 v123, acc3
++v_accvgpr_read_b32 v124, acc4
++v_accvgpr_read_b32 v125, acc5
++v_accvgpr_read_b32 v126, acc6
++v_accvgpr_read_b32 v127, acc7
++v_accvgpr_read_b32 v128, acc8
++v_accvgpr_read_b32 v129, acc9
++v_accvgpr_read_b32 v130, acc10
++v_accvgpr_read_b32 v131, acc11
++v_accvgpr_read_b32 v132, acc12
++v_accvgpr_read_b32 v133, acc13
++v_accvgpr_read_b32 v134, acc14
++v_accvgpr_read_b32 v135, acc15
++v_accvgpr_read_b32 v136, acc16
++v_accvgpr_read_b32 v137, acc17
++v_accvgpr_read_b32 v138, acc18
++v_accvgpr_read_b32 v139, acc19
++v_accvgpr_read_b32 v140, acc20
++v_accvgpr_read_b32 v141, acc21
++v_accvgpr_read_b32 v142, acc22
++v_accvgpr_read_b32 v143, acc23
++v_accvgpr_read_b32 v144, acc24
++v_accvgpr_read_b32 v145, acc25
++v_accvgpr_read_b32 v146, acc26
++v_accvgpr_read_b32 v147, acc27
++v_accvgpr_read_b32 v148, acc28
++v_accvgpr_read_b32 v149, acc29
++v_accvgpr_read_b32 v150, acc30
++v_accvgpr_read_b32 v151, acc31
++v_accvgpr_read_b32 v152, acc32
++v_accvgpr_read_b32 v153, acc33
++v_accvgpr_read_b32 v154, acc34
++v_accvgpr_read_b32 v155, acc35
++v_accvgpr_read_b32 v156, acc36
++v_accvgpr_read_b32 v157, acc37
++v_accvgpr_read_b32 v158, acc38
++v_accvgpr_read_b32 v159, acc39
++v_accvgpr_read_b32 v160, acc40
++v_accvgpr_read_b32 v161, acc41
++v_accvgpr_read_b32 v162, acc42
++v_accvgpr_read_b32 v163, acc43
++v_accvgpr_read_b32 v164, acc44
++v_accvgpr_read_b32 v165, acc45
++v_accvgpr_read_b32 v166, acc46
++v_accvgpr_read_b32 v167, acc47
++v_and_b32 v192, 63, v[vgprSerial]
++v_lshrrev_b32 v193, 4, v192
++v_lshlrev_b32 v193, 2, v193          // m in tile: 4*(l/16)
++s_mul_i32 s8, s[sgprWorkGroup0], 128
++v_add_u32 v193, s8, v193            // m
++v_and_b32 v194, 15, v192
++v_lshrrev_b32 v195, 6, v[vgprSerial]
++v_lshlrev_b32 v195, 5, v195     // wave offset
++v_add_u32 v193, v193, v195                // t128: wave owns rows 32w..32w+31
++v_mov_b32 v195, 0
++v_add_u32 v194, v194, v195                // n within tile (SrdD base already includes WG1*MT1*strideD)
++v_mul_lo_u32 v195, v194, s[sgprStridesD]
++v_add_u32 v195, v195, v193
++v_lshlrev_b32 v195, 1, v195   // byte offset
++s_mul_i32 s9, s[sgprStridesD], 32            // j=1 column block offset (bytes)
++v_pk_mul_f32 v[120:121], s[sgprAlpha:sgprAlpha+1], v[120:121] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[122:123], s[sgprAlpha:sgprAlpha+1], v[122:123] op_sel_hi:[0,1,1]
++v_add_f32 v120, 0, v120
++v_add_f32 v121, 0, v121
++v_add_f32 v122, 0, v122
++v_add_f32 v123, 0, v123
++v_cvt_pk_bf16_f32 v168, v120, v121
++v_cvt_pk_bf16_f32 v169, v122, v123
++v_pk_mul_f32 v[124:125], s[sgprAlpha:sgprAlpha+1], v[124:125] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[126:127], s[sgprAlpha:sgprAlpha+1], v[126:127] op_sel_hi:[0,1,1]
++v_add_f32 v124, 0, v124
++v_add_f32 v125, 0, v125
++v_add_f32 v126, 0, v126
++v_add_f32 v127, 0, v127
++v_cvt_pk_bf16_f32 v170, v124, v125
++v_cvt_pk_bf16_f32 v171, v126, v127
++v_pk_mul_f32 v[128:129], s[sgprAlpha:sgprAlpha+1], v[128:129] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[130:131], s[sgprAlpha:sgprAlpha+1], v[130:131] op_sel_hi:[0,1,1]
++v_add_f32 v128, 0, v128
++v_add_f32 v129, 0, v129
++v_add_f32 v130, 0, v130
++v_add_f32 v131, 0, v131
++v_cvt_pk_bf16_f32 v172, v128, v129
++v_cvt_pk_bf16_f32 v173, v130, v131
++v_pk_mul_f32 v[132:133], s[sgprAlpha:sgprAlpha+1], v[132:133] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[134:135], s[sgprAlpha:sgprAlpha+1], v[134:135] op_sel_hi:[0,1,1]
++v_add_f32 v132, 0, v132
++v_add_f32 v133, 0, v133
++v_add_f32 v134, 0, v134
++v_add_f32 v135, 0, v135
++v_cvt_pk_bf16_f32 v174, v132, v133
++v_cvt_pk_bf16_f32 v175, v134, v135
++v_pk_mul_f32 v[136:137], s[sgprAlpha:sgprAlpha+1], v[136:137] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[138:139], s[sgprAlpha:sgprAlpha+1], v[138:139] op_sel_hi:[0,1,1]
++v_add_f32 v136, 0, v136
++v_add_f32 v137, 0, v137
++v_add_f32 v138, 0, v138
++v_add_f32 v139, 0, v139
++v_cvt_pk_bf16_f32 v176, v136, v137
++v_cvt_pk_bf16_f32 v177, v138, v139
++v_pk_mul_f32 v[140:141], s[sgprAlpha:sgprAlpha+1], v[140:141] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[142:143], s[sgprAlpha:sgprAlpha+1], v[142:143] op_sel_hi:[0,1,1]
++v_add_f32 v140, 0, v140
++v_add_f32 v141, 0, v141
++v_add_f32 v142, 0, v142
++v_add_f32 v143, 0, v143
++v_cvt_pk_bf16_f32 v178, v140, v141
++v_cvt_pk_bf16_f32 v179, v142, v143
++v_pk_mul_f32 v[144:145], s[sgprAlpha:sgprAlpha+1], v[144:145] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[146:147], s[sgprAlpha:sgprAlpha+1], v[146:147] op_sel_hi:[0,1,1]
++v_add_f32 v144, 0, v144
++v_add_f32 v145, 0, v145
++v_add_f32 v146, 0, v146
++v_add_f32 v147, 0, v147
++v_cvt_pk_bf16_f32 v180, v144, v145
++v_cvt_pk_bf16_f32 v181, v146, v147
++v_pk_mul_f32 v[148:149], s[sgprAlpha:sgprAlpha+1], v[148:149] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[150:151], s[sgprAlpha:sgprAlpha+1], v[150:151] op_sel_hi:[0,1,1]
++v_add_f32 v148, 0, v148
++v_add_f32 v149, 0, v149
++v_add_f32 v150, 0, v150
++v_add_f32 v151, 0, v151
++v_cvt_pk_bf16_f32 v182, v148, v149
++v_cvt_pk_bf16_f32 v183, v150, v151
++v_pk_mul_f32 v[152:153], s[sgprAlpha:sgprAlpha+1], v[152:153] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[154:155], s[sgprAlpha:sgprAlpha+1], v[154:155] op_sel_hi:[0,1,1]
++v_add_f32 v152, 0, v152
++v_add_f32 v153, 0, v153
++v_add_f32 v154, 0, v154
++v_add_f32 v155, 0, v155
++v_cvt_pk_bf16_f32 v184, v152, v153
++v_cvt_pk_bf16_f32 v185, v154, v155
++v_pk_mul_f32 v[156:157], s[sgprAlpha:sgprAlpha+1], v[156:157] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[158:159], s[sgprAlpha:sgprAlpha+1], v[158:159] op_sel_hi:[0,1,1]
++v_add_f32 v156, 0, v156
++v_add_f32 v157, 0, v157
++v_add_f32 v158, 0, v158
++v_add_f32 v159, 0, v159
++v_cvt_pk_bf16_f32 v186, v156, v157
++v_cvt_pk_bf16_f32 v187, v158, v159
++v_pk_mul_f32 v[160:161], s[sgprAlpha:sgprAlpha+1], v[160:161] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[162:163], s[sgprAlpha:sgprAlpha+1], v[162:163] op_sel_hi:[0,1,1]
++v_add_f32 v160, 0, v160
++v_add_f32 v161, 0, v161
++v_add_f32 v162, 0, v162
++v_add_f32 v163, 0, v163
++v_cvt_pk_bf16_f32 v188, v160, v161
++v_cvt_pk_bf16_f32 v189, v162, v163
++v_pk_mul_f32 v[164:165], s[sgprAlpha:sgprAlpha+1], v[164:165] op_sel_hi:[0,1,1]
++v_pk_mul_f32 v[166:167], s[sgprAlpha:sgprAlpha+1], v[166:167] op_sel_hi:[0,1,1]
++v_add_f32 v164, 0, v164
++v_add_f32 v165, 0, v165
++v_add_f32 v166, 0, v166
++v_add_f32 v167, 0, v167
++v_cvt_pk_bf16_f32 v190, v164, v165
++v_cvt_pk_bf16_f32 v191, v166, v167
++s_lshl_b32 s9, s[sgprStridesD], 5            // 16 columns (bytes)
++buffer_store_dwordx2 v[168:169], v195, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0
++buffer_store_dwordx2 v[170:171], v195, s[sgprSrdD:sgprSrdD+3], 0 offen offset:32
++s_mul_i32 s8, s9, 1
++buffer_store_dwordx2 v[172:173], v195, s[sgprSrdD:sgprSrdD+3], s8 offen offset:0
++s_mul_i32 s8, s9, 1
++buffer_store_dwordx2 v[174:175], v195, s[sgprSrdD:sgprSrdD+3], s8 offen offset:32
++s_mul_i32 s8, s9, 2
++buffer_store_dwordx2 v[176:177], v195, s[sgprSrdD:sgprSrdD+3], s8 offen offset:0
++s_mul_i32 s8, s9, 2
++buffer_store_dwordx2 v[178:179], v195, s[sgprSrdD:sgprSrdD+3], s8 offen offset:32
++s_mul_i32 s8, s9, 3
++buffer_store_dwordx2 v[180:181], v195, s[sgprSrdD:sgprSrdD+3], s8 offen offset:0
++s_mul_i32 s8, s9, 3
++buffer_store_dwordx2 v[182:183], v195, s[sgprSrdD:sgprSrdD+3], s8 offen offset:32
++s_mul_i32 s8, s9, 4
++buffer_store_dwordx2 v[184:185], v195, s[sgprSrdD:sgprSrdD+3], s8 offen offset:0
++s_mul_i32 s8, s9, 4
++buffer_store_dwordx2 v[186:187], v195, s[sgprSrdD:sgprSrdD+3], s8 offen offset:32
++s_mul_i32 s8, s9, 5
++buffer_store_dwordx2 v[188:189], v195, s[sgprSrdD:sgprSrdD+3], s8 offen offset:0
++s_mul_i32 s8, s9, 5
++buffer_store_dwordx2 v[190:191], v195, s[sgprSrdD:sgprSrdD+3], s8 offen offset:32
++s_branch label_PersistentLoopClose
++label_LS96_Stock:
+ .set sgprAddressScaleA, 76
+ .set sgprAddressScaleB, 78
+ .set sgprAddressScaleAlphaVec, 80

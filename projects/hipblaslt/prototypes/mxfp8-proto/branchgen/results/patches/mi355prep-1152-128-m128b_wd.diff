@@ -1,0 +1,39 @@
+--- timed-parent
++++ branch-parent
+@@ -1394,10 +1394,32 @@
+ v_cvt_pk_bf16_f32 v45, v30, v31
+ v_cvt_pk_bf16_f32 v46, v32, v33
+ v_cvt_pk_bf16_f32 v47, v34, v35
+-buffer_store_dwordx2 v[40:41], v133, s[64:67], 0 offen offset:0 nt
+-buffer_store_dwordx2 v[42:43], v133, s[64:67], 0 offen offset:32 nt
+-buffer_store_dwordx2 v[44:45], v133, s[64:67], s98 offen offset:0 nt
+-buffer_store_dwordx2 v[46:47], v133, s[64:67], s98 offen offset:32 nt
++v_and_b32 v120, 16, v0
++v_cmp_ne_u32 vcc, 0, v120 // odd lane group (v95 is reused by the partial reloads)
++v_and_b32 v121, 63, v0
++v_xor_b32 v121, 16, v121
++v_lshlrev_b32 v121, 2, v121 // partner lane address
++v_cndmask_b32 v56, v42, v40, vcc
++v_cndmask_b32 v57, v43, v41, vcc
++v_cndmask_b32 v58, v46, v44, vcc
++v_cndmask_b32 v59, v47, v45, vcc
++ds_bpermute_b32 v60, v121, v56
++ds_bpermute_b32 v61, v121, v57
++ds_bpermute_b32 v62, v121, v58
++ds_bpermute_b32 v63, v121, v59
++v_cndmask_b32_e64 v122, 0, 24, vcc
++v_add_u32 v122, v133, v122 // odd groups: rows 16+8(g/2)
++s_waitcnt lgkmcnt(0)
++v_cndmask_b32 v48, v40, v60, vcc
++v_cndmask_b32 v49, v41, v61, vcc
++v_cndmask_b32 v50, v60, v42, vcc
++v_cndmask_b32 v51, v61, v43, vcc
++v_cndmask_b32 v52, v44, v62, vcc
++v_cndmask_b32 v53, v45, v63, vcc
++v_cndmask_b32 v54, v62, v46, vcc
++v_cndmask_b32 v55, v63, v47, vcc
++buffer_store_dwordx4 v[48:51], v122, s[64:67], 0 offen offset:0 nt
++buffer_store_dwordx4 v[52:55], v122, s[64:67], s98 offen offset:0 nt
+ s_endpgm
+ label_SP_Idle:
+ s_endpgm
