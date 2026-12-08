@@ -1,0 +1,160 @@
+--- kernels/512-cont512_a4.s
++++ kernels/512-cont512_a5.s
+@@ -517,26 +517,51 @@
+ s_mov_b32 m0, 0x14000                              // LDS clamp at 73728 bytes
+ v_mov_b32 v[vgprSerial], v0                        // thread serial id
+ /* route512 early DTV: weight tile from the workgroup id (launch: 198 WGs, WGMXCC 8, WGM 6, 18 x 11 tiles) */
+-s_mov_b32 s88, s13                                 // wg
+-s_cmp_lt_u32 s88, 192                              // WGMXCC remap covers the first 192 WGs
+-s_cbranch_scc0 label_EarlyDTV_NoXcc
+-s_lshr_b32 s89, s88, 3
+-s_and_b32 s90, s88, 7
+-s_mul_i32 s90, s90, 24
+-s_add_u32 s88, s89, s90
+-label_EarlyDTV_NoXcc:
+-s_mul_hi_u32 s89, s88, 0xe38e38f                   // wg1 = w / 18
+-s_mul_i32 s90, s89, 18
+-s_sub_u32 s90, s88, s90  // wg0 = w % 18
+-s_mul_hi_u32 s91, s89, 0x2aaaaaab                  // blockId = wg1 / 6
+-s_mul_i32 s88, s91, 6
+-s_sub_u32 s88, s89, s88   // wg1 % 6
+-s_mul_i32 s88, s88, 18
+-s_add_u32 s88, s88, s90  // wgSerial = wg0 + (wg1 % 6) * 18
+-s_cmp_ge_u32 s91, 1                                // blockId >= numFullBlocks (11 / 6 = 1)?
+-s_mov_b32 s89, 0x2aaaaaab                          // / 6
+-s_cmov_b32 s89, 0x33333334                         // / 5 in the last (partial) block
+-s_mul_hi_u32 s88, s88, s89                         // WorkGroup0 = wgSerial / div
++/* rotgap xmap r4x2: per-XCD tile map (early) */
++s_and_b32 s90, s13, 7                   // XCD
++s_lshr_b32 s91, s13, 3                  // j
++s_mov_b32 s92, 0x78a0000
++s_cmp_eq_u32 s90, 1
++s_cselect_b32 s92, 0x78a0500, s92
++s_cmp_eq_u32 s90, 2
++s_cselect_b32 s92, 0x6080a00, s92
++s_cmp_eq_u32 s90, 3
++s_cselect_b32 s92, 0x6080e00, s92
++s_cmp_eq_u32 s90, 4
++s_cselect_b32 s92, 0x64ac000, s92
++s_cmp_eq_u32 s90, 5
++s_cselect_b32 s92, 0x64ac500, s92
++s_cmp_eq_u32 s90, 6
++s_cselect_b32 s92, 0x508ca00, s92
++s_cmp_eq_u32 s90, 7
++s_cselect_b32 s92, 0x508ce00, s92
++s_mov_b32 s93, 0x3334
++s_cmp_eq_u32 s90, 1
++s_cselect_b32 s93, 0x3334, s93
++s_cmp_eq_u32 s90, 2
++s_cselect_b32 s93, 0x4000, s93
++s_cmp_eq_u32 s90, 3
++s_cselect_b32 s93, 0x4000, s93
++s_cmp_eq_u32 s90, 4
++s_cselect_b32 s93, 0x3334, s93
++s_cmp_eq_u32 s90, 5
++s_cselect_b32 s93, 0x3334, s93
++s_cmp_eq_u32 s90, 6
++s_cselect_b32 s93, 0x4000, s93
++s_cmp_eq_u32 s90, 7
++s_cselect_b32 s93, 0x4000, s93
++s_bfe_u32 s89, s92, 0x60016                // n
++s_cmp_ge_u32 s91, s89
++s_cbranch_scc1 label_XMap_Exit
++s_bfe_u32 s89, s92, 0x80000                // off
++s_add_u32 s91, s91, s89                 // j'
++s_mul_i32 s93, s91, s93
++s_lshr_b32 s93, s93, 16                // q = j' / bw
++s_bfe_u32 s89, s92, 0x50011                // bw
++s_mul_i32 s89, s93, s89
++s_sub_u32 s91, s91, s89                 // j' % bw
++s_bfe_u32 s89, s92, 0x50008                // w0
++s_add_u32 s88, s89, s91                 // wg0
+ s_mul_i32 s88, s88, s19
+ s_lshl_b32 s88, s88, 6  // WG0 * 64 * K (bytes, < 2^32)
+ s_add_u32 s84, s20, s88
+@@ -568,31 +593,52 @@
+ s_addc_u32 s85, s85, 0
+ /* route512 specialized prologue (launch-specific, see patch_spro.py) */
+ s_and_b32 s46, s57, 0xffff                         // GSU (kernel info0 low half)
+-s_mov_b32 s88, s13
+-s_cmp_lt_u32 s88, 192
+-s_cbranch_scc0 label_Spro_NoXcc
+-s_lshr_b32 s89, s88, 3
+-s_and_b32 s90, s88, 7
+-s_mul_i32 s90, s90, 24
+-s_add_u32 s88, s89, s90
+-label_Spro_NoXcc:
+-s_mul_hi_u32 s89, s88, 0xe38e38f
+-s_mul_i32 s90, s89, 18
+-s_sub_u32 s90, s88, s90
+-s_mul_hi_u32 s91, s89, 0x2aaaaaab
+-s_mul_i32 s88, s91, 6
+-s_sub_u32 s88, s89, s88
+-s_mul_i32 s88, s88, 18
+-s_add_u32 s88, s88, s90                // wgSerial
+-s_cmp_ge_u32 s91, 1
+-s_cselect_b32 s90, 5, 6
+-s_mov_b32 s89, 0x2aaaaaab
+-s_cmov_b32 s89, 0x33333334
+-s_mul_hi_u32 s2, s88, s89                          // WorkGroup0
+-s_mul_i32 s89, s2, s90
+-s_sub_u32 s3, s88, s89
+-s_mul_i32 s91, s91, 6
+-s_add_u32 s3, s3, s91                  // WorkGroup1
++/* rotgap xmap r4x2: per-XCD tile map (spro) */
++s_and_b32 s90, s13, 7                   // XCD
++s_lshr_b32 s91, s13, 3                  // j
++s_mov_b32 s92, 0x78a0000
++s_cmp_eq_u32 s90, 1
++s_cselect_b32 s92, 0x78a0500, s92
++s_cmp_eq_u32 s90, 2
++s_cselect_b32 s92, 0x6080a00, s92
++s_cmp_eq_u32 s90, 3
++s_cselect_b32 s92, 0x6080e00, s92
++s_cmp_eq_u32 s90, 4
++s_cselect_b32 s92, 0x64ac000, s92
++s_cmp_eq_u32 s90, 5
++s_cselect_b32 s92, 0x64ac500, s92
++s_cmp_eq_u32 s90, 6
++s_cselect_b32 s92, 0x508ca00, s92
++s_cmp_eq_u32 s90, 7
++s_cselect_b32 s92, 0x508ce00, s92
++s_mov_b32 s93, 0x3334
++s_cmp_eq_u32 s90, 1
++s_cselect_b32 s93, 0x3334, s93
++s_cmp_eq_u32 s90, 2
++s_cselect_b32 s93, 0x4000, s93
++s_cmp_eq_u32 s90, 3
++s_cselect_b32 s93, 0x4000, s93
++s_cmp_eq_u32 s90, 4
++s_cselect_b32 s93, 0x3334, s93
++s_cmp_eq_u32 s90, 5
++s_cselect_b32 s93, 0x3334, s93
++s_cmp_eq_u32 s90, 6
++s_cselect_b32 s93, 0x4000, s93
++s_cmp_eq_u32 s90, 7
++s_cselect_b32 s93, 0x4000, s93
++s_bfe_u32 s89, s92, 0x80000                // off
++s_add_u32 s91, s91, s89                 // j'
++s_mul_i32 s93, s91, s93
++s_lshr_b32 s93, s93, 16                // q = j' / bw
++s_bfe_u32 s89, s92, 0x50011                // bw
++s_mul_i32 s89, s93, s89
++s_sub_u32 s91, s91, s89                 // j' % bw
++s_bfe_u32 s89, s92, 0x50008                // w0
++s_add_u32 s88, s89, s91                 // wg0
++s_bfe_u32 s89, s92, 0x4000d                // t0
++s_add_u32 s89, s89, s93                 // wg1
++s_mov_b32 s2, s88                       // WorkGroup0
++s_mov_b32 s3, s89                       // WorkGroup1
+ s_mov_b32 s4, 0
+ s_mov_b32 s5, 0
+ s_mov_b64 s[6:7], 0
+@@ -5310,4 +5356,7 @@
+ s_setpc_b64 s[20:21]
+ label_KernelEnd:
+ s_endpgm                                           // Kernel End
++label_XMap_Exit:
++s_waitcnt lgkmcnt(0)
++s_endpgm
+ label_ASM_End:  /// The end of the kernel

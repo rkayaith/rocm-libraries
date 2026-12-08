@@ -1,0 +1,589 @@
+--- kernels/512-b512_c00.s
++++ kernels/512-b512_c01.s
+@@ -12,9 +12,9 @@
+ .p2align 6
+ .amdhsa_kernel Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x48x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS0_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT1_3_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA0_NTB0_NTC0_NTD0_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PAP0_PGL0_PGR2_PLR0_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSN_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB1_WS64_WG64_4_1_WGMXCC1
+   .amdhsa_user_sgpr_kernarg_segment_ptr 1
+-  .amdhsa_accum_offset 96 // accvgpr offset
+-  .amdhsa_next_free_vgpr 108 // vgprs
+-  .amdhsa_next_free_sgpr 84 // sgprs
++  .amdhsa_accum_offset 156 // accvgpr offset
++  .amdhsa_next_free_vgpr 168 // vgprs
++  .amdhsa_next_free_sgpr 92 // sgprs
+   .amdhsa_group_segment_fixed_size 81920 // lds bytes
+   .amdhsa_private_segment_fixed_size 0
+   .amdhsa_system_sgpr_workgroup_id_x 1
+@@ -279,9 +279,9 @@
+     .kernarg_segment_size:       224
+     .max_flat_workgroup_size:    256
+     .private_segment_fixed_size: 0
+-    .sgpr_count:                 82
++    .sgpr_count:                 92
+     .sgpr_spill_count:           0
+-    .vgpr_count:                 90
++    .vgpr_count:                 168
+     .vgpr_spill_count:           0
+     .wavefront_size:             64
+ ...
+@@ -1543,6 +1543,9 @@
+ v_lshlrev_b32 v25, 0x3, v25                        // B: rowId*stride*bpe
+ v_lshrrev_b32 v25, 0x3, v25                        // to bytes
+ v_add_u32 v7, v26, v25                             // B: GR row_offset
++v_lshrrev_b32 v90, 7, v[vgprSerial]                // tile48 ghost: waves 2,3 -> 1
++v_lshlrev_b32 v90, 31, v90                         // tile48 ghost: 2^31 (out of range)
++v_add_u32 v90, v7, v90                             // tile48 ghost: B offset for the s75 loads
+ s_mul_i32 s75, 0x20, s[sgprStrideB1J]              // B: 32 rows offset, stride 32, 1
+ /* LR Offset Calculation for Subtile Based Tiling */
+ v_and_b32 v18, v[vgprSerial], 15                   // lane16 = laneId % 16
+@@ -1662,17 +1665,29 @@
+ /* PRELOOP start */
+ /* partition=0 subIterK=0 */
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++/* DTV setup: SRD copy (iteration 0) and lane offset */
++s_mov_b64 s[84:85], s[sgprSrdA:sgprSrdA+1]
++s_mov_b32 s86, 0x10000000
++s_mov_b32 s87, s[sgprSrdA+3]
++v_lshrrev_b32 v152, 6, v[vgprSerial]
++s_lshl_b32 s91, s[sgprStrideA0I], 4   // 16*K per wave rowgroup
++v_mul_lo_u32 v152, s91, v152
++v_and_b32 v153, 63, v[vgprSerial]
++v_lshrrev_b32 v150, 4, v153
++v_lshlrev_b32 v150, 8, v150
++v_and_b32 v153, 15, v153
++v_lshlrev_b32 v153, 4, v153
++v_add3_u32 v152, v152, v153, v150                // w*16K + 256*g + 16*row
++/* DTV A -> v[120:135] */
++buffer_load_dwordx4 v[120:123], v152, s[84:87], 0 offen offset:0
++buffer_load_dwordx4 v[124:127], v152, s[84:87], 0 offen offset:1024
++buffer_load_dwordx4 v[128:131], v152, s[84:87], 0 offen offset:2048
++buffer_load_dwordx4 v[132:135], v152, s[84:87], 0 offen offset:3072
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 1
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 8064
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 lds // grBaseId = 2, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 9088
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 lds // grBaseId = 2, i= 1
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -1681,10 +1696,10 @@
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0 (tile48)
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], s75 offen offset:0 lds // grBaseId = 1, i= 0
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:0 lds // grBaseId = 1, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 12160               // tile48: B k1 rows 32-63 (48-63 ghost)
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], s75 offen offset:128 lds // grBaseId = 3, i= 0 (tile48)
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:128 lds // grBaseId = 3, i= 0 (tile48)
+ /* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+@@ -1741,8 +1756,6 @@
+ s_cbranch_scc1 label_SkipToEnd                     // K < DepthU: jump to tail loop
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+-ds_read_b128 v[20:23], v3 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+-ds_read_b128 v[24:27], v5 offset:0                 // SubtileA[0, 0] subIterK=0 read=1
+ ds_read_b128 v[36:39], v8 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+ ds_read_b128 v[40:43], v10 offset:0                // SubtileB[0, 0] subIterK=0 read=1
+ ds_read_b128 v[44:47], v8 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+@@ -1759,17 +1772,18 @@
+ s_nop 2                                            // tile48: VALU -> MFMA scale
+ s_cbranch_scc1 label_SkipToNLL                     // skip to NLL
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++/* DTV vmcnt padding: 4 loads stand in for the iteration-1 A loads */
++buffer_load_dword v153, v152, s[84:87], 0 offen offset:0
++buffer_load_dword v153, v152, s[84:87], 0 offen offset:0
++buffer_load_dword v153, v152, s[84:87], 0 offen offset:0
++buffer_load_dword v153, v152, s[84:87], 0 offen offset:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 1
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], s75 offen offset:0 lds // grBaseId = 1, i= 0
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:0 lds // grBaseId = 1, i= 0
+ /* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+@@ -1779,17 +1793,13 @@
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 8064
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 lds // grBaseId = 2, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 9088
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 lds // grBaseId = 2, i= 1
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 8064                // tile48: B k1 rows 0-31
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0 (tile48)
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 12160               // tile48: B k1 rows 32-63 (48-63 ghost)
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], s75 offen offset:128 lds // grBaseId = 3, i= 0 (tile48)
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:128 lds // grBaseId = 3, i= 0 (tile48)
+ s_cmp_le_u32 s[sgprLoopCounterL], 2                // LoopCounter LE 2?
+ s_cbranch_scc1 label_SkipToNGLL                    // skip to NGLL
+ /* PRELOOP end */
+@@ -1797,19 +1807,24 @@
+ .align 16
+ label_LoopBeginL:
+ /* MAINLOOP_C0 start */
++/* DTV A -> v[136:151] */
++buffer_load_dwordx4 v[136:139], v152, s[84:87], 0 offen offset:0
++buffer_load_dwordx4 v[140:143], v152, s[84:87], 0 offen offset:1024
++buffer_load_dwordx4 v[144:147], v152, s[84:87], 0 offen offset:2048
++buffer_load_dwordx4 v[148:151], v152, s[84:87], 0 offen offset:3072
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
+ /* partition=0 subIterK=0 */
+-s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_waitcnt vmcnt(10) lgkmcnt(0)              // DTV(j) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(10)                                // Wait GR (per-subIterK): A=2 B=4 SA=1 SB=1
+ s_barrier                                          // Barrier
+-ds_read_b128 v[28:31], v3 offset:8192              // SubtileA[0, 1] subIterK=0 read=0
+-ds_read_b128 v[32:35], v5 offset:8192              // SubtileA[0, 1] subIterK=0 read=1
+ ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
+ ds_read_b128 v[68:71], v8 offset:10240              // SubtileB[1, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[72:75], v10 offset:10240             // SubtileB[1, 1] subIterK=0 read=1 (tile48 k1 @8192)
+ s_barrier                                          // Barrier
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[20:27], v[44:51], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[44:51], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ ds_read_b128 v[76:79], v8 offset:12288             // SubtileB[2, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
+ ds_read_b128 v[80:83], v10 offset:12288            // SubtileB[2, 1] subIterK=0 read=1 (tile48 k1 @8192)
+@@ -1817,11 +1832,7 @@
+ /* Emit code to swap A GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 1
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+ /* Emit code to swap B GR m0 offsets */
+@@ -1831,7 +1842,7 @@
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], s75 offen offset:0 lds // grBaseId = 1, i= 0
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:0 lds // grBaseId = 1, i= 0
+ /* Scale SRD update: MXSA += 256 */
+ s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+@@ -1841,10 +1852,10 @@
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[52:59], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[120:127], v[52:59], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+ /* partition=0 subIterK=1 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[60:67], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[60:67], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+ s_waitcnt vmcnt(9)                                 // Wait GR (per-subIterK): A=2 B=4 SA=1 SB=0
+ s_barrier                                          // Barrier
+ /* Emit code to swap A LR vgpr offsets */
+@@ -1857,8 +1868,6 @@
+ v_xor_b32 v13, v13, v14
+ /* Emit code to swap MXSB LR vgpr offsets */
+ v_xor_b32 v16, v16, v17
+-ds_read_b128 v[20:23], v3 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+-ds_read_b128 v[24:27], v5 offset:0                 // SubtileA[0, 0] subIterK=0 read=1
+ ds_read_b128 v[36:39], v8 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+ ds_read_b128 v[40:43], v10 offset:0                // SubtileB[0, 0] subIterK=0 read=1
+ ds_read_b128 v[44:47], v8 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+@@ -1867,7 +1876,7 @@
+ ds_read_b128 v[56:59], v10 offset:4096             // SubtileB[2, 0] subIterK=0 read=1
+ ds_read_b32 v19, v13 offset:0                      // scaleMXSA[group0,K=0]: load 4B from LDS
+ /* Scale SRD update: MXSB += 256 */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[68:75], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[68:75], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ ds_read_b32 v86, v16 offset:0                      // scaleMXSB[group0,K=0]: load 4B from LDS
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ ds_read_b32 v87, v16 offset:256                    // scaleMXSB[group1,K=0]: load 4B from LDS
+@@ -1880,18 +1889,14 @@
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+ s_barrier                                          // Barrier
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 8064
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 lds // grBaseId = 2, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 9088
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 lds // grBaseId = 2, i= 1
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 8064                // tile48: B k1 rows 0-31
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0 (tile48)
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 12160               // tile48: B k1 rows 32-63 (48-63 ghost)
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], s75 offen offset:128 lds // grBaseId = 3, i= 0 (tile48)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[28:35], v[76:83], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:128 lds // grBaseId = 3, i= 0 (tile48)
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[76:83], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ /* MAINLOOP_C0 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1 // dec counterL (copy 0)
+ s_cmp_eq_u32 s[sgprLoopCounterL], 2                // counterL == 2? (copy 0 exit)
+@@ -1901,19 +1906,24 @@
+ s_nop 2                                            // tile48: VALU -> MFMA scale
+ s_cbranch_scc1 label_ExitC0                        // copy 0 exit → NGLL_C0
+ /* MAINLOOP_C1 start */
++/* DTV A -> v[120:135] */
++buffer_load_dwordx4 v[120:123], v152, s[84:87], 0 offen offset:0
++buffer_load_dwordx4 v[124:127], v152, s[84:87], 0 offen offset:1024
++buffer_load_dwordx4 v[128:131], v152, s[84:87], 0 offen offset:2048
++buffer_load_dwordx4 v[132:135], v152, s[84:87], 0 offen offset:3072
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
+ /* partition=0 subIterK=0 */
+-s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_waitcnt vmcnt(10) lgkmcnt(0)              // DTV(j) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(10)                                // Wait GR (per-subIterK): A=2 B=4 SA=1 SB=1
+ s_barrier                                          // Barrier
+-ds_read_b128 v[28:31], v3 offset:8192              // SubtileA[0, 1] subIterK=0 read=0
+-ds_read_b128 v[32:35], v5 offset:8192              // SubtileA[0, 1] subIterK=0 read=1
+ ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
+ ds_read_b128 v[68:71], v8 offset:10240              // SubtileB[1, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[72:75], v10 offset:10240             // SubtileB[1, 1] subIterK=0 read=1 (tile48 k1 @8192)
+ s_barrier                                          // Barrier
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[20:27], v[44:51], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[44:51], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ ds_read_b128 v[76:79], v8 offset:12288             // SubtileB[2, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
+ ds_read_b128 v[80:83], v10 offset:12288            // SubtileB[2, 1] subIterK=0 read=1 (tile48 k1 @8192)
+@@ -1921,11 +1931,7 @@
+ /* Emit code to swap A GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 1
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+ /* Emit code to swap B GR m0 offsets */
+@@ -1935,7 +1941,7 @@
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], s75 offen offset:0 lds // grBaseId = 1, i= 0
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:0 lds // grBaseId = 1, i= 0
+ /* Scale SRD update: MXSA += 256 */
+ s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+@@ -1945,10 +1951,10 @@
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[52:59], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[136:143], v[52:59], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+ /* partition=0 subIterK=1 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[60:67], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[60:67], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+ s_waitcnt vmcnt(9)                                 // Wait GR (per-subIterK): A=2 B=4 SA=1 SB=0
+ s_barrier                                          // Barrier
+ /* Emit code to swap A LR vgpr offsets */
+@@ -1961,8 +1967,6 @@
+ v_xor_b32 v13, v13, v14
+ /* Emit code to swap MXSB LR vgpr offsets */
+ v_xor_b32 v16, v16, v17
+-ds_read_b128 v[20:23], v3 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+-ds_read_b128 v[24:27], v5 offset:0                 // SubtileA[0, 0] subIterK=0 read=1
+ ds_read_b128 v[36:39], v8 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+ ds_read_b128 v[40:43], v10 offset:0                // SubtileB[0, 0] subIterK=0 read=1
+ ds_read_b128 v[44:47], v8 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+@@ -1971,7 +1975,7 @@
+ ds_read_b128 v[56:59], v10 offset:4096             // SubtileB[2, 0] subIterK=0 read=1
+ ds_read_b32 v18, v13 offset:0                      // scaleMXSA[group0,K=0]: load 4B from LDS
+ /* Scale SRD update: MXSB += 256 */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[68:75], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[68:75], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ ds_read_b32 v84, v16 offset:0                      // scaleMXSB[group0,K=0]: load 4B from LDS
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ ds_read_b32 v85, v16 offset:256                    // scaleMXSB[group1,K=0]: load 4B from LDS
+@@ -1984,18 +1988,14 @@
+ buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+ s_barrier                                          // Barrier
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 8064
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 lds // grBaseId = 2, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 9088
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v2, s[sgprSrdA:sgprSrdA+3], 0 offen offset:128 lds // grBaseId = 2, i= 1
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 8064                // tile48: B k1 rows 0-31
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0 (tile48)
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 12160               // tile48: B k1 rows 32-63 (48-63 ghost)
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], s75 offen offset:128 lds // grBaseId = 3, i= 0 (tile48)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[28:35], v[76:83], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:128 lds // grBaseId = 3, i= 0 (tile48)
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ /* MAINLOOP_C1 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1 // dec counterL (copy 1)
+ s_cmp_eq_u32 s[sgprLoopCounterL], 2                // counterL == 2? (copy 1 exit)
+@@ -2008,19 +2008,24 @@
+ label_SkipToNGLL:
+ /* NGLL_C1 */
+ /* NGLL_C1 start */
++/* DTV A -> v[136:151] */
++buffer_load_dwordx4 v[136:139], v152, s[84:87], 0 offen offset:0
++buffer_load_dwordx4 v[140:143], v152, s[84:87], 0 offen offset:1024
++buffer_load_dwordx4 v[144:147], v152, s[84:87], 0 offen offset:2048
++buffer_load_dwordx4 v[148:151], v152, s[84:87], 0 offen offset:3072
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
+ /* partition=0 subIterK=0 */
+-s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
++s_waitcnt vmcnt(10) lgkmcnt(0)              // DTV(j) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_waitcnt vmcnt(4)                           // DTV: all but DTV(n-1)
+ s_barrier                                          // Barrier
+-ds_read_b128 v[28:31], v3 offset:8192              // SubtileA[0, 1] subIterK=0 read=0
+-ds_read_b128 v[32:35], v5 offset:8192              // SubtileA[0, 1] subIterK=0 read=1
+ ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
+ ds_read_b128 v[68:71], v8 offset:10240              // SubtileB[1, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[72:75], v10 offset:10240             // SubtileB[1, 1] subIterK=0 read=1 (tile48 k1 @8192)
+ s_barrier                                          // Barrier
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[20:27], v[44:51], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[44:51], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ ds_read_b128 v[76:79], v8 offset:12288             // SubtileB[2, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
+ ds_read_b128 v[80:83], v10 offset:12288            // SubtileB[2, 1] subIterK=0 read=1 (tile48 k1 @8192)
+@@ -2036,11 +2041,11 @@
+ s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ /* Emit code to swap MXSA GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s[sgprSwapMXSA]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[52:59], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[120:127], v[52:59], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+ /* partition=0 subIterK=1 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[60:67], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[60:67], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_waitcnt vmcnt(4)                           // DTV: all but DTV(n-1)
+ s_barrier                                          // Barrier
+ /* Emit code to swap A LR vgpr offsets */
+ v_xor_b32 v3, v3, v4
+@@ -2052,8 +2057,6 @@
+ v_xor_b32 v13, v13, v14
+ /* Emit code to swap MXSB LR vgpr offsets */
+ v_xor_b32 v16, v16, v17
+-ds_read_b128 v[20:23], v3 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+-ds_read_b128 v[24:27], v5 offset:0                 // SubtileA[0, 0] subIterK=0 read=1
+ ds_read_b128 v[36:39], v8 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+ ds_read_b128 v[40:43], v10 offset:0                // SubtileB[0, 0] subIterK=0 read=1
+ ds_read_b128 v[44:47], v8 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+@@ -2062,7 +2065,7 @@
+ ds_read_b128 v[56:59], v10 offset:4096             // SubtileB[2, 0] subIterK=0 read=1
+ ds_read_b32 v19, v13 offset:0                      // scaleMXSA[group0,K=0]: load 4B from LDS
+ /* Scale SRD update: MXSB += 256 */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[68:75], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[68:75], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ ds_read_b32 v86, v16 offset:0                      // scaleMXSB[group0,K=0]: load 4B from LDS
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ ds_read_b32 v87, v16 offset:256                    // scaleMXSB[group1,K=0]: load 4B from LDS
+@@ -2070,32 +2073,30 @@
+ /* Emit code to swap MXSB GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s[sgprSwapMXSB]
+ s_barrier                                          // Barrier
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[28:35], v[76:83], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[76:83], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ /* NGLL_C1 end */
+ /* NLL_C1 */
+ /* NLL_C1 start */
+ /* partition=0 subIterK=0 */
+-s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
++s_waitcnt vmcnt(0) lgkmcnt(0)              // DTV(j) landed
+ v_perm_b32 v86, v87, v86, s82                  // tile48: realign MXSB d0 (odd tile)
+ v_perm_b32 v87, v87, v87, s83                  // tile48: realign MXSB d1 (odd tile)
+ s_nop 2                                            // tile48: VALU -> MFMA scale
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+-ds_read_b128 v[28:31], v3 offset:8192              // SubtileA[0, 1] subIterK=0 read=0
+-ds_read_b128 v[32:35], v5 offset:8192              // SubtileA[0, 1] subIterK=0 read=1
+ ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
+ ds_read_b128 v[68:71], v8 offset:10240              // SubtileB[1, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[72:75], v10 offset:10240             // SubtileB[1, 1] subIterK=0 read=1 (tile48 k1 @8192)
+ s_barrier                                          // Barrier
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[20:27], v[44:51], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[44:51], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ ds_read_b128 v[76:79], v8 offset:12288             // SubtileB[2, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[80:83], v10 offset:12288            // SubtileB[2, 1] subIterK=0 read=1 (tile48 k1 @8192)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[52:59], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[136:143], v[52:59], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+ /* partition=0 subIterK=1 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[60:67], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[60:67], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+ /* Emit code to swap A LR vgpr offsets */
+@@ -2106,28 +2107,33 @@
+ v_xor_b32 v10, v10, v11
+ /* Emit code to swap MXSA LR vgpr offsets */
+ v_xor_b32 v13, v13, v14
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[68:75], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[68:75], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* Emit code to swap MXSB LR vgpr offsets */
+ v_xor_b32 v16, v16, v17
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[28:35], v[76:83], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ /* NLL_C1 end */
+ s_branch label_SkipToEnd                           // skip other exit paths
+ label_ExitC0:
+ /* NGLL_C0 */
+ /* NGLL_C0 start */
++/* DTV A -> v[120:135] */
++buffer_load_dwordx4 v[120:123], v152, s[84:87], 0 offen offset:0
++buffer_load_dwordx4 v[124:127], v152, s[84:87], 0 offen offset:1024
++buffer_load_dwordx4 v[128:131], v152, s[84:87], 0 offen offset:2048
++buffer_load_dwordx4 v[132:135], v152, s[84:87], 0 offen offset:3072
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
+ /* partition=0 subIterK=0 */
+-s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
++s_waitcnt vmcnt(10) lgkmcnt(0)              // DTV(j) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_waitcnt vmcnt(4)                           // DTV: all but DTV(n-1)
+ s_barrier                                          // Barrier
+-ds_read_b128 v[28:31], v3 offset:8192              // SubtileA[0, 1] subIterK=0 read=0
+-ds_read_b128 v[32:35], v5 offset:8192              // SubtileA[0, 1] subIterK=0 read=1
+ ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
+ ds_read_b128 v[68:71], v8 offset:10240              // SubtileB[1, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[72:75], v10 offset:10240             // SubtileB[1, 1] subIterK=0 read=1 (tile48 k1 @8192)
+ s_barrier                                          // Barrier
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[20:27], v[44:51], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[44:51], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ ds_read_b128 v[76:79], v8 offset:12288             // SubtileB[2, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
+ ds_read_b128 v[80:83], v10 offset:12288            // SubtileB[2, 1] subIterK=0 read=1 (tile48 k1 @8192)
+@@ -2143,11 +2149,11 @@
+ s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ /* Emit code to swap MXSA GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s[sgprSwapMXSA]
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[52:59], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[136:143], v[52:59], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+ /* partition=0 subIterK=1 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[60:67], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[60:67], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_waitcnt vmcnt(4)                           // DTV: all but DTV(n-1)
+ s_barrier                                          // Barrier
+ /* Emit code to swap A LR vgpr offsets */
+ v_xor_b32 v3, v3, v4
+@@ -2159,8 +2165,6 @@
+ v_xor_b32 v13, v13, v14
+ /* Emit code to swap MXSB LR vgpr offsets */
+ v_xor_b32 v16, v16, v17
+-ds_read_b128 v[20:23], v3 offset:0                 // SubtileA[0, 0] subIterK=0 read=0
+-ds_read_b128 v[24:27], v5 offset:0                 // SubtileA[0, 0] subIterK=0 read=1
+ ds_read_b128 v[36:39], v8 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+ ds_read_b128 v[40:43], v10 offset:0                // SubtileB[0, 0] subIterK=0 read=1
+ ds_read_b128 v[44:47], v8 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+@@ -2169,7 +2173,7 @@
+ ds_read_b128 v[56:59], v10 offset:4096             // SubtileB[2, 0] subIterK=0 read=1
+ ds_read_b32 v18, v13 offset:0                      // scaleMXSA[group0,K=0]: load 4B from LDS
+ /* Scale SRD update: MXSB += 256 */
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[68:75], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[68:75], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ ds_read_b32 v84, v16 offset:0                      // scaleMXSB[group0,K=0]: load 4B from LDS
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ ds_read_b32 v85, v16 offset:256                    // scaleMXSB[group1,K=0]: load 4B from LDS
+@@ -2177,7 +2181,7 @@
+ /* Emit code to swap MXSB GR m0 offsets */
+ s_xor_b32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s[sgprSwapMXSB]
+ s_barrier                                          // Barrier
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[28:35], v[76:83], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ /* NGLL_C0 end */
+ s_waitcnt lgkmcnt(0)                               // tile48: scale realign before block end
+ v_perm_b32 v84, v85, v84, s82                  // tile48: realign MXSB d0 (odd tile)
+@@ -2187,24 +2191,22 @@
+ /* NLL_C0 */
+ /* NLL_C0 start */
+ /* partition=0 subIterK=0 */
+-s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_waitcnt vmcnt(0) lgkmcnt(0)              // DTV(j) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+-ds_read_b128 v[28:31], v3 offset:8192              // SubtileA[0, 1] subIterK=0 read=0
+-ds_read_b128 v[32:35], v5 offset:8192              // SubtileA[0, 1] subIterK=0 read=1
+ ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
+ ds_read_b128 v[68:71], v8 offset:10240              // SubtileB[1, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[72:75], v10 offset:10240             // SubtileB[1, 1] subIterK=0 read=1 (tile48 k1 @8192)
+ s_barrier                                          // Barrier
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[20:27], v[44:51], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[44:51], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ ds_read_b128 v[76:79], v8 offset:12288             // SubtileB[2, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[80:83], v10 offset:12288            // SubtileB[2, 1] subIterK=0 read=1 (tile48 k1 @8192)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[52:59], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[120:127], v[52:59], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+ /* partition=0 subIterK=1 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[60:67], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[60:67], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+ /* Emit code to swap A LR vgpr offsets */
+@@ -2215,10 +2217,10 @@
+ v_xor_b32 v10, v10, v11
+ /* Emit code to swap MXSA LR vgpr offsets */
+ v_xor_b32 v13, v13, v14
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[68:75], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[68:75], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* Emit code to swap MXSB LR vgpr offsets */
+ v_xor_b32 v16, v16, v17
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[28:35], v[76:83], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[76:83], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ /* NLL_C0 end */
+ label_SkipToEnd:
+ 
+@@ -2298,10 +2300,10 @@
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0 (tile48)
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], s75 offen offset:0 lds // grBaseId = 1, i= 0
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:0 lds // grBaseId = 1, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 12160               // tile48: B k1 rows 32-63 (48-63 ghost)
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], s75 offen offset:128 lds // grBaseId = 3, i= 0 (tile48)
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:128 lds // grBaseId = 3, i= 0 (tile48)
+ /* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma

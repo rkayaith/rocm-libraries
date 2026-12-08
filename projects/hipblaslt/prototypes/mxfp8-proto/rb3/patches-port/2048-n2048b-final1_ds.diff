@@ -1,0 +1,329 @@
+--- kernels/2048-n2048b-final1_d.s
++++ kernels/2048-n2048b-final1_ds.s
+@@ -2865,66 +2865,83 @@
+ s_addc_u32 s13, s[sgprAddressD+1], s9
+ s_mov_b32 s15, Srd127_96
+ v_and_b32 v192, 63, v[vgprSerial]
++v_and_b32 v194, 15, v192
++v_mul_u32_u24 v194, 272, v194
+ v_lshrrev_b32 v193, 4, v192
+-v_and_b32 v196, 1, v193
+-v_lshrrev_b32 v193, 1, v193
+-v_lshlrev_b32 v193, 3, v193
+-v_lshl_add_u32 v193, v196, 4, v193
+-s_mul_i32 s8, s[sgprWorkGroup0], 128
+-v_add_u32 v193, s8, v193
++v_lshl_add_u32 v194, v193, 3, v194
+ v_lshrrev_b32 v195, 6, v[vgprSerial]
+-v_lshl_add_u32 v193, v195, 5, v193     // m
+-v_and_b32 v194, 15, v192
+-v_mul_lo_u32 v195, v194, s[sgprStridesD]
+-v_add_u32 v195, v195, v193
+-v_lshlrev_b32 v195, 1, v195                // byte offset of (m, n) relative to the token tile
+-s_mul_i32 s9, s[sgprStridesD], 32          // 16 tokens (bytes)
++v_lshl_add_u32 v194, v195, 6, v194   // + 64*w bytes
++v_lshlrev_b32 v195, 6, v195
++v_add_u32 v192, v195, v192   // q for k = 0
++v_lshrrev_b32 v193, 4, v192
++v_and_b32 v196, 15, v192
++v_mul_u32_u24 v197, 272, v193
++v_lshl_add_u32 v197, v196, 4, v197   // LDS read address (k = 0)
++v_mul_lo_u32 v195, v193, s[sgprStridesD]
++s_lshl_b32 s8, s[sgprWorkGroup0], 7
++v_lshl_add_u32 v195, v196, 3, v195
++v_add_u32 v195, s8, v195
++v_lshlrev_b32 v195, 1, v195   // D byte offset (k = 0)
++s_mul_i32 s9, s[sgprStridesD], 32          // 16 tokens (bytes) per k step
+ v_cvt_pk_bf16_f32 v168, v120, v121
+ v_cvt_pk_bf16_f32 v169, v122, v123
++ds_write_b64 v194, v[168:169] offset:0
+ v_cvt_pk_bf16_f32 v170, v124, v125
+ v_cvt_pk_bf16_f32 v171, v126, v127
++ds_write_b64 v194, v[170:171] offset:32
+ v_cvt_pk_bf16_f32 v172, v128, v129
+ v_cvt_pk_bf16_f32 v173, v130, v131
++ds_write_b64 v194, v[172:173] offset:4352
+ v_cvt_pk_bf16_f32 v174, v132, v133
+ v_cvt_pk_bf16_f32 v175, v134, v135
++ds_write_b64 v194, v[174:175] offset:4384
+ v_cvt_pk_bf16_f32 v176, v136, v137
+ v_cvt_pk_bf16_f32 v177, v138, v139
++ds_write_b64 v194, v[176:177] offset:8704
+ v_cvt_pk_bf16_f32 v178, v140, v141
+ v_cvt_pk_bf16_f32 v179, v142, v143
++ds_write_b64 v194, v[178:179] offset:8736
+ v_cvt_pk_bf16_f32 v180, v144, v145
+ v_cvt_pk_bf16_f32 v181, v146, v147
++ds_write_b64 v194, v[180:181] offset:13056
+ v_cvt_pk_bf16_f32 v182, v148, v149
+ v_cvt_pk_bf16_f32 v183, v150, v151
++ds_write_b64 v194, v[182:183] offset:13088
+ v_cvt_pk_bf16_f32 v184, v152, v153
+ v_cvt_pk_bf16_f32 v185, v154, v155
++ds_write_b64 v194, v[184:185] offset:17408
+ v_cvt_pk_bf16_f32 v186, v156, v157
+ v_cvt_pk_bf16_f32 v187, v158, v159
++ds_write_b64 v194, v[186:187] offset:17440
+ v_cvt_pk_bf16_f32 v188, v160, v161
+ v_cvt_pk_bf16_f32 v189, v162, v163
++ds_write_b64 v194, v[188:189] offset:21760
+ v_cvt_pk_bf16_f32 v190, v164, v165
+ v_cvt_pk_bf16_f32 v191, v166, v167
+-v_permlane16_swap_b32 v168, v170
+-v_permlane16_swap_b32 v169, v171
+-v_permlane16_swap_b32 v172, v174
+-v_permlane16_swap_b32 v173, v175
+-v_permlane16_swap_b32 v176, v178
+-v_permlane16_swap_b32 v177, v179
+-v_permlane16_swap_b32 v180, v182
+-v_permlane16_swap_b32 v181, v183
+-v_permlane16_swap_b32 v184, v186
+-v_permlane16_swap_b32 v185, v187
+-v_permlane16_swap_b32 v188, v190
+-v_permlane16_swap_b32 v189, v191
+-s_nop 1
++ds_write_b64 v194, v[190:191] offset:21792
++s_waitcnt lgkmcnt(0)
++s_barrier
++ds_read_b128 v[168:171], v197 offset:0
++ds_read_b128 v[172:175], v197 offset:4352
++ds_read_b128 v[176:179], v197 offset:8704
++ds_read_b128 v[180:183], v197 offset:13056
++ds_read_b128 v[184:187], v197 offset:17408
++ds_read_b128 v[188:191], v197 offset:21760
++s_waitcnt lgkmcnt(5)
+ buffer_store_dwordx4 v[168:171], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(4)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[172:175], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(3)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[176:179], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(2)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[180:183], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(1)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[184:187], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(0)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[188:191], v195, s[12:15], 0 offen offset:0
+ s_endpgm
+@@ -3928,66 +3945,83 @@
+ s_addc_u32 s13, s[sgprAddressD+1], s9
+ s_mov_b32 s15, Srd127_96
+ v_and_b32 v192, 63, v[vgprSerial]
++v_and_b32 v194, 15, v192
++v_mul_u32_u24 v194, 272, v194
+ v_lshrrev_b32 v193, 4, v192
+-v_and_b32 v196, 1, v193
+-v_lshrrev_b32 v193, 1, v193
+-v_lshlrev_b32 v193, 3, v193
+-v_lshl_add_u32 v193, v196, 4, v193
+-s_mul_i32 s8, s[sgprWorkGroup0], 128
+-v_add_u32 v193, s8, v193
++v_lshl_add_u32 v194, v193, 3, v194
+ v_lshrrev_b32 v195, 6, v[vgprSerial]
+-v_lshl_add_u32 v193, v195, 5, v193     // m
+-v_and_b32 v194, 15, v192
+-v_mul_lo_u32 v195, v194, s[sgprStridesD]
+-v_add_u32 v195, v195, v193
+-v_lshlrev_b32 v195, 1, v195                // byte offset of (m, n) relative to the token tile
+-s_mul_i32 s9, s[sgprStridesD], 32          // 16 tokens (bytes)
++v_lshl_add_u32 v194, v195, 6, v194   // + 64*w bytes
++v_lshlrev_b32 v195, 6, v195
++v_add_u32 v192, v195, v192   // q for k = 0
++v_lshrrev_b32 v193, 4, v192
++v_and_b32 v196, 15, v192
++v_mul_u32_u24 v197, 272, v193
++v_lshl_add_u32 v197, v196, 4, v197   // LDS read address (k = 0)
++v_mul_lo_u32 v195, v193, s[sgprStridesD]
++s_lshl_b32 s8, s[sgprWorkGroup0], 7
++v_lshl_add_u32 v195, v196, 3, v195
++v_add_u32 v195, s8, v195
++v_lshlrev_b32 v195, 1, v195   // D byte offset (k = 0)
++s_mul_i32 s9, s[sgprStridesD], 32          // 16 tokens (bytes) per k step
+ v_cvt_pk_bf16_f32 v168, v120, v121
+ v_cvt_pk_bf16_f32 v169, v122, v123
++ds_write_b64 v194, v[168:169] offset:0
+ v_cvt_pk_bf16_f32 v170, v124, v125
+ v_cvt_pk_bf16_f32 v171, v126, v127
++ds_write_b64 v194, v[170:171] offset:32
+ v_cvt_pk_bf16_f32 v172, v128, v129
+ v_cvt_pk_bf16_f32 v173, v130, v131
++ds_write_b64 v194, v[172:173] offset:4352
+ v_cvt_pk_bf16_f32 v174, v132, v133
+ v_cvt_pk_bf16_f32 v175, v134, v135
++ds_write_b64 v194, v[174:175] offset:4384
+ v_cvt_pk_bf16_f32 v176, v136, v137
+ v_cvt_pk_bf16_f32 v177, v138, v139
++ds_write_b64 v194, v[176:177] offset:8704
+ v_cvt_pk_bf16_f32 v178, v140, v141
+ v_cvt_pk_bf16_f32 v179, v142, v143
++ds_write_b64 v194, v[178:179] offset:8736
+ v_cvt_pk_bf16_f32 v180, v144, v145
+ v_cvt_pk_bf16_f32 v181, v146, v147
++ds_write_b64 v194, v[180:181] offset:13056
+ v_cvt_pk_bf16_f32 v182, v148, v149
+ v_cvt_pk_bf16_f32 v183, v150, v151
++ds_write_b64 v194, v[182:183] offset:13088
+ v_cvt_pk_bf16_f32 v184, v152, v153
+ v_cvt_pk_bf16_f32 v185, v154, v155
++ds_write_b64 v194, v[184:185] offset:17408
+ v_cvt_pk_bf16_f32 v186, v156, v157
+ v_cvt_pk_bf16_f32 v187, v158, v159
++ds_write_b64 v194, v[186:187] offset:17440
+ v_cvt_pk_bf16_f32 v188, v160, v161
+ v_cvt_pk_bf16_f32 v189, v162, v163
++ds_write_b64 v194, v[188:189] offset:21760
+ v_cvt_pk_bf16_f32 v190, v164, v165
+ v_cvt_pk_bf16_f32 v191, v166, v167
+-v_permlane16_swap_b32 v168, v170
+-v_permlane16_swap_b32 v169, v171
+-v_permlane16_swap_b32 v172, v174
+-v_permlane16_swap_b32 v173, v175
+-v_permlane16_swap_b32 v176, v178
+-v_permlane16_swap_b32 v177, v179
+-v_permlane16_swap_b32 v180, v182
+-v_permlane16_swap_b32 v181, v183
+-v_permlane16_swap_b32 v184, v186
+-v_permlane16_swap_b32 v185, v187
+-v_permlane16_swap_b32 v188, v190
+-v_permlane16_swap_b32 v189, v191
+-s_nop 1
++ds_write_b64 v194, v[190:191] offset:21792
++s_waitcnt lgkmcnt(0)
++s_barrier
++ds_read_b128 v[168:171], v197 offset:0
++ds_read_b128 v[172:175], v197 offset:4352
++ds_read_b128 v[176:179], v197 offset:8704
++ds_read_b128 v[180:183], v197 offset:13056
++ds_read_b128 v[184:187], v197 offset:17408
++ds_read_b128 v[188:191], v197 offset:21760
++s_waitcnt lgkmcnt(5)
+ buffer_store_dwordx4 v[168:171], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(4)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[172:175], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(3)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[176:179], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(2)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[180:183], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(1)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[184:187], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(0)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[188:191], v195, s[12:15], 0 offen offset:0
+ s_endpgm
+@@ -4641,66 +4675,83 @@
+ s_addc_u32 s13, s[sgprAddressD+1], s9
+ s_mov_b32 s15, Srd127_96
+ v_and_b32 v192, 63, v[vgprSerial]
++v_and_b32 v194, 15, v192
++v_mul_u32_u24 v194, 272, v194
+ v_lshrrev_b32 v193, 4, v192
+-v_and_b32 v196, 1, v193
+-v_lshrrev_b32 v193, 1, v193
+-v_lshlrev_b32 v193, 3, v193
+-v_lshl_add_u32 v193, v196, 4, v193
+-s_mul_i32 s8, s[sgprWorkGroup0], 128
+-v_add_u32 v193, s8, v193
++v_lshl_add_u32 v194, v193, 3, v194
+ v_lshrrev_b32 v195, 6, v[vgprSerial]
+-v_lshl_add_u32 v193, v195, 5, v193     // m
+-v_and_b32 v194, 15, v192
+-v_mul_lo_u32 v195, v194, s[sgprStridesD]
+-v_add_u32 v195, v195, v193
+-v_lshlrev_b32 v195, 1, v195                // byte offset of (m, n) relative to the token tile
+-s_mul_i32 s9, s[sgprStridesD], 32          // 16 tokens (bytes)
++v_lshl_add_u32 v194, v195, 6, v194   // + 64*w bytes
++v_lshlrev_b32 v195, 6, v195
++v_add_u32 v192, v195, v192   // q for k = 0
++v_lshrrev_b32 v193, 4, v192
++v_and_b32 v196, 15, v192
++v_mul_u32_u24 v197, 272, v193
++v_lshl_add_u32 v197, v196, 4, v197   // LDS read address (k = 0)
++v_mul_lo_u32 v195, v193, s[sgprStridesD]
++s_lshl_b32 s8, s[sgprWorkGroup0], 7
++v_lshl_add_u32 v195, v196, 3, v195
++v_add_u32 v195, s8, v195
++v_lshlrev_b32 v195, 1, v195   // D byte offset (k = 0)
++s_mul_i32 s9, s[sgprStridesD], 32          // 16 tokens (bytes) per k step
+ v_cvt_pk_bf16_f32 v168, v120, v121
+ v_cvt_pk_bf16_f32 v169, v122, v123
++ds_write_b64 v194, v[168:169] offset:0
+ v_cvt_pk_bf16_f32 v170, v124, v125
+ v_cvt_pk_bf16_f32 v171, v126, v127
++ds_write_b64 v194, v[170:171] offset:32
+ v_cvt_pk_bf16_f32 v172, v128, v129
+ v_cvt_pk_bf16_f32 v173, v130, v131
++ds_write_b64 v194, v[172:173] offset:4352
+ v_cvt_pk_bf16_f32 v174, v132, v133
+ v_cvt_pk_bf16_f32 v175, v134, v135
++ds_write_b64 v194, v[174:175] offset:4384
+ v_cvt_pk_bf16_f32 v176, v136, v137
+ v_cvt_pk_bf16_f32 v177, v138, v139
++ds_write_b64 v194, v[176:177] offset:8704
+ v_cvt_pk_bf16_f32 v178, v140, v141
+ v_cvt_pk_bf16_f32 v179, v142, v143
++ds_write_b64 v194, v[178:179] offset:8736
+ v_cvt_pk_bf16_f32 v180, v144, v145
+ v_cvt_pk_bf16_f32 v181, v146, v147
++ds_write_b64 v194, v[180:181] offset:13056
+ v_cvt_pk_bf16_f32 v182, v148, v149
+ v_cvt_pk_bf16_f32 v183, v150, v151
++ds_write_b64 v194, v[182:183] offset:13088
+ v_cvt_pk_bf16_f32 v184, v152, v153
+ v_cvt_pk_bf16_f32 v185, v154, v155
++ds_write_b64 v194, v[184:185] offset:17408
+ v_cvt_pk_bf16_f32 v186, v156, v157
+ v_cvt_pk_bf16_f32 v187, v158, v159
++ds_write_b64 v194, v[186:187] offset:17440
+ v_cvt_pk_bf16_f32 v188, v160, v161
+ v_cvt_pk_bf16_f32 v189, v162, v163
++ds_write_b64 v194, v[188:189] offset:21760
+ v_cvt_pk_bf16_f32 v190, v164, v165
+ v_cvt_pk_bf16_f32 v191, v166, v167
+-v_permlane16_swap_b32 v168, v170
+-v_permlane16_swap_b32 v169, v171
+-v_permlane16_swap_b32 v172, v174
+-v_permlane16_swap_b32 v173, v175
+-v_permlane16_swap_b32 v176, v178
+-v_permlane16_swap_b32 v177, v179
+-v_permlane16_swap_b32 v180, v182
+-v_permlane16_swap_b32 v181, v183
+-v_permlane16_swap_b32 v184, v186
+-v_permlane16_swap_b32 v185, v187
+-v_permlane16_swap_b32 v188, v190
+-v_permlane16_swap_b32 v189, v191
+-s_nop 1
++ds_write_b64 v194, v[190:191] offset:21792
++s_waitcnt lgkmcnt(0)
++s_barrier
++ds_read_b128 v[168:171], v197 offset:0
++ds_read_b128 v[172:175], v197 offset:4352
++ds_read_b128 v[176:179], v197 offset:8704
++ds_read_b128 v[180:183], v197 offset:13056
++ds_read_b128 v[184:187], v197 offset:17408
++ds_read_b128 v[188:191], v197 offset:21760
++s_waitcnt lgkmcnt(5)
+ buffer_store_dwordx4 v[168:171], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(4)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[172:175], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(3)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[176:179], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(2)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[180:183], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(1)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[184:187], v195, s[12:15], 0 offen offset:0
++s_waitcnt lgkmcnt(0)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[188:191], v195, s[12:15], 0 offen offset:0
+ s_endpgm
