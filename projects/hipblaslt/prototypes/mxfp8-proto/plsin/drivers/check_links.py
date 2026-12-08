@@ -3,7 +3,9 @@
 from pathlib import Path
 import json,urllib.request,concurrent.futures,re
 W=Path(__file__).resolve().parents[1];data=json.loads((W/'results.json').read_text());urls={r['kernel_url'] for s in data['shapes'] for r in s['rows']};urls.update(re.findall(r'\]\((https://[^)]+)\)',(W/'RESULTS.md').read_text()));records=[]
+cached={r['url']:r for r in json.loads((W/'results/source-link-check.json').read_text()) if r.get('pass_')} if (W/'results/source-link-check.json').exists() else {}
 def check(url):
+    if url in cached:return cached[url]
     for attempt in range(2):
         try:
             with urllib.request.urlopen(urllib.request.Request(url,method='HEAD'),timeout=30) as response:

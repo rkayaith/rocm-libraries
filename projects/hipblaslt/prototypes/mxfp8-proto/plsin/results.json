@@ -1,0 +1,2024 @@
+{
+  "status": "DONE",
+  "kernel_commit": "72ea1b3e6fdebfac0c7f248f4395c0f71a563b56",
+  "generator_revision": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+  "generator_branch": "users/liu-yiqian/subtile-lsu-odd-wavetile",
+  "dimensions": "hipBLASLt M=weight rows, N=tokens, K=reduction; PyTorch Y[N,M] = X[N,K] @ W[M,K].T",
+  "physical_gpu": 5,
+  "bdf": "0000:95:00.0",
+  "shapes": [
+    {
+      "shape": "16384_2048_5120",
+      "M": 5120,
+      "N": 16384,
+      "K": 2048,
+      "rows": [
+        {
+          "label": "prod",
+          "description": "hipBLASLt default (`hipb_mm`)",
+          "produced_by": "shipped library",
+          "median_us": 163.98884296417236,
+          "paired_delta_vs_previous_us": null,
+          "paired_delta_spread_us": null,
+          "paired_delta_vs_flydsl_us": 5.8826446533203125,
+          "paired_delta_vs_flydsl_spread_us": 0.39507389068603516,
+          "kernel_path": "kernels/default/16384_2048_5120.disasm",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/default/16384_2048_5120.disasm",
+          "source_sha256": null,
+          "provenance": null
+        },
+        {
+          "label": "regen4_dtl",
+          "description": "Generated control \u2014 activation-free re-emission of the four-wave MT256x256x128, PGR2, direct-to-LDS kernel",
+          "produced_by": "generated (TensileLite)",
+          "median_us": 151.1712384223938,
+          "paired_delta_vs_previous_us": -12.786481380462646,
+          "paired_delta_spread_us": 1.0162019729614258,
+          "paired_delta_vs_flydsl_us": -6.931271553039551,
+          "paired_delta_vs_flydsl_spread_us": 0.6485629081726074,
+          "kernel_path": "kernels/16384_2048_5120-regen4_dtl.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/16384_2048_5120-regen4_dtl.s",
+          "source_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+          "provenance": {
+            "shape": "16384_2048_5120",
+            "label": "regen4_dtl",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "config": "specs/16384_2048_5120-base-config.json",
+            "settings": "branch defaults (PostLoopStoreInNll=True)",
+            "branch_id": "mi355gen-5120-16384-regen4_dtl",
+            "output": "kernels/16384_2048_5120-regen4_dtl.s",
+            "output_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+            "parent": null,
+            "port": "branch generation",
+            "generated_ancestor": "kernels/16384_2048_5120-regen4_dtl.s",
+            "generator_config": "specs/16384_2048_5120-base-config.json",
+            "generator_settings": "branch defaults (PostLoopStoreInNll=True)",
+            "config_sha256": "27b7ff517fa9508366c3787349effdeb10abf767495fe54abacda98ece7b8181"
+          }
+        },
+        {
+          "label": "regen4_dtl_lean",
+          "description": "Specialize the plain output epilogue \u2014 remove optional beta, bias and scalar-scale paths",
+          "produced_by": "hand-patched assembly",
+          "median_us": 150.26068687438965,
+          "paired_delta_vs_previous_us": -0.603337287902832,
+          "paired_delta_spread_us": 0.3159499168395996,
+          "paired_delta_vs_flydsl_us": -7.814388275146484,
+          "paired_delta_vs_flydsl_spread_us": 0.6298637390136719,
+          "kernel_path": "kernels/16384_2048_5120-regen4_dtl_lean.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/16384_2048_5120-regen4_dtl_lean.s",
+          "source_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+          "provenance": {
+            "shape": "16384_2048_5120",
+            "label": "regen4_dtl_lean",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "branch defaults PostLoopStoreInNll=1; remove unused fused-store ScaleAB pointer-load preamble that aliases live SrdD s60",
+            "config": "specs/16384_2048_5120-lean-config.json",
+            "parent": "kernels/16384_2048_5120-regen4_dtl.s",
+            "parent_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+            "output": "kernels/16384_2048_5120-regen4_dtl_lean.s",
+            "output_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+            "diff": "kernels/16384_2048_5120-regen4_dtl_lean.diff",
+            "port": "Regenerate optional-field specialization on branch; remove unused fused NLL ScaleAB preamble; preserve branch-generated loop, fused stores and ABI",
+            "config_sha256": "aafe009c8a5d02d9f133ba4032e6378dae7c197a746ad9fa0278037000300d27"
+          }
+        },
+        {
+          "label": "regen4_dtl_lean_alpha",
+          "description": "Skip identity alpha \u2014 remove packed FP32 multiplies for alpha=1",
+          "produced_by": "hand-patched assembly",
+          "median_us": 150.31468868255615,
+          "paired_delta_vs_previous_us": 0.054001808166503906,
+          "paired_delta_spread_us": 0.3482484817504883,
+          "paired_delta_vs_flydsl_us": -7.7603864669799805,
+          "paired_delta_vs_flydsl_spread_us": 0.2816152572631836,
+          "kernel_path": "kernels/16384_2048_5120-regen4_dtl_lean_alpha.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/16384_2048_5120-regen4_dtl_lean_alpha.s",
+          "source_sha256": "5a3a974e1b76a8b8ce1338f9db7377b1f574809db7523a84ec0147a7d28ed6e5",
+          "provenance": {
+            "shape": "16384_2048_5120",
+            "label": "regen4_dtl_lean_alpha",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "branch defaults PostLoopStoreInNll=1; remove unused fused-store ScaleAB pointer-load preamble that aliases live SrdD s60",
+            "config": "specs/16384_2048_5120-lean-config.json",
+            "parent": "kernels/16384_2048_5120-regen4_dtl_lean.s",
+            "parent_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+            "output": "kernels/16384_2048_5120-regen4_dtl_lean_alpha.s",
+            "output_sha256": "5a3a974e1b76a8b8ce1338f9db7377b1f574809db7523a84ec0147a7d28ed6e5",
+            "diff": "kernels/16384_2048_5120-regen4_dtl_lean_alpha.diff",
+            "port": "Apply identity-alpha specialization to all branch-generated stores",
+            "config_sha256": "aafe009c8a5d02d9f133ba4032e6378dae7c197a746ad9fa0278037000300d27"
+          }
+        }
+      ],
+      "reference_rows": [
+        {
+          "label": "plsin0_regen4_dtl_lean",
+          "description": "Intermediate PLSIN0 reference: regen4_dtl_lean",
+          "produced_by": "hand-patched assembly",
+          "median_us": 158.45978021621704,
+          "paired_delta_vs_plsin1_us": 8.199093341827393,
+          "paired_delta_vs_plsin1_spread_us": 0.4444456100463867,
+          "paired_delta_vs_flydsl_us": 0.3847050666809082,
+          "source_sha256": "fa2d2e9c4f3eb2aa724d4f4c7cf5cd31a3da70e14afca66e9b840b1a080e7461",
+          "kernel_path": "reference/16384_2048_5120-regen4_dtl_lean.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/reference/16384_2048_5120-regen4_dtl_lean.s",
+          "provenance": {
+            "shape": "16384_2048_5120",
+            "label": "regen4_dtl_lean",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "config": "specs/reference/16384_2048_5120-lean-config.json",
+            "parent": "kernels/16384_2048_5120-regen4_dtl.s",
+            "parent_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+            "output": "reference/16384_2048_5120-regen4_dtl_lean.s",
+            "output_sha256": "fa2d2e9c4f3eb2aa724d4f4c7cf5cd31a3da70e14afca66e9b840b1a080e7461",
+            "diff": "reference/16384_2048_5120-regen4_dtl_lean.diff",
+            "port": "Regenerate same optional-field specialization on branch; preserve branch-generated loop and ABI",
+            "generator_settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "fallback_reason": "Shared default lean source faults in guarded M5120/N16384 validation; results/default-lean-failure retains exact source and log",
+            "origin_commit": "93c1b6fa078d6857a2f54f7b8ba097bb976a33e7",
+            "config_sha256": "d3fe17df9d95f4f51505eaf15c51b6b34552751d2f390469c864753c76718e1b"
+          }
+        },
+        {
+          "label": "plsin0_regen4_dtl_lean_alpha",
+          "description": "Intermediate PLSIN0 reference: regen4_dtl_lean_alpha",
+          "produced_by": "hand-patched assembly",
+          "median_us": 157.56109476089478,
+          "paired_delta_vs_plsin1_us": 7.064666748046875,
+          "paired_delta_vs_plsin1_spread_us": 0.4078245162963867,
+          "paired_delta_vs_flydsl_us": -0.6220126152038574,
+          "source_sha256": "a3c009b023acd905f9c7abf511347e076ddacc2ea7360c85956483f5b11ded56",
+          "kernel_path": "reference/16384_2048_5120-regen4_dtl_lean_alpha.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/reference/16384_2048_5120-regen4_dtl_lean_alpha.s",
+          "provenance": {
+            "shape": "16384_2048_5120",
+            "label": "regen4_dtl_lean_alpha",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "config": "specs/reference/16384_2048_5120-lean-config.json",
+            "parent": "reference/16384_2048_5120-regen4_dtl_lean.s",
+            "parent_sha256": "fa2d2e9c4f3eb2aa724d4f4c7cf5cd31a3da70e14afca66e9b840b1a080e7461",
+            "output": "reference/16384_2048_5120-regen4_dtl_lean_alpha.s",
+            "output_sha256": "a3c009b023acd905f9c7abf511347e076ddacc2ea7360c85956483f5b11ded56",
+            "diff": "reference/16384_2048_5120-regen4_dtl_lean_alpha.diff",
+            "port": "Apply identity-alpha specialization to all branch-generated stores",
+            "generator_settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "fallback_reason": "Shared default lean source faults in guarded M5120/N16384 validation; results/default-lean-failure retains exact source and log",
+            "origin_commit": "93c1b6fa078d6857a2f54f7b8ba097bb976a33e7",
+            "config_sha256": "d3fe17df9d95f4f51505eaf15c51b6b34552751d2f390469c864753c76718e1b"
+          }
+        }
+      ],
+      "default_us": 163.98884296417236,
+      "tuned_label": null,
+      "tuned_us": null,
+      "final": "regen4_dtl_lean_alpha",
+      "final_us": 150.31468868255615,
+      "flydsl_us": 158.08295726776123,
+      "default_vs_flydsl_paired_delta_us": 5.8826446533203125,
+      "tuned_vs_flydsl_paired_delta_us": null,
+      "final_vs_flydsl_paired_delta_us": -7.7603864669799805,
+      "final_vs_flydsl_paired_delta_min_us": -7.968294620513916,
+      "final_vs_flydsl_paired_delta_max_us": -7.686679363250732,
+      "final_vs_flydsl_paired_delta_spread_us": 0.2816152572631836,
+      "largest_paired_delta_spread_us": 1.0162019729614258,
+      "sacrificial_copy_spread_us": 0.27961015701293945,
+      "slots": 10,
+      "accepted_orders": 3,
+      "run_files": [
+        "results/plsin-16384_2048_5120-long-r1.json",
+        "results/plsin-16384_2048_5120-long-r2.json",
+        "results/plsin-16384_2048_5120-long-r3.json"
+      ],
+      "power_max_w": 1394.0,
+      "window_method": "3s sustained, last2s",
+      "default_kernel": {
+        "M": 5120,
+        "N": 16384,
+        "K": 2048,
+        "shape": "16384_2048_5120",
+        "kernel_name": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT256x256x128_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS0_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT8_8_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA0_NTB0_NTC0_NTD0_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR2_PLR0_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCCn1_WQS0",
+        "elf_sha256": "10df5c1436357d046dc427cb6f548fc598721c4ee34c2d37789ed0af7ef99739",
+        "path": "kernels/default/16384_2048_5120.disasm",
+        "disassembly_sha256": "9ad6bd550d259ad474cf5222b58dab448648a7e497351ac272607fca95c2d2da",
+        "metadata": {
+          "name": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT256x256x128_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS0_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT8_8_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA0_NTB0_NTC0_NTD0_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR2_PLR0_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCCn1_WQS0",
+          "api": "ext",
+          "capture_index": 0,
+          "code_object": "results/cap/hipbmm-16384_2048_5120/co/8d2484cdab50df79.co",
+          "module_path": "/opt/rocm/lib/hipblaslt/library/gfx950/TensileLibrary_F8F8_BF8_HA_MXAE8B32_MXBE8B32_Bias_SAB_SAV_UA_Type_F8B_HPA_Contraction_l_Alik_Bljk_Cijk_Dijk_ID75a0_gfx950.co",
+          "grid": [
+            256,
+            1,
+            1
+          ],
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "shmem": 0,
+          "flags": 0,
+          "kernarg_size": 260,
+          "params_launch": false,
+          "args": [],
+          "buffers": [
+            {
+              "base": 126160694411264,
+              "size": 67108864
+            },
+            {
+              "base": 126160174317568,
+              "size": 2097152
+            },
+            {
+              "base": 126160191094784,
+              "size": 67108864
+            },
+            {
+              "base": 126159230599168,
+              "size": 2097152
+            },
+            {
+              "base": 126159184461824,
+              "size": 8388608
+            },
+            {
+              "base": 126158268006400,
+              "size": 268435456
+            },
+            {
+              "base": 126158098137088,
+              "size": 167772160
+            }
+          ]
+        }
+      }
+    },
+    {
+      "shape": "8192_6144_25600",
+      "M": 25600,
+      "N": 8192,
+      "K": 6144,
+      "rows": [
+        {
+          "label": "prod",
+          "description": "hipBLASLt default (`hipb_mm`)",
+          "produced_by": "shipped library",
+          "median_us": 1052.0740350087485,
+          "paired_delta_vs_previous_us": null,
+          "paired_delta_spread_us": null,
+          "paired_delta_vs_flydsl_us": 66.74776077270513,
+          "paired_delta_vs_flydsl_spread_us": 5.7034810384113825,
+          "kernel_path": "kernels/default/8192_6144_25600.disasm",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/default/8192_6144_25600.disasm",
+          "source_sha256": null,
+          "provenance": null
+        },
+        {
+          "label": "regen4_dtl",
+          "description": "Chain base: activation-free re-emission",
+          "produced_by": "generated (TensileLite)",
+          "median_us": 1001.6904830932617,
+          "paired_delta_vs_previous_us": -49.53025976816821,
+          "paired_delta_spread_us": 4.838403065999387,
+          "paired_delta_vs_flydsl_us": 17.955176035563113,
+          "paired_delta_vs_flydsl_spread_us": 7.260481516520144,
+          "kernel_path": "kernels/8192_6144_25600-regen4_dtl.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-regen4_dtl.s",
+          "source_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "regen4_dtl",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "config": "specs/8192_6144_25600-base-config.json",
+            "settings": "branch defaults (PostLoopStoreInNll=True)",
+            "branch_id": "s4large2-25600-8192-regen4_dtl",
+            "output": "kernels/8192_6144_25600-regen4_dtl.s",
+            "output_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+            "parent": null,
+            "port": "branch generation",
+            "generated_ancestor": "kernels/8192_6144_25600-regen4_dtl.s",
+            "generator_config": "specs/8192_6144_25600-base-config.json",
+            "generator_settings": "branch defaults (PostLoopStoreInNll=True)",
+            "config_sha256": "27b7ff517fa9508366c3787349effdeb10abf767495fe54abacda98ece7b8181"
+          }
+        },
+        {
+          "label": "regen4_dtl_lean",
+          "description": "lean-epilogue",
+          "produced_by": "hand-patched assembly",
+          "median_us": 1000.7301171620687,
+          "paired_delta_vs_previous_us": -2.001810073852596,
+          "paired_delta_spread_us": 3.545141220092887,
+          "paired_delta_vs_flydsl_us": 15.583181381225586,
+          "paired_delta_vs_flydsl_spread_us": 4.161945978800304,
+          "kernel_path": "kernels/8192_6144_25600-regen4_dtl_lean.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-regen4_dtl_lean.s",
+          "source_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "regen4_dtl_lean",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "branch defaults PostLoopStoreInNll=1; remove unused fused-store ScaleAB pointer-load preamble that aliases live SrdD s60",
+            "config": "specs/8192_6144_25600-lean-config.json",
+            "parent": "kernels/8192_6144_25600-regen4_dtl.s",
+            "parent_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+            "output": "kernels/8192_6144_25600-regen4_dtl_lean.s",
+            "output_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+            "diff": "kernels/8192_6144_25600-regen4_dtl_lean.diff",
+            "port": "Regenerate optional-field specialization on branch; remove unused fused NLL ScaleAB preamble; preserve branch-generated loop, fused stores and ABI",
+            "config_sha256": "aafe009c8a5d02d9f133ba4032e6378dae7c197a746ad9fa0278037000300d27"
+          }
+        },
+        {
+          "label": "regen4_dtl_lean_alpha",
+          "description": "epilogue-trim: alpha=1",
+          "produced_by": "hand-patched assembly",
+          "median_us": 1000.0748952229817,
+          "paired_delta_vs_previous_us": -0.25959014892578125,
+          "paired_delta_spread_us": 2.7119795481363553,
+          "paired_delta_vs_flydsl_us": 15.21684328714997,
+          "paired_delta_vs_flydsl_spread_us": 4.829661051432254,
+          "kernel_path": "kernels/8192_6144_25600-regen4_dtl_lean_alpha.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-regen4_dtl_lean_alpha.s",
+          "source_sha256": "5a3a974e1b76a8b8ce1338f9db7377b1f574809db7523a84ec0147a7d28ed6e5",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "regen4_dtl_lean_alpha",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "branch defaults PostLoopStoreInNll=1; remove unused fused-store ScaleAB pointer-load preamble that aliases live SrdD s60",
+            "config": "specs/8192_6144_25600-lean-config.json",
+            "parent": "kernels/8192_6144_25600-regen4_dtl_lean.s",
+            "parent_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+            "output": "kernels/8192_6144_25600-regen4_dtl_lean_alpha.s",
+            "output_sha256": "5a3a974e1b76a8b8ce1338f9db7377b1f574809db7523a84ec0147a7d28ed6e5",
+            "diff": "kernels/8192_6144_25600-regen4_dtl_lean_alpha.diff",
+            "port": "Apply identity-alpha specialization to all branch-generated stores",
+            "config_sha256": "aafe009c8a5d02d9f133ba4032e6378dae7c197a746ad9fa0278037000300d27"
+          }
+        },
+        {
+          "label": "mfma_lds_interleave",
+          "description": "mfma-lds-interleave",
+          "produced_by": "hand-patched assembly",
+          "median_us": 999.8083750406902,
+          "paired_delta_vs_previous_us": -0.4125754038493028,
+          "paired_delta_spread_us": 2.0851135253907387,
+          "paired_delta_vs_flydsl_us": 15.246160825093625,
+          "paired_delta_vs_flydsl_spread_us": 3.3629417419433594,
+          "kernel_path": "kernels/8192_6144_25600-mfma_lds_interleave.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-mfma_lds_interleave.s",
+          "source_sha256": "745a3523db4d71b4f14676f2b3b6635c5c05b05fb808cb9bd63f1b3d2240dc63",
+          "provenance": {
+            "label": "mfma_lds_interleave",
+            "parent": "kernels/8192_6144_25600-regen4_dtl_lean_alpha.s",
+            "parent_sha256": "5a3a974e1b76a8b8ce1338f9db7377b1f574809db7523a84ec0147a7d28ed6e5",
+            "output": "kernels/8192_6144_25600-mfma_lds_interleave.s",
+            "output_sha256": "745a3523db4d71b4f14676f2b3b6635c5c05b05fb808cb9bd63f1b3d2240dc63",
+            "diff": "kernels/8192_6144_25600-mfma_lds_interleave.diff",
+            "description": "Scales first; replace consumer drains with dependency-derived partial LDS waits, preserving every reuse barrier.",
+            "shape": "8192_6144_25600",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "port": "Dependency-derived schedule port on new branch parent",
+            "config": "specs/8192_6144_25600-lean-config.json",
+            "config_sha256": "aafe009c8a5d02d9f133ba4032e6378dae7c197a746ad9fa0278037000300d27"
+          }
+        },
+        {
+          "label": "coalesced_lds_reuse",
+          "description": "coalesced-lds-reuse",
+          "produced_by": "hand-patched assembly",
+          "median_us": 1006.1587731043498,
+          "paired_delta_vs_previous_us": 6.660493214925111,
+          "paired_delta_spread_us": 1.4802455902098473,
+          "paired_delta_vs_flydsl_us": 21.64279619852698,
+          "paired_delta_vs_flydsl_spread_us": 4.305680592854742,
+          "kernel_path": "kernels/8192_6144_25600-coalesced_lds_reuse.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-coalesced_lds_reuse.s",
+          "source_sha256": "b220eca2495c7e82258c2d20d81e66683be314d85b1a3b72c30e6ca6c4e5682a",
+          "provenance": {
+            "label": "coalesced_lds_reuse",
+            "parent": "kernels/8192_6144_25600-mfma_lds_interleave.s",
+            "parent_sha256": "745a3523db4d71b4f14676f2b3b6635c5c05b05fb808cb9bd63f1b3d2240dc63",
+            "output": "kernels/8192_6144_25600-coalesced_lds_reuse.s",
+            "output_sha256": "b220eca2495c7e82258c2d20d81e66683be314d85b1a3b72c30e6ca6c4e5682a",
+            "diff": "kernels/8192_6144_25600-coalesced_lds_reuse.diff",
+            "description": "Pull all current A reads ahead of overwrite; merge two reuse barriers into one before first DMA, keeping the next-tile availability barrier.",
+            "shape": "8192_6144_25600",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "port": "Dependency-derived schedule port on new branch parent",
+            "config": "specs/8192_6144_25600-lean-config.json",
+            "config_sha256": "aafe009c8a5d02d9f133ba4032e6378dae7c197a746ad9fa0278037000300d27"
+          }
+        },
+        {
+          "label": "cross_tile_lds_prefetch",
+          "description": "cross-tile-lds-prefetch",
+          "produced_by": "hand-patched assembly",
+          "median_us": 995.2820460001628,
+          "paired_delta_vs_previous_us": -10.614260037740053,
+          "paired_delta_spread_us": 3.492275873819949,
+          "paired_delta_vs_flydsl_us": 10.827279090881404,
+          "paired_delta_vs_flydsl_spread_us": 5.391693115234375,
+          "kernel_path": "kernels/8192_6144_25600-cross_tile_lds_prefetch.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-cross_tile_lds_prefetch.s",
+          "source_sha256": "f0e65b437fa79ca50be3e3301d995a407daf89a304668c4bc8056e634dd451f7",
+          "provenance": {
+            "label": "cross_tile_lds_prefetch",
+            "parent": "kernels/8192_6144_25600-coalesced_lds_reuse.s",
+            "parent_sha256": "b220eca2495c7e82258c2d20d81e66683be314d85b1a3b72c30e6ca6c4e5682a",
+            "output": "kernels/8192_6144_25600-cross_tile_lds_prefetch.s",
+            "output_sha256": "f0e65b437fa79ca50be3e3301d995a407daf89a304668c4bc8056e634dd451f7",
+            "diff": "kernels/8192_6144_25600-cross_tile_lds_prefetch.diff",
+            "description": "Move next-tile availability barrier to p2 with exact vmcnt(10); overlap next A0..3 LDS reads with p2 MFMAs, without overwriting live registers.",
+            "shape": "8192_6144_25600",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "port": "Dependency-derived schedule port on new branch parent",
+            "config": "specs/8192_6144_25600-lean-config.json",
+            "config_sha256": "aafe009c8a5d02d9f133ba4032e6378dae7c197a746ad9fa0278037000300d27"
+          }
+        },
+        {
+          "label": "k_loop_unroll4",
+          "description": "k-loop-unroll4",
+          "produced_by": "hand-patched assembly",
+          "median_us": 992.8291082382202,
+          "paired_delta_vs_previous_us": -2.4999221165974745,
+          "paired_delta_spread_us": 2.817742029826036,
+          "paired_delta_vs_flydsl_us": 8.127117156982422,
+          "paired_delta_vs_flydsl_spread_us": 5.060386657714844,
+          "kernel_path": "kernels/8192_6144_25600-k_loop_unroll4.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+          "source_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+          "provenance": {
+            "label": "k_loop_unroll4",
+            "parent": "kernels/8192_6144_25600-cross_tile_lds_prefetch.s",
+            "parent_sha256": "f0e65b437fa79ca50be3e3301d995a407daf89a304668c4bc8056e634dd451f7",
+            "output": "kernels/8192_6144_25600-k_loop_unroll4.s",
+            "output_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+            "diff": "kernels/8192_6144_25600-k_loop_unroll4.diff",
+            "description": "Four-copy main loop; remove impossible odd-copy exits and second-pair counter check for K6144/DU128=48, nosk=1.",
+            "shape": "8192_6144_25600",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "port": "Dependency-derived schedule port on new branch parent",
+            "config": "specs/8192_6144_25600-lean-config.json",
+            "config_sha256": "aafe009c8a5d02d9f133ba4032e6378dae7c197a746ad9fa0278037000300d27"
+          }
+        },
+        {
+          "label": "output_sc1nt",
+          "description": "Select sc1/nt output stores",
+          "produced_by": "hand-patched assembly",
+          "median_us": 982.6995054880779,
+          "paired_delta_vs_previous_us": -9.641242027282715,
+          "paired_delta_spread_us": 3.579235076904183,
+          "paired_delta_vs_flydsl_us": -1.6115188598632812,
+          "paired_delta_vs_flydsl_spread_us": 5.9879779815674965,
+          "kernel_path": "kernels/8192_6144_25600-output_sc1nt.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-output_sc1nt.s",
+          "source_sha256": "dfecfaee404455bc7a3867581f1078ae13e46a36139401af831396609797d5b2",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "output_sc1nt",
+            "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+            "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+            "output": "kernels/8192_6144_25600-output_sc1nt.s",
+            "output_sha256": "dfecfaee404455bc7a3867581f1078ae13e46a36139401af831396609797d5b2",
+            "diff": "kernels/8192_6144_25600-output_sc1nt.diff",
+            "description": "Output cache policy sc1 nt; alter only store flags in every PLSIN1 output path (832 static stores)",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "PostLoopStoreInNll=1",
+            "config": "specs/8192_6144_25600-lean-config.json",
+            "config_sha256": "aafe009c8a5d02d9f133ba4032e6378dae7c197a746ad9fa0278037000300d27"
+          }
+        },
+        {
+          "label": "output_sc1nt_nll_barriers",
+          "description": "Remove redundant LDS reuse barriers from the fused final K tile",
+          "produced_by": "hand-patched assembly",
+          "median_us": 982.4538628260295,
+          "paired_delta_vs_previous_us": -0.7094144821166992,
+          "paired_delta_spread_us": 2.0163059234618004,
+          "paired_delta_vs_flydsl_us": -1.704549789428711,
+          "paired_delta_vs_flydsl_spread_us": 4.796059926350949,
+          "kernel_path": "kernels/8192_6144_25600-output_sc1nt_nll_barriers.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-output_sc1nt_nll_barriers.s",
+          "source_sha256": "3d20a85eb41696a86dc3f7e322a13b1aafaf586b582f1f23dcec4ca7c71b4013",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "output_sc1nt_nll_barriers",
+            "parent": "kernels/8192_6144_25600-output_sc1nt.s",
+            "parent_sha256": "dfecfaee404455bc7a3867581f1078ae13e46a36139401af831396609797d5b2",
+            "output": "kernels/8192_6144_25600-output_sc1nt_nll_barriers.s",
+            "output_sha256": "3d20a85eb41696a86dc3f7e322a13b1aafaf586b582f1f23dcec4ca7c71b4013",
+            "diff": "kernels/8192_6144_25600-output_sc1nt_nll_barriers.diff",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "PostLoopStoreInNll=1",
+            "config": "specs/8192_6144_25600-lean-config.json",
+            "port": "Remove only three final-tile reuse barriers; no subsequent LDS overwrite; preserve all LDS read completion waits and preceding NGLL availability barrier",
+            "config_sha256": "aafe009c8a5d02d9f133ba4032e6378dae7c197a746ad9fa0278037000300d27"
+          }
+        }
+      ],
+      "reference_rows": [
+        {
+          "label": "plsin0_regen4_dtl_lean",
+          "description": "Intermediate PLSIN0 reference: regen4_dtl_lean",
+          "produced_by": "hand-patched assembly",
+          "median_us": 1019.4235404332478,
+          "paired_delta_vs_plsin1_us": 18.83835792541504,
+          "paired_delta_vs_plsin1_spread_us": 6.775665283203011,
+          "paired_delta_vs_flydsl_us": 34.697190920511844,
+          "source_sha256": "fa2d2e9c4f3eb2aa724d4f4c7cf5cd31a3da70e14afca66e9b840b1a080e7461",
+          "kernel_path": "reference/8192_6144_25600-regen4_dtl_lean.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/reference/8192_6144_25600-regen4_dtl_lean.s",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "regen4_dtl_lean",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "config": "specs/reference/8192_6144_25600-lean-config.json",
+            "parent": "kernels/8192_6144_25600-regen4_dtl.s",
+            "parent_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+            "output": "reference/8192_6144_25600-regen4_dtl_lean.s",
+            "output_sha256": "fa2d2e9c4f3eb2aa724d4f4c7cf5cd31a3da70e14afca66e9b840b1a080e7461",
+            "diff": "reference/8192_6144_25600-regen4_dtl_lean.diff",
+            "port": "Regenerate same optional-field specialization on branch; preserve branch-generated loop and ABI",
+            "generator_settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "fallback_reason": "Shared default lean source faults in guarded M5120/N16384 validation; results/default-lean-failure retains exact source and log",
+            "origin_commit": "93c1b6fa078d6857a2f54f7b8ba097bb976a33e7",
+            "config_sha256": "d3fe17df9d95f4f51505eaf15c51b6b34552751d2f390469c864753c76718e1b"
+          }
+        },
+        {
+          "label": "plsin0_regen4_dtl_lean_alpha",
+          "description": "Intermediate PLSIN0 reference: regen4_dtl_lean_alpha",
+          "produced_by": "hand-patched assembly",
+          "median_us": 1017.6831245422363,
+          "paired_delta_vs_plsin1_us": 17.608229319254576,
+          "paired_delta_vs_plsin1_spread_us": 3.509346644083621,
+          "paired_delta_vs_flydsl_us": 32.91903336842853,
+          "source_sha256": "a3c009b023acd905f9c7abf511347e076ddacc2ea7360c85956483f5b11ded56",
+          "kernel_path": "reference/8192_6144_25600-regen4_dtl_lean_alpha.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/reference/8192_6144_25600-regen4_dtl_lean_alpha.s",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "regen4_dtl_lean_alpha",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "config": "specs/reference/8192_6144_25600-lean-config.json",
+            "parent": "reference/8192_6144_25600-regen4_dtl_lean.s",
+            "parent_sha256": "fa2d2e9c4f3eb2aa724d4f4c7cf5cd31a3da70e14afca66e9b840b1a080e7461",
+            "output": "reference/8192_6144_25600-regen4_dtl_lean_alpha.s",
+            "output_sha256": "a3c009b023acd905f9c7abf511347e076ddacc2ea7360c85956483f5b11ded56",
+            "diff": "reference/8192_6144_25600-regen4_dtl_lean_alpha.diff",
+            "port": "Apply identity-alpha specialization to all branch-generated stores",
+            "generator_settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "fallback_reason": "Shared default lean source faults in guarded M5120/N16384 validation; results/default-lean-failure retains exact source and log",
+            "origin_commit": "93c1b6fa078d6857a2f54f7b8ba097bb976a33e7",
+            "config_sha256": "d3fe17df9d95f4f51505eaf15c51b6b34552751d2f390469c864753c76718e1b"
+          }
+        },
+        {
+          "label": "plsin0_mfma_lds_interleave",
+          "description": "Intermediate PLSIN0 reference: mfma_lds_interleave",
+          "produced_by": "hand-patched assembly",
+          "median_us": 1014.9817069371541,
+          "paired_delta_vs_plsin1_us": 15.533073743184389,
+          "paired_delta_vs_plsin1_spread_us": 5.7149728139241915,
+          "paired_delta_vs_flydsl_us": 30.890425046284975,
+          "source_sha256": "876c36db7126c049f1f71e3b8f96431e92c20eaad3c07d7a8552b390db572921",
+          "kernel_path": "reference/8192_6144_25600-mfma_lds_interleave.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/reference/8192_6144_25600-mfma_lds_interleave.s",
+          "provenance": {
+            "label": "mfma_lds_interleave",
+            "parent": "reference/8192_6144_25600-regen4_dtl_lean_alpha.s",
+            "parent_sha256": "a3c009b023acd905f9c7abf511347e076ddacc2ea7360c85956483f5b11ded56",
+            "output": "reference/8192_6144_25600-mfma_lds_interleave.s",
+            "output_sha256": "876c36db7126c049f1f71e3b8f96431e92c20eaad3c07d7a8552b390db572921",
+            "diff": "reference/8192_6144_25600-mfma_lds_interleave.diff",
+            "description": "Scales first; replace consumer drains with dependency-derived partial LDS waits, preserving every reuse barrier.",
+            "shape": "8192_6144_25600",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "port": "Dependency-derived schedule port on new branch parent",
+            "settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "config": "specs/reference/8192_6144_25600-lean-config.json",
+            "generator_settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "fallback_reason": "Shared default lean source faults in guarded M5120/N16384 validation; results/default-lean-failure retains exact source and log",
+            "origin_commit": "93c1b6fa078d6857a2f54f7b8ba097bb976a33e7",
+            "config_sha256": "d3fe17df9d95f4f51505eaf15c51b6b34552751d2f390469c864753c76718e1b"
+          }
+        },
+        {
+          "label": "plsin0_coalesced_lds_reuse",
+          "description": "Intermediate PLSIN0 reference: coalesced_lds_reuse",
+          "produced_by": "hand-patched assembly",
+          "median_us": 1020.6121126810709,
+          "paired_delta_vs_plsin1_us": 14.152590433756359,
+          "paired_delta_vs_plsin1_spread_us": 4.059187571207758,
+          "paired_delta_vs_flydsl_us": 35.46477158864337,
+          "source_sha256": "199f43b080ef7e760b3ba5237670b5abaeef53bddcec28a265efaf1470210aa0",
+          "kernel_path": "reference/8192_6144_25600-coalesced_lds_reuse.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/reference/8192_6144_25600-coalesced_lds_reuse.s",
+          "provenance": {
+            "label": "coalesced_lds_reuse",
+            "parent": "reference/8192_6144_25600-mfma_lds_interleave.s",
+            "parent_sha256": "876c36db7126c049f1f71e3b8f96431e92c20eaad3c07d7a8552b390db572921",
+            "output": "reference/8192_6144_25600-coalesced_lds_reuse.s",
+            "output_sha256": "199f43b080ef7e760b3ba5237670b5abaeef53bddcec28a265efaf1470210aa0",
+            "diff": "reference/8192_6144_25600-coalesced_lds_reuse.diff",
+            "description": "Pull all current A reads ahead of overwrite; merge two reuse barriers into one before first DMA, keeping the next-tile availability barrier.",
+            "shape": "8192_6144_25600",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "port": "Dependency-derived schedule port on new branch parent",
+            "settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "config": "specs/reference/8192_6144_25600-lean-config.json",
+            "generator_settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "fallback_reason": "Shared default lean source faults in guarded M5120/N16384 validation; results/default-lean-failure retains exact source and log",
+            "origin_commit": "93c1b6fa078d6857a2f54f7b8ba097bb976a33e7",
+            "config_sha256": "d3fe17df9d95f4f51505eaf15c51b6b34552751d2f390469c864753c76718e1b"
+          }
+        },
+        {
+          "label": "plsin0_cross_tile_lds_prefetch",
+          "description": "Intermediate PLSIN0 reference: cross_tile_lds_prefetch",
+          "produced_by": "hand-patched assembly",
+          "median_us": 1012.0030085245768,
+          "paired_delta_vs_plsin1_us": 16.57865842183429,
+          "paired_delta_vs_plsin1_spread_us": 7.221174240112305,
+          "paired_delta_vs_flydsl_us": 27.72626876831049,
+          "source_sha256": "9d2be686f953ebc949ba9a6cf0dfe3fb535d4a12fd10e344c978844f2a70c371",
+          "kernel_path": "reference/8192_6144_25600-cross_tile_lds_prefetch.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/reference/8192_6144_25600-cross_tile_lds_prefetch.s",
+          "provenance": {
+            "label": "cross_tile_lds_prefetch",
+            "parent": "reference/8192_6144_25600-coalesced_lds_reuse.s",
+            "parent_sha256": "199f43b080ef7e760b3ba5237670b5abaeef53bddcec28a265efaf1470210aa0",
+            "output": "reference/8192_6144_25600-cross_tile_lds_prefetch.s",
+            "output_sha256": "9d2be686f953ebc949ba9a6cf0dfe3fb535d4a12fd10e344c978844f2a70c371",
+            "diff": "reference/8192_6144_25600-cross_tile_lds_prefetch.diff",
+            "description": "Move next-tile availability barrier to p2 with exact vmcnt(10); overlap next A0..3 LDS reads with p2 MFMAs, without overwriting live registers.",
+            "shape": "8192_6144_25600",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "port": "Dependency-derived schedule port on new branch parent",
+            "settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "config": "specs/reference/8192_6144_25600-lean-config.json",
+            "generator_settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "fallback_reason": "Shared default lean source faults in guarded M5120/N16384 validation; results/default-lean-failure retains exact source and log",
+            "origin_commit": "93c1b6fa078d6857a2f54f7b8ba097bb976a33e7",
+            "config_sha256": "d3fe17df9d95f4f51505eaf15c51b6b34552751d2f390469c864753c76718e1b"
+          }
+        },
+        {
+          "label": "plsin0_k_loop_unroll4",
+          "description": "Intermediate PLSIN0 reference: k_loop_unroll4",
+          "produced_by": "hand-patched assembly",
+          "median_us": 1013.67613474528,
+          "paired_delta_vs_plsin1_us": 20.37272453308111,
+          "paired_delta_vs_plsin1_spread_us": 6.122001012166152,
+          "paired_delta_vs_flydsl_us": 28.421735763549748,
+          "source_sha256": "6ed4f02b39048d735bd78397ed0b2c8645197ef9a0ebf93c1be559e12ae7f92a",
+          "kernel_path": "reference/8192_6144_25600-k_loop_unroll4.s",
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/reference/8192_6144_25600-k_loop_unroll4.s",
+          "provenance": {
+            "label": "k_loop_unroll4",
+            "parent": "reference/8192_6144_25600-cross_tile_lds_prefetch.s",
+            "parent_sha256": "9d2be686f953ebc949ba9a6cf0dfe3fb535d4a12fd10e344c978844f2a70c371",
+            "output": "reference/8192_6144_25600-k_loop_unroll4.s",
+            "output_sha256": "6ed4f02b39048d735bd78397ed0b2c8645197ef9a0ebf93c1be559e12ae7f92a",
+            "diff": "reference/8192_6144_25600-k_loop_unroll4.diff",
+            "description": "Four-copy main loop; remove impossible odd-copy exits and second-pair counter check for K6144/DU128=48, nosk=1.",
+            "shape": "8192_6144_25600",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "port": "Dependency-derived schedule port on new branch parent",
+            "settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "config": "specs/reference/8192_6144_25600-lean-config.json",
+            "generator_settings": "branch defaults with PostLoopStoreInNll=0 lean-source fallback; dependent hand patches inherit this parent",
+            "fallback_reason": "Shared default lean source faults in guarded M5120/N16384 validation; results/default-lean-failure retains exact source and log",
+            "origin_commit": "93c1b6fa078d6857a2f54f7b8ba097bb976a33e7",
+            "config_sha256": "d3fe17df9d95f4f51505eaf15c51b6b34552751d2f390469c864753c76718e1b"
+          }
+        }
+      ],
+      "default_us": 1052.0740350087485,
+      "tuned_label": null,
+      "tuned_us": null,
+      "final": "output_sc1nt_nll_barriers",
+      "final_us": 982.4538628260295,
+      "flydsl_us": 984.2073996861775,
+      "default_vs_flydsl_paired_delta_us": 66.74776077270513,
+      "tuned_vs_flydsl_paired_delta_us": null,
+      "final_vs_flydsl_paired_delta_us": -1.704549789428711,
+      "final_vs_flydsl_paired_delta_min_us": -4.99656995137525,
+      "final_vs_flydsl_paired_delta_max_us": -0.20051002502430038,
+      "final_vs_flydsl_paired_delta_spread_us": 4.796059926350949,
+      "largest_paired_delta_spread_us": 5.7034810384113825,
+      "sacrificial_copy_spread_us": 13.014268875121957,
+      "slots": 3,
+      "accepted_orders": 6,
+      "run_files": [
+        "results/plsin-final-8192_6144_25600-long-r1.json",
+        "results/plsin-final-8192_6144_25600-long-r2.json",
+        "results/plsin-final-8192_6144_25600-long-r3.json",
+        "results/plsin-final-8192_6144_25600-long-r4.json",
+        "results/plsin-final-8192_6144_25600-long-r5.json",
+        "results/plsin-final-8192_6144_25600-long-r6.json"
+      ],
+      "power_max_w": 1405.0,
+      "window_method": "3s sustained, last2s",
+      "default_kernel": {
+        "M": 25600,
+        "N": 8192,
+        "K": 6144,
+        "shape": "8192_6144_25600",
+        "kernel_name": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT256x256x128_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS0_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT8_8_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA0_NTB0_NTC0_NTD0_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR2_PLR0_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCCn1_WQS0",
+        "elf_sha256": "10df5c1436357d046dc427cb6f548fc598721c4ee34c2d37789ed0af7ef99739",
+        "path": "kernels/default/8192_6144_25600.disasm",
+        "disassembly_sha256": "29d79d4b27099e16cda6018cf0f1a46e1dbbf32b43842f83d7449c898d9d0c01",
+        "metadata": {
+          "name": "Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT256x256x128_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS0_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT8_8_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA0_NTB0_NTC0_NTD0_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PAP0_PGL0_PGR2_PLR0_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_8_1_WGMXCCn1_WQS0",
+          "api": "ext",
+          "capture_index": 0,
+          "code_object": "results/cap/hipbmm-8192_6144_25600/co/8d2484cdab50df79.co",
+          "module_path": "/opt/rocm/lib/hipblaslt/library/gfx950/TensileLibrary_F8F8_BF8_HA_MXAE8B32_MXBE8B32_Bias_SAB_SAV_UA_Type_F8B_HPA_Contraction_l_Alik_Bljk_Cijk_Dijk_ID75a0_gfx950.co",
+          "grid": [
+            3200,
+            1,
+            1
+          ],
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "shmem": 0,
+          "flags": 0,
+          "kernarg_size": 260,
+          "params_launch": false,
+          "args": [],
+          "buffers": [
+            {
+              "base": 134720719421440,
+              "size": 629145600
+            },
+            {
+              "base": 134722332131328,
+              "size": 100663296
+            },
+            {
+              "base": 134721797357568,
+              "size": 100663296
+            },
+            {
+              "base": 134718393679872,
+              "size": 8388608
+            },
+            {
+              "base": 134717464641536,
+              "size": 268435456
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "provenance": [
+    {
+      "shape": "16384_2048_5120",
+      "label": "regen4_dtl",
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "config": "specs/16384_2048_5120-base-config.json",
+      "settings": "branch defaults (PostLoopStoreInNll=True)",
+      "branch_id": "mi355gen-5120-16384-regen4_dtl",
+      "output": "kernels/16384_2048_5120-regen4_dtl.s",
+      "output_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+      "parent": null,
+      "port": "branch generation",
+      "generated_ancestor": "kernels/16384_2048_5120-regen4_dtl.s",
+      "generator_config": "specs/16384_2048_5120-base-config.json",
+      "generator_settings": "branch defaults (PostLoopStoreInNll=True)"
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "regen4_dtl",
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "config": "specs/8192_6144_25600-base-config.json",
+      "settings": "branch defaults (PostLoopStoreInNll=True)",
+      "branch_id": "s4large2-25600-8192-regen4_dtl",
+      "output": "kernels/8192_6144_25600-regen4_dtl.s",
+      "output_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+      "parent": null,
+      "port": "branch generation",
+      "generated_ancestor": "kernels/8192_6144_25600-regen4_dtl.s",
+      "generator_config": "specs/8192_6144_25600-base-config.json",
+      "generator_settings": "branch defaults (PostLoopStoreInNll=True)"
+    },
+    {
+      "shape": "16384_2048_5120",
+      "label": "regen4_dtl_lean",
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "settings": "branch defaults PostLoopStoreInNll=1; remove unused fused-store ScaleAB pointer-load preamble that aliases live SrdD s60",
+      "config": "specs/16384_2048_5120-lean-config.json",
+      "parent": "kernels/16384_2048_5120-regen4_dtl.s",
+      "parent_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+      "output": "kernels/16384_2048_5120-regen4_dtl_lean.s",
+      "output_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+      "diff": "kernels/16384_2048_5120-regen4_dtl_lean.diff",
+      "port": "Regenerate optional-field specialization on branch; remove unused fused NLL ScaleAB preamble; preserve branch-generated loop, fused stores and ABI"
+    },
+    {
+      "shape": "16384_2048_5120",
+      "label": "regen4_dtl_lean_alpha",
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "settings": "branch defaults PostLoopStoreInNll=1; remove unused fused-store ScaleAB pointer-load preamble that aliases live SrdD s60",
+      "config": "specs/16384_2048_5120-lean-config.json",
+      "parent": "kernels/16384_2048_5120-regen4_dtl_lean.s",
+      "parent_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+      "output": "kernels/16384_2048_5120-regen4_dtl_lean_alpha.s",
+      "output_sha256": "5a3a974e1b76a8b8ce1338f9db7377b1f574809db7523a84ec0147a7d28ed6e5",
+      "diff": "kernels/16384_2048_5120-regen4_dtl_lean_alpha.diff",
+      "port": "Apply identity-alpha specialization to all branch-generated stores"
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "regen4_dtl_lean",
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "settings": "branch defaults PostLoopStoreInNll=1; remove unused fused-store ScaleAB pointer-load preamble that aliases live SrdD s60",
+      "config": "specs/8192_6144_25600-lean-config.json",
+      "parent": "kernels/8192_6144_25600-regen4_dtl.s",
+      "parent_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+      "output": "kernels/8192_6144_25600-regen4_dtl_lean.s",
+      "output_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+      "diff": "kernels/8192_6144_25600-regen4_dtl_lean.diff",
+      "port": "Regenerate optional-field specialization on branch; remove unused fused NLL ScaleAB preamble; preserve branch-generated loop, fused stores and ABI"
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "regen4_dtl_lean_alpha",
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "settings": "branch defaults PostLoopStoreInNll=1; remove unused fused-store ScaleAB pointer-load preamble that aliases live SrdD s60",
+      "config": "specs/8192_6144_25600-lean-config.json",
+      "parent": "kernels/8192_6144_25600-regen4_dtl_lean.s",
+      "parent_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+      "output": "kernels/8192_6144_25600-regen4_dtl_lean_alpha.s",
+      "output_sha256": "5a3a974e1b76a8b8ce1338f9db7377b1f574809db7523a84ec0147a7d28ed6e5",
+      "diff": "kernels/8192_6144_25600-regen4_dtl_lean_alpha.diff",
+      "port": "Apply identity-alpha specialization to all branch-generated stores"
+    },
+    {
+      "label": "mfma_lds_interleave",
+      "parent": "kernels/8192_6144_25600-regen4_dtl_lean_alpha.s",
+      "parent_sha256": "5a3a974e1b76a8b8ce1338f9db7377b1f574809db7523a84ec0147a7d28ed6e5",
+      "output": "kernels/8192_6144_25600-mfma_lds_interleave.s",
+      "output_sha256": "745a3523db4d71b4f14676f2b3b6635c5c05b05fb808cb9bd63f1b3d2240dc63",
+      "diff": "kernels/8192_6144_25600-mfma_lds_interleave.diff",
+      "description": "Scales first; replace consumer drains with dependency-derived partial LDS waits, preserving every reuse barrier.",
+      "shape": "8192_6144_25600",
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "port": "Dependency-derived schedule port on new branch parent"
+    },
+    {
+      "label": "coalesced_lds_reuse",
+      "parent": "kernels/8192_6144_25600-mfma_lds_interleave.s",
+      "parent_sha256": "745a3523db4d71b4f14676f2b3b6635c5c05b05fb808cb9bd63f1b3d2240dc63",
+      "output": "kernels/8192_6144_25600-coalesced_lds_reuse.s",
+      "output_sha256": "b220eca2495c7e82258c2d20d81e66683be314d85b1a3b72c30e6ca6c4e5682a",
+      "diff": "kernels/8192_6144_25600-coalesced_lds_reuse.diff",
+      "description": "Pull all current A reads ahead of overwrite; merge two reuse barriers into one before first DMA, keeping the next-tile availability barrier.",
+      "shape": "8192_6144_25600",
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "port": "Dependency-derived schedule port on new branch parent"
+    },
+    {
+      "label": "cross_tile_lds_prefetch",
+      "parent": "kernels/8192_6144_25600-coalesced_lds_reuse.s",
+      "parent_sha256": "b220eca2495c7e82258c2d20d81e66683be314d85b1a3b72c30e6ca6c4e5682a",
+      "output": "kernels/8192_6144_25600-cross_tile_lds_prefetch.s",
+      "output_sha256": "f0e65b437fa79ca50be3e3301d995a407daf89a304668c4bc8056e634dd451f7",
+      "diff": "kernels/8192_6144_25600-cross_tile_lds_prefetch.diff",
+      "description": "Move next-tile availability barrier to p2 with exact vmcnt(10); overlap next A0..3 LDS reads with p2 MFMAs, without overwriting live registers.",
+      "shape": "8192_6144_25600",
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "port": "Dependency-derived schedule port on new branch parent"
+    },
+    {
+      "label": "k_loop_unroll4",
+      "parent": "kernels/8192_6144_25600-cross_tile_lds_prefetch.s",
+      "parent_sha256": "f0e65b437fa79ca50be3e3301d995a407daf89a304668c4bc8056e634dd451f7",
+      "output": "kernels/8192_6144_25600-k_loop_unroll4.s",
+      "output_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+      "diff": "kernels/8192_6144_25600-k_loop_unroll4.diff",
+      "description": "Four-copy main loop; remove impossible odd-copy exits and second-pair counter check for K6144/DU128=48, nosk=1.",
+      "shape": "8192_6144_25600",
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "port": "Dependency-derived schedule port on new branch parent"
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "output_sc1nt",
+      "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+      "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+      "output": "kernels/8192_6144_25600-output_sc1nt.s",
+      "output_sha256": "dfecfaee404455bc7a3867581f1078ae13e46a36139401af831396609797d5b2",
+      "diff": "kernels/8192_6144_25600-output_sc1nt.diff",
+      "description": "Output cache policy sc1 nt; alter only store flags in every PLSIN1 output path (832 static stores)",
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "settings": "PostLoopStoreInNll=1",
+      "config": "specs/8192_6144_25600-lean-config.json"
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "output_sc1nt_nll_barriers",
+      "parent": "kernels/8192_6144_25600-output_sc1nt.s",
+      "parent_sha256": "dfecfaee404455bc7a3867581f1078ae13e46a36139401af831396609797d5b2",
+      "output": "kernels/8192_6144_25600-output_sc1nt_nll_barriers.s",
+      "output_sha256": "3d20a85eb41696a86dc3f7e322a13b1aafaf586b582f1f23dcec4ca7c71b4013",
+      "diff": "kernels/8192_6144_25600-output_sc1nt_nll_barriers.diff",
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "settings": "PostLoopStoreInNll=1",
+      "config": "specs/8192_6144_25600-lean-config.json",
+      "port": "Remove only three final-tile reuse barriers; no subsequent LDS overwrite; preserve all LDS read completion waits and preceding NGLL availability barrier"
+    }
+  ],
+  "static_audit": [
+    {
+      "shape": "16384_2048_5120",
+      "label": "regen4_dtl",
+      "source_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+      "initial_counts": {},
+      "padding": null,
+      "remaining": 0
+    },
+    {
+      "shape": "16384_2048_5120",
+      "label": "regen4_dtl_lean",
+      "source_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+      "initial_counts": {
+        "valu-exec-rwlane": 15,
+        "valu-sgpr-valu": 39,
+        "m0-ldsdma": 58,
+        "valu-permlane": 124
+      },
+      "padding": {
+        "src": "/workspace/kernels/16384_2048_5120-regen4_dtl_lean-before-hazards.s",
+        "dst": "/workspace/kernels/16384_2048_5120-regen4_dtl_lean.s",
+        "fixed_sites": {
+          "valu-exec-rwlane": 15,
+          "valu-sgpr-valu": 39,
+          "m0-ldsdma": 58,
+          "valu-permlane": 124
+        },
+        "iterations": 2,
+        "remaining": 0,
+        "remaining_hits": []
+      },
+      "remaining": 0
+    },
+    {
+      "shape": "16384_2048_5120",
+      "label": "regen4_dtl_lean_alpha",
+      "source_sha256": "5a3a974e1b76a8b8ce1338f9db7377b1f574809db7523a84ec0147a7d28ed6e5",
+      "initial_counts": {},
+      "padding": null,
+      "remaining": 0
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "regen4_dtl",
+      "source_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+      "initial_counts": {},
+      "padding": null,
+      "remaining": 0
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "regen4_dtl_lean",
+      "source_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+      "initial_counts": {
+        "valu-exec-rwlane": 15,
+        "valu-sgpr-valu": 39,
+        "m0-ldsdma": 58,
+        "valu-permlane": 124
+      },
+      "padding": {
+        "src": "/workspace/kernels/8192_6144_25600-regen4_dtl_lean-before-hazards.s",
+        "dst": "/workspace/kernels/8192_6144_25600-regen4_dtl_lean.s",
+        "fixed_sites": {
+          "valu-exec-rwlane": 15,
+          "valu-sgpr-valu": 39,
+          "m0-ldsdma": 58,
+          "valu-permlane": 124
+        },
+        "iterations": 2,
+        "remaining": 0,
+        "remaining_hits": []
+      },
+      "remaining": 0
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "regen4_dtl_lean_alpha",
+      "source_sha256": "5a3a974e1b76a8b8ce1338f9db7377b1f574809db7523a84ec0147a7d28ed6e5",
+      "initial_counts": {},
+      "padding": null,
+      "remaining": 0
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "mfma_lds_interleave",
+      "source_sha256": "745a3523db4d71b4f14676f2b3b6635c5c05b05fb808cb9bd63f1b3d2240dc63",
+      "initial_counts": {},
+      "padding": null,
+      "remaining": 0
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "coalesced_lds_reuse",
+      "source_sha256": "b220eca2495c7e82258c2d20d81e66683be314d85b1a3b72c30e6ca6c4e5682a",
+      "initial_counts": {},
+      "padding": null,
+      "remaining": 0
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "cross_tile_lds_prefetch",
+      "source_sha256": "f0e65b437fa79ca50be3e3301d995a407daf89a304668c4bc8056e634dd451f7",
+      "initial_counts": {},
+      "padding": null,
+      "remaining": 0
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "k_loop_unroll4",
+      "source_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+      "initial_counts": {},
+      "padding": null,
+      "remaining": 0
+    }
+  ],
+  "source_preflight": {
+    "generator_revision": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+    "checked_files": 615,
+    "working_tree_differences": [],
+    "rows": [
+      {
+        "shape": "16384_2048_5120",
+        "label": "regen4_dtl",
+        "sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe"
+      },
+      {
+        "shape": "16384_2048_5120",
+        "label": "regen4_dtl_lean",
+        "sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c"
+      },
+      {
+        "shape": "16384_2048_5120",
+        "label": "regen4_dtl_lean_alpha",
+        "sha256": "5a3a974e1b76a8b8ce1338f9db7377b1f574809db7523a84ec0147a7d28ed6e5"
+      },
+      {
+        "shape": "16384_2048_5120",
+        "label": "plsin0_regen4_dtl_lean",
+        "sha256": "fa2d2e9c4f3eb2aa724d4f4c7cf5cd31a3da70e14afca66e9b840b1a080e7461"
+      },
+      {
+        "shape": "16384_2048_5120",
+        "label": "plsin0_regen4_dtl_lean_alpha",
+        "sha256": "a3c009b023acd905f9c7abf511347e076ddacc2ea7360c85956483f5b11ded56"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "regen4_dtl",
+        "sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "regen4_dtl_lean",
+        "sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "regen4_dtl_lean_alpha",
+        "sha256": "5a3a974e1b76a8b8ce1338f9db7377b1f574809db7523a84ec0147a7d28ed6e5"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "mfma_lds_interleave",
+        "sha256": "745a3523db4d71b4f14676f2b3b6635c5c05b05fb808cb9bd63f1b3d2240dc63"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "coalesced_lds_reuse",
+        "sha256": "b220eca2495c7e82258c2d20d81e66683be314d85b1a3b72c30e6ca6c4e5682a"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "cross_tile_lds_prefetch",
+        "sha256": "f0e65b437fa79ca50be3e3301d995a407daf89a304668c4bc8056e634dd451f7"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "k_loop_unroll4",
+        "sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "output_sc1nt",
+        "sha256": "dfecfaee404455bc7a3867581f1078ae13e46a36139401af831396609797d5b2"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "output_sc1nt_nll_barriers",
+        "sha256": "3d20a85eb41696a86dc3f7e322a13b1aafaf586b582f1f23dcec4ca7c71b4013"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "plsin0_regen4_dtl_lean",
+        "sha256": "fa2d2e9c4f3eb2aa724d4f4c7cf5cd31a3da70e14afca66e9b840b1a080e7461"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "plsin0_regen4_dtl_lean_alpha",
+        "sha256": "a3c009b023acd905f9c7abf511347e076ddacc2ea7360c85956483f5b11ded56"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "plsin0_mfma_lds_interleave",
+        "sha256": "876c36db7126c049f1f71e3b8f96431e92c20eaad3c07d7a8552b390db572921"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "plsin0_coalesced_lds_reuse",
+        "sha256": "199f43b080ef7e760b3ba5237670b5abaeef53bddcec28a265efaf1470210aa0"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "plsin0_cross_tile_lds_prefetch",
+        "sha256": "9d2be686f953ebc949ba9a6cf0dfe3fb535d4a12fd10e344c978844f2a70c371"
+      },
+      {
+        "shape": "8192_6144_25600",
+        "label": "plsin0_k_loop_unroll4",
+        "sha256": "6ed4f02b39048d735bd78397ed0b2c8645197ef9a0ebf93c1be559e12ae7f92a"
+      }
+    ]
+  },
+  "generation_check": [
+    {
+      "shape": "16384_2048_5120",
+      "kind": "base",
+      "config": "specs/16384_2048_5120-base-config.json",
+      "PostLoopStoreInNll": true,
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "raw_sha256": "34c916b39f25d2cfb07f429604cd7ab030f91b216a6993b58a2cb11966285f48",
+      "raw_source": "kernels/16384_2048_5120-regen4_dtl-before-hazards.s",
+      "final_source": "kernels/16384_2048_5120-regen4_dtl.s",
+      "final_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+      "pass_": true
+    },
+    {
+      "shape": "16384_2048_5120",
+      "kind": "lean",
+      "config": "specs/16384_2048_5120-lean-config.json",
+      "PostLoopStoreInNll": true,
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "raw_sha256": "c7f823de68348d785986568cd502d43b7a552acfa081f2c2a8bd228f876f2ccb",
+      "raw_source": "kernels/16384_2048_5120-regen4_dtl_lean-before-hazards.s",
+      "final_source": "kernels/16384_2048_5120-regen4_dtl_lean.s",
+      "final_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "kind": "base",
+      "config": "specs/8192_6144_25600-base-config.json",
+      "PostLoopStoreInNll": true,
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "raw_sha256": "34c916b39f25d2cfb07f429604cd7ab030f91b216a6993b58a2cb11966285f48",
+      "raw_source": "kernels/8192_6144_25600-regen4_dtl-before-hazards.s",
+      "final_source": "kernels/8192_6144_25600-regen4_dtl.s",
+      "final_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "kind": "lean",
+      "config": "specs/8192_6144_25600-lean-config.json",
+      "PostLoopStoreInNll": true,
+      "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+      "raw_sha256": "c7f823de68348d785986568cd502d43b7a552acfa081f2c2a8bd228f876f2ccb",
+      "raw_source": "kernels/8192_6144_25600-regen4_dtl_lean-before-hazards.s",
+      "final_source": "kernels/8192_6144_25600-regen4_dtl_lean.s",
+      "final_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+      "pass_": true
+    }
+  ],
+  "independent_static_check": [
+    {
+      "shape": "16384_2048_5120",
+      "label": "regen4_dtl",
+      "source_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "16384_2048_5120",
+      "label": "regen4_dtl_lean",
+      "source_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "16384_2048_5120",
+      "label": "regen4_dtl_lean_alpha",
+      "source_sha256": "5a3a974e1b76a8b8ce1338f9db7377b1f574809db7523a84ec0147a7d28ed6e5",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "16384_2048_5120",
+      "label": "plsin0_regen4_dtl_lean",
+      "source_sha256": "fa2d2e9c4f3eb2aa724d4f4c7cf5cd31a3da70e14afca66e9b840b1a080e7461",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "16384_2048_5120",
+      "label": "plsin0_regen4_dtl_lean_alpha",
+      "source_sha256": "a3c009b023acd905f9c7abf511347e076ddacc2ea7360c85956483f5b11ded56",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "regen4_dtl",
+      "source_sha256": "e33d91d196b623cb7de47ae4fa4255732ec6993cd318a792ad5be988bc5858fe",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "regen4_dtl_lean",
+      "source_sha256": "90be31b838738240b622bc7763f381f2d26d0bf937972c6cee22944973b1165c",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "regen4_dtl_lean_alpha",
+      "source_sha256": "5a3a974e1b76a8b8ce1338f9db7377b1f574809db7523a84ec0147a7d28ed6e5",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "mfma_lds_interleave",
+      "source_sha256": "745a3523db4d71b4f14676f2b3b6635c5c05b05fb808cb9bd63f1b3d2240dc63",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "coalesced_lds_reuse",
+      "source_sha256": "b220eca2495c7e82258c2d20d81e66683be314d85b1a3b72c30e6ca6c4e5682a",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "cross_tile_lds_prefetch",
+      "source_sha256": "f0e65b437fa79ca50be3e3301d995a407daf89a304668c4bc8056e634dd451f7",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "k_loop_unroll4",
+      "source_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "output_sc1nt",
+      "source_sha256": "dfecfaee404455bc7a3867581f1078ae13e46a36139401af831396609797d5b2",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "output_sc1nt_nll_barriers",
+      "source_sha256": "3d20a85eb41696a86dc3f7e322a13b1aafaf586b582f1f23dcec4ca7c71b4013",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "plsin0_regen4_dtl_lean",
+      "source_sha256": "fa2d2e9c4f3eb2aa724d4f4c7cf5cd31a3da70e14afca66e9b840b1a080e7461",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "plsin0_regen4_dtl_lean_alpha",
+      "source_sha256": "a3c009b023acd905f9c7abf511347e076ddacc2ea7360c85956483f5b11ded56",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "plsin0_mfma_lds_interleave",
+      "source_sha256": "876c36db7126c049f1f71e3b8f96431e92c20eaad3c07d7a8552b390db572921",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "plsin0_coalesced_lds_reuse",
+      "source_sha256": "199f43b080ef7e760b3ba5237670b5abaeef53bddcec28a265efaf1470210aa0",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "plsin0_cross_tile_lds_prefetch",
+      "source_sha256": "9d2be686f953ebc949ba9a6cf0dfe3fb535d4a12fd10e344c978844f2a70c371",
+      "counts": {},
+      "pass_": true
+    },
+    {
+      "shape": "8192_6144_25600",
+      "label": "plsin0_k_loop_unroll4",
+      "source_sha256": "6ed4f02b39048d735bd78397ed0b2c8645197ef9a0ebf93c1be559e12ae7f92a",
+      "counts": {},
+      "pass_": true
+    }
+  ],
+  "environment": {
+    "ci_run": 46930039836,
+    "therock": "38faae63e02b7050279a6897528409631a50b700",
+    "rocm": "10.3.0.dev0",
+    "prefix": "/opt/rocm",
+    "installed_files": 55767,
+    "manifest_sha256": "3194bf2ce49d773db3b1f414ac2cd7214f6aec4913cca535726b1a012dd09aa7",
+    "libamdhip64_sha256": "c03542fced0c4af6711ca435d235fd2f93808504c7b300e5889bc7c1b47f468f",
+    "libhipblaslt_sha256": "5a87cb012928af4c2d2e089b860deffb256e825fd9a78004048dfe021cb80fdd",
+    "installation_method": "All 297 pinned CI archives downloaded directly, SHA256 verified, flattened with pinned TheRock tools into task-owned executable host tmpfs; every installed file and symlink checked",
+    "versions": {
+      "hipcc": {
+        "returncode": 0,
+        "output": "HIP version: 7.18.26473-0000000\nAMD clang version 24.0.0git (https://github.com/ROCm/llvm-project.git d196b6e0be625ae654e4d7e06bbeba0e380b51f4)\nTarget: x86_64-unknown-linux-gnu\nThread model: posix\nInstalledDir: /opt/rocm/lib/llvm/bin\nConfiguration file: /opt/rocm/lib/llvm/bin/clang++.cfg\n"
+      },
+      "clang": {
+        "returncode": 0,
+        "output": "AMD clang version 24.0.0git (https://github.com/ROCm/llvm-project.git d196b6e0be625ae654e4d7e06bbeba0e380b51f4)\nTarget: x86_64-unknown-linux-gnu\nThread model: posix\nInstalledDir: /opt/rocm/lib/llvm/bin\nConfiguration file: /opt/rocm/lib/llvm/bin/clang.cfg\n"
+      }
+    }
+  },
+  "runtime_mapping": {
+    "pass_": true,
+    "torch_version": "2.16.0a0+rocm10.3.0a20261127",
+    "extension": "/venv/cache/aiter/module_hipbsolgemm.so",
+    "mapped_libraries": [
+      "/opt/rocm/lib/libamdhip64.so.7.18.26473-0000000",
+      "/opt/rocm/lib/libhipblas.so.3.9",
+      "/opt/rocm/lib/libhipblaslt.so.1.5",
+      "/opt/rocm/lib/libhiprtc.so.7.18.26473-0000000",
+      "/opt/rocm/lib/libhsa-runtime64.so.1.22.0",
+      "/opt/rocm/lib/librocblas.so.5.9"
+    ],
+    "resolved_paths": {
+      "/opt/rocm/lib/libamdhip64.so.7.18.26473-0000000": "/opt/rocm/lib/libamdhip64.so.7.18.26473-0000000",
+      "/opt/rocm/lib/libhipblas.so.3.9": "/opt/rocm/lib/libhipblas.so.3.9",
+      "/opt/rocm/lib/libhipblaslt.so.1.5": "/opt/rocm/lib/libhipblaslt.so.1.5",
+      "/opt/rocm/lib/libhiprtc.so.7.18.26473-0000000": "/opt/rocm/lib/libhiprtc.so.7.18.26473-0000000",
+      "/opt/rocm/lib/libhsa-runtime64.so.1.22.0": "/opt/rocm/lib/libhsa-runtime64.so.1.22.0",
+      "/opt/rocm/lib/librocblas.so.5.9": "/opt/rocm/lib/librocblas.so.5.9"
+    },
+    "ldd": "\tlinux-vdso.so.1 (0x00007ffd145cc000)\n\tlibhipblaslt.so.1 => /opt/rocm/lib/libhipblaslt.so.1 (0x00007a1e3049c000)\n\tlibhipblas.so.3 => /opt/rocm/lib/libhipblas.so.3 (0x00007a1e303e6000)\n\tlibamdhip64.so.7 => /opt/rocm/lib/libamdhip64.so.7 (0x00007a1e2fcad000)\n\tlibstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6 (0x00007a1e2fa2b000)\n\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x00007a1e2f942000)\n\tlibgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007a1e2f912000)\n\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007a1e2f6ff000)\n\t/lib64/ld-linux-x86-64.so.2 (0x00007a1e30fbc000)\n\tlibtensilelite-host.so.1 => /opt/rocm/lib/libtensilelite-host.so.1 (0x00007a1e2f1e1000)\n\tlibdl.so.2 => /lib/x86_64-linux-gnu/libdl.so.2 (0x00007a1e2f1dc000)\n\tlibroctx64.so.4 => /opt/rocm/lib/libroctx64.so.4 (0x00007a1e2f1d8000)\n\tliborigami.so.1 => /opt/rocm/lib/liborigami.so.1 (0x00007a1e2f153000)\n\tlibrocroller.so.1 => /opt/rocm/lib/librocroller.so.1 (0x00007a1e262f6000)\n\tlibrocsolver.so.0 => /opt/rocm/lib/librocsolver.so.0 (0x00007a1e22b17000)\n\tlibrocblas.so.5 => /opt/rocm/lib/librocblas.so.5 (0x00007a1e21195000)\n\tlibrocm_kpack.so.0 => /opt/rocm/lib/librocm_kpack.so.0 (0x00007a1e21150000)\n\tlibrocprofiler-register.so.0 => /opt/rocm/lib/librocprofiler-register.so.0 (0x00007a1e2106f000)\n\tlibrt.so.1 => /lib/x86_64-linux-gnu/librt.so.1 (0x00007a1e2106a000)\n\tlibamd_comgr.so.3 => /opt/rocm/lib/libamd_comgr.so.3 (0x00007a1e15596000)\n\tlibhsa-runtime64.so.1 => /opt/rocm/lib/libhsa-runtime64.so.1 (0x00007a1e15139000)\n\tlibpthread.so.0 => /lib/x86_64-linux-gnu/libpthread.so.0 (0x00007a1e15134000)\n\tlibrocm_sysdeps_z.so.1 => /opt/rocm/lib/rocm_sysdeps/lib/librocm_sysdeps_z.so.1 (0x00007a1e15114000)\n\tlibrocm_sysdeps_zstd.so.1 => /opt/rocm/lib/rocm_sysdeps/lib/librocm_sysdeps_zstd.so.1 (0x00007a1e15045000)\n\tlibrocm_sysdeps_liblzma.so.5 => /opt/rocm/lib/rocm_sysdeps/lib/librocm_sysdeps_liblzma.so.5 (0x00007a1e15014000)\n\tlibrocm_sysdeps_elf.so.1 => /opt/rocm/lib/rocm_sysdeps/lib/librocm_sysdeps_elf.so.1 (0x00007a1e14ff8000)\n\tlibrocm_sysdeps_drm.so.2 => /opt/rocm/lib/rocm_sysdeps/lib/librocm_sysdeps_drm.so.2 (0x00007a1e14fe1000)\n\tlibrocm_sysdeps_drm_amdgpu.so.1 => /opt/rocm/lib/rocm_sysdeps/lib/librocm_sysdeps_drm_amdgpu.so.1 (0x00007a1e14fcc000)\n\tlibrocm_sysdeps_numa.so.1 => /opt/rocm/lib/rocm_sysdeps/lib/librocm_sysdeps_numa.so.1 (0x00007a1e14fbd000)\n\tlibrocm_sysdeps_bz2.so => /opt/rocm/lib/rocm_sysdeps/lib/librocm_sysdeps_bz2.so (0x00007a1e14fa4000)\n"
+  },
+  "aiter_source_audit": {
+    "revision": "78f416704fa989cc9db3765bcdccc10f89e8afb8",
+    "checked_files": 14841,
+    "differences": [],
+    "source_reference": {
+      "head": "78f416704fa989cc9db3765bcdccc10f89e8afb8",
+      "status": "",
+      "diff": "",
+      "source_snapshot_compare": {
+        "missing": [],
+        "changed": []
+      }
+    }
+  },
+  "scope": "PLSIN1 M25600 N8192 K6144 full chain and final-parent investigations; M5120 N16384 K2048 secondary evidence; eight-wave GPU6 work untouched",
+  "container_stop_audit": {
+    "container": "rkayaith-aiter-custom-hipblaslt-image-proto-fullci-plsin",
+    "container_stopped": true,
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-12-08T22:25:10.336235494Z",
+      "FinishedAt": "2026-12-08T23:13:51.270798786Z"
+    }
+  },
+  "families": [
+    {
+      "group": "Output cache policy",
+      "tried": "PLSIN1 final-parent candidates; fixed hipBLASLt M=25600 N=8192 K=6144",
+      "M": 25600,
+      "N": 8192,
+      "K": 6144,
+      "pairs": [
+        [
+          "output_nt",
+          "k_loop_unroll4"
+        ],
+        [
+          "output_sc1",
+          "k_loop_unroll4"
+        ],
+        [
+          "output_sc1nt",
+          "k_loop_unroll4"
+        ]
+      ],
+      "variants": [
+        {
+          "variant": "output_nt",
+          "control": "k_loop_unroll4",
+          "median_us": 1010.1404110590618,
+          "control_median_us": 991.8247699737549,
+          "paired_delta_us": 18.40081214904791,
+          "paired_delta_min_us": 18.239895502726313,
+          "paired_delta_max_us": 20.456854502360102,
+          "noise_us": 2.216958999633789,
+          "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-output_nt.s",
+          "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "output_nt",
+            "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+            "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+            "output": "kernels/8192_6144_25600-output_nt.s",
+            "output_sha256": "054386074ede1ff8563838df9587b81a0519df03364d56eb101ad4d5fc2f959e",
+            "diff": "kernels/8192_6144_25600-output_nt.diff",
+            "description": "Output cache policy nt; alter only store flags in every PLSIN1 output path (832 static stores)",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "PostLoopStoreInNll=1",
+            "config": "specs/8192_6144_25600-lean-config.json"
+          }
+        },
+        {
+          "variant": "output_sc1",
+          "control": "k_loop_unroll4",
+          "median_us": 983.2879781723022,
+          "control_median_us": 991.8247699737549,
+          "paired_delta_us": -8.490816752115848,
+          "paired_delta_min_us": -9.90017255147302,
+          "paired_delta_max_us": -7.210397720336914,
+          "noise_us": 2.6897748311361056,
+          "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-output_sc1.s",
+          "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "output_sc1",
+            "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+            "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+            "output": "kernels/8192_6144_25600-output_sc1.s",
+            "output_sha256": "b479410007ceb182ac9c2e3fdd59545201e1124ade11efa69e936fe868edb724",
+            "diff": "kernels/8192_6144_25600-output_sc1.diff",
+            "description": "Output cache policy sc1; alter only store flags in every PLSIN1 output path (832 static stores)",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "PostLoopStoreInNll=1",
+            "config": "specs/8192_6144_25600-lean-config.json"
+          }
+        },
+        {
+          "variant": "output_sc1nt",
+          "control": "k_loop_unroll4",
+          "median_us": 982.3278745015461,
+          "control_median_us": 991.8247699737549,
+          "paired_delta_us": -9.66628392537433,
+          "paired_delta_min_us": -10.323317845662359,
+          "paired_delta_max_us": -8.695904413859012,
+          "noise_us": 1.6274134318033475,
+          "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-output_sc1nt.s",
+          "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "output_sc1nt",
+            "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+            "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+            "output": "kernels/8192_6144_25600-output_sc1nt.s",
+            "output_sha256": "dfecfaee404455bc7a3867581f1078ae13e46a36139401af831396609797d5b2",
+            "diff": "kernels/8192_6144_25600-output_sc1nt.diff",
+            "description": "Output cache policy sc1 nt; alter only store flags in every PLSIN1 output path (832 static stores)",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "PostLoopStoreInNll=1",
+            "config": "specs/8192_6144_25600-lean-config.json"
+          }
+        }
+      ],
+      "variant_count": 3,
+      "best": {
+        "variant": "output_sc1nt",
+        "control": "k_loop_unroll4",
+        "median_us": 982.3278745015461,
+        "control_median_us": 991.8247699737549,
+        "paired_delta_us": -9.66628392537433,
+        "paired_delta_min_us": -10.323317845662359,
+        "paired_delta_max_us": -8.695904413859012,
+        "noise_us": 1.6274134318033475,
+        "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-output_sc1nt.s",
+        "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+        "provenance": {
+          "shape": "8192_6144_25600",
+          "label": "output_sc1nt",
+          "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+          "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+          "output": "kernels/8192_6144_25600-output_sc1nt.s",
+          "output_sha256": "dfecfaee404455bc7a3867581f1078ae13e46a36139401af831396609797d5b2",
+          "diff": "kernels/8192_6144_25600-output_sc1nt.diff",
+          "description": "Output cache policy sc1 nt; alter only store flags in every PLSIN1 output path (832 static stores)",
+          "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+          "settings": "PostLoopStoreInNll=1",
+          "config": "specs/8192_6144_25600-lean-config.json"
+        }
+      }
+    },
+    {
+      "group": "MFMA wave priority",
+      "tried": "PLSIN1 final-parent candidates; fixed hipBLASLt M=25600 N=8192 K=6144",
+      "M": 25600,
+      "N": 8192,
+      "K": 6144,
+      "pairs": [
+        [
+          "mfma_priority1",
+          "k_loop_unroll4"
+        ],
+        [
+          "mfma_priority2",
+          "k_loop_unroll4"
+        ]
+      ],
+      "variants": [
+        {
+          "variant": "mfma_priority1",
+          "control": "k_loop_unroll4",
+          "median_us": 994.460924466451,
+          "control_median_us": 991.8247699737549,
+          "paired_delta_us": 2.326043446858762,
+          "paired_delta_min_us": 0.9967168172202037,
+          "paired_delta_max_us": 3.509696324666379,
+          "noise_us": 2.5129795074461754,
+          "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-mfma_priority1.s",
+          "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "mfma_priority1",
+            "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+            "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+            "output": "kernels/8192_6144_25600-mfma_priority1.s",
+            "output_sha256": "0c3574901a13e0b2a40932e907637abb76bb13f6ccede5b515e36eda113d7e72",
+            "diff": "kernels/8192_6144_25600-mfma_priority1.diff",
+            "description": "Prioritize main-loop MFMA at level 1; reset at memory/partition barriers and loop exits",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "PostLoopStoreInNll=1",
+            "config": "specs/8192_6144_25600-lean-config.json"
+          }
+        },
+        {
+          "variant": "mfma_priority2",
+          "control": "k_loop_unroll4",
+          "median_us": 993.6638514200846,
+          "control_median_us": 991.8247699737549,
+          "paired_delta_us": 1.8681923548380723,
+          "paired_delta_min_us": 0.5359649658203125,
+          "paired_delta_max_us": 4.0372689565023165,
+          "noise_us": 3.501303990682004,
+          "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-mfma_priority2.s",
+          "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "mfma_priority2",
+            "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+            "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+            "output": "kernels/8192_6144_25600-mfma_priority2.s",
+            "output_sha256": "ef0341b2ba1b0072b002b04ffd6b23e23e1d7e1f02cb8c9336be5e7618c6d7ea",
+            "diff": "kernels/8192_6144_25600-mfma_priority2.diff",
+            "description": "Prioritize main-loop MFMA at level 2; reset at memory/partition barriers and loop exits",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "PostLoopStoreInNll=1",
+            "config": "specs/8192_6144_25600-lean-config.json"
+          }
+        }
+      ],
+      "variant_count": 2,
+      "best": {
+        "variant": "mfma_priority2",
+        "control": "k_loop_unroll4",
+        "median_us": 993.6638514200846,
+        "control_median_us": 991.8247699737549,
+        "paired_delta_us": 1.8681923548380723,
+        "paired_delta_min_us": 0.5359649658203125,
+        "paired_delta_max_us": 4.0372689565023165,
+        "noise_us": 3.501303990682004,
+        "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-mfma_priority2.s",
+        "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+        "provenance": {
+          "shape": "8192_6144_25600",
+          "label": "mfma_priority2",
+          "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+          "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+          "output": "kernels/8192_6144_25600-mfma_priority2.s",
+          "output_sha256": "ef0341b2ba1b0072b002b04ffd6b23e23e1d7e1f02cb8c9336be5e7618c6d7ea",
+          "diff": "kernels/8192_6144_25600-mfma_priority2.diff",
+          "description": "Prioritize main-loop MFMA at level 2; reset at memory/partition barriers and loop exits",
+          "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+          "settings": "PostLoopStoreInNll=1",
+          "config": "specs/8192_6144_25600-lean-config.json"
+        }
+      }
+    },
+    {
+      "group": "Final K tile LDS barriers",
+      "tried": "PLSIN1 final-parent candidates; fixed hipBLASLt M=25600 N=8192 K=6144",
+      "M": 25600,
+      "N": 8192,
+      "K": 6144,
+      "pairs": [
+        [
+          "nll_barriers",
+          "k_loop_unroll4"
+        ]
+      ],
+      "variants": [
+        {
+          "variant": "nll_barriers",
+          "control": "k_loop_unroll4",
+          "median_us": 991.5722131729126,
+          "control_median_us": 991.8247699737549,
+          "paired_delta_us": -0.7821798324584961,
+          "paired_delta_min_us": -1.1610825856527072,
+          "paired_delta_max_us": 0.36214192708337123,
+          "noise_us": 1.5232245127360784,
+          "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-nll_barriers.s",
+          "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "nll_barriers",
+            "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+            "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+            "output": "kernels/8192_6144_25600-nll_barriers.s",
+            "output_sha256": "bb98b8983865df53154207969c37ed1dd49fd2586bc16cfe44bfabc4ce59d26b",
+            "diff": "kernels/8192_6144_25600-nll_barriers.diff",
+            "description": "Remove 3 LDS reuse barriers from fused final K tile; retain every LDS read completion wait and preceding NGLL availability barrier",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "PostLoopStoreInNll=1",
+            "config": "specs/8192_6144_25600-lean-config.json"
+          }
+        }
+      ],
+      "variant_count": 1,
+      "best": {
+        "variant": "nll_barriers",
+        "control": "k_loop_unroll4",
+        "median_us": 991.5722131729126,
+        "control_median_us": 991.8247699737549,
+        "paired_delta_us": -0.7821798324584961,
+        "paired_delta_min_us": -1.1610825856527072,
+        "paired_delta_max_us": 0.36214192708337123,
+        "noise_us": 1.5232245127360784,
+        "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-nll_barriers.s",
+        "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+        "provenance": {
+          "shape": "8192_6144_25600",
+          "label": "nll_barriers",
+          "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+          "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+          "output": "kernels/8192_6144_25600-nll_barriers.s",
+          "output_sha256": "bb98b8983865df53154207969c37ed1dd49fd2586bc16cfe44bfabc4ce59d26b",
+          "diff": "kernels/8192_6144_25600-nll_barriers.diff",
+          "description": "Remove 3 LDS reuse barriers from fused final K tile; retain every LDS read completion wait and preceding NGLL availability barrier",
+          "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+          "settings": "PostLoopStoreInNll=1",
+          "config": "specs/8192_6144_25600-lean-config.json"
+        }
+      }
+    }
+  ],
+  "extra_investigation": {
+    "status": "DONE",
+    "families": [
+      {
+        "group": "Output cache policy",
+        "tried": "PLSIN1 final-parent candidates; fixed hipBLASLt M=25600 N=8192 K=6144",
+        "M": 25600,
+        "N": 8192,
+        "K": 6144,
+        "pairs": [
+          [
+            "output_nt",
+            "k_loop_unroll4"
+          ],
+          [
+            "output_sc1",
+            "k_loop_unroll4"
+          ],
+          [
+            "output_sc1nt",
+            "k_loop_unroll4"
+          ]
+        ],
+        "variants": [
+          {
+            "variant": "output_nt",
+            "control": "k_loop_unroll4",
+            "median_us": 1010.1404110590618,
+            "control_median_us": 991.8247699737549,
+            "paired_delta_us": 18.40081214904791,
+            "paired_delta_min_us": 18.239895502726313,
+            "paired_delta_max_us": 20.456854502360102,
+            "noise_us": 2.216958999633789,
+            "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-output_nt.s",
+            "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+            "provenance": {
+              "shape": "8192_6144_25600",
+              "label": "output_nt",
+              "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+              "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+              "output": "kernels/8192_6144_25600-output_nt.s",
+              "output_sha256": "054386074ede1ff8563838df9587b81a0519df03364d56eb101ad4d5fc2f959e",
+              "diff": "kernels/8192_6144_25600-output_nt.diff",
+              "description": "Output cache policy nt; alter only store flags in every PLSIN1 output path (832 static stores)",
+              "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+              "settings": "PostLoopStoreInNll=1",
+              "config": "specs/8192_6144_25600-lean-config.json"
+            }
+          },
+          {
+            "variant": "output_sc1",
+            "control": "k_loop_unroll4",
+            "median_us": 983.2879781723022,
+            "control_median_us": 991.8247699737549,
+            "paired_delta_us": -8.490816752115848,
+            "paired_delta_min_us": -9.90017255147302,
+            "paired_delta_max_us": -7.210397720336914,
+            "noise_us": 2.6897748311361056,
+            "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-output_sc1.s",
+            "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+            "provenance": {
+              "shape": "8192_6144_25600",
+              "label": "output_sc1",
+              "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+              "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+              "output": "kernels/8192_6144_25600-output_sc1.s",
+              "output_sha256": "b479410007ceb182ac9c2e3fdd59545201e1124ade11efa69e936fe868edb724",
+              "diff": "kernels/8192_6144_25600-output_sc1.diff",
+              "description": "Output cache policy sc1; alter only store flags in every PLSIN1 output path (832 static stores)",
+              "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+              "settings": "PostLoopStoreInNll=1",
+              "config": "specs/8192_6144_25600-lean-config.json"
+            }
+          },
+          {
+            "variant": "output_sc1nt",
+            "control": "k_loop_unroll4",
+            "median_us": 982.3278745015461,
+            "control_median_us": 991.8247699737549,
+            "paired_delta_us": -9.66628392537433,
+            "paired_delta_min_us": -10.323317845662359,
+            "paired_delta_max_us": -8.695904413859012,
+            "noise_us": 1.6274134318033475,
+            "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-output_sc1nt.s",
+            "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+            "provenance": {
+              "shape": "8192_6144_25600",
+              "label": "output_sc1nt",
+              "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+              "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+              "output": "kernels/8192_6144_25600-output_sc1nt.s",
+              "output_sha256": "dfecfaee404455bc7a3867581f1078ae13e46a36139401af831396609797d5b2",
+              "diff": "kernels/8192_6144_25600-output_sc1nt.diff",
+              "description": "Output cache policy sc1 nt; alter only store flags in every PLSIN1 output path (832 static stores)",
+              "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+              "settings": "PostLoopStoreInNll=1",
+              "config": "specs/8192_6144_25600-lean-config.json"
+            }
+          }
+        ],
+        "variant_count": 3,
+        "best": {
+          "variant": "output_sc1nt",
+          "control": "k_loop_unroll4",
+          "median_us": 982.3278745015461,
+          "control_median_us": 991.8247699737549,
+          "paired_delta_us": -9.66628392537433,
+          "paired_delta_min_us": -10.323317845662359,
+          "paired_delta_max_us": -8.695904413859012,
+          "noise_us": 1.6274134318033475,
+          "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-output_sc1nt.s",
+          "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "output_sc1nt",
+            "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+            "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+            "output": "kernels/8192_6144_25600-output_sc1nt.s",
+            "output_sha256": "dfecfaee404455bc7a3867581f1078ae13e46a36139401af831396609797d5b2",
+            "diff": "kernels/8192_6144_25600-output_sc1nt.diff",
+            "description": "Output cache policy sc1 nt; alter only store flags in every PLSIN1 output path (832 static stores)",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "PostLoopStoreInNll=1",
+            "config": "specs/8192_6144_25600-lean-config.json"
+          }
+        }
+      },
+      {
+        "group": "MFMA wave priority",
+        "tried": "PLSIN1 final-parent candidates; fixed hipBLASLt M=25600 N=8192 K=6144",
+        "M": 25600,
+        "N": 8192,
+        "K": 6144,
+        "pairs": [
+          [
+            "mfma_priority1",
+            "k_loop_unroll4"
+          ],
+          [
+            "mfma_priority2",
+            "k_loop_unroll4"
+          ]
+        ],
+        "variants": [
+          {
+            "variant": "mfma_priority1",
+            "control": "k_loop_unroll4",
+            "median_us": 994.460924466451,
+            "control_median_us": 991.8247699737549,
+            "paired_delta_us": 2.326043446858762,
+            "paired_delta_min_us": 0.9967168172202037,
+            "paired_delta_max_us": 3.509696324666379,
+            "noise_us": 2.5129795074461754,
+            "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-mfma_priority1.s",
+            "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+            "provenance": {
+              "shape": "8192_6144_25600",
+              "label": "mfma_priority1",
+              "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+              "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+              "output": "kernels/8192_6144_25600-mfma_priority1.s",
+              "output_sha256": "0c3574901a13e0b2a40932e907637abb76bb13f6ccede5b515e36eda113d7e72",
+              "diff": "kernels/8192_6144_25600-mfma_priority1.diff",
+              "description": "Prioritize main-loop MFMA at level 1; reset at memory/partition barriers and loop exits",
+              "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+              "settings": "PostLoopStoreInNll=1",
+              "config": "specs/8192_6144_25600-lean-config.json"
+            }
+          },
+          {
+            "variant": "mfma_priority2",
+            "control": "k_loop_unroll4",
+            "median_us": 993.6638514200846,
+            "control_median_us": 991.8247699737549,
+            "paired_delta_us": 1.8681923548380723,
+            "paired_delta_min_us": 0.5359649658203125,
+            "paired_delta_max_us": 4.0372689565023165,
+            "noise_us": 3.501303990682004,
+            "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-mfma_priority2.s",
+            "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+            "provenance": {
+              "shape": "8192_6144_25600",
+              "label": "mfma_priority2",
+              "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+              "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+              "output": "kernels/8192_6144_25600-mfma_priority2.s",
+              "output_sha256": "ef0341b2ba1b0072b002b04ffd6b23e23e1d7e1f02cb8c9336be5e7618c6d7ea",
+              "diff": "kernels/8192_6144_25600-mfma_priority2.diff",
+              "description": "Prioritize main-loop MFMA at level 2; reset at memory/partition barriers and loop exits",
+              "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+              "settings": "PostLoopStoreInNll=1",
+              "config": "specs/8192_6144_25600-lean-config.json"
+            }
+          }
+        ],
+        "variant_count": 2,
+        "best": {
+          "variant": "mfma_priority2",
+          "control": "k_loop_unroll4",
+          "median_us": 993.6638514200846,
+          "control_median_us": 991.8247699737549,
+          "paired_delta_us": 1.8681923548380723,
+          "paired_delta_min_us": 0.5359649658203125,
+          "paired_delta_max_us": 4.0372689565023165,
+          "noise_us": 3.501303990682004,
+          "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-mfma_priority2.s",
+          "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "mfma_priority2",
+            "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+            "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+            "output": "kernels/8192_6144_25600-mfma_priority2.s",
+            "output_sha256": "ef0341b2ba1b0072b002b04ffd6b23e23e1d7e1f02cb8c9336be5e7618c6d7ea",
+            "diff": "kernels/8192_6144_25600-mfma_priority2.diff",
+            "description": "Prioritize main-loop MFMA at level 2; reset at memory/partition barriers and loop exits",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "PostLoopStoreInNll=1",
+            "config": "specs/8192_6144_25600-lean-config.json"
+          }
+        }
+      },
+      {
+        "group": "Final K tile LDS barriers",
+        "tried": "PLSIN1 final-parent candidates; fixed hipBLASLt M=25600 N=8192 K=6144",
+        "M": 25600,
+        "N": 8192,
+        "K": 6144,
+        "pairs": [
+          [
+            "nll_barriers",
+            "k_loop_unroll4"
+          ]
+        ],
+        "variants": [
+          {
+            "variant": "nll_barriers",
+            "control": "k_loop_unroll4",
+            "median_us": 991.5722131729126,
+            "control_median_us": 991.8247699737549,
+            "paired_delta_us": -0.7821798324584961,
+            "paired_delta_min_us": -1.1610825856527072,
+            "paired_delta_max_us": 0.36214192708337123,
+            "noise_us": 1.5232245127360784,
+            "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-nll_barriers.s",
+            "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+            "provenance": {
+              "shape": "8192_6144_25600",
+              "label": "nll_barriers",
+              "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+              "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+              "output": "kernels/8192_6144_25600-nll_barriers.s",
+              "output_sha256": "bb98b8983865df53154207969c37ed1dd49fd2586bc16cfe44bfabc4ce59d26b",
+              "diff": "kernels/8192_6144_25600-nll_barriers.diff",
+              "description": "Remove 3 LDS reuse barriers from fused final K tile; retain every LDS read completion wait and preceding NGLL availability barrier",
+              "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+              "settings": "PostLoopStoreInNll=1",
+              "config": "specs/8192_6144_25600-lean-config.json"
+            }
+          }
+        ],
+        "variant_count": 1,
+        "best": {
+          "variant": "nll_barriers",
+          "control": "k_loop_unroll4",
+          "median_us": 991.5722131729126,
+          "control_median_us": 991.8247699737549,
+          "paired_delta_us": -0.7821798324584961,
+          "paired_delta_min_us": -1.1610825856527072,
+          "paired_delta_max_us": 0.36214192708337123,
+          "noise_us": 1.5232245127360784,
+          "kernel_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-nll_barriers.s",
+          "control_link": "https://github.com/rkayaith/rocm-libraries/blob/72ea1b3e6fdebfac0c7f248f4395c0f71a563b56/projects/hipblaslt/prototypes/mxfp8-proto/plsin/kernels/8192_6144_25600-k_loop_unroll4.s",
+          "provenance": {
+            "shape": "8192_6144_25600",
+            "label": "nll_barriers",
+            "parent": "kernels/8192_6144_25600-k_loop_unroll4.s",
+            "parent_sha256": "c86c29c9292b583724ca01e52761e7d39224a9263a321a92c67f95d0bfac4c06",
+            "output": "kernels/8192_6144_25600-nll_barriers.s",
+            "output_sha256": "bb98b8983865df53154207969c37ed1dd49fd2586bc16cfe44bfabc4ce59d26b",
+            "diff": "kernels/8192_6144_25600-nll_barriers.diff",
+            "description": "Remove 3 LDS reuse barriers from fused final K tile; retain every LDS read completion wait and preceding NGLL availability barrier",
+            "generator_commit": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+            "settings": "PostLoopStoreInNll=1",
+            "config": "specs/8192_6144_25600-lean-config.json"
+          }
+        }
+      }
+    ],
+    "accepted_orders": 6,
+    "sacrificial_spread_us": 2.2770881652830894,
+    "window_method": "3s sustained, last2s",
+    "run_files": [
+      "results/plsin-extra-long-r1.json",
+      "results/plsin-extra-long-r2.json",
+      "results/plsin-extra-long-r3.json",
+      "results/plsin-extra-long-r4.json",
+      "results/plsin-extra-long-r5.json",
+      "results/plsin-extra-long-r6.json"
+    ]
+  }
+}
