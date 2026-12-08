@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Use our new capture of the identical generated kernel when an old raw capture was deleted."""
 from pathlib import Path
 import json,hashlib,yaml

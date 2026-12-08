@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Run the authorized TASK A batch and summarize only after every shape succeeds."""
 from pathlib import Path
 import subprocess as sp,sys,json,time,os

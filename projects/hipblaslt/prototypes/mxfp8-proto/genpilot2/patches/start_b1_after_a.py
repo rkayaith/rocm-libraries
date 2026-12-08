@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Enforce TASK A completion and verification before starting the first large-N study."""
 from pathlib import Path
 import time,json,subprocess as sp,shutil,hashlib

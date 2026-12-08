@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Generate the second study independently from its own full-CI capture."""
 from pathlib import Path
 import subprocess as sp,json,hashlib,struct,sys,shutil

@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Resolve historical records to immutable remote inputs without copying captures or assembly."""
 from pathlib import Path
 import json,re,math

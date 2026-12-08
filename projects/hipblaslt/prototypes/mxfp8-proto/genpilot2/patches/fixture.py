@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Probe fixture for plain AITER GEMM calls; PyTorch Y[N,M]=X[N,K]@W[M,K].T."""
 import os,torch
 T=int(os.environ.get('ASMLAB_T','32'));H1=int(os.environ.get('ASMLAB_H1','5120'));H2=int(os.environ.get('ASMLAB_H2','1152'))

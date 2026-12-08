@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Download and verify every generic/gfx950 component archive from the pinned CI run."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path

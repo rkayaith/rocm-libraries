@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Keep compact weight-scale descriptor limits synchronized with the eight-byte K-slice advance.
 
 The compact rewrite retained a 16-byte expanded-scale window while changing each K-slice advance to eight bytes. A final 16-byte prefetch therefore crossed the end of the last compact scale row. Retain the full remaining scale row at initialization, subtract the local Stream-K offset, and shrink/saturate the descriptor with every base advance. No required scale byte is removed.

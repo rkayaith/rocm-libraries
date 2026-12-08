@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 set -euo pipefail
 shared_root=/dev/shm/rkayaith-mi355prep-20261207
 rb_root=/dev/shm/rkayaith-genpilot2-20261208

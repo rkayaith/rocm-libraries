@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Sequential host-side batches with full rotation, exact bytes, three paired orders, and activity gates."""
 from pathlib import Path
 import json,os,subprocess as sp,time,shutil,statistics as st,sys

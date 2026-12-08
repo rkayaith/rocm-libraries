@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Specialize captured generated alpha-one blocks, without moving code or metadata."""
 from pathlib import Path
 import argparse,hashlib,json,os,re,struct

@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Reproduce a recorded generated-kernel byte patch from its SHA-verified parent ELF."""
 from pathlib import Path
 import argparse,hashlib,json,struct

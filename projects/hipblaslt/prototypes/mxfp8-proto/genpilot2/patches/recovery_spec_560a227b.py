@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """spec.py IN.s OUT.s [options]: launch-specialized fast path for the 1-wave MT32x32x256 4-way split-K kernel
 (M=1152/1792 N=32 K=5120, preshuffled weights straight to registers, activations through an LDS ring).
 

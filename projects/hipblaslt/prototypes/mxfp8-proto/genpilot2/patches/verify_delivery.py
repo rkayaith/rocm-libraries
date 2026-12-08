@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Verify delivery evidence against the current manifests, including stale-source rejection."""
 from pathlib import Path
 import json,re,statistics as st,hashlib,sys

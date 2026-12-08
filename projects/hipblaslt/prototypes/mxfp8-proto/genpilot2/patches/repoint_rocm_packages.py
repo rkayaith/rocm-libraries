@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Keep wheel Python metadata; use exclusively the full CI prefix for all native ROCm bytes."""
 from pathlib import Path
 import sysconfig,shutil,json,hashlib

@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 # Source inside a round7 task container. The primary selected GPU is logical 0.
 export HIP_VISIBLE_DEVICES=${HIP_VISIBLE_DEVICES:-0}
 export ASMLAB_T=${ASMLAB_T:-32} ASMLAB_H1=${ASMLAB_H1:-5120} ASMLAB_H2=${ASMLAB_H2:-1152}

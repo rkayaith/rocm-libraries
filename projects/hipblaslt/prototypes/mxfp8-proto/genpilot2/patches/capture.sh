@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 # Capture one production GEMM-only launch.
 # Usage: capture.sh OUTDIR {hipbmm,flydsl} [ENV=val ...] -- [capture.py args]
 #   ASMLAB_LIB=prod|closest|reduce selects the hipBLASLt build (see env.sh).

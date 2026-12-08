@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Specialize alpha-one or output cache policy in an existing generated source."""
 from pathlib import Path
 import argparse,json,hashlib,re

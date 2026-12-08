@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Explicit row-to-source associations for the read-only published case-study inventory."""
 import json
 from pathlib import Path

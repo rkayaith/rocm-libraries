@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 # rocprofv3 kernel trace of replay.py `once` (eager launches cycling over the slots).
 # Usage: ktrace.sh LABEL [replay.py once args...]   -> /workspace/results/ktrace/LABEL/
 set -u

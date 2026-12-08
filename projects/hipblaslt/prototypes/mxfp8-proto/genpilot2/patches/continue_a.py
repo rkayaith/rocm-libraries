@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Run A0's noise extension and then TASK A, after the original status batch exits."""
 from pathlib import Path
 import sys,time,subprocess as sp,os,json

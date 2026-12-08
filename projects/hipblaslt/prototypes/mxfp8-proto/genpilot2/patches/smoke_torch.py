@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """No timing: verify the framework loads only native ROCm files from the full CI prefix."""
 from pathlib import Path
 import json,subprocess,hashlib,sys,importlib.metadata

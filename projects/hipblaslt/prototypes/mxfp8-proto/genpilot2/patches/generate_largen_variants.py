@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Use the shipped CI TensileLite generator to change wave layout or store vector width of the selected generated tile."""
 from pathlib import Path
 import sys,json,hashlib,argparse

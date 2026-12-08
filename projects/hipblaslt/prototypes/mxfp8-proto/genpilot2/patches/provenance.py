@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Record source revisions and exact working-tree content without GPU initialization."""
 from pathlib import Path
 import json,hashlib,subprocess as sp,time

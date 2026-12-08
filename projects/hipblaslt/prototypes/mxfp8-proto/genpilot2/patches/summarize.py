@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Reviewable medians and paired deltas from accepted full-CI replay records only."""
 from pathlib import Path
 import json,statistics as st,re,sys,fnmatch

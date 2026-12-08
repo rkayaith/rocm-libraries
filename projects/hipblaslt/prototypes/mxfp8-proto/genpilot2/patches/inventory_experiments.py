@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Audit available valid-output experiments behind case-study prose, including omitted sweep endpoints."""
 from pathlib import Path
 import json,hashlib,re,runpy

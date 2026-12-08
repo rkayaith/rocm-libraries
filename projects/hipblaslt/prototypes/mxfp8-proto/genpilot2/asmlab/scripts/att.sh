@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 # Thread trace (rocprofv3 ATT, decoder 0.1.6) of ONE replay variant, asm's warm method:
 # eager launches cycling over the rotating slots, trace kernel iteration ITER (default 4).
 # Usage: att.sh LABEL VARIANT_SPEC [ITER]   -> /workspace/results/att/LABEL/{phases.txt,summary.txt}

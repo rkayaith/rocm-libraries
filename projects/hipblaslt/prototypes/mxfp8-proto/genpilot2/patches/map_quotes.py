@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Explicit historical experiment associations; no inference from nearby numerical values."""
 from pathlib import Path
 import json

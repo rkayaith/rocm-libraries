@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Skip generated output edge-mask checks for descriptor dimensions divisible by MT256."""
 from pathlib import Path
 import argparse,hashlib,json,os,re,struct

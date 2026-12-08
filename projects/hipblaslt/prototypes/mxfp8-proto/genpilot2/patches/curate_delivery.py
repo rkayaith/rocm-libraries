@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Copy only reviewable reports, source modifications, and replay evidence into the authorized sparse clone."""
 from pathlib import Path
 import json,hashlib,shutil,sys,re

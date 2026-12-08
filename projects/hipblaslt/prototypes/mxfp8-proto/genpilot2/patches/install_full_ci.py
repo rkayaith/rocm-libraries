@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Populate only the full pinned CI ROCm prefix, backed by task-owned tmpfs."""
 from pathlib import Path
 import hashlib,json,sys,subprocess

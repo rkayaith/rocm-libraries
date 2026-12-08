@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 from pathlib import Path
 import subprocess as sp,json,time,shutil
 W=Path(__file__).resolve().parents[1];C="rkayaith-aiter-custom-hipblaslt-image-proto-fullci-casefix"

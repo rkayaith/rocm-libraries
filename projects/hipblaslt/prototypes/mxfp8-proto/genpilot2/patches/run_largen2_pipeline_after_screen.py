@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 from pathlib import Path
 import subprocess as sp,time,json,os
 pid=1868661

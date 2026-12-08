@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Package this study's sources and evidence without raw captures or built ELF files."""
 from pathlib import Path
 import argparse,shutil,json,hashlib

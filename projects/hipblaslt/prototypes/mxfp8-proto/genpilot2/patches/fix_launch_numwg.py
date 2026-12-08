@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Preserve historical logical numWG separately from the physical launch grid."""
 from pathlib import Path
 import json

@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 source /venv/bin/activate
 export PATH=/venv/bin:/opt/rocm/bin:/opt/rocm/llvm/bin:$PATH
 export ROCM_PATH=/opt/rocm HIP_PATH=/opt/rocm

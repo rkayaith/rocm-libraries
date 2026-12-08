@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Clip speculative scale loads at each row's actual end, retaining all consumed scale bytes."""
 from pathlib import Path
 import re,json,hashlib

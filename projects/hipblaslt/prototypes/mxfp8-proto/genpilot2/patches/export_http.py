@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Temporary capability-protected, read-only transfer of this task's export bundles."""
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,HTTPServer

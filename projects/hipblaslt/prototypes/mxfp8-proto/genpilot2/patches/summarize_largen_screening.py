@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Keep accepted paired screening results separate from the final optimization chain."""
 from pathlib import Path
 import argparse,json,statistics as st

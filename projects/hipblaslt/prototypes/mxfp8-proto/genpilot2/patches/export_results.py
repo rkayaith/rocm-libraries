@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Archive this task's reports, replay evidence and actual hazard modifications for transfer."""
 from pathlib import Path
 import tarfile,sys,json,hashlib,shutil,time,io,re

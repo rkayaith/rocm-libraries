@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Resolve quoted-experiment sources and combine them with each shape's existing paired chain."""
 from pathlib import Path
 import json,hashlib,math,fnmatch

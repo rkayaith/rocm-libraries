@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Patch cache policy in a captured TensileLite ELF; verify each original ISA encoding."""
 from pathlib import Path
 import argparse,hashlib,json,os,re,struct,subprocess as sp

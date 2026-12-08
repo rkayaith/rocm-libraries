@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 # Run locally or on the MI350X host; names are task slugs, e.g. remeasure.
 set -euo pipefail
 if [[ $# -lt 2 || $# -gt 3 ]]; then

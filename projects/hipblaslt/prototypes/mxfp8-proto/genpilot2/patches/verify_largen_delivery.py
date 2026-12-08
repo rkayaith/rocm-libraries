@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Audit accepted large-N measurements and the curated artifact hashes."""
 from pathlib import Path
 import argparse,json,hashlib,statistics as st

@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 from pathlib import Path
 import json,hashlib,torch,fixture,importlib.metadata
 fixture.setup_environment()

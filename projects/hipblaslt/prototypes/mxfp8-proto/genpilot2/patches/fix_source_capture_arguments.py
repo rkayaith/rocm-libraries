@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """Restore source-guarded WGM and explicitly associated historical launch captures; source bytes stay unchanged."""
 from pathlib import Path
 import json,re,hashlib
