@@ -4684,7 +4684,7 @@ class GlobalWriteBatchWriter:
 
   def _epilogueNtd(self) -> int:
     """NonTemporalD for the fused store's D writes."""
-    return int(self.kernel["NonTemporalD"])
+    return self.parentWriter.outputStoreNonTemporal(self.kernel)
 
   def _emit16bitSubtilePairedStorePhase2(self, addrCalc, tt0: int = 0, pending_lgkm=None, interior: bool = False, forceSlc: bool = False, vPackOverride=None, emitStore: bool = True) -> Module:
     """Phase 2 (consume) of the paired dwordx4 store — see _emit16bitSubtilePairedStore.

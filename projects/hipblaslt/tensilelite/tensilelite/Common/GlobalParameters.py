@@ -770,6 +770,8 @@ defaultBenchmarkCommonParameters = [
 
 
 
+defaultBenchmarkCommonParameters.append({"Mxfp8GenOutputStoreHint": [False]})
+
 defaultSolution = {}
 for paramDict in defaultBenchmarkCommonParameters:
     for key, value in paramDict.items():

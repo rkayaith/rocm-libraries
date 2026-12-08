@@ -2805,6 +2805,32 @@ class Solution(collections.abc.Mapping):
     dcpAutoSkip=None
   ):
     """Derive, stepping auto's pair ranking past a pair the LDS check refuses."""
+    if state.get("Mxfp8GenOutputStoreHint", False):
+      pt = state["ProblemType"]
+      matches = (
+        tuple(state["ISA"]) == (9, 5, 0)
+        and state["KernelLanguage"] == "Assembly"
+        and state["UseSubtileImpl"]
+        and state["MatrixInstruction"] == [16, 16, 128, 1]
+        and state["MIWaveTile"] == [1, 2] and state["MIWaveGroup"] == [2, 1]
+        and state["DepthU"] == 256 and state["PrefetchGlobalRead"] == 2
+        and state["LocalSplitU"] == 1 and state["WavefrontSize"] == 64
+        and state["TileProcessingStrategy"] == "StreamK"
+        and state["WorkAssignment"] == "StaticGrid" and state["GlobalSplitU"] == 0
+        and pt["DataType"].isFloat8() and pt["DestDataType"].isBFloat16()
+        and pt["ComputeDataType"].isSingle()
+        and pt["TransposeA"] and not pt["TransposeB"]
+        and pt["MXBlockA"] == 32 and pt["MXBlockB"] == 32
+        and state["NonTemporalD"] == 4 and state["StoreVectorWidth"] == 4
+        and state["StoreRemapVectorWidth"] == 0
+      )
+      if not matches:
+        reject(state, printRejectionReason,
+               "Mxfp8GenOutputStoreHint requires gfx950 MXFP8 TN MT32x32x256, "
+               "two waves, PGR2, LSU1, StaticGrid StreamK, BF16 D and NonTemporalD=4")
+        return
+
+
     if state["ProblemType"].get("OutputPeerD", False):
       unmet = Solution.outputPeerDUnmet(state)
       if unmet:

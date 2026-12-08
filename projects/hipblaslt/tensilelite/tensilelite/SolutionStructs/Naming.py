@@ -231,6 +231,8 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
 
     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
+    if not state.get("Mxfp8GenOutputStoreHint", False):
+      requiredParametersTemp.discard("Mxfp8GenOutputStoreHint")
     if state.get("TileProcessingStrategy", "None") != "StreamK":
       requiredParametersTemp.difference_update({"StreamKAtomic", "StreamKFixupTreeReduction", "DebugStreamK"})
     if state.get("TileProcessingStrategy", "None") == "None":

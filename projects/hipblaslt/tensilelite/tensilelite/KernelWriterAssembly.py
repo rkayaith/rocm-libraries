@@ -19652,7 +19652,7 @@ class KernelWriterAssembly(KernelWriter):
     addr0 = vgpr(vTmp)
 
     isGlc, isSlc, isNT, scope, th, nv = decodeNonTemporal(
-        self.states.asmCaps, kernel["NonTemporalD"], _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"))
+        self.states.asmCaps, self.outputStoreNonTemporal(kernel), _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"))
     if kernel["_GlobalAccumulation"] == "MultipleBufferSingleKernel":
       isGlc, isSlc, isNT, scope, th, nv = forceCoherentNonTemporal(
           self.states.asmCaps, isNT, _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"), scope)
@@ -23379,6 +23379,12 @@ class KernelWriterAssembly(KernelWriter):
       return Module("Empty load")
     return self.addVecGlobalLoad(dataType, kernel, biasVgpr, addr0, addr1, addrCalc.biasOffset[factorDim], gwvw, comment="Load Bias")
 
+  def outputStoreNonTemporal(self, kernel):
+    """Select the D instruction modifier at emission, preserving workspace hints."""
+    if kernel.get("Mxfp8GenOutputStoreHint", False):
+      return 0
+    return int(kernel["NonTemporalD"])
+
   def addStore(self, kernel, ss, tc: str, addrCalc, sumIdx, tmpS01, edge, elementIdx=None, batchIdx=None,
                wsOffset=0, overrideAfterPrimerRows=0, comment="addStore", forceSlc: bool = False,
                peerD: bool = False):
@@ -23408,7 +23414,7 @@ class KernelWriterAssembly(KernelWriter):
 
       if tc == 'D':
         isGlc, isSlc, isNT, scope, th, nv = decodeNonTemporal(
-            self.states.asmCaps, kernel["NonTemporalD"], _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"))
+            self.states.asmCaps, self.outputStoreNonTemporal(kernel), _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"))
         isSlc = bool(isSlc or forceSlc)
         bps = self.states.bpeCexternal * ss.cfg.gwvw
         rpv = self.states.bpeCexternal * ss.cfg.gwvw / self.states.bpr
@@ -23433,7 +23439,7 @@ class KernelWriterAssembly(KernelWriter):
         globalOffset = addrCalc.globalOffset
       elif tc == 'TD':
         isGlc, isSlc, isNT, scope, th, nv = decodeNonTemporal(
-            self.states.asmCaps, kernel["NonTemporalD"], _temporalHint(kernel, "TD"), _nonVolatile(kernel, "TD"))
+            self.states.asmCaps, self.outputStoreNonTemporal(kernel), _temporalHint(kernel, "TD"), _nonVolatile(kernel, "TD"))
         isGlc, isSlc, isNT, scope, th, nv = forceCoherentNonTemporal(
             self.states.asmCaps, isNT, _temporalHint(kernel, "TD"), _nonVolatile(kernel, "TD"), scope)
 
