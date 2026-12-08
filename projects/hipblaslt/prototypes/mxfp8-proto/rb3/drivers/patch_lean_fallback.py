@@ -24,7 +24,7 @@ S = 'label_LS96_Stock'
 c = ['/* ===== lean full-tile store (n2048 asm prototype) ===== */',
      's_waitcnt lgkmcnt(0)',
      's_and_b32 s8, s[sgprArgType], 0xff', 's_cmp_eq_u32 s8, 2', f's_cbranch_scc1 {S}',
-     
+
      's_cmp_eq_u32 s[sgprBeta], 0', f's_cbranch_scc0 {S}',
      's_or_b32 s8, s72, s73'] + [f's_or_b32 s8, s8, s{r}' for r in (74, 75, 76, 77, 78, 79, 84)] + [
      's_cmp_eq_u32 s8, 0', f's_cbranch_scc0 {S}',
