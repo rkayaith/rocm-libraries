@@ -2805,7 +2805,7 @@ class Solution(collections.abc.Mapping):
     dcpAutoSkip=None
   ):
     """Derive, stepping auto's pair ranking past a pair the LDS check refuses."""
-    if state.get("Mxfp8GenOutputStoreHint", False):
+    if state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
       pt = state["ProblemType"]
       matches = (
         tuple(state["ISA"]) == (9, 5, 0)
@@ -2826,7 +2826,7 @@ class Solution(collections.abc.Mapping):
       )
       if not matches:
         reject(state, printRejectionReason,
-               "Mxfp8GenOutputStoreHint requires gfx950 MXFP8 TN MT32x32x256, "
+               "MXFP8 generator pilot flags require gfx950 MXFP8 TN MT32x32x256, "
                "two waves, PGR2, LSU1, StaticGrid StreamK, BF16 D and NonTemporalD=4")
         return
 
@@ -8292,6 +8292,11 @@ class Solution(collections.abc.Mapping):
       reject(state, printRejectionReason,
              "InitCIterWmma=1 requires EnableMatrixInstruction/HasWMMA_AccImmZero, single summation index, and not LdsInitCVgprs/ForceUnrollSubIter/Complex/Sparse")
       return
+
+    # The exact MXFP8 pilot keeps accumulators in architectural VGPRs,
+    # avoiding the AGPR-to-VGPR epilogue copy on either store path.
+    if state.get("Mxfp8GenEpilogueTrim", False):
+      state["MIArchVgpr"] = True
 
     # force MIArchVgpr when using WMMA
     if state["EnableMatrixInstruction"] and isaInfoMap[isa].asmCaps["HasWMMA"]:

@@ -874,6 +874,10 @@ class TileInfo:
 
     isDTile = isinstance(self.geometry, CDTileGeometry)
     maxAgpr = writer.states.regCaps["PhysicalMaxVgpr"] - writer.states.regCaps["MaxVgpr"] if isDTile else 0
+    if kernel.get("Mxfp8GenEpilogueTrim", False):
+      # MIArchVgpr names the D registers as VGPRs; allocate them from that
+      # pool too, so they cannot alias Serial or the LDS address registers.
+      maxAgpr = 0
 
     for i in range(numMMATiles):
       if isDTile and writer.agprPool.size() < maxAgpr:

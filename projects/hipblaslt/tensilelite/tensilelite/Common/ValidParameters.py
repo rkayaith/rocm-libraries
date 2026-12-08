@@ -295,6 +295,7 @@ def makeValidMatrixInstructions():
 
 
 validParameters = { # we need to make sure this matches develop
+    "Mxfp8GenEpilogueTrim": [False, True],
     "Mxfp8GenOutputStoreHint": [False, True],
     # 0: Global read is along parallel direction in thread level,
     #     each load instruction stride whole threads.

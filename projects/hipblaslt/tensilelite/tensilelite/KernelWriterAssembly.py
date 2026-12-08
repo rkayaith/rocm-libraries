@@ -18762,8 +18762,9 @@ class KernelWriterAssembly(KernelWriter):
 
     # ValuC base marker (serialized subtile store reads accs into a small window).
     fusedStartVgprValu = self.vgprPool.checkOutAligned(1, 4, tag="fusedStore_startVgprValu")
-    self.states.c.startVgprValu = fusedStartVgprValu
-    module.add(RegSet("v", "vgprValuC", fusedStartVgprValu))
+    self.states.c.startVgprValu = (spilledVgprBase if kernel.get("Mxfp8GenEpilogueTrim", False)
+                                 else fusedStartVgprValu)
+    module.add(RegSet("v", "vgprValuC", self.states.c.startVgprValu))
 
     # --- NonEdge guard SGPRs (normally allocated at post-loop L5159-5165, after
     # mainLoop). Allocate them NLL-locally from the drain-era pool and undefine
