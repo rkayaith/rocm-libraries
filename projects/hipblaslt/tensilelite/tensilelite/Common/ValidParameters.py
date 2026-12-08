@@ -295,6 +295,7 @@ def makeValidMatrixInstructions():
 
 
 validParameters = { # we need to make sure this matches develop
+    "GenHackAllcu": [False, True],
     "GenHackRetune": [False, True],
     "GenHackActivation": [False, True],
     "GenHackPrefetch": [False, True],
