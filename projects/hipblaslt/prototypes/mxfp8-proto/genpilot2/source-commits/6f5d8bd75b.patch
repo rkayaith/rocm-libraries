@@ -1,0 +1,232 @@
+commit 6f5d8bd75b7891fc3424875ff2c5ca85944ce5a0
+Author:     Rahul <rkayaith@gmail.com>
+AuthorDate: Tue Dec 8 17:17:33 2026 -0600
+Commit:     Rahul <rkayaith@gmail.com>
+CommitDate: Tue Dec 8 17:18:05 2026 -0600
+
+    mxfp8 gen: kernarg-preload-loads
+
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+index 6970f02cb2..78c31f6724 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+@@ -776,6 +776,8 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenEpilogueTrim": [False]})
+ 
+ defaultBenchmarkCommonParameters.append({"Mxfp8GenLeanEpilogue": [False]})
+ 
++defaultBenchmarkCommonParameters.append({"Mxfp8GenKernargPreloadLoads": [False]})
++
+ defaultSolution = {}
+ for paramDict in defaultBenchmarkCommonParameters:
+     for key, value in paramDict.items():
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+index 121d428e14..f2c398a36b 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+@@ -295,6 +295,7 @@ def makeValidMatrixInstructions():
+ 
+ 
+ validParameters = { # we need to make sure this matches develop
++    "Mxfp8GenKernargPreloadLoads": [False, True],
+     "Mxfp8GenLeanEpilogue": [False, True],
+     "Mxfp8GenEpilogueTrim": [False, True],
+     "Mxfp8GenOutputStoreHint": [False, True],
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py
+index 89abf4b4bd..2dea827175 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py
+@@ -389,6 +389,14 @@ class InstructionEmitter:
+         tensor = placement.tensor
+         if tensor in ('A', 'B'):
+             ti = self.tileInfoMap[tensor]
++            early = (self.kernel.get("Mxfp8GenKernargPreloadLoads", False)
++                     and getattr(self, "_mxfp8Preloop", False)
++                     and tensor == 'A' and placement.mtIteration == 0)
++            skip = None
++            if early:
++                skip = Label(self.writer.labels.getNameInc("Mxfp8ConsumeEarlyA"), "")
++                module.add(SCmpEQU32(src0=sgpr("Mxfp8EarlyA"), src1=1))
++                module.add(SCBranchSCC1(labelName=skip.getLabelName()))
+             grGran = self.config.grA if tensor == 'A' else self.config.grB
+             uid_k_base = placement.unrollId * grGran.k
+             subtileShapeK = int(ti.subtileShape[1])
+@@ -397,6 +405,8 @@ class InstructionEmitter:
+                     subtileK = (k - uid_k_base) // subtileShapeK
+                     module.add(emitSingleBufferLoad(ti, self.kernel, tileId, subtileK,
+                                                     writer=self.writer))
++            if skip is not None:
++                module.add(skip)
+         elif tensor in ('SA', 'SB'):
+             # Dual-period MXFP8: one scale epoch (256 K) feeds scaleReuse data
+             # iterations.  Prefetch the next epoch's scales (SRD advance + DTL
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
+index b604cea6ce..7d9460f1b8 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
+@@ -8197,7 +8197,11 @@ class LogicalScheduler:
+         self.build_nll()
+         self.build_tailloop_pgr0()
+ 
++        emitter._mxfp8Preloop = kernel.get("Mxfp8GenKernargPreloadLoads", False)
+         emitter.populate(self._preloop_emitted, unroll_iter=0)
++        emitter._mxfp8Preloop = False
++        if kernel.get("Mxfp8GenKernargPreloadLoads", False):
++            writer.sgprPool.checkIn(writer.sgprs["Mxfp8EarlyA"])
+ 
+         self._emitted_per_unroll = []
+         self._ngll_per_unroll = []
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+index 54b22eb910..1207b8d069 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+@@ -4025,6 +4025,10 @@ class KernelWriterAssembly(KernelWriter):
+             break
+           self.states.preloadGuard.append(tmpSgpr)
+ 
++      if kernel.get("Mxfp8GenKernargPreloadLoads", False):
++        module.add(self.defineSgpr("Mxfp8EarlyA", 1))
++        moduleArgs.add(SMovB32(dst=sgpr("Mxfp8EarlyA"), src=0))
++
+       if kernel["ProblemType"]["StochasticRounding"] and not self.states.asmCaps["v_prng_b32"]:
+         module.add(self.defineSgpr("RNDSeed", 1))
+ 
+@@ -4124,6 +4128,8 @@ class KernelWriterAssembly(KernelWriter):
+           for i in range(64 - total_inst_dwords):
+             moduleArgs.add(SNop(waitState=0, comment=""))
+         moduleArgs.add(Label("Preload_Offset_Start", ""))
++        if kernel.get("Mxfp8GenKernargPreloadLoads", False):
++          moduleArgs.add(SMovB32(dst=sgpr("Mxfp8EarlyA"), src=0))
+         # Common args preload
+         preloadSgprStartIdx = self.states.rpga
+         moduleArgs.add(SAndB32(dst=sgpr(sgprNumsOfGemm), src0=hex(0x3FFFFFFF), src1=sgpr(preloadSgprStartIdx), comment="Get nums of gemm"))
+@@ -4165,6 +4171,8 @@ class KernelWriterAssembly(KernelWriter):
+           else:
+             moduleArgs.add(SMovB32(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum), src=sgpr(preloadSgprStartIdx+i), comment="move preload data to correct sgpr"))
+             i += 1
++        if kernel.get("Mxfp8GenKernargPreloadLoads", False):
++          moduleArgs.add(self.emitMxfp8KernargPreloadLoads(kernel, preloadSgprStartIdx, sgprArgType, sgprPackedArgs, sgprNumsOfGemm))
+         moduleArgs.add(SBranch(labelName=perloadLabelLoadEnd.getLabelName()))
+         moduleArgs.add(preloadLabelHBM)
+         moduleArgs.add(SMovB64(dst=sgpr("KernArgAddress", 2), src=sgpr(preloadSgprStartIdx+4, 2), comment="Load address of kernel arguments"))
+@@ -18627,6 +18635,79 @@ class KernelWriterAssembly(KernelWriter):
+       self.argLoader.setOffset(argOffset) # Restore offset
+     return module, definedNames
+ 
++  def emitMxfp8KernargPreloadLoads(self, kernel, preloadStart, argType, packed, gemms):
++    """Prefetch the first plain-A DepthU tile while deferred kernargs load.
++
++    This exact-shape pilot keeps the current contiguous operand and grid ABI.
++    Unlike the rb4 three-tile preshuffled ring, the normal PGR2 generator owns
++    two LDS slots; only the first tile is hoisted, without changing that ring.
++    The named flag makes the preloop consume the hoisted tile once.
++    """
++    module = Module("Mxfp8KernargPreloadLoads")
++    done = Label(self.labels.getNameInc("Mxfp8EarlyADone"), "")
++    rawWg = preloadStart + self.states.numSgprPreload
++    with self.allocTmpSgpr(4, alignment=4, tag="mxfp8EarlySrd") as sr, \
++         self.allocTmpSgpr(2, alignment=2, tag="mxfp8EarlyScratch") as sc:
++      srd, scratch = sr.idx, sc.idx
++      # Require the exact internal, single-gemm, one-tile-per-WG launch.
++      for reg, value in [(argType, 0), (gemms, 1), (packed, 0),
++                         (preloadStart+3, 128), (preloadStart+2, 0x40010001),
++                         (self.sgprs["SizesFree"], 4096),
++                         (self.sgprs["SizesFree"]+1, 32),
++                         (self.sgprs["SizesFree"]+2, 1),
++                         (self.sgprs["SizesSum"], 1280), (rawWg+1, 0), (rawWg+2, 0)]:
++        module.add(SMovB32(dst=sgpr(scratch), src=value))
++        module.add(SCmpEQU32(src0=sgpr(reg), src1=sgpr(scratch)))
++        module.add(SCBranchSCC0(labelName=done.getLabelName()))
++      module.add(SCmpLtU32(src0=sgpr(rawWg), src1=128))
++      module.add(SCBranchSCC0(labelName=done.getLabelName()))
++      module.add(SMovB64(dst=sgpr(srd, 2), src=sgpr("AddressA", 2)))
++      module.add(SMulI32(dst=sgpr(scratch), src0=sgpr(rawWg), src1=32*1280))
++      module.add(SAddU32(dst=sgpr(srd), src0=sgpr(srd), src1=sgpr(scratch)))
++      module.add(SAddCU32(dst=sgpr(srd+1), src0=sgpr(srd+1), src1=0))
++      module.add(SMovB32(dst=sgpr(srd+2), src=32*1280))
++      module.add(SMovB32(dst=sgpr(srd+3), src="Srd127_96"))
++      v = self.vgprPool.checkOut(5, tag="mxfp8EarlyCoordinates")
++      wave, col, row, offset, tmp = [v+i for i in range(5)]
++      # Serial is the generator's named entry ABI VGPR, before its self move.
++      module.add(VLShiftRightB32(dst=vgpr(wave), shiftHex=6, src=vgpr("Serial")))
++      module.add(VAndB32(dst=vgpr(row), src0=63, src1=vgpr("Serial")))
++      module.add(VLShiftRightB32(dst=vgpr(row), shiftHex=3, src=vgpr(row)))
++      module.add(VAndB32(dst=vgpr(col), src0=7, src1=vgpr("Serial")))
++      module.add(VLShiftRightB32(dst=vgpr(tmp), shiftHex=1, src=vgpr(row)))
++      module.add(VAndB32(dst=vgpr(tmp), src0=1, src1=vgpr(tmp)))
++      module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=2, src=vgpr(tmp)))
++      module.add(VXorB32(dst=vgpr(col), src0=vgpr(col), src1=vgpr(tmp)))
++      module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=4, src=vgpr(wave)))
++      module.add(VAddU32(dst=vgpr(row), src0=vgpr(row), src1=vgpr(tmp)))
++      module.add(VLShiftLeftB32(dst=vgpr(wave), shiftHex=11, src=vgpr(wave)))
++      module.add(SNop(waitState=0))
++      module.add(VReadfirstlaneB32(dst=sgpr(scratch+1), src=vgpr(wave)))
++      module.add(SNop(waitState=0))
++      module.add(SMovB32(dst=sgpr(scratch), src=1280))
++      for read in range(2):
++        if read:
++          module.add(VAddU32(dst=vgpr(row), src0=8, src1=vgpr(row)))
++          # The second 128-bit round rotates the lower two K-group bits.
++          module.add(VAndB32(dst=vgpr(tmp), src0=3, src1=vgpr(col)))
++          module.add(VAddU32(dst=vgpr(tmp), src0=2, src1=vgpr(tmp)))
++          module.add(VAndB32(dst=vgpr(tmp), src0=3, src1=vgpr(tmp)))
++          module.add(VAndB32(dst=vgpr(col), src0=4, src1=vgpr(col)))
++          module.add(VAddU32(dst=vgpr(col), src0=vgpr(col), src1=vgpr(tmp)))
++        module.add(VMulLOU32(dst=vgpr(offset), src0=sgpr(scratch), src1=vgpr(row)))
++        module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=4, src=vgpr(col)))
++        module.add(VAddU32(dst=vgpr(offset), src0=vgpr(offset), src1=vgpr(tmp)))
++        for window in range(2):
++          module.add(SAddU32(dst=mgpr(0), src0=sgpr(scratch+1), src1=read*1024+window*4096-window*128))
++          module.add(SNop(waitState=0, comment="gfx950 M0 to LDS-DMA"))
++          module.add(BufferLoadB128(dst=None, vaddr=vgpr(offset), saddr=sgpr(srd, 4), soffset=0,
++                                   mubuf=MUBUFModifiers(offen=True, lds=True, nt=bool(kernel["NonTemporalA"] & 4), offset12=window*128),
++                                   comment="kernarg-preload first A tile"))
++      module.add(SMovB32(dst=sgpr("Mxfp8EarlyA"), src=1))
++      self.vgprPool.checkIn(v)
++    module.add(done)
++    return module
++
+   def emitMxfp8LeanEpilogue(self, kernel, guarded=True):
+     """Whole 32x32 tile store from the generator's D tiles and pooled resources.
+ 
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+index b76ee64769..30f9ecfbf8 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+@@ -231,6 +231,8 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
+         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
+ 
+     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
++    if not state.get("Mxfp8GenKernargPreloadLoads", False):
++      requiredParametersTemp.discard("Mxfp8GenKernargPreloadLoads")
+     if not state.get("Mxfp8GenLeanEpilogue", False):
+       requiredParametersTemp.discard("Mxfp8GenLeanEpilogue")
+     if not state.get("Mxfp8GenEpilogueTrim", False):
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+index a3704df504..3d2083ab40 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+@@ -2805,7 +2805,7 @@ class Solution(collections.abc.Mapping):
+     dcpAutoSkip=None
+   ):
+     """Derive, stepping auto's pair ranking past a pair the LDS check refuses."""
+-    if state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
++    if state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
+       pt = state["ProblemType"]
+       matches = (
+         tuple(state["ISA"]) == (9, 5, 0)
+@@ -2828,6 +2828,15 @@ class Solution(collections.abc.Mapping):
+       )
+       if state.get("Mxfp8GenLeanEpilogue", False):
+         matches = matches and str(pt["ActivationType"]).lower() == "none"
++      if state.get("Mxfp8GenKernargPreloadLoads", False):
++        matches = matches and (state["PreloadKernArgs"] and state["DirectToLdsA"]
++                               and not state["DirectToVgprA"] and not state["SourceSwap"]
++                               and state["GlobalReadVectorWidthA"] == 16
++                               and state["NonTemporalA"] == 4 and state["StaggerU"] == 0
++                               and state["WorkGroupMapping"] == 1)
++        # Dispatch predicates pin the pilot's contiguous plain-A operand ABI.
++        state["AssertStrideAEqual"] = {0: 1, 1: 1280}
++        state["AssertSizeEqual"] = {0: 4096, 1: 32, 2: 1, 3: 1280}
+       if not matches:
+         reject(state, printRejectionReason,
+                "MXFP8 generator pilot flags require gfx950 MXFP8 TN MT32x32x256, "

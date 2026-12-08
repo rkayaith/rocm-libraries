@@ -1,0 +1,142 @@
+commit 0835896e85d8e35155d863f6ec2c2b00c77a2b0c
+Author:     Rahul <rkayaith@gmail.com>
+AuthorDate: Tue Dec 8 16:56:08 2026 -0600
+Commit:     Rahul <rkayaith@gmail.com>
+CommitDate: Tue Dec 8 17:18:05 2026 -0600
+
+    mxfp8 gen: epilogue-trim
+
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+index 2ce73f28af..d4eb19ea2b 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+@@ -772,6 +772,8 @@ defaultBenchmarkCommonParameters = [
+ 
+ defaultBenchmarkCommonParameters.append({"Mxfp8GenOutputStoreHint": [False]})
+ 
++defaultBenchmarkCommonParameters.append({"Mxfp8GenEpilogueTrim": [False]})
++
+ defaultSolution = {}
+ for paramDict in defaultBenchmarkCommonParameters:
+     for key, value in paramDict.items():
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+index 243c7d27dd..7bf09dc4d5 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+@@ -295,6 +295,7 @@ def makeValidMatrixInstructions():
+ 
+ 
+ validParameters = { # we need to make sure this matches develop
++    "Mxfp8GenEpilogueTrim": [False, True],
+     "Mxfp8GenOutputStoreHint": [False, True],
+     # 0: Global read is along parallel direction in thread level,
+     #     each load instruction stride whole threads.
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py b/projects/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py
+index 0e5d4994bd..77b80d18b6 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py
+@@ -6020,6 +6020,17 @@ class GlobalWriteBatchWriter:
+     if kernel["_GlobalAccumulation"] == 'MultipleBuffer':
+       return module
+ 
++    # Alpha has already been folded with scalar ScaleAB by the normal store
++    # prelude. Only exact 1.0 skips multiplication; all other values keep the
++    # original instruction path. SCC is local to this conditional block.
++    trimAlphaEnd = None
++    if kernel.get("Mxfp8GenEpilogueTrim", False) and self.parentWriter.do["ApplyAlpha"]:
++      trimAlphaEnd = Label(self.parentWriter.labels.getNameInc("Mxfp8AlphaOne"), "")
++      with self.parentWriter.allocTmpSgpr(1, tag="mxfp8AlphaOne") as tmp:
++        module.add(SMovB32(dst=sgpr(tmp.idx), src=hex(0x3f800000)))
++        module.add(SCmpEQU32(src0=sgpr("Alpha"), src1=sgpr(tmp.idx), comment="epilogue-trim: alpha == 1"))
++      module.add(SCBranchSCC1(labelName=trimAlphaEnd.getLabelName()))
++
+     if self.parentWriter.do["ApplyAlpha"]:
+       for vi in range(0, gwvw):
+         sumIdxV = elementSumIdx[elementIdx] + vi
+@@ -6130,6 +6141,8 @@ class GlobalWriteBatchWriter:
+             module.add(VFmaF64(dst=vgpr("ValuC+%u"%(newSumIdx2+2),2), src0=sgpr("Alpha+0",2), src1=vgpr("ValuC+%u"%(newSumIdx2+2),2), src2=vgpr(vtmp2,2)))
+           self.parentWriter.vgprPool.checkIn(vtmp1)
+           self.parentWriter.vgprPool.checkIn(vtmp2)
++    if trimAlphaEnd is not None:
++      module.add(trimAlphaEnd)
+     return module
+ 
+   def _addSumAlphaWithCBeta(self, kernel, ss, gwvw, elementIdx, vc0, tmpVgpr, cvtVgprStruct):
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Kernel.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Kernel.py
+index be1c918318..f8ba6ac19e 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Kernel.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Kernel.py
+@@ -874,6 +874,10 @@ class TileInfo:
+ 
+     isDTile = isinstance(self.geometry, CDTileGeometry)
+     maxAgpr = writer.states.regCaps["PhysicalMaxVgpr"] - writer.states.regCaps["MaxVgpr"] if isDTile else 0
++    if kernel.get("Mxfp8GenEpilogueTrim", False):
++      # MIArchVgpr names the D registers as VGPRs; allocate them from that
++      # pool too, so they cannot alias Serial or the LDS address registers.
++      maxAgpr = 0
+ 
+     for i in range(numMMATiles):
+       if isDTile and writer.agprPool.size() < maxAgpr:
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+index e4d2c9188d..c588c63312 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+@@ -18762,8 +18762,9 @@ class KernelWriterAssembly(KernelWriter):
+ 
+     # ValuC base marker (serialized subtile store reads accs into a small window).
+     fusedStartVgprValu = self.vgprPool.checkOutAligned(1, 4, tag="fusedStore_startVgprValu")
+-    self.states.c.startVgprValu = fusedStartVgprValu
+-    module.add(RegSet("v", "vgprValuC", fusedStartVgprValu))
++    self.states.c.startVgprValu = (spilledVgprBase if kernel.get("Mxfp8GenEpilogueTrim", False)
++                                 else fusedStartVgprValu)
++    module.add(RegSet("v", "vgprValuC", self.states.c.startVgprValu))
+ 
+     # --- NonEdge guard SGPRs (normally allocated at post-loop L5159-5165, after
+     # mainLoop). Allocate them NLL-locally from the drain-era pool and undefine
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+index 399724657b..4c612e06ca 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+@@ -231,6 +231,8 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
+         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
+ 
+     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
++    if not state.get("Mxfp8GenEpilogueTrim", False):
++      requiredParametersTemp.discard("Mxfp8GenEpilogueTrim")
+     if not state.get("Mxfp8GenOutputStoreHint", False):
+       requiredParametersTemp.discard("Mxfp8GenOutputStoreHint")
+     if state.get("TileProcessingStrategy", "None") != "StreamK":
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+index e6dfeee651..5442908fcc 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+@@ -2805,7 +2805,7 @@ class Solution(collections.abc.Mapping):
+     dcpAutoSkip=None
+   ):
+     """Derive, stepping auto's pair ranking past a pair the LDS check refuses."""
+-    if state.get("Mxfp8GenOutputStoreHint", False):
++    if state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
+       pt = state["ProblemType"]
+       matches = (
+         tuple(state["ISA"]) == (9, 5, 0)
+@@ -2826,7 +2826,7 @@ class Solution(collections.abc.Mapping):
+       )
+       if not matches:
+         reject(state, printRejectionReason,
+-               "Mxfp8GenOutputStoreHint requires gfx950 MXFP8 TN MT32x32x256, "
++               "MXFP8 generator pilot flags require gfx950 MXFP8 TN MT32x32x256, "
+                "two waves, PGR2, LSU1, StaticGrid StreamK, BF16 D and NonTemporalD=4")
+         return
+ 
+@@ -8293,6 +8293,11 @@ class Solution(collections.abc.Mapping):
+              "InitCIterWmma=1 requires EnableMatrixInstruction/HasWMMA_AccImmZero, single summation index, and not LdsInitCVgprs/ForceUnrollSubIter/Complex/Sparse")
+       return
+ 
++    # The exact MXFP8 pilot keeps accumulators in architectural VGPRs,
++    # avoiding the AGPR-to-VGPR epilogue copy on either store path.
++    if state.get("Mxfp8GenEpilogueTrim", False):
++      state["MIArchVgpr"] = True
++
+     # force MIArchVgpr when using WMMA
+     if state["EnableMatrixInstruction"] and isaInfoMap[isa].asmCaps["HasWMMA"]:
+       state["MIArchVgpr"] = True

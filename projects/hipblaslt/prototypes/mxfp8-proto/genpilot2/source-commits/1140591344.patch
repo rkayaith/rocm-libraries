@@ -1,0 +1,140 @@
+commit 1140591344eaca6954105bf5827ab20f386357bf
+Author:     Rahul <rkayaith@gmail.com>
+AuthorDate: Tue Dec 8 16:54:54 2026 -0600
+Commit:     Rahul <rkayaith@gmail.com>
+CommitDate: Tue Dec 8 17:18:04 2026 -0600
+
+    mxfp8 gen: output-store-hint
+
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+index 09824b6ec0..2ce73f28af 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+@@ -770,6 +770,8 @@ defaultBenchmarkCommonParameters = [
+ 
+ 
+ 
++defaultBenchmarkCommonParameters.append({"Mxfp8GenOutputStoreHint": [False]})
++
+ defaultSolution = {}
+ for paramDict in defaultBenchmarkCommonParameters:
+     for key, value in paramDict.items():
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+index 71b69e730a..243c7d27dd 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+@@ -295,6 +295,7 @@ def makeValidMatrixInstructions():
+ 
+ 
+ validParameters = { # we need to make sure this matches develop
++    "Mxfp8GenOutputStoreHint": [False, True],
+     # 0: Global read is along parallel direction in thread level,
+     #     each load instruction stride whole threads.
+     #                         ----> perp
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py b/projects/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py
+index 4b94b1aa3b..0e5d4994bd 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py
+@@ -4684,7 +4684,7 @@ class GlobalWriteBatchWriter:
+ 
+   def _epilogueNtd(self) -> int:
+     """NonTemporalD for the fused store's D writes."""
+-    return int(self.kernel["NonTemporalD"])
++    return self.parentWriter.outputStoreNonTemporal(self.kernel)
+ 
+   def _emit16bitSubtilePairedStorePhase2(self, addrCalc, tt0: int = 0, pending_lgkm=None, interior: bool = False, forceSlc: bool = False, vPackOverride=None, emitStore: bool = True) -> Module:
+     """Phase 2 (consume) of the paired dwordx4 store — see _emit16bitSubtilePairedStore.
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+index e816602c34..e4d2c9188d 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+@@ -19652,7 +19652,7 @@ class KernelWriterAssembly(KernelWriter):
+     addr0 = vgpr(vTmp)
+ 
+     isGlc, isSlc, isNT, scope, th, nv = decodeNonTemporal(
+-        self.states.asmCaps, kernel["NonTemporalD"], _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"))
++        self.states.asmCaps, self.outputStoreNonTemporal(kernel), _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"))
+     if kernel["_GlobalAccumulation"] == "MultipleBufferSingleKernel":
+       isGlc, isSlc, isNT, scope, th, nv = forceCoherentNonTemporal(
+           self.states.asmCaps, isNT, _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"), scope)
+@@ -23379,6 +23379,12 @@ class KernelWriterAssembly(KernelWriter):
+       return Module("Empty load")
+     return self.addVecGlobalLoad(dataType, kernel, biasVgpr, addr0, addr1, addrCalc.biasOffset[factorDim], gwvw, comment="Load Bias")
+ 
++  def outputStoreNonTemporal(self, kernel):
++    """Select the D instruction modifier at emission, preserving workspace hints."""
++    if kernel.get("Mxfp8GenOutputStoreHint", False):
++      return 0
++    return int(kernel["NonTemporalD"])
++
+   def addStore(self, kernel, ss, tc: str, addrCalc, sumIdx, tmpS01, edge, elementIdx=None, batchIdx=None,
+                wsOffset=0, overrideAfterPrimerRows=0, comment="addStore", forceSlc: bool = False,
+                peerD: bool = False):
+@@ -23408,7 +23414,7 @@ class KernelWriterAssembly(KernelWriter):
+ 
+       if tc == 'D':
+         isGlc, isSlc, isNT, scope, th, nv = decodeNonTemporal(
+-            self.states.asmCaps, kernel["NonTemporalD"], _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"))
++            self.states.asmCaps, self.outputStoreNonTemporal(kernel), _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"))
+         isSlc = bool(isSlc or forceSlc)
+         bps = self.states.bpeCexternal * ss.cfg.gwvw
+         rpv = self.states.bpeCexternal * ss.cfg.gwvw / self.states.bpr
+@@ -23433,7 +23439,7 @@ class KernelWriterAssembly(KernelWriter):
+         globalOffset = addrCalc.globalOffset
+       elif tc == 'TD':
+         isGlc, isSlc, isNT, scope, th, nv = decodeNonTemporal(
+-            self.states.asmCaps, kernel["NonTemporalD"], _temporalHint(kernel, "TD"), _nonVolatile(kernel, "TD"))
++            self.states.asmCaps, self.outputStoreNonTemporal(kernel), _temporalHint(kernel, "TD"), _nonVolatile(kernel, "TD"))
+         isGlc, isSlc, isNT, scope, th, nv = forceCoherentNonTemporal(
+             self.states.asmCaps, isNT, _temporalHint(kernel, "TD"), _nonVolatile(kernel, "TD"), scope)
+ 
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+index 6e192478d0..399724657b 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+@@ -231,6 +231,8 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
+         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
+ 
+     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
++    if not state.get("Mxfp8GenOutputStoreHint", False):
++      requiredParametersTemp.discard("Mxfp8GenOutputStoreHint")
+     if state.get("TileProcessingStrategy", "None") != "StreamK":
+       requiredParametersTemp.difference_update({"StreamKAtomic", "StreamKFixupTreeReduction", "DebugStreamK"})
+     if state.get("TileProcessingStrategy", "None") == "None":
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+index ceae6fb665..e6dfeee651 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+@@ -2805,6 +2805,32 @@ class Solution(collections.abc.Mapping):
+     dcpAutoSkip=None
+   ):
+     """Derive, stepping auto's pair ranking past a pair the LDS check refuses."""
++    if state.get("Mxfp8GenOutputStoreHint", False):
++      pt = state["ProblemType"]
++      matches = (
++        tuple(state["ISA"]) == (9, 5, 0)
++        and state["KernelLanguage"] == "Assembly"
++        and state["UseSubtileImpl"]
++        and state["MatrixInstruction"] == [16, 16, 128, 1]
++        and state["MIWaveTile"] == [1, 2] and state["MIWaveGroup"] == [2, 1]
++        and state["DepthU"] == 256 and state["PrefetchGlobalRead"] == 2
++        and state["LocalSplitU"] == 1 and state["WavefrontSize"] == 64
++        and state["TileProcessingStrategy"] == "StreamK"
++        and state["WorkAssignment"] == "StaticGrid" and state["GlobalSplitU"] == 0
++        and pt["DataType"].isFloat8() and pt["DestDataType"].isBFloat16()
++        and pt["ComputeDataType"].isSingle()
++        and pt["TransposeA"] and not pt["TransposeB"]
++        and pt["MXBlockA"] == 32 and pt["MXBlockB"] == 32
++        and state["NonTemporalD"] == 4 and state["StoreVectorWidth"] == 4
++        and state["StoreRemapVectorWidth"] == 0
++      )
++      if not matches:
++        reject(state, printRejectionReason,
++               "Mxfp8GenOutputStoreHint requires gfx950 MXFP8 TN MT32x32x256, "
++               "two waves, PGR2, LSU1, StaticGrid StreamK, BF16 D and NonTemporalD=4")
++        return
++
++
+     if state["ProblemType"].get("OutputPeerD", False):
+       unmet = Solution.outputPeerDUnmet(state)
+       if unmet:
