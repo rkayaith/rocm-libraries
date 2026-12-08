@@ -1,0 +1,90 @@
+--- inputs/mi355prep-25600-32-n25600_tuned.s
++++ kernels/mi355prep-25600-32-n25600_tuned/kernel.s
+@@ -2726,11 +2726,11 @@
+ s_cbranch_scc1 label_SkipTailLoopL                 // skip to end of tail loop b/c numIter==0
+ 
+ /* Tighten Srd{A,B}+2 for tail loop: -= (DepthU - roundUp(K_rem,1)) * bpe (* K-row stride when TLU=1) */
+-s_sub_u32 s58, 256, s[sgprLoopCounterL]            // delta_K = DepthU - K_rem
+-s_lshl_b32 s59, s58, 0                             // delta_bytes (multiple bpe)
+-s_sub_u32 s[sgprSrdA+2], s[sgprSrdA+2], s59        // SrdA+2 -= delta_bytes (tail-loop tight)
+-s_lshl_b32 s59, s58, 0                             // delta_bytes (multiple bpe)
+-s_sub_u32 s[sgprSrdB+2], s[sgprSrdB+2], s59        // SrdB+2 -= delta_bytes (tail-loop tight)
++s_sub_u32 s88, 256, s[sgprLoopCounterL]            // delta_K = DepthU - K_rem
++s_lshl_b32 s89, s88, 0                             // delta_bytes (multiple bpe)
++s_sub_u32 s[sgprSrdA+2], s[sgprSrdA+2], s89        // SrdA+2 -= delta_bytes (tail-loop tight)
++s_lshl_b32 s89, s88, 0                             // delta_bytes (multiple bpe)
++s_sub_u32 s[sgprSrdB+2], s[sgprSrdB+2], s89        // SrdB+2 -= delta_bytes (tail-loop tight)
+ /* TAILLOOP */
+ v_and_b32 v52, 63, v[vgprSerial]                   // tail_kReg = Serial & 63 (Serial % 64)
+ v_lshrrev_b32 v52, 4, v52                          // tail_kReg >>= 4 (tail_kReg / 16)
+@@ -3373,11 +3373,11 @@
+ s_add_u32 s[sgprSubtileMGuard], s[sgprSubtileMGuard], 15 // ceil: remainder + (16-1)
+ s_lshr_b32 s[sgprSubtileMGuard], s[sgprSubtileMGuard], 4 // numValidD1Steps = ceil(remainder / 16)
+ s_min_u32 s[sgprSubtileMGuard], s[sgprSubtileMGuard], 2 // clamp to MIWaveTile[0]=2
+-/* N-guard: numValid16NBlocks = min(max(validN-waveBaseN,0), waveGroupN=32) >> 4 */
++/* N-guard: numValid16NBlocks = min(max(validN-waveBaseN,0), waveSpanN=32) >> 4 */
+ s_mul_i32 s[sgprSubtileNGuard], s[sgprWorkGroup1], 32 // WG1 * MT1
+ s_sub_u32 s[sgprSubtileNGuard], s[sgprSizeJ], s[sgprSubtileNGuard] // validN = SizeJ - WG1*MT1
+-s_sub_u32 s73, s[sgprSubtileNGuard], 32            // validN_wave - waveGroupN; SCC=1 if validN_wave < waveGroupN
+-s_cselect_b32 s[sgprSubtileNGuard], s[sgprSubtileNGuard], 32 // min(validN_wave, waveGroupN)
++s_sub_u32 s73, s[sgprSubtileNGuard], 32            // validN_wave - waveSpanN; SCC=1 if validN_wave < waveSpanN
++s_cselect_b32 s[sgprSubtileNGuard], s[sgprSubtileNGuard], 32 // min(validN_wave, waveSpanN)
+ /* SubtileStoreAlign8: SubtileNGuard stores clamped (not >>4) for arbitrary N mask */
+ /* optSingleColVgpr=1 optSharedColVgpr=0 optSGPRUsage=BufferLoad_Mask optSrdIncForRow=1 factorDim=0 */
+ 
+@@ -3830,11 +3830,11 @@
+ s_add_u32 s[sgprSubtileMGuard], s[sgprSubtileMGuard], 15 // ceil: remainder + (16-1)
+ s_lshr_b32 s[sgprSubtileMGuard], s[sgprSubtileMGuard], 4 // numValidD1Steps = ceil(remainder / 16)
+ s_min_u32 s[sgprSubtileMGuard], s[sgprSubtileMGuard], 2 // clamp to MIWaveTile[0]=2
+-/* N-guard: numValid16NBlocks = min(max(validN-waveBaseN,0), waveGroupN=32) >> 4 */
++/* N-guard: numValid16NBlocks = min(max(validN-waveBaseN,0), waveSpanN=32) >> 4 */
+ s_mul_i32 s[sgprSubtileNGuard], s[sgprWorkGroup1], 32 // WG1 * MT1
+ s_sub_u32 s[sgprSubtileNGuard], s[sgprSizeJ], s[sgprSubtileNGuard] // validN = SizeJ - WG1*MT1
+-s_sub_u32 s73, s[sgprSubtileNGuard], 32            // validN_wave - waveGroupN; SCC=1 if validN_wave < waveGroupN
+-s_cselect_b32 s[sgprSubtileNGuard], s[sgprSubtileNGuard], 32 // min(validN_wave, waveGroupN)
++s_sub_u32 s73, s[sgprSubtileNGuard], 32            // validN_wave - waveSpanN; SCC=1 if validN_wave < waveSpanN
++s_cselect_b32 s[sgprSubtileNGuard], s[sgprSubtileNGuard], 32 // min(validN_wave, waveSpanN)
+ /* SubtileStoreAlign8: SubtileNGuard stores clamped (not >>4) for arbitrary N mask */
+ /* optSingleColVgpr=1 optSharedColVgpr=0 optSGPRUsage=BufferLoad_Mask optSrdIncForRow=1 factorDim=0 */
+ 
+@@ -4278,6 +4278,8 @@
+ label_PersistentLoopClose:
+ s_cmp_ge_u32 s[sgprPersistentIteration], s[sgprPersistentIterationEnd] // Check whether assigned work is exhausted
+ s_cbranch_scc1 label_StaticGrid_CloseDone
++s_waitcnt lgkmcnt(0)                               // finish LDS reads before next persistent tile
++s_barrier                                          // Sync before persistent re-entry
+ s_getpc_b64 s[74:75]                               // addr of next instr
+ s_add_i32 s76, label_PersistentLoopStart, 4        // target branch offset
+ s_abs_i32 s76, s76                                 // abs offset
+@@ -6176,6 +6178,7 @@
+ s_addc_u32 s77, s77, 0                             // add high and carry
+ s_setpc_b64 s[76:77]                               // branch to label_GW_B0_FD0_VW4_Then_Deferred_Return_1
+ label_GW_Partials_E0_Deferred:
++.set vgprValuC, 0
+ s_mov_b64 s[sgprSrdWS:sgprSrdWS+1], s[sgprAddressWS:sgprAddressWS+1]
+ s_mov_b32 s[sgprSrdWS+2], BufferOOB
+ s_mov_b32 s[sgprSrdWS+3], Srd127_96
+@@ -6218,13 +6221,13 @@
+ v_mov_b32 v15, 0x7fff                              // rounding bias for bfloat16
+ v_lshlrev_b32 v11, 4, v[vgprSerial]                // v11 = v[vgprSerial] * 16
+ s_mov_b32 s74, 0                                   // Init sgpr offset
++buffer_store_dwordx4 v[20:23], v11, s[sgprSrdWS:sgprSrdWS+3], s74 offen offset:0 sc0 sc1 // addStore
++s_add_u32 s74, s74, 4096                           // Inc sgpr offset
+ buffer_store_dwordx4 v[24:27], v11, s[sgprSrdWS:sgprSrdWS+3], s74 offen offset:0 sc0 sc1 // addStore
+ s_add_u32 s74, s74, 4096                           // Inc sgpr offset
+ buffer_store_dwordx4 v[28:31], v11, s[sgprSrdWS:sgprSrdWS+3], s74 offen offset:0 sc0 sc1 // addStore
+ s_add_u32 s74, s74, 4096                           // Inc sgpr offset
+ buffer_store_dwordx4 v[32:35], v11, s[sgprSrdWS:sgprSrdWS+3], s74 offen offset:0 sc0 sc1 // addStore
+-s_add_u32 s74, s74, 4096                           // Inc sgpr offset
+-buffer_store_dwordx4 v[36:39], v11, s[sgprSrdWS:sgprSrdWS+3], s74 offen offset:0 sc0 sc1 // addStore
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+ s_waitcnt vmcnt(0)                                 // release: wait for partials stores before flag
+ s_barrier                                          // store all data before setting flag
+@@ -6258,6 +6261,7 @@
+ s_add_u32 s74, s74, s76                            // add target branch offset
+ s_addc_u32 s75, s75, 0                             // add high and carry
+ s_setpc_b64 s[74:75]                               // branch to label_GW_Partials_E0_Deferred_Return
++.set vgprValuC, 4
+ label_GW_B0_Deferred:
+ .set sgprAddressScaleA, UNDEF
+ .set sgprAddressScaleB, UNDEF
