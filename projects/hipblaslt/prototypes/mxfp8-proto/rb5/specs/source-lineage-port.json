@@ -1,0 +1,38 @@
+[
+  {
+    "label": "mfma-lds-interleave",
+    "parent": "kernels/8192_6144_25600-regen4_dtl_lean_alpha.s",
+    "parent_sha256": "a3c009b023acd905f9c7abf511347e076ddacc2ea7360c85956483f5b11ded56",
+    "output": "kernels/8192_6144_25600-mfma_lds_interleave.s",
+    "output_sha256": "876c36db7126c049f1f71e3b8f96431e92c20eaad3c07d7a8552b390db572921",
+    "diff": "kernels/8192_6144_25600-mfma_lds_interleave.diff",
+    "description": "Scales first; replace consumer drains with dependency-derived partial LDS waits, preserving every reuse barrier."
+  },
+  {
+    "label": "coalesced-lds-reuse",
+    "parent": "kernels/8192_6144_25600-mfma_lds_interleave.s",
+    "parent_sha256": "876c36db7126c049f1f71e3b8f96431e92c20eaad3c07d7a8552b390db572921",
+    "output": "kernels/8192_6144_25600-coalesced_lds_reuse.s",
+    "output_sha256": "199f43b080ef7e760b3ba5237670b5abaeef53bddcec28a265efaf1470210aa0",
+    "diff": "kernels/8192_6144_25600-coalesced_lds_reuse.diff",
+    "description": "Pull all current A reads ahead of overwrite; merge two reuse barriers into one before first DMA, keeping the next-tile availability barrier."
+  },
+  {
+    "label": "cross-tile-lds-prefetch",
+    "parent": "kernels/8192_6144_25600-coalesced_lds_reuse.s",
+    "parent_sha256": "199f43b080ef7e760b3ba5237670b5abaeef53bddcec28a265efaf1470210aa0",
+    "output": "kernels/8192_6144_25600-cross_tile_lds_prefetch.s",
+    "output_sha256": "9d2be686f953ebc949ba9a6cf0dfe3fb535d4a12fd10e344c978844f2a70c371",
+    "diff": "kernels/8192_6144_25600-cross_tile_lds_prefetch.diff",
+    "description": "Move next-tile availability barrier to p2 with exact vmcnt(10); overlap next A0..3 LDS reads with p2 MFMAs, without overwriting live registers."
+  },
+  {
+    "label": "k-loop-unroll4",
+    "parent": "kernels/8192_6144_25600-cross_tile_lds_prefetch.s",
+    "parent_sha256": "9d2be686f953ebc949ba9a6cf0dfe3fb535d4a12fd10e344c978844f2a70c371",
+    "output": "kernels/8192_6144_25600-k_loop_unroll4.s",
+    "output_sha256": "6ed4f02b39048d735bd78397ed0b2c8645197ef9a0ebf93c1be559e12ae7f92a",
+    "diff": "kernels/8192_6144_25600-k_loop_unroll4.diff",
+    "description": "Four-copy main loop; remove impossible odd-copy exits and second-pair counter check for K6144/DU128=48, nosk=1."
+  }
+]
