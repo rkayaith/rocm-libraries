@@ -295,6 +295,7 @@ def makeValidMatrixInstructions():
 
 
 validParameters = { # we need to make sure this matches develop
+    "GenHackDtv": [False, True],
     "GenHackPreshuffleSerial": [False, True],
     # 0: Global read is along parallel direction in thread level,
     #     each load instruction stride whole threads.
