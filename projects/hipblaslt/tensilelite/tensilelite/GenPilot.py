@@ -5306,3 +5306,98 @@ def emitGenHackPreload(code):
     return code
 
 STEPS.append(('GenHackPreload', 'b96e1b48a93d3889494f32708d40b5d4cdb3b62e32f47f8ad0ee815f39aa4b2f', '01bb8fb743f2e6369f42523bcbbcf576329ca0f6e63b96a33c12276291a7fbbf', emitGenHackPreload))
+
+
+def emitGenHackKernarg(code):
+    code = _emit(code, (
+        's_add_u32 s65, s93, 16384 // LWB MXSA\n'
+        's_add_u32 s64, s93, 18432 // LWB MXSB\n'
+        's_waitcnt lgkmcnt(0) // kernargs\n'
+        '/* weights K tile 0 -> v[128:143] */\n'
+        'buffer_load_dwordx4 v[128:131], v20, s[88:91], 0 offen offset:0 nt\n'
+        'buffer_load_dwordx4 v[132:135], v20, s[88:91], 0 offen offset:1024 nt\n'
+        'buffer_load_dwordx4 v[136:139], v20, s[88:91], 0 offen offset:2048 nt\n'
+        'buffer_load_dwordx4 v[140:143], v20, s[88:91], 0 offen offset:3072 nt\n'
+        's_add_u32 s88, s88, 4096\n'
+        's_addc_u32 s89, s89, 0\n'
+        '/* weights K tile 1 -> v[144:159] */\n'
+        'buffer_load_dwordx4 v[144:147], v20, s[88:91], 0 offen offset:0 nt\n'
+        'buffer_load_dwordx4 v[148:151], v20, s[88:91], 0 offen offset:1024 nt\n'
+        'buffer_load_dwordx4 v[152:155], v20, s[88:91], 0 offen offset:2048 nt\n'
+        'buffer_load_dwordx4 v[156:159], v20, s[88:91], 0 offen offset:3072 nt\n'
+        's_add_u32 s88, s88, 4096\n'
+        's_addc_u32 s89, s89, 0\n'
+        '/* weights K tile 2 -> v[160:175] */\n'
+        'buffer_load_dwordx4 v[160:163], v20, s[88:91], 0 offen offset:0 nt\n'
+        'buffer_load_dwordx4 v[164:167], v20, s[88:91], 0 offen offset:1024 nt\n'
+        'buffer_load_dwordx4 v[168:171], v20, s[88:91], 0 offen offset:2048 nt\n'
+        'buffer_load_dwordx4 v[172:175], v20, s[88:91], 0 offen offset:3072 nt\n'
+        's_add_u32 s88, s88, 4096\n'
+        's_addc_u32 s89, s89, 0\n'
+        's_mov_b32 s92, 0\n'
+        's_or_b32 s92, s92, s68 // no scaleA/B, SAV, bias\n'
+        's_or_b32 s92, s92, s69 // no scaleA/B, SAV, bias\n'
+    ), (
+        's_add_u32 s65, s93, 16384 // LWB MXSA\n'
+        's_add_u32 s64, s93, 18432 // LWB MXSB\n'
+        's_waitcnt lgkmcnt(0) // kernargs\n'
+        's_mov_b32 s92, 0\n'
+        's_or_b32 s92, s92, s68 // no scaleA/B, SAV, bias\n'
+        's_or_b32 s92, s92, s69 // no scaleA/B, SAV, bias\n'
+    ))
+    code = _emit(code, (
+        'v_lshlrev_b32 v100, 4, v100\n'
+        'v_lshl_add_u32 v20, v101, 8, v20\n'
+        'v_add_u32 v20, v20, v100 // + 256*(lane/16) + 16*(lane%16)\n'
+        'v_and_b32 v100, 63, v0 // lane\n'
+        'v_and_b32 v101, 7, v100 // col\n'
+        'v_lshrrev_b32 v102, 3, v100 // row\n'
+    ), (
+        'v_lshlrev_b32 v100, 4, v100\n'
+        'v_lshl_add_u32 v20, v101, 8, v20\n'
+        'v_add_u32 v20, v20, v100 // + 256*(lane/16) + 16*(lane%16)\n'
+        '/* weights K tile 0 -> v[128:143] */\n'
+        'buffer_load_dwordx4 v[128:131], v20, s[88:91], 0 offen offset:0 nt\n'
+        'buffer_load_dwordx4 v[132:135], v20, s[88:91], 0 offen offset:1024 nt\n'
+        'buffer_load_dwordx4 v[136:139], v20, s[88:91], 0 offen offset:2048 nt\n'
+        'buffer_load_dwordx4 v[140:143], v20, s[88:91], 0 offen offset:3072 nt\n'
+        's_add_u32 s88, s88, 4096\n'
+        's_addc_u32 s89, s89, 0\n'
+        '/* weights K tile 1 -> v[144:159] */\n'
+        'buffer_load_dwordx4 v[144:147], v20, s[88:91], 0 offen offset:0 nt\n'
+        'buffer_load_dwordx4 v[148:151], v20, s[88:91], 0 offen offset:1024 nt\n'
+        'buffer_load_dwordx4 v[152:155], v20, s[88:91], 0 offen offset:2048 nt\n'
+        'buffer_load_dwordx4 v[156:159], v20, s[88:91], 0 offen offset:3072 nt\n'
+        's_add_u32 s88, s88, 4096\n'
+        's_addc_u32 s89, s89, 0\n'
+        '/* weights K tile 2 -> v[160:175] */\n'
+        'buffer_load_dwordx4 v[160:163], v20, s[88:91], 0 offen offset:0 nt\n'
+        'buffer_load_dwordx4 v[164:167], v20, s[88:91], 0 offen offset:1024 nt\n'
+        'buffer_load_dwordx4 v[168:171], v20, s[88:91], 0 offen offset:2048 nt\n'
+        'buffer_load_dwordx4 v[172:175], v20, s[88:91], 0 offen offset:3072 nt\n'
+        's_add_u32 s88, s88, 4096\n'
+        's_addc_u32 s89, s89, 0\n'
+        'v_and_b32 v100, 63, v0 // lane\n'
+        'v_and_b32 v101, 7, v100 // col\n'
+        'v_lshrrev_b32 v102, 3, v100 // row\n'
+    ))
+    code = _emit(code, (
+        's_nop 0\n'
+        's_nop 0\n'
+        'label_Preload_Offset_Start:\n'
+        '/* ===== s5120 fast path: du=256 waves=2 pre=0 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=0 sp=0 st=nt a1=0 vacc=0 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=3 ord= dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */\n'
+        's_mov_b32 s92, 0\n'
+        's_xor_b32 s94, s2, 1\n'
+        's_or_b32 s92, s92, s94\n'
+    ), (
+        's_nop 0\n'
+        's_nop 0\n'
+        'label_Preload_Offset_Start:\n'
+        '/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=0 sp=0 st=nt a1=0 vacc=0 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */\n'
+        's_mov_b32 s92, 0\n'
+        's_xor_b32 s94, s2, 1\n'
+        's_or_b32 s92, s92, s94\n'
+    ))
+    return code
+
+STEPS.append(('GenHackKernarg', '01bb8fb743f2e6369f42523bcbbcf576329ca0f6e63b96a33c12276291a7fbbf', 'aaaefd3b9cb9962c5a66fc10e0f449da6b1ea279deb6c40285a343373a8308c1', emitGenHackKernarg))
