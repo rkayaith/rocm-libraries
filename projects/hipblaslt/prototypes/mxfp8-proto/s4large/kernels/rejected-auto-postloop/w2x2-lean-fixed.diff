@@ -1,0 +1,1200 @@
+--- kernels/big/generated/w2x2-lean.s
++++ kernels/big/generated/w2x2-lean-fixed.s
+@@ -360,7 +360,7 @@
+ 
+ /* StreamK Parallel Reduction Assignments */
+ .set sgprSkSplit, sgprskTiles+0
+-.set sgprSkPartialIdx, sgprBeta+0
++.set sgprSkPartialIdx, sgprBetapad+0
+ 
+ /* Size Assignments */
+ .set sgprSizeI, sgprSizesFree+0
+@@ -588,6 +588,7 @@
+ v_cmpx_ge_u32 exec, v10, s77                       // s74 = s59 / s77
+ v_add_u32 v8, v8, 1                                // s74 = s59 / s77
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 1 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s74, v8                        // quotient
+ s_mul_i32 s74, s74, s77
+ s_sub_u32 s75, s59, s74
+@@ -641,6 +642,7 @@
+ label_GG_WaveSearch_Loop:
+ v_add_u32 v33, s11, v32                            // gemm index
+ v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, 0, v33, s[74:75]                // out-of-range lanes read gemm 0
+ v_mul_lo_u32 v33, v33, s12                         // gemm index * arg stride
+ v_add_u32 v33, s78, v33                            // + offset of the first gemm
+@@ -651,6 +653,7 @@
+ v_add_u32 v33, s11, v32                            // gemm index
+ v_add_u32 v33, 64, v33
+ v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, 0, v33, s[74:75]                // out-of-range lanes read gemm 0
+ v_mul_lo_u32 v33, v33, s12                         // gemm index * arg stride
+ v_add_u32 v33, s78, v33                            // + offset of the first gemm
+@@ -661,6 +664,7 @@
+ v_add_u32 v33, s11, v32                            // gemm index
+ v_add_u32 v33, 128, v33
+ v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, 0, v33, s[74:75]                // out-of-range lanes read gemm 0
+ v_mul_lo_u32 v33, v33, s12                         // gemm index * arg stride
+ v_add_u32 v33, s78, v33                            // + offset of the first gemm
+@@ -671,6 +675,7 @@
+ v_add_u32 v33, s11, v32                            // gemm index
+ v_add_u32 v33, 192, v33
+ v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, 0, v33, s[74:75]                // out-of-range lanes read gemm 0
+ v_mul_lo_u32 v33, v33, s12                         // gemm index * arg stride
+ v_add_u32 v33, s78, v33                            // + offset of the first gemm
+@@ -681,6 +686,7 @@
+ v_add_u32 v33, s11, v32                            // gemm index
+ v_add_u32 v33, 256, v33
+ v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, 0, v33, s[74:75]                // out-of-range lanes read gemm 0
+ v_mul_lo_u32 v33, v33, s12                         // gemm index * arg stride
+ v_add_u32 v33, s78, v33                            // + offset of the first gemm
+@@ -691,6 +697,7 @@
+ v_add_u32 v33, s11, v32                            // gemm index
+ v_add_u32 v33, 320, v33
+ v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, 0, v33, s[74:75]                // out-of-range lanes read gemm 0
+ v_mul_lo_u32 v33, v33, s12                         // gemm index * arg stride
+ v_add_u32 v33, s78, v33                            // + offset of the first gemm
+@@ -703,10 +710,12 @@
+ v_lshrrev_b32 v34, 8, v8
+ v_and_b32 v36, 255, v8
+ v_cmp_lt_u32 vcc, 0, v36
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_addc_co_u32 v34, vcc, v34, 0, vcc                // ceil(size / MT)
+ v_lshrrev_b32 v36, 8, v9
+ v_and_b32 v33, 255, v9
+ v_cmp_lt_u32 vcc, 0, v33
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_addc_co_u32 v36, vcc, v36, 0, vcc                // ceil(size / MT)
+ v_mul_lo_u32 v34, v34, v36
+ v_mul_lo_u32 v34, v34, v10                         // * batch
+@@ -742,12 +751,15 @@
+ v_mov_b32 v33, s79                                 // tiles before this lane's row
+ v_mov_b32 v36, s16
+ v_cmp_lt_u32 s[74:75], 15, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_mov_b32 v36, s17
+ v_cmp_lt_u32 s[74:75], 31, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_mov_b32 v36, s18
+ v_cmp_lt_u32 s[74:75], 47, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_add_u32 v35, v35, v33                            // inclusive tile prefix
+ v_cmp_lt_u32 s[74:75], s[sgprWorkGroup0], v35      // wg < prefix
+@@ -764,10 +776,12 @@
+ v_lshrrev_b32 v34, 8, v12
+ v_and_b32 v36, 255, v12
+ v_cmp_lt_u32 vcc, 0, v36
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_addc_co_u32 v34, vcc, v34, 0, vcc                // ceil(size / MT)
+ v_lshrrev_b32 v36, 8, v13
+ v_and_b32 v33, 255, v13
+ v_cmp_lt_u32 vcc, 0, v33
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_addc_co_u32 v36, vcc, v36, 0, vcc                // ceil(size / MT)
+ v_mul_lo_u32 v34, v34, v36
+ v_mul_lo_u32 v34, v34, v14                         // * batch
+@@ -803,12 +817,15 @@
+ v_mov_b32 v33, s79                                 // tiles before this lane's row
+ v_mov_b32 v36, s16
+ v_cmp_lt_u32 s[74:75], 15, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_mov_b32 v36, s17
+ v_cmp_lt_u32 s[74:75], 31, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_mov_b32 v36, s18
+ v_cmp_lt_u32 s[74:75], 47, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_add_u32 v35, v35, v33                            // inclusive tile prefix
+ v_cmp_lt_u32 s[74:75], s[sgprWorkGroup0], v35      // wg < prefix
+@@ -825,10 +842,12 @@
+ v_lshrrev_b32 v34, 8, v16
+ v_and_b32 v36, 255, v16
+ v_cmp_lt_u32 vcc, 0, v36
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_addc_co_u32 v34, vcc, v34, 0, vcc                // ceil(size / MT)
+ v_lshrrev_b32 v36, 8, v17
+ v_and_b32 v33, 255, v17
+ v_cmp_lt_u32 vcc, 0, v33
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_addc_co_u32 v36, vcc, v36, 0, vcc                // ceil(size / MT)
+ v_mul_lo_u32 v34, v34, v36
+ v_mul_lo_u32 v34, v34, v18                         // * batch
+@@ -864,12 +883,15 @@
+ v_mov_b32 v33, s79                                 // tiles before this lane's row
+ v_mov_b32 v36, s16
+ v_cmp_lt_u32 s[74:75], 15, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_mov_b32 v36, s17
+ v_cmp_lt_u32 s[74:75], 31, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_mov_b32 v36, s18
+ v_cmp_lt_u32 s[74:75], 47, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_add_u32 v35, v35, v33                            // inclusive tile prefix
+ v_cmp_lt_u32 s[74:75], s[sgprWorkGroup0], v35      // wg < prefix
+@@ -886,10 +908,12 @@
+ v_lshrrev_b32 v34, 8, v20
+ v_and_b32 v36, 255, v20
+ v_cmp_lt_u32 vcc, 0, v36
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_addc_co_u32 v34, vcc, v34, 0, vcc                // ceil(size / MT)
+ v_lshrrev_b32 v36, 8, v21
+ v_and_b32 v33, 255, v21
+ v_cmp_lt_u32 vcc, 0, v33
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_addc_co_u32 v36, vcc, v36, 0, vcc                // ceil(size / MT)
+ v_mul_lo_u32 v34, v34, v36
+ v_mul_lo_u32 v34, v34, v22                         // * batch
+@@ -925,12 +949,15 @@
+ v_mov_b32 v33, s79                                 // tiles before this lane's row
+ v_mov_b32 v36, s16
+ v_cmp_lt_u32 s[74:75], 15, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_mov_b32 v36, s17
+ v_cmp_lt_u32 s[74:75], 31, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_mov_b32 v36, s18
+ v_cmp_lt_u32 s[74:75], 47, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_add_u32 v35, v35, v33                            // inclusive tile prefix
+ v_cmp_lt_u32 s[74:75], s[sgprWorkGroup0], v35      // wg < prefix
+@@ -947,10 +974,12 @@
+ v_lshrrev_b32 v34, 8, v24
+ v_and_b32 v36, 255, v24
+ v_cmp_lt_u32 vcc, 0, v36
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_addc_co_u32 v34, vcc, v34, 0, vcc                // ceil(size / MT)
+ v_lshrrev_b32 v36, 8, v25
+ v_and_b32 v33, 255, v25
+ v_cmp_lt_u32 vcc, 0, v33
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_addc_co_u32 v36, vcc, v36, 0, vcc                // ceil(size / MT)
+ v_mul_lo_u32 v34, v34, v36
+ v_mul_lo_u32 v34, v34, v26                         // * batch
+@@ -986,12 +1015,15 @@
+ v_mov_b32 v33, s79                                 // tiles before this lane's row
+ v_mov_b32 v36, s16
+ v_cmp_lt_u32 s[74:75], 15, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_mov_b32 v36, s17
+ v_cmp_lt_u32 s[74:75], 31, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_mov_b32 v36, s18
+ v_cmp_lt_u32 s[74:75], 47, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_add_u32 v35, v35, v33                            // inclusive tile prefix
+ v_cmp_lt_u32 s[74:75], s[sgprWorkGroup0], v35      // wg < prefix
+@@ -1008,10 +1040,12 @@
+ v_lshrrev_b32 v34, 8, v28
+ v_and_b32 v36, 255, v28
+ v_cmp_lt_u32 vcc, 0, v36
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_addc_co_u32 v34, vcc, v34, 0, vcc                // ceil(size / MT)
+ v_lshrrev_b32 v36, 8, v29
+ v_and_b32 v33, 255, v29
+ v_cmp_lt_u32 vcc, 0, v33
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_addc_co_u32 v36, vcc, v36, 0, vcc                // ceil(size / MT)
+ v_mul_lo_u32 v34, v34, v36
+ v_mul_lo_u32 v34, v34, v30                         // * batch
+@@ -1047,12 +1081,15 @@
+ v_mov_b32 v33, s79                                 // tiles before this lane's row
+ v_mov_b32 v36, s16
+ v_cmp_lt_u32 s[74:75], 15, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_mov_b32 v36, s17
+ v_cmp_lt_u32 s[74:75], 31, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_mov_b32 v36, s18
+ v_cmp_lt_u32 s[74:75], 47, v32
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v33, v33, v36, s[74:75]
+ v_add_u32 v35, v35, v33                            // inclusive tile prefix
+ v_cmp_lt_u32 s[74:75], s[sgprWorkGroup0], v35      // wg < prefix
+@@ -1298,6 +1335,7 @@
+ s_cbranch_scc0 label_SK_SplitInit                  // Jump to single kernel init
+ v_readfirstlane_b32 s15, v6
+ v_readfirstlane_b32 s38, v7
++s_nop 0 // hazscan: valu-sgpr-valu
+ v_cvt_f32_u32 v8, s15                              // TileIdx = SKIdx // WGsPerTile, PartialIdx = SKIdx % WGsPerTile
+ v_rcp_iflag_f32 v8, v8                             // TileIdx = SKIdx // WGsPerTile, PartialIdx = SKIdx % WGsPerTile
+ v_mov_b32 v9, 0x4f7ffffe                           // 2^32 - 512
+@@ -1318,6 +1356,7 @@
+ v_add_u32 v8, 1, v8                                // quotient + 1
+ v_sub_u32 v9, v9, s15                              // remainder - divisor
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 0 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s13, v8                        // quotient
+ v_readfirstlane_b32 s14, v9                        // remainder
+ v_readfirstlane_b32 s39, v4
+@@ -1397,6 +1436,7 @@
+ v_add_u32 v8, 1, v8                                // quotient + 1
+ v_sub_u32 v9, v9, s38                              // remainder - divisor
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 0 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s14, v8                        // quotient
+ v_readfirstlane_b32 s15, v9                        // remainder
+ s_cmp_eq_u32 s15, 0                                // skGrid % skTiles == 0?
+@@ -1442,6 +1482,7 @@
+ v_add_u32 v8, 1, v8                                // quotient + 1
+ v_sub_u32 v9, v9, s13                              // remainder - divisor
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 0 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s14, v8                        // quotient
+ v_readfirstlane_b32 s15, v9                        // remainder
+ v_readfirstlane_b32 s38, v1
+@@ -1594,6 +1635,7 @@
+ v_add_u32 v8, 1, v8                                // quotient + 1
+ v_sub_u32 v9, v9, s40                              // remainder - divisor
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 0 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s38, v8                        // quotient
+ v_readfirstlane_b32 s39, v9                        // remainder
+ s_cmp_eq_u32 s39, 0                                // skGrid % skTiles == 0?
+@@ -1639,6 +1681,7 @@
+ v_add_u32 v8, 1, v8                                // quotient + 1
+ v_sub_u32 v9, v9, s13                              // remainder - divisor
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 0 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s38, v8                        // quotient
+ v_readfirstlane_b32 s39, v9                        // remainder
+ v_readfirstlane_b32 s40, v1
+@@ -1700,6 +1743,7 @@
+ v_add_u32 v8, 1, v8                                // quotient + 1
+ v_sub_u32 v9, v9, s39                              // remainder - divisor
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 0 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s[sgprWorkGroup2], v8          // quotient
+ v_readfirstlane_b32 s40, v9                        // remainder
+ v_cvt_f32_u32 v8, s[sgprNumWorkGroups0]            // TileID // nWG0
+@@ -1722,6 +1766,7 @@
+ v_add_u32 v8, 1, v8                                // quotient + 1
+ v_sub_u32 v9, v9, s[sgprNumWorkGroups0]            // remainder - divisor
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 0 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s[sgprWorkGroup1], v8          // quotient
+ v_readfirstlane_b32 s[sgprWorkGroup0], v9          // remainder
+ 
+@@ -1756,6 +1801,7 @@
+ v_cmpx_ge_u32 exec, v10, s13                       // s38 = s[sgprWorkGroup0] / s13
+ v_add_u32 v8, v8, 1                                // s38 = s[sgprWorkGroup0] / s13
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 1 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s38, v8                        // quotient
+ s_mul_i32 s39, s38, s13                            // quotient * non-magic divisor
+ s_sub_u32 s39, s[sgprWorkGroup0], s39              // WorkGroup0=remainder
+@@ -1771,6 +1817,7 @@
+ v_cmpx_ge_u32 exec, v10, s13                       // s14 = s[sgprNumWorkGroups0] / s13
+ v_add_u32 v8, v8, 1                                // s14 = s[sgprNumWorkGroups0] / s13
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 1 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s14, v8                        // quotient
+ s_mul_i32 s15, s13, s14                            // quotient * non-magic divisor
+ s_sub_u32 s15, s[sgprNumWorkGroups0], s15          // NumWorkGroups0=remainder
+@@ -1809,6 +1856,7 @@
+ v_cmpx_ge_u32 exec, v10, s13                       // s38 = s[sgprWorkGroup1] / s13
+ v_add_u32 v8, v8, 1                                // s38 = s[sgprWorkGroup1] / s13
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 1 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s38, v8                        // quotient
+ s_mul_i32 s39, s38, s13                            // quotient * non-magic divisor
+ s_sub_u32 s39, s[sgprWorkGroup1], s39              // WorkGroup1=remainder
+@@ -1824,6 +1872,7 @@
+ v_cmpx_ge_u32 exec, v10, s13                       // s14 = s[sgprNumWorkGroups1] / s13
+ v_add_u32 v8, v8, 1                                // s14 = s[sgprNumWorkGroups1] / s13
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 1 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s14, v8                        // quotient
+ s_mul_i32 s15, s13, s14                            // quotient * non-magic divisor
+ s_sub_u32 s15, s[sgprNumWorkGroups1], s15          // NumWorkGroups1=remainder
+@@ -2329,42 +2378,60 @@
+ /* PRELOOP start */
+ /* partition=0 subIterK=0 */
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 2048
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s13 offen offset:0 lds // grBaseId = 1, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 4096
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s14 offen offset:0 lds // grBaseId = 2, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 6144
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s15 offen offset:0 lds // grBaseId = 3, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 8192
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s38 offen offset:0 lds // grBaseId = 4, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 10240
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s39 offen offset:0 lds // grBaseId = 5, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 12288
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 lds // grBaseId = 6, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 14336
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s57 offen offset:0 lds // grBaseId = 7, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 2048
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds // grBaseId = 1, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s59 offen offset:0 lds // grBaseId = 2, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 6144
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s84 offen offset:0 lds // grBaseId = 3, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 8192
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s85 offen offset:0 lds // grBaseId = 4, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 10240
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s86 offen offset:0 lds // grBaseId = 5, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 12288
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s87 offen offset:0 lds // grBaseId = 6, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 14336
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s88 offen offset:0 lds // grBaseId = 7, i= 0
+ /* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v18, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ /* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSB]        // scaleMXSB: M0 = scaleLdsBase
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v21, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 128            // A: advance SRD by 128 bytes
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
+@@ -2427,36 +2494,52 @@
+ s_setpc_b64 s[90:91]                               // branch to label_SubtilePreloopNoMT1
+ label_NoBranch_6:
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 2048
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s13 offen offset:0 lds // grBaseId = 1, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 4096
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s14 offen offset:0 lds // grBaseId = 2, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 6144
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s15 offen offset:0 lds // grBaseId = 3, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 2048
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds // grBaseId = 1, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s59 offen offset:0 lds // grBaseId = 2, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 6144
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s84 offen offset:0 lds // grBaseId = 3, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 8192
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s85 offen offset:0 lds // grBaseId = 4, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 10240
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s86 offen offset:0 lds // grBaseId = 5, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 12288
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s87 offen offset:0 lds // grBaseId = 6, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 14336
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s88 offen offset:0 lds // grBaseId = 7, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 8192
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s38 offen offset:0 lds // grBaseId = 4, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 10240
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s39 offen offset:0 lds // grBaseId = 5, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 12288
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 lds // grBaseId = 6, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 14336
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s57 offen offset:0 lds // grBaseId = 7, i= 0
+ 
+ /* PLSIN: precompute fused full-tile eligibility -> PostLoopFusedStore */
+@@ -2618,10 +2701,13 @@
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 lds // grBaseId = 6, i= 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[204:207], v[48:55], v[136:143], acc[204:207], v153, v159 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,6] += A[3,K=0] * B[6,K=0]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 14336
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s57 offen offset:0 lds // grBaseId = 7, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 2048
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds // grBaseId = 1, i= 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[236:239], v[48:55], v[144:151], acc[236:239], v153, v159 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[3,7] += A[3,K=0] * B[7,K=0]
+ /* partition=2 subIterK=0 */
+@@ -2804,10 +2890,13 @@
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 lds // grBaseId = 6, i= 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[204:207], v[48:55], v[136:143], acc[204:207], v153, v159 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,6] += A[3,K=1] * B[6,K=1]
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 14336
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s57 offen offset:0 lds // grBaseId = 7, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 2048
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds // grBaseId = 1, i= 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[236:239], v[48:55], v[144:151], acc[236:239], v153, v159 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[3,7] += A[3,K=1] * B[7,K=1]
+ /* partition=2 subIterK=0 */
+@@ -3463,7 +3552,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=0) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3489,7 +3580,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=0) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3515,7 +3608,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=0) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3545,7 +3640,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=1) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3571,7 +3668,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=1) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3597,7 +3696,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=1) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3623,7 +3724,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=1) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3685,7 +3788,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=2) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3711,7 +3816,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=2) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3737,7 +3844,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=2) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3763,7 +3872,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=2) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3793,7 +3904,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=3) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3819,7 +3932,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=3) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3845,7 +3960,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=3) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3871,7 +3988,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=3) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3933,7 +4052,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=4) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3959,7 +4080,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=4) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -3985,7 +4108,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=4) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -4011,7 +4136,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=4) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -4041,7 +4168,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=5) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -4067,7 +4196,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=5) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -4093,7 +4224,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=5) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -4119,7 +4252,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=5) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -4181,7 +4316,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=6) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -4207,7 +4344,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=6) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -4233,7 +4372,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=6) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -4259,7 +4400,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=6) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -4289,7 +4432,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=7) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -4315,7 +4460,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=7) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -4339,7 +4486,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=7) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -4363,7 +4512,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=7) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5046,7 +5197,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=0) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5070,7 +5223,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=0) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5094,7 +5249,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=0) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5124,7 +5281,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=1) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5150,7 +5309,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=1) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5174,7 +5335,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=1) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5198,7 +5361,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=1) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5260,7 +5425,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=2) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5286,7 +5453,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=2) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5310,7 +5479,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=2) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5334,7 +5505,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=2) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5364,7 +5537,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=3) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5390,7 +5565,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=3) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5416,7 +5593,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=3) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5442,7 +5621,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=3) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5504,7 +5685,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=4) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5530,7 +5713,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=4) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5556,7 +5741,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=4) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5582,7 +5769,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=4) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5612,7 +5801,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=5) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5638,7 +5829,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=5) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5664,7 +5857,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=5) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5690,7 +5885,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=5) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5752,7 +5949,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=6) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5778,7 +5977,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=6) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5804,7 +6005,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=6) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5830,7 +6033,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=6) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5860,7 +6065,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=7) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5886,7 +6093,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=7) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5910,7 +6119,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=7) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -5934,7 +6145,9 @@
+ /* reuse hoisted dwordx4 base in v176 (addrDVgpr=165, N=7) */
+ 
+ /* v_permlane16_swap_b32: cross-lane assembly (no ds_bpermute) */
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v170, v172                   // swap dwords 0↔2
++s_nop 0 // hazscan: valu-permlane
+ v_permlane16_swap_b32 v171, v173                   // swap dwords 1↔3
+ 
+ /* buffer_store_dwordx4: write 8 16bit values (4 dwords, 2-aligned src) */
+@@ -6102,42 +6315,60 @@
+ /* TAILLOOP start */
+ /* partition=0 subIterK=0 */
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 2048
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s13 offen offset:0 lds // grBaseId = 1, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 4096
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s14 offen offset:0 lds // grBaseId = 2, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 6144
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s15 offen offset:0 lds // grBaseId = 3, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 8192
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s38 offen offset:0 lds // grBaseId = 4, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 10240
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s39 offen offset:0 lds // grBaseId = 5, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 12288
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s56 offen offset:0 lds // grBaseId = 6, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 14336
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[sgprSrdA:sgprSrdA+3], s57 offen offset:0 lds // grBaseId = 7, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 2048
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds // grBaseId = 1, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s59 offen offset:0 lds // grBaseId = 2, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 6144
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s84 offen offset:0 lds // grBaseId = 3, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 8192
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s85 offen offset:0 lds // grBaseId = 4, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 10240
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s86 offen offset:0 lds // grBaseId = 5, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 12288
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s87 offen offset:0 lds // grBaseId = 6, i= 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 14336
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v13, s[sgprSrdB:sgprSrdB+3], s88 offen offset:0 lds // grBaseId = 7, i= 0
+ /* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v18, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+ /* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSB]        // scaleMXSB: M0 = scaleLdsBase
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v21, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+@@ -6184,6 +6415,7 @@
+ ds_read_b32 v155, v19 offset:768                   // scaleMXSA[group3,K=0]: load 4B from LDS
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_cmp_lt_i32 s[90:91], v162, 1                     // mask: diff < 1 (laneK_0 >= rem)
++s_nop 1 // hazscan: valu-sgpr-valu
+ v_cndmask_b32 v160, -1, 0, s[90:91]                // mask = (diff < 1) ? 0 : -1
+ v_and_b32 v152, v152, v160                         // mask scale vgpr (reuse A/B mask, subIterK=0)
+ v_and_b32 v153, v153, v160                         // mask scale vgpr (reuse A/B mask, subIterK=0)
+@@ -6608,6 +6840,7 @@
+ v_add_u32 v25, 1, v25                              // quotient + 1
+ v_sub_u32 v26, v26, s39                            // remainder - divisor
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 0 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s38, v25                       // quotient
+ v_readfirstlane_b32 s38, v26                       // remainder
+ s_cmp_eq_u32 s38, 0                                // skGrid % skTiles == 0?
+@@ -6615,6 +6848,7 @@
+ label_SK_PeerPerTile:
+ v_readfirstlane_b32 s39, v6
+ v_readfirstlane_b32 s40, v5
++s_nop 0 // hazscan: valu-sgpr-valu
+ v_cvt_f32_u32 v25, s39                             // F = skGrid / skTiles
+ v_rcp_iflag_f32 v25, v25                           // F = skGrid / skTiles
+ v_mov_b32 v26, 0x4f7ffffe                          // 2^32 - 512
+@@ -6635,6 +6869,7 @@
+ v_add_u32 v25, 1, v25                              // quotient + 1
+ v_sub_u32 v26, v26, s39                            // remainder - divisor
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 0 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s38, v25                       // quotient
+ s_mov_b32 s8, s38                                  // F = skGrid / skTiles
+ v_readfirstlane_b32 s39, v4
+@@ -6658,6 +6893,7 @@
+ v_add_u32 v25, 1, v25                              // quotient + 1
+ v_sub_u32 v26, v26, s8                             // remainder - divisor
+ s_mov_b64 exec, -1                                 // Reset exec
++s_nop 0 // hazscan: valu-exec-rwlane
+ v_readfirstlane_b32 s38, v25                       // quotient
+ v_readfirstlane_b32 s38, v26                       // remainder
+ v_readfirstlane_b32 s40, v1
