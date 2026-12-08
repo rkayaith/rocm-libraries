@@ -5972,6 +5972,9 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
         module.add(dedupBranch)
         module.add(doPostLoopStoreLabel)
 
+      if kernel.get("Mxfp8GenLeanEpilogue", False):
+        module.add(self.emitMxfp8LeanEpilogue(kernel))
+
       # Post-loop store-init (SrdC/SrdD address math). Emitted AFTER the dedup guard so
       # a fused owner skips it (see tail-reduction note above). For non-PostLoopStoreInNll
       # builds no guard was emitted, so this runs inline exactly as before.

@@ -5714,7 +5714,9 @@ class LogicalScheduler:
         from rocisa.instruction import SBranch
 
         plain = self._emitLoop(writer, kernel, label, emitted_3d)
-        if not getattr(writer.states, "postLoopStoreInNll", False):
+        if not getattr(writer.states, "postLoopStoreInNll", False) or kernel.get("Mxfp8GenLeanEpilogue", False):
+            # The pilot store computes its own compact lane address, so it has
+            # no use for the paired-store NGLL write-index lease.
             return plain
 
         module = Module(f"{label}_MaybeFused")

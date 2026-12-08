@@ -2805,7 +2805,7 @@ class Solution(collections.abc.Mapping):
     dcpAutoSkip=None
   ):
     """Derive, stepping auto's pair ranking past a pair the LDS check refuses."""
-    if state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
+    if state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
       pt = state["ProblemType"]
       matches = (
         tuple(state["ISA"]) == (9, 5, 0)
@@ -2823,7 +2823,11 @@ class Solution(collections.abc.Mapping):
         and pt["MXBlockA"] == 32 and pt["MXBlockB"] == 32
         and state["NonTemporalD"] == 4 and state["StoreVectorWidth"] == 4
         and state["StoreRemapVectorWidth"] == 0
+        and pt["UseScaleAB"] == "Scalar" and pt["UseScaleAlphaVec"] == 1
+        and pt["UseBias"] == 1 and pt["UseBeta"] and pt["SupportUserArgs"]
       )
+      if state.get("Mxfp8GenLeanEpilogue", False):
+        matches = matches and str(pt["ActivationType"]).lower() == "none"
       if not matches:
         reject(state, printRejectionReason,
                "MXFP8 generator pilot flags require gfx950 MXFP8 TN MT32x32x256, "

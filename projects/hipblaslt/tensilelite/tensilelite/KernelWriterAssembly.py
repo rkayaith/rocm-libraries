@@ -18627,6 +18627,154 @@ class KernelWriterAssembly(KernelWriter):
       self.argLoader.setOffset(argOffset) # Restore offset
     return module, definedNames
 
+  def emitMxfp8LeanEpilogue(self, kernel, guarded=True):
+    """Whole 32x32 tile store from the generator's D tiles and pooled resources.
+
+    PyTorch output is [tokens, features]; descriptor dimension 0 is features.
+    Wave 0 owns features 0..15, wave 1 owns features 16..31. Each lane owns
+    four features and each of the two D tiles owns sixteen token columns.
+    The guarded post-loop arm falls back for partial StreamK contributions,
+    tails, edges or live beta/bias/SAV; the NLL caller proved these already.
+    """
+    module = Module("Mxfp8LeanEpilogue")
+    fallback = Label(self.labels.getNameInc("Mxfp8LeanFallback"), "")
+    skipA = Label(self.labels.getNameInc("Mxfp8LeanScaleA"), "")
+    skipB = Label(self.labels.getNameInc("Mxfp8LeanScaleB"), "")
+    names = self.states.numStoreSgprNames
+    sizes = self.states.numStoreSgprNameSizes
+    # ArgLoader's cursor is the first deferred store argument on both paths.
+    # Pass an explicit offset; loading this arm must not advance its cursor.
+    argOffset = self.argLoader.getOffset()
+    assert names[:4] == ["AddressScaleA", "AddressScaleB", "AddressScaleAlphaVec", "AddressBias"]
+    assert sizes[:4] == [2, 2, 2, 2]
+    with (contextlib.nullcontext() if guarded else self.allocTmpSgpr(4, alignment=2, tag="mxfp8LeanPointers")) as st, \
+         (contextlib.nullcontext() if guarded else self.allocTmpSgpr(4, alignment=4, tag="mxfp8LeanSrd")) as sr, \
+         self.allocTmpSgpr(2, alignment=2, tag="mxfp8LeanScratch") as scratch:
+      ptrA = self.sgprs["AddressScaleA"] if guarded else st.idx
+      ptrB = self.sgprs["AddressScaleB"] if guarded else st.idx+2
+      sav = self.sgprs["AddressScaleAlphaVec"] if guarded else sr.idx
+      bias = self.sgprs["AddressBias"] if guarded else sr.idx+2
+      srd = self.sgprs["SrdD"] if guarded else sr.idx
+      off, scale = scratch.idx, scratch.idx
+      v = self.vgprPool.checkOutAligned(16, 4, tag="mxfp8LeanEpilogue")
+      vals, pack, addr, tmp, alpha = v, v+8, v+12, v+13, v+15
+      if guarded:
+        # This pilot's launch owns exactly one full tile per workgroup.
+        # A general persistent grid must keep the normal per-tile return path.
+        for field, value in [("SizeI", 4096), ("SizeJ", 32), ("SizesSum+%u" % self.states.unrollIdx, 1280)]:
+          module.add(SMovB32(dst=sgpr(off), src=value))
+          module.add(SCmpEQU32(src0=sgpr(field), src1=sgpr(off)))
+          module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+      if guarded:
+        module.add(SAndB32(dst=sgpr(off), src0=sgpr("SizesSum+%u" % self.states.unrollIdx), src1=kernel["DepthU"]-1))
+        module.add(SCmpEQU32(src0=sgpr(off), src1=0))
+        module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+        module.add(SCmpEQU32(src0=sgpr("StreamKLocalStart"), src1=0))
+        module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+        module.add(SLShiftRightB32(dst=sgpr(off), src=sgpr("SizesSum+%u" % self.states.unrollIdx), shiftHex=8))
+        module.add(SCmpEQU32(src0=sgpr("StreamKLocalEnd"), src1=sgpr(off)))
+        module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+        module.add(SCmpEQU32(src0=sgpr("Beta"), src1=0))
+        module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+        for name in ["SizeI", "SizeJ"]:
+          module.add(SAndB32(dst=sgpr(off), src0=sgpr(name), src1=31))
+          module.add(SCmpEQU32(src0=sgpr(off), src1=0))
+          module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+      # Internal kernarg ABI only. External/array-of-pointers forms retain the
+      # existing store (the fused guard is extended below to exclude them).
+      module.add(SAndB32(dst=sgpr(off), src0=sgpr("ArgType"), src1=255))
+      module.add(SCmpEQU32(src0=sgpr(off), src1=0))
+      if guarded:
+        module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+      if not guarded:
+        module.add(self.argLoader.loadKernArg(ptrA, "KernArgAddress", sgprOffset=hex(argOffset), dword=2))
+        module.add(self.argLoader.loadKernArg(ptrB, "KernArgAddress", sgprOffset=hex(argOffset+8), dword=2))
+      module.add(SWaitCnt(kmcnt=0, comment="lean epilogue pointers"))
+      if guarded:
+        for ptr in [sav, bias]:
+          module.add(SCmpEQU64(src0=sgpr(ptr, 2), src1=0))
+          module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+      module.add(SMovB32(dst=sgpr(scale), src=hex(0x3f800000)))
+      module.add(SCmpEQU64(src0=sgpr(ptrA, 2), src1=0))
+      module.add(SCBranchSCC1(labelName=skipA.getLabelName()))
+      module.add(self.argLoader.loadKernArg(scale, ptrA, sgprOffset=0, dword=1))
+      module.add(skipA)
+      module.add(SMovB32(dst=sgpr(scale+1), src=hex(0x3f800000)))
+      module.add(SCmpEQU64(src0=sgpr(ptrB, 2), src1=0))
+      module.add(SCBranchSCC1(labelName=skipB.getLabelName()))
+      module.add(self.argLoader.loadKernArg(scale+1, ptrB, sgprOffset=0, dword=1))
+      module.add(skipB)
+      module.add(SWaitCnt(kmcnt=0, comment="scalar scales latched before reusing pointer registers"))
+      off = ptrA
+      module.add(SMovB64(dst=sgpr(srd, 2), src=sgpr("AddressD", 2)))
+      module.add(SMovB32(dst=sgpr(srd+2), src="BufferOOB"))
+      module.add(SMovB32(dst=sgpr(srd+3), src="Srd127_96"))
+      module.add(SMulI32(dst=sgpr(off), src0=sgpr("WorkGroup1"), src1=32))
+      module.add(SMulHIU32(dst=sgpr(off+1), src0=sgpr(off), src1=sgpr("StrideD1J")))
+      module.add(SMulI32(dst=sgpr(off), src0=sgpr(off), src1=sgpr("StrideD1J")))
+      module.add(SLShiftLeftB64(dst=sgpr(off, 2), src=sgpr(off, 2), shiftHex=1))
+      module.add(SAddU32(dst=sgpr(srd), src0=sgpr(srd), src1=sgpr(off)))
+      module.add(SAddCU32(dst=sgpr(srd+1), src0=sgpr(srd+1), src1=sgpr(off+1)))
+      module.add(SMulHIU32(dst=sgpr(off+1), src0=sgpr("WorkGroup2"), src1=sgpr("StrideDK")))
+      module.add(SMulI32(dst=sgpr(off), src0=sgpr("WorkGroup2"), src1=sgpr("StrideDK")))
+      module.add(SLShiftLeftB64(dst=sgpr(off, 2), src=sgpr(off, 2), shiftHex=1))
+      module.add(SAddU32(dst=sgpr(srd), src0=sgpr(srd), src1=sgpr(off)))
+      module.add(SAddCU32(dst=sgpr(srd+1), src0=sgpr(srd+1), src1=sgpr(off+1)))
+      module.add(VAndB32(dst=vgpr(addr), src0=15, src1=vgpr("Serial")))
+      module.add(VMulLOU32(dst=vgpr(addr), src0=vgpr(addr), src1=sgpr("StrideD1J")))
+      module.add(VAndB32(dst=vgpr(tmp), src0=63, src1=vgpr("Serial")))
+      module.add(VLShiftRightB32(dst=vgpr(tmp), shiftHex=4, src=vgpr(tmp)))
+      module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=2, src=vgpr(tmp)))
+      module.add(VLShiftRightB32(dst=vgpr(tmp+1), shiftHex=6, src=vgpr("Serial")))
+      module.add(VLShiftLeftB32(dst=vgpr(tmp+1), shiftHex=4, src=vgpr(tmp+1)))
+      module.add(VAddU32(dst=vgpr(tmp), src0=vgpr(tmp+1), src1=vgpr(tmp)))
+      module.add(SLShiftLeftB32(dst=sgpr(off), shiftHex=5, src=sgpr("WorkGroup0")))
+      module.add(VAddU32(dst=vgpr(tmp), src0=sgpr(off), src1=vgpr(tmp)))
+      module.add(VAddLShiftLeftU32(dst=vgpr(addr), src0=vgpr(addr), src1=vgpr(tmp), shiftHex=1))
+      # These tiles carry the writer's live AGPR/VGPR assignment, including
+      # MIArchVgpr and any shifts caused by changing prologue allocations.
+      dtiles = self.states.d.tileInfo.vgprTiles
+      assert len(dtiles) == 2
+      for tileIdx, tile in enumerate(dtiles):
+        assert len(tile.regList.indices) == 4
+        for j, src in enumerate(tile.regList.indices):
+          if tile.regList.is_vgpr:
+            module.add(VMovB32(dst=vgpr(vals+4*tileIdx+j), src=vgpr(src)))
+          else:
+            module.add(VAccvgprReadB32(dst=vgpr(vals+4*tileIdx+j), src=accvgpr(src)))
+      module.add(SWaitCnt(kmcnt=0, dscnt=0, vlcnt=0, vscnt=0, comment="lean store operand/scale drain"))
+      module.add(VMovB32(dst=vgpr(alpha), src=sgpr("Alpha")))
+      module.add(VMulF32(dst=vgpr(alpha), src0=vgpr(alpha), src1=sgpr(scale)))
+      module.add(VMulF32(dst=vgpr(alpha), src0=vgpr(alpha), src1=sgpr(scale+1)))
+      trimEnd = Label(self.labels.getNameInc("Mxfp8LeanAlphaOne"), "")
+      if kernel.get("Mxfp8GenEpilogueTrim", False):
+        module.add(SNop(waitState=0))
+        module.add(VReadfirstlaneB32(dst=sgpr(off), src=vgpr(alpha)))
+        module.add(SNop(waitState=0))
+        module.add(SMovB32(dst=sgpr(off+1), src=hex(0x3f800000)))
+        module.add(SCmpEQU32(src0=sgpr(off), src1=sgpr(off+1)))
+        module.add(SCBranchSCC1(labelName=trimEnd.getLabelName()))
+      for j in range(8):
+        module.add(VMulF32(dst=vgpr(vals+j), src0=vgpr(vals+j), src1=vgpr(alpha)))
+      if kernel.get("Mxfp8GenEpilogueTrim", False):
+        module.add(trimEnd)
+      # Match the stock null-bias add, including its signed-zero behavior.
+      for j in range(8):
+        module.add(VAddF32(dst=vgpr(vals+j), src0=0, src1=vgpr(vals+j)))
+      for j in range(4):
+        module.add(VCvtPkF32toBF16(dst=vgpr(pack+j), src0=vgpr(vals+2*j), src1=vgpr(vals+2*j+1)))
+      nt = bool(self.outputStoreNonTemporal(kernel) & 4)
+      module.add(BufferStoreB64(src=vgpr(pack, 2), vaddr=vgpr(addr), saddr=sgpr(srd, 4), soffset=0, mubuf=MUBUFModifiers(offen=True, nt=nt)))
+      module.add(SLShiftLeftB32(dst=sgpr(off), shiftHex=5, src=sgpr("StrideD1J")))
+      module.add(SAddU32(dst=sgpr(srd), src0=sgpr(srd), src1=sgpr(off)))
+      module.add(SAddCU32(dst=sgpr(srd+1), src0=sgpr(srd+1), src1=0))
+      module.add(BufferStoreB64(src=vgpr(pack+2, 2), vaddr=vgpr(addr), saddr=sgpr(srd, 4), soffset=0, mubuf=MUBUFModifiers(offen=True, nt=nt)))
+      if guarded:
+        module.add(SEndpgm())
+      module.add(fallback)
+      self.vgprPool.checkIn(v)
+    return module
+
   def buildSubtileFusedStore(self, kernel, tPA, tPB):
     """4d-3a (Option B): emit the beta0/NonEdge D store INSIDE the FUSED NLL.
 
@@ -18747,6 +18895,14 @@ class KernelWriterAssembly(KernelWriter):
         lentVgprs.append(_base)
       except Exception:
         pass
+
+    if kernel.get("Mxfp8GenLeanEpilogue", False):
+      module.add(self.emitMxfp8LeanEpilogue(kernel, guarded=False))
+      for base in reversed(lentVgprs):
+        self.vgprPool.removeFromCheckOut(base)
+      for name in reversed(lentSgprs):
+        self.removeSgprVarFromPool(name)
+      return module
 
     # --- establish store prerequisites (normally done by endSummation) ---
     self.states.serializedStore = True
@@ -20586,6 +20742,13 @@ class KernelWriterAssembly(KernelWriter):
         else:
           m.add(SMovB32(dst=sgpr(bad), src=0,
                         comment="bad = 0 (no-tail fold requires power-of-2 DepthU)"))
+        if kernel.get("Mxfp8GenLeanEpilogue", False):
+          for field, value in [("SizeI", 4096), ("SizeJ", 32), ("SizesSum+%u" % self.states.unrollIdx, 1280)]:
+            m.add(SXorB32(dst=sgpr(off), src0=sgpr(field), src1=value))
+            m.add(SOrB32(dst=sgpr(bad), src0=sgpr(bad), src1=sgpr(off)))
+          m.add(SAndB32(dst=sgpr(off), src0=sgpr("ArgType"), src1=255,
+                        comment="lean epilogue supports internal kernarg ABI"))
+          m.add(SOrB32(dst=sgpr(bad), src0=sgpr(bad), src1=sgpr(off)))
         # beta == 0 (loop-invariant). UseBeta False => nothing to test.
         if kernel["ProblemType"]["UseBeta"]:
           m.addComment1("PLSIN guard-hoist: fold beta==0 into %s (pre-loop shadow)" % flag)
