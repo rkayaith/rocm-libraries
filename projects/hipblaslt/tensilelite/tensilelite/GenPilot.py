@@ -6743,3 +6743,141 @@ def emitGenHackEntry(code):
     return code
 
 STEPS.append(('GenHackEntry', '077b5d8a4a7f3713d759ad4c0adbcaea7d1202124b37eb9da07d2ecde5b83132', 'c731310e421329a70365274980ad8f74c33e7a286e46e5be03b8a3e9dea96dbb', emitGenHackEntry))
+
+
+def emitGenHackPrefetch(code):
+    code = _emit(code, (
+        'ds_read_b128 v[64:67], v2 offset:6144\n'
+        'ds_read_b64 v[18:19], v13 offset:32 // compact MXSA: 256-K operand half\n'
+        'ds_read_b32 v68, v16 offset:1024 // MXSB panel\n'
+        's_waitcnt lgkmcnt(0) // LDS reads of K tile 4\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[192:199], v[36:43], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[192:199], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+    ), (
+        'ds_read_b128 v[64:67], v2 offset:6144\n'
+        'ds_read_b64 v[18:19], v13 offset:32 // compact MXSA: 256-K operand half\n'
+        'ds_read_b32 v68, v16 offset:1024 // MXSB panel\n'
+        's_waitcnt lgkmcnt(10) // LDS reads of K tile 3\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[176:183], v[70:77], v[24:27], v102, v104 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[176:183], v[78:85], v[28:31], v102, v104 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[184:191], v[86:93], v[24:27], v103, v104 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[184:191], v[94:101], v[28:31], v103, v104 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        's_waitcnt lgkmcnt(0) // LDS reads of K tile 4\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[192:199], v[36:43], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[192:199], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+    ))
+    code = _emit(code, (
+        'ds_read_b128 v[98:101], v2 offset:6144\n'
+        'ds_read_b64 v[102:103], v13 offset:24 // compact MXSA: 256-K operand half\n'
+        'ds_read_b32 v104, v16 offset:768 // MXSB panel\n'
+        's_waitcnt lgkmcnt(0) // LDS reads of K tile 3\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[176:183], v[70:77], v[24:27], v102, v104 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[176:183], v[78:85], v[28:31], v102, v104 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[184:191], v[86:93], v[24:27], v103, v104 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[184:191], v[94:101], v[28:31], v103, v104 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        's_waitcnt vmcnt(0) // weights + B/scales of K tile 4\n'
+        "s_barrier // both waves' B/scale loads of K tile 4\n"
+        'v_add_u32 v1, 32768, v8\n'
+    ), (
+        'ds_read_b128 v[98:101], v2 offset:6144\n'
+        'ds_read_b64 v[102:103], v13 offset:24 // compact MXSA: 256-K operand half\n'
+        'ds_read_b32 v104, v16 offset:768 // MXSB panel\n'
+        's_waitcnt lgkmcnt(10) // LDS reads of K tile 2\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[160:167], v[36:43], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[160:167], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[168:175], v[52:59], v[24:27], v19, v68 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[168:175], v[60:67], v[28:31], v19, v68 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        's_waitcnt vmcnt(0) // weights + B/scales of K tile 4\n'
+        "s_barrier // both waves' B/scale loads of K tile 4\n"
+        'v_add_u32 v1, 32768, v8\n'
+    ))
+    code = _emit(code, (
+        'ds_read_b128 v[64:67], v2 offset:6144\n'
+        'ds_read_b64 v[18:19], v13 offset:16 // compact MXSA: 256-K operand half\n'
+        'ds_read_b32 v68, v16 offset:512 // MXSB panel\n'
+        's_waitcnt lgkmcnt(0) // LDS reads of K tile 2\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[160:167], v[36:43], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[160:167], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[168:175], v[52:59], v[24:27], v19, v68 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[168:175], v[60:67], v[28:31], v19, v68 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        's_waitcnt vmcnt(4) // weights + B/scales of K tile 3\n'
+        "s_barrier // both waves' B/scale loads of K tile 3\n"
+        'v_add_u32 v1, 24576, v8\n'
+    ), (
+        'ds_read_b128 v[64:67], v2 offset:6144\n'
+        'ds_read_b64 v[18:19], v13 offset:16 // compact MXSA: 256-K operand half\n'
+        'ds_read_b32 v68, v16 offset:512 // MXSB panel\n'
+        's_waitcnt lgkmcnt(10) // LDS reads of K tile 1\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[144:151], v[70:77], v[24:27], v102, v104 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[144:151], v[78:85], v[28:31], v102, v104 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[152:159], v[86:93], v[24:27], v103, v104 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[152:159], v[94:101], v[28:31], v103, v104 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        's_waitcnt vmcnt(4) // weights + B/scales of K tile 3\n'
+        "s_barrier // both waves' B/scale loads of K tile 3\n"
+        'v_add_u32 v1, 24576, v8\n'
+    ))
+    code = _emit(code, (
+        'ds_read_b128 v[98:101], v2 offset:6144\n'
+        'ds_read_b64 v[102:103], v13 offset:8 // compact MXSA: 256-K operand half\n'
+        'ds_read_b32 v104, v16 offset:256 // MXSB panel\n'
+        's_waitcnt lgkmcnt(0) // LDS reads of K tile 1\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[144:151], v[70:77], v[24:27], v102, v104 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[144:151], v[78:85], v[28:31], v102, v104 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[152:159], v[86:93], v[24:27], v103, v104 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[152:159], v[94:101], v[28:31], v103, v104 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        's_waitcnt vmcnt(8) // weights + B/scales of K tile 2\n'
+        "s_barrier // both waves' B/scale loads of K tile 2\n"
+        'v_add_u32 v1, 16384, v8\n'
+    ), (
+        'ds_read_b128 v[98:101], v2 offset:6144\n'
+        'ds_read_b64 v[102:103], v13 offset:8 // compact MXSA: 256-K operand half\n'
+        'ds_read_b32 v104, v16 offset:256 // MXSB panel\n'
+        's_waitcnt lgkmcnt(10) // LDS reads of K tile 0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[128:135], v[36:43], 0, v18, v68 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[128:135], v[44:51], 0, v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[136:143], v[52:59], v[24:27], v19, v68 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[136:143], v[60:67], v[28:31], v19, v68 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        's_waitcnt vmcnt(8) // weights + B/scales of K tile 2\n'
+        "s_barrier // both waves' B/scale loads of K tile 2\n"
+        'v_add_u32 v1, 16384, v8\n'
+    ))
+    code = _emit(code, (
+        'ds_read_b128 v[64:67], v2 offset:6144\n'
+        'ds_read_b64 v[18:19], v13 offset:0 // compact MXSA: 256-K operand half\n'
+        'ds_read_b32 v68, v16 offset:0 // MXSB panel\n'
+        's_waitcnt lgkmcnt(0) // LDS reads of K tile 0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[128:135], v[36:43], 0, v18, v68 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[128:135], v[44:51], 0, v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[136:143], v[52:59], v[24:27], v19, v68 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        'v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[136:143], v[60:67], v[28:31], v19, v68 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0\n'
+        's_waitcnt vmcnt(16) // weights + B/scales of K tile 1\n'
+        "s_barrier // both waves' B/scale loads of K tile 1\n"
+        'v_add_u32 v1, 8192, v8\n'
+    ), (
+        'ds_read_b128 v[64:67], v2 offset:6144\n'
+        'ds_read_b64 v[18:19], v13 offset:0 // compact MXSA: 256-K operand half\n'
+        'ds_read_b32 v68, v16 offset:0 // MXSB panel\n'
+        's_waitcnt vmcnt(16) // weights + B/scales of K tile 1\n'
+        "s_barrier // both waves' B/scale loads of K tile 1\n"
+        'v_add_u32 v1, 8192, v8\n'
+    ))
+    code = _emit(code, (
+        's_nop 0\n'
+        's_nop 0\n'
+        'label_Preload_Offset_Start:\n'
+        '/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=0 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=1 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord=P+B0+A3+B1+A4+B2+B3+B4 dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */\n'
+        's_mov_b32 s92, 0\n'
+        's_xor_b32 s94, s2, 1\n'
+        's_or_b32 s92, s92, s94\n'
+    ), (
+        's_nop 0\n'
+        's_nop 0\n'
+        'label_Preload_Offset_Start:\n'
+        '/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=0 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=1 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord=P+B0+A3+B1+A4+B2+B3+B4 dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */\n'
+        's_mov_b32 s92, 0\n'
+        's_xor_b32 s94, s2, 1\n'
+        's_or_b32 s92, s92, s94\n'
+    ))
+    return code
+
+STEPS.append(('GenHackPrefetch', 'c731310e421329a70365274980ad8f74c33e7a286e46e5be03b8a3e9dea96dbb', 'e6c5ed11cafacb9bc816f35b0bc8d44cc383f6b30c2949373f97542b814a00fb', emitGenHackPrefetch))
