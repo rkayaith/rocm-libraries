@@ -1,0 +1,616 @@
+--- references/128_1280_4096-raw_rolled_generic.s
++++ references/128_1280_4096-raw_rolled_specialized.s
+@@ -537,6 +537,295 @@
+ s_nop 0
+ s_nop 0
+ label_Preload_Offset_Start:
++/* ===== m4096n128 fast path: wr=2 wt=1 map=lin pre=0 la=3 aw=pre ord= lb= cs=0 sp=0 st=nt a1=0 vacc=0 nops=1 lgp=0 wpol=nt bpol= neg= force=0 dno= lds= vg= wgm=0x40010001 empty=0 stamp=0 lrp=0 dmf=0 dlr=0 kw=1 dlc=0 fil=0 fpg= ===== */
++s_mov_b32 s92, 0
++s_xor_b32 s94, s2, 1
++s_or_b32 s92, s92, s94
++s_xor_b32 s94, s6, 4096
++s_or_b32 s92, s92, s94
++s_xor_b32 s94, s7, 128
++s_or_b32 s92, s92, s94
++s_xor_b32 s94, s8, 1
++s_or_b32 s92, s92, s94
++s_xor_b32 s94, s9, 1280
++s_or_b32 s92, s92, s94
++s_xor_b32 s94, s4, 0x40010001
++s_or_b32 s92, s92, s94
++s_xor_b32 s94, s5, 256
++s_or_b32 s92, s92, s94
++s_cmp_eq_u32 s92, 0
++s_cbranch_scc0 label_FP_Fallback_Pre // preloaded args differ: nothing issued
++s_add_u32 s86, s0, 0x10
++s_addc_u32 s87, s1, 0
++s_load_dword s23, s[86:87], 28
++s_load_dwordx16 s[24:39], s[86:87], 32
++s_load_dwordx16 s[40:55], s[86:87], 96
++s_load_dwordx8 s[68:75], s[86:87], 160 // scaleA/B, SAV, bias pointers (guarded zero)
++s_load_dword s67, s[86:87], 208 // activation type (guarded zero)
++s_lshr_b32 s96, s13, 1
++s_and_b32 s97, s13, 1
++s_mul_i32 s94, s96, 40960 // row tile * rows * K
++s_add_u32 s88, s10, s94
++s_addc_u32 s89, s11, 0
++s_sub_u32 s90, 5242880, s94
++s_mov_b32 s91, Srd127_96
++v_lshrrev_b32 v5, 6, v0
++s_nop 1
++v_readfirstlane_b32 s98, v5 // wave index
++s_and_b32 s99, s98, 1 // weight-row wave r
++v_mov_b32 v20, s99
++
++v_mul_u32_u24 v20, 20480, v20
++v_and_b32 v100, 15, v0
++v_mul_u32_u24 v100, 1280, v100
++v_add_u32 v20, v20, v100
++v_bfe_u32 v101, v0, 4, 2
++v_lshl_add_u32 v20, v101, 4, v20 // raw row gather, same MFMA operand order
++v_and_b32 v100, 63, v0 // lane
++v_and_b32 v101, 7, v100 // col
++v_lshrrev_b32 v102, 3, v100 // row
++v_bfe_u32 v103, v100, 4, 1
++v_lshlrev_b32 v103, 2, v103
++v_xor_b32 v101, v101, v103 // colA
++v_and_b32 v103, 4, v101
++v_bfe_u32 v104, v0, 6, 1 // role w = wave % 2
++v_lshlrev_b32 v105, 1, v104
++v_and_b32 v106, 3, v101
++v_add_u32 v106, v106, v105
++v_and_b32 v106, 3, v106
++v_add_u32 v106, v106, v103 // colB
++v_lshrrev_b32 v105, 7, v0 // wave / 2
++v_lshl_add_u32 v105, v105, 4, v102 // 16*(wave/2) + row
++v_lshl_add_u32 v105, v104, 3, v105 // + 8w
++v_mul_u32_u24 v105, 1280, v105
++v_lshl_add_u32 v7, v106, 4, v105 // activation GR offset
++v_and_b32 v101, 15, v0
++v_bfe_u32 v102, v0, 4, 2
++v_lshrrev_b32 v103, 3, v101
++v_lshl_add_u32 v102, v103, 1, v102
++v_and_b32 v102, 3, v102
++v_bfe_u32 v103, v101, 1, 1
++v_lshl_or_b32 v102, v103, 2, v102 // c0
++v_xor_b32 v103, 4, v102 // c1
++v_lshlrev_b32 v104, 7, v101
++s_lshr_b32 s95, s98, 1
++s_and_b32 s95, s95, 0 // token part q
++s_mul_i32 s95, s95, 8192 // q * blocks * 2048
++v_add_u32 v104, s95, v104
++v_lshl_add_u32 v8, v102, 4, v104 // LR offset c0
++v_lshl_add_u32 v10, v103, 4, v104 // LR offset c1
++v_and_b32 v101, 63, v0
++v_lshlrev_b32 v101, 2, v101 // 4*lane
++v_add_u32 v13, s99, v101 // expanded MXSA LR: 4*lane + r (wave row-half byte)
++v_and_b32 v14, 63, v0
++v_lshlrev_b32 v14, 4, v14 // expanded MXSA GR offset 16*lane
++s_lshr_b32 s95, s98, 1
++s_and_b32 s95, s95, 0 // token part q
++s_mul_i32 s95, s95, 512 // first 32-token group of the wave
++v_add_u32 v16, s95, v101 // MXSB LR 4*lane + group base
++v_and_b32 v15, 15, v0
++v_lshlrev_b32 v15, 4, v15
++v_bfe_u32 v102, v0, 4, 1
++v_mul_u32_u24 v102, 1280, v102
++v_add_u32 v15, v15, v102 // MXSB per-tile GR offset: ((lane/16)%2)*K + 16*(lane%16)
++v_and_b32 v21, 15, v0
++v_mul_u32_u24 v21, 4096, v21
++v_bfe_u32 v101, v0, 4, 2
++v_lshlrev_b32 v101, 2, v101
++s_lshl_b32 s94, s99, 4
++v_add_u32 v101, s94, v101 // + 16r
++s_lshr_b32 s95, s98, 1
++s_and_b32 s95, s95, 0
++s_mul_i32 s95, s95, 262144
++v_add_u32 v101, s95, v101 // + q * tokens * M
++v_add_lshl_u32 v21, v21, v101, 1 // store byte offset
++s_lshl_b32 s93, s98, 10 // 1024 * wave (activation chunk, LDS)
++s_waitcnt lgkmcnt(0) // kernargs
++s_mov_b32 s92, 0
++s_or_b32 s92, s92, s68 // no scaleA/B, SAV, bias
++s_or_b32 s92, s92, s69 // no scaleA/B, SAV, bias
++s_or_b32 s92, s92, s70 // no scaleA/B, SAV, bias
++s_or_b32 s92, s92, s71 // no scaleA/B, SAV, bias
++s_or_b32 s92, s92, s72 // no scaleA/B, SAV, bias
++s_or_b32 s92, s92, s73 // no scaleA/B, SAV, bias
++s_or_b32 s92, s92, s74 // no scaleA/B, SAV, bias
++s_or_b32 s92, s92, s75 // no scaleA/B, SAV, bias
++s_or_b32 s92, s92, s67 // activation none
++s_xor_b32 s94, s28, 1280
++s_or_b32 s92, s92, s94
++s_xor_b32 s94, s32, 1280
++s_or_b32 s92, s92, s94
++s_xor_b32 s94, s52, 4096
++s_or_b32 s92, s92, s94
++s_xor_b32 s94, s45, 0
++s_or_b32 s92, s92, s94
++s_xor_b32 s94, s38, 5
++s_or_b32 s92, s92, s94
++s_xor_b32 s94, s41, 5
++s_or_b32 s92, s92, s94
++s_xor_b32 s94, s42, 256
++s_or_b32 s92, s92, s94
++s_xor_b32 s94, s43, 256
++s_or_b32 s92, s92, s94
++s_cmp_eq_u32 s92, 0
++s_cbranch_scc0 label_FP_Fallback
++s_mul_i32 s94, s97, 81920 // token tile * 64 * K
++s_add_u32 s76, s24, s94
++s_addc_u32 s77, s25, 0
++s_mov_b32 s78, 80896 // sliding window: 63*K + 256
++s_mov_b32 s79, Srd127_96
++s_mov_b32 s56, 20480 // chunk 1 token offset
++s_mov_b32 s57, 40960 // chunk 2 token offset
++s_mov_b32 s58, 61440 // chunk 3 token offset
++s_mul_i32 s94, s96, 1280 // expanded group span
++s_add_u32 s80, s12, s94 // AddressMXSA lo is preloaded in s12
++s_addc_u32 s81, s23, 0
++s_mov_b32 s82, 1280 // fastpath-bound: entire remaining raw scale row
++s_mov_b32 s83, Srd127_96
++s_mul_i32 s94, s97, 2560 // token tile * 2 groups * K
++s_add_u32 s84, s26, s94
++s_addc_u32 s85, s27, 0
++s_mov_b32 s86, 2560
++s_mov_b32 s87, Srd127_96
++s_mul_i32 s94, s97, 524288 // token tile * 64 tokens * M * 2
++s_mul_i32 s95, s96, 64
++s_add_u32 s94, s94, s95
++s_add_u32 s60, s48, s94 // SrdD
++s_addc_u32 s61, s49, 0
++s_mov_b32 s62, BufferOOB
++s_mov_b32 s63, Srd127_96
++v_accvgpr_write acc0, 0
++v_accvgpr_write acc1, 0
++v_accvgpr_write acc2, 0
++v_accvgpr_write acc3, 0
++v_accvgpr_write acc4, 0
++v_accvgpr_write acc5, 0
++v_accvgpr_write acc6, 0
++v_accvgpr_write acc7, 0
++v_accvgpr_write acc8, 0
++v_accvgpr_write acc9, 0
++v_accvgpr_write acc10, 0
++v_accvgpr_write acc11, 0
++v_accvgpr_write acc12, 0
++v_accvgpr_write acc13, 0
++v_accvgpr_write acc14, 0
++v_accvgpr_write acc15, 0
++s_mov_b32 s92, 5
++label_UNB_KLoop:
++s_barrier // before reusing the operand stage
++/* weights K tile 0 -> v[176:191] */
++buffer_load_dwordx4 v[176:179], v20, s[88:91], 0 offen offset:0 nt
++buffer_load_dwordx4 v[180:183], v20, s[88:91], 0 offen offset:64 nt
++buffer_load_dwordx4 v[184:187], v20, s[88:91], 0 offen offset:128 nt
++buffer_load_dwordx4 v[188:191], v20, s[88:91], 0 offen offset:192 nt
++s_add_u32 s88, s88, 256
++s_addc_u32 s89, s89, 0
++/* activations K tile 0 -> stage 0 */
++s_add_u32 m0, s93, 16384
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
++s_add_u32 m0, s93, 24448
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
++s_add_u32 m0, s93, 18432
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
++s_add_u32 m0, s93, 26496
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
++s_add_u32 m0, s93, 20480
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s57 offen offset:0 lds
++s_add_u32 m0, s93, 28544
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s57 offen offset:128 lds
++s_add_u32 m0, s93, 22528
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s58 offen offset:0 lds
++s_add_u32 m0, s93, 30592
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s58 offen offset:128 lds
++s_mov_b32 m0, 6144
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v14, s[80:83], 0 offen offset:0 lds // MXSA (expanded)
++s_add_u32 s80, s80, 256
++s_addc_u32 s81, s81, 0
++s_sub_u32 s82, s82, 256 // fastpath-bound: follows scale base
++s_cselect_b32 s82, 0, s82 // fastpath-bound: saturate at row end
++s_mov_b32 m0, 7168
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v15, s[84:87], 0 offen offset:0 lds // MXSB
++s_add_u32 s84, s84, 256
++s_addc_u32 s85, s85, 0
++s_sub_u32 s86, s86, 256 // fastpath-bound: follows scale base
++s_cselect_b32 s86, 0, s86 // fastpath-bound: saturate at row end
++s_add_u32 s76, s76, 256
++s_addc_u32 s77, s77, 0
++s_waitcnt vmcnt(0) // weights + activations/scales of K tile 0
++s_barrier // all waves' LDS-DMA loads of K tile 0
++v_add_u32 v1, 0, v8
++v_add_u32 v2, 0, v10
++ds_read_b128 v[40:43], v1 offset:16384
++ds_read_b128 v[44:47], v2 offset:16384
++ds_read_b128 v[48:51], v1 offset:18432
++ds_read_b128 v[52:55], v2 offset:18432
++ds_read_b128 v[56:59], v1 offset:20480
++ds_read_b128 v[60:63], v2 offset:20480
++ds_read_b128 v[64:67], v1 offset:22528
++ds_read_b128 v[68:71], v2 offset:22528
++ds_read_b128 v[72:75], v1 offset:24576
++ds_read_b128 v[76:79], v2 offset:24576
++ds_read_b128 v[80:83], v1 offset:26624
++ds_read_b128 v[84:87], v2 offset:26624
++ds_read_b128 v[88:91], v1 offset:28672
++ds_read_b128 v[92:95], v2 offset:28672
++ds_read_b128 v[96:99], v1 offset:30720
++ds_read_b128 v[100:103], v2 offset:30720
++ds_read_b32 v168, v13 offset:6144 // MXSA (expanded): bytes 0/2 = K halves of row-half r
++ds_read_b32 v172, v16 offset:7168 // MXSB, wave group 0
++ds_read_b32 v173, v16 offset:7424 // MXSB, wave group 1
++s_waitcnt lgkmcnt(0) // LDS reads of K tile 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[40:47], acc[0:3], v168, v172 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[48:55], acc[4:7], v168, v172 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[56:63], acc[8:11], v168, v173 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[176:183], v[64:71], acc[12:15], v168, v173 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[184:191], v[72:79], acc[0:3], v168, v172 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[80:87], acc[4:7], v168, v172 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[184:191], v[88:95], acc[8:11], v168, v173 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[96:103], acc[12:15], v168, v173 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++s_sub_u32 s92, s92, 1
++s_cmp_gt_u32 s92, 0
++s_cbranch_scc1 label_UNB_KLoop
++s_nop 7
++s_nop 7
++s_nop 3 // preserve final MFMA dependency wait
++s_mov_b32 s2, s96
++s_mov_b32 s3, s97
++s_mov_b32 s4, 0
++s_mov_b32 s5, 0
++s_mov_b32 s6, 0
++s_mov_b32 s16, 4096
++s_mov_b32 s17, 128
++s_mov_b32 s18, 1
++s_mov_b32 s19, 1280
++s_mov_b64 s[36:37], 0
++s_mov_b32 s38, 5
++s_mov_b32 s43, 1
++s_mov_b32 s45, 0
++s_mov_b32 s68, 5
++s_mov_b32 s69, 0
++s_mov_b32 s70, 0
++s_mov_b32 s71, 0
++s_add_u32 s0, s0, 16
++s_addc_u32 s1, s1, 0
++s_mov_b32 s[sgprNumWorkGroups0], 128 // rb4: restore shared epilogue tile count
++s_mov_b32 s[sgprNumWorkGroups1], 2 // rb4: restore shared epilogue tile count
++s_branch label_Summation_End_6
++label_FP_Fallback:
++s_trap 2 // fast path not taken (no generic path for preshuffled weights)
++label_FP_Fallback_Pre:
++s_trap 2
++/* ===== end m4096n128 fast path; stock preload code follows ===== */
+ s_and_b32 s56, 0x3fffffff, s2                      // Get nums of gemm
+ s_lshr_b32 s57, s2, 0x1e                           // Get arg type
+ s_mov_b32 s58, s3                                  // Preload internal args
+@@ -2263,25 +2552,6 @@
+ // Agprs used for D mma tile 3: [12, 13, 14, 15]
+ s_cmp_eq_u32 s[sgprLoopCounterL], 0                // K < DepthU? skip prefetch GR to initC
+ s_cbranch_scc1 label_SkipPreloopGR                 // K < DepthU: skip prefetch GR, still run initC
+-s_mul_i32 s13, s[sgprWorkGroup0], 2
+-s_add_u32 s13, s13, s[sgprWorkGroup1]
+-s_sub_u32 s0, s0, 16 // return to preloaded argument base
+-s_subb_u32 s1, s1, 0
+-s_mov_b32 s2, 1 // single GEMM, already decoded by generated prologue
+-s_mov_b32 s4, s7 // WGM
+-s_mov_b32 s5, 256 // rb4: restore grid after branch scratch reuse
+-s_mov_b32 s6, s16 // M
+-s_mov_b32 s7, s17 // N
+-s_mov_b32 s8, s18 // batch
+-s_mov_b32 s9, s19 // K
+-s_mov_b32 s10, s20 // W lo
+-s_mov_b32 s11, s21 // W hi
+-s_mov_b32 s12, s22 // SW lo; SW hi is still s23
+-s_mov_b32 s38, 5 // rb4: restore ItersPerTile
+-s_mov_b32 s41, 5 // rb4: restore SKItersPerWG
+-s_mov_b32 s42, 256 // rb4: restore skGrid
+-s_mov_b32 s43, 256 // rb4: restore skTiles
+-s_branch label_UNB_FixedSchedule
+ /* PRELOOP start */
+ /* partition=0 subIterK=0 */
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+@@ -6887,291 +7157,4 @@
+ s_setpc_b64 s[74:75]
+ label_KernelEnd:
+ s_endpgm                                           // Kernel End
+-label_UNB_FixedSchedule:
+-/* ===== m4096n128 fast path: wr=2 wt=1 map=lin pre=0 la=3 aw=pre ord= lb= cs=0 sp=0 st=nt a1=0 vacc=0 nops=1 lgp=0 wpol=nt bpol= neg= force=0 dno= lds= vg= wgm=0x40010001 empty=0 stamp=0 lrp=0 dmf=0 dlr=0 kw=1 dlc=0 fil=0 fpg= ===== */
+-s_mov_b32 s92, 0
+-s_xor_b32 s94, s2, 1
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s6, 4096
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s7, 128
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s8, 1
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s9, 1280
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s4, 0x40010001
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s5, 256
+-s_or_b32 s92, s92, s94
+-s_cmp_eq_u32 s92, 0
+-s_cbranch_scc0 label_FP_Fallback_Pre // preloaded args differ: nothing issued
+-s_add_u32 s86, s0, 0x10
+-s_addc_u32 s87, s1, 0
+-s_load_dwordx8 s[68:75], s[86:87], 160 // scaleA/B, SAV, bias pointers (guarded zero)
+-s_load_dword s67, s[86:87], 208 // activation type (guarded zero)
+-s_lshr_b32 s96, s13, 1
+-s_and_b32 s97, s13, 1
+-s_mul_i32 s94, s96, 40960 // row tile * rows * K
+-s_add_u32 s88, s10, s94
+-s_addc_u32 s89, s11, 0
+-s_sub_u32 s90, 5242880, s94
+-s_mov_b32 s91, Srd127_96
+-v_lshrrev_b32 v5, 6, v0
+-s_nop 1
+-v_readfirstlane_b32 s98, v5 // wave index
+-s_and_b32 s99, s98, 1 // weight-row wave r
+-v_mov_b32 v20, s99
+-
+-v_mul_u32_u24 v20, 20480, v20
+-v_and_b32 v100, 15, v0
+-v_mul_u32_u24 v100, 1280, v100
+-v_add_u32 v20, v20, v100
+-v_bfe_u32 v101, v0, 4, 2
+-v_lshl_add_u32 v20, v101, 4, v20 // raw row gather, same MFMA operand order
+-v_and_b32 v100, 63, v0 // lane
+-v_and_b32 v101, 7, v100 // col
+-v_lshrrev_b32 v102, 3, v100 // row
+-v_bfe_u32 v103, v100, 4, 1
+-v_lshlrev_b32 v103, 2, v103
+-v_xor_b32 v101, v101, v103 // colA
+-v_and_b32 v103, 4, v101
+-v_bfe_u32 v104, v0, 6, 1 // role w = wave % 2
+-v_lshlrev_b32 v105, 1, v104
+-v_and_b32 v106, 3, v101
+-v_add_u32 v106, v106, v105
+-v_and_b32 v106, 3, v106
+-v_add_u32 v106, v106, v103 // colB
+-v_lshrrev_b32 v105, 7, v0 // wave / 2
+-v_lshl_add_u32 v105, v105, 4, v102 // 16*(wave/2) + row
+-v_lshl_add_u32 v105, v104, 3, v105 // + 8w
+-v_mul_u32_u24 v105, 1280, v105
+-v_lshl_add_u32 v7, v106, 4, v105 // activation GR offset
+-v_and_b32 v101, 15, v0
+-v_bfe_u32 v102, v0, 4, 2
+-v_lshrrev_b32 v103, 3, v101
+-v_lshl_add_u32 v102, v103, 1, v102
+-v_and_b32 v102, 3, v102
+-v_bfe_u32 v103, v101, 1, 1
+-v_lshl_or_b32 v102, v103, 2, v102 // c0
+-v_xor_b32 v103, 4, v102 // c1
+-v_lshlrev_b32 v104, 7, v101
+-s_lshr_b32 s95, s98, 1
+-s_and_b32 s95, s95, 0 // token part q
+-s_mul_i32 s95, s95, 8192 // q * blocks * 2048
+-v_add_u32 v104, s95, v104
+-v_lshl_add_u32 v8, v102, 4, v104 // LR offset c0
+-v_lshl_add_u32 v10, v103, 4, v104 // LR offset c1
+-v_and_b32 v101, 63, v0
+-v_lshlrev_b32 v101, 2, v101 // 4*lane
+-v_add_u32 v13, s99, v101 // expanded MXSA LR: 4*lane + r (wave row-half byte)
+-v_and_b32 v14, 63, v0
+-v_lshlrev_b32 v14, 4, v14 // expanded MXSA GR offset 16*lane
+-s_lshr_b32 s95, s98, 1
+-s_and_b32 s95, s95, 0 // token part q
+-s_mul_i32 s95, s95, 512 // first 32-token group of the wave
+-v_add_u32 v16, s95, v101 // MXSB LR 4*lane + group base
+-v_and_b32 v15, 15, v0
+-v_lshlrev_b32 v15, 4, v15
+-v_bfe_u32 v102, v0, 4, 1
+-v_mul_u32_u24 v102, 1280, v102
+-v_add_u32 v15, v15, v102 // MXSB per-tile GR offset: ((lane/16)%2)*K + 16*(lane%16)
+-v_and_b32 v21, 15, v0
+-v_mul_u32_u24 v21, 4096, v21
+-v_bfe_u32 v101, v0, 4, 2
+-v_lshlrev_b32 v101, 2, v101
+-s_lshl_b32 s94, s99, 4
+-v_add_u32 v101, s94, v101 // + 16r
+-s_lshr_b32 s95, s98, 1
+-s_and_b32 s95, s95, 0
+-s_mul_i32 s95, s95, 262144
+-v_add_u32 v101, s95, v101 // + q * tokens * M
+-v_add_lshl_u32 v21, v21, v101, 1 // store byte offset
+-s_lshl_b32 s93, s98, 10 // 1024 * wave (activation chunk, LDS)
+-s_waitcnt lgkmcnt(0) // kernargs
+-s_mov_b32 s92, 0
+-s_or_b32 s92, s92, s68 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s69 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s70 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s71 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s72 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s73 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s74 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s75 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s67 // activation none
+-s_xor_b32 s94, s28, 1280
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s32, 1280
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s52, 4096
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s45, 0
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s38, 5
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s41, 5
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s42, 256
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s43, 256
+-s_or_b32 s92, s92, s94
+-s_cmp_eq_u32 s92, 0
+-s_cbranch_scc0 label_FP_Fallback
+-s_mul_i32 s94, s97, 81920 // token tile * 64 * K
+-s_add_u32 s76, s24, s94
+-s_addc_u32 s77, s25, 0
+-s_mov_b32 s78, 80896 // sliding window: 63*K + 256
+-s_mov_b32 s79, Srd127_96
+-s_mov_b32 s56, 20480 // chunk 1 token offset
+-s_mov_b32 s57, 40960 // chunk 2 token offset
+-s_mov_b32 s58, 61440 // chunk 3 token offset
+-s_mul_i32 s94, s96, 1280 // expanded group span
+-s_add_u32 s80, s12, s94 // AddressMXSA lo is preloaded in s12
+-s_addc_u32 s81, s23, 0
+-s_mov_b32 s82, 1280 // fastpath-bound: entire remaining raw scale row
+-s_mov_b32 s83, Srd127_96
+-s_mul_i32 s94, s97, 2560 // token tile * 2 groups * K
+-s_add_u32 s84, s26, s94
+-s_addc_u32 s85, s27, 0
+-s_mov_b32 s86, 2560
+-s_mov_b32 s87, Srd127_96
+-s_mul_i32 s94, s97, 524288 // token tile * 64 tokens * M * 2
+-s_mul_i32 s95, s96, 64
+-s_add_u32 s94, s94, s95
+-s_add_u32 s60, s48, s94 // SrdD
+-s_addc_u32 s61, s49, 0
+-s_mov_b32 s62, BufferOOB
+-s_mov_b32 s63, Srd127_96
+-v_accvgpr_write acc0, 0
+-v_accvgpr_write acc1, 0
+-v_accvgpr_write acc2, 0
+-v_accvgpr_write acc3, 0
+-v_accvgpr_write acc4, 0
+-v_accvgpr_write acc5, 0
+-v_accvgpr_write acc6, 0
+-v_accvgpr_write acc7, 0
+-v_accvgpr_write acc8, 0
+-v_accvgpr_write acc9, 0
+-v_accvgpr_write acc10, 0
+-v_accvgpr_write acc11, 0
+-v_accvgpr_write acc12, 0
+-v_accvgpr_write acc13, 0
+-v_accvgpr_write acc14, 0
+-v_accvgpr_write acc15, 0
+-s_mov_b32 s92, 5
+-label_UNB_KLoop:
+-s_barrier // before reusing the operand stage
+-/* weights K tile 0 -> v[176:191] */
+-buffer_load_dwordx4 v[176:179], v20, s[88:91], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[180:183], v20, s[88:91], 0 offen offset:64 nt
+-buffer_load_dwordx4 v[184:187], v20, s[88:91], 0 offen offset:128 nt
+-buffer_load_dwordx4 v[188:191], v20, s[88:91], 0 offen offset:192 nt
+-s_add_u32 s88, s88, 256
+-s_addc_u32 s89, s89, 0
+-/* activations K tile 0 -> stage 0 */
+-s_add_u32 m0, s93, 16384
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
+-s_add_u32 m0, s93, 24448
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
+-s_add_u32 m0, s93, 18432
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
+-s_add_u32 m0, s93, 26496
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+-s_add_u32 m0, s93, 20480
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s57 offen offset:0 lds
+-s_add_u32 m0, s93, 28544
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s57 offen offset:128 lds
+-s_add_u32 m0, s93, 22528
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s58 offen offset:0 lds
+-s_add_u32 m0, s93, 30592
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s58 offen offset:128 lds
+-s_mov_b32 m0, 6144
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v14, s[80:83], 0 offen offset:0 lds // MXSA (expanded)
+-s_add_u32 s80, s80, 256
+-s_addc_u32 s81, s81, 0
+-s_sub_u32 s82, s82, 256 // fastpath-bound: follows scale base
+-s_cselect_b32 s82, 0, s82 // fastpath-bound: saturate at row end
+-s_mov_b32 m0, 7168
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v15, s[84:87], 0 offen offset:0 lds // MXSB
+-s_add_u32 s84, s84, 256
+-s_addc_u32 s85, s85, 0
+-s_sub_u32 s86, s86, 256 // fastpath-bound: follows scale base
+-s_cselect_b32 s86, 0, s86 // fastpath-bound: saturate at row end
+-s_add_u32 s76, s76, 256
+-s_addc_u32 s77, s77, 0
+-s_waitcnt vmcnt(0) // weights + activations/scales of K tile 0
+-s_barrier // all waves' LDS-DMA loads of K tile 0
+-v_add_u32 v1, 0, v8
+-v_add_u32 v2, 0, v10
+-ds_read_b128 v[40:43], v1 offset:16384
+-ds_read_b128 v[44:47], v2 offset:16384
+-ds_read_b128 v[48:51], v1 offset:18432
+-ds_read_b128 v[52:55], v2 offset:18432
+-ds_read_b128 v[56:59], v1 offset:20480
+-ds_read_b128 v[60:63], v2 offset:20480
+-ds_read_b128 v[64:67], v1 offset:22528
+-ds_read_b128 v[68:71], v2 offset:22528
+-ds_read_b128 v[72:75], v1 offset:24576
+-ds_read_b128 v[76:79], v2 offset:24576
+-ds_read_b128 v[80:83], v1 offset:26624
+-ds_read_b128 v[84:87], v2 offset:26624
+-ds_read_b128 v[88:91], v1 offset:28672
+-ds_read_b128 v[92:95], v2 offset:28672
+-ds_read_b128 v[96:99], v1 offset:30720
+-ds_read_b128 v[100:103], v2 offset:30720
+-ds_read_b32 v168, v13 offset:6144 // MXSA (expanded): bytes 0/2 = K halves of row-half r
+-ds_read_b32 v172, v16 offset:7168 // MXSB, wave group 0
+-ds_read_b32 v173, v16 offset:7424 // MXSB, wave group 1
+-s_waitcnt lgkmcnt(0) // LDS reads of K tile 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[40:47], acc[0:3], v168, v172 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[48:55], acc[4:7], v168, v172 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[56:63], acc[8:11], v168, v173 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[176:183], v[64:71], acc[12:15], v168, v173 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[184:191], v[72:79], acc[0:3], v168, v172 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[80:87], acc[4:7], v168, v172 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[184:191], v[88:95], acc[8:11], v168, v173 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[96:103], acc[12:15], v168, v173 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-s_sub_u32 s92, s92, 1
+-s_cmp_gt_u32 s92, 0
+-s_cbranch_scc1 label_UNB_KLoop
+-s_nop 7
+-s_nop 7
+-s_nop 3 // preserve final MFMA dependency wait
+-s_mov_b32 s2, s96
+-s_mov_b32 s3, s97
+-s_mov_b32 s4, 0
+-s_mov_b32 s5, 0
+-s_mov_b32 s6, 0
+-s_mov_b32 s16, 4096
+-s_mov_b32 s17, 128
+-s_mov_b32 s18, 1
+-s_mov_b32 s19, 1280
+-s_mov_b64 s[36:37], 0
+-s_mov_b32 s38, 5
+-s_mov_b32 s43, 1
+-s_mov_b32 s45, 0
+-s_mov_b32 s68, 5
+-s_mov_b32 s69, 0
+-s_mov_b32 s70, 0
+-s_mov_b32 s71, 0
+-s_add_u32 s0, s0, 16
+-s_addc_u32 s1, s1, 0
+-s_mov_b32 s[sgprNumWorkGroups0], 128 // rb4: restore shared epilogue tile count
+-s_mov_b32 s[sgprNumWorkGroups1], 2 // rb4: restore shared epilogue tile count
+-s_branch label_Summation_End_6
+-label_FP_Fallback:
+-s_trap 2 // fast path not taken (no generic path for preshuffled weights)
+-label_FP_Fallback_Pre:
+-s_trap 2
+-/* ===== end m4096n128 fast path; stock preload code follows ===== */
+ label_ASM_End:  /// The end of the kernel
