@@ -1,6 +1,6 @@
 # Reproduce smalltile
 
-The result status is BLOCKED at static validation. The performance and runtime-validation data are complete; raw generated candidates must not be promoted until their two additional direct hazard patterns are resolved. No assembly or generator guard was patched.
+The result status is BLOCKED at static validation. The performance and runtime-validation data are complete; raw generated candidates must not be promoted until the additional direct hazard patterns are resolved. No assembly or generator guard was patched.
 
 The source generator is TensileLite from `users/liu-yiqian/subtile-lsu-odd-wavetile` at `0dc576dd7fcbe34f99044e09748805557abd2e05`. `specs/generator-source-audit.json` verifies all recorded source files with zero differences. Put that source under `/workspace/generator/projects/hipblaslt/tensilelite`. Use the pinned CI ROCm/PyTorch/AITER/FlyDSL installation recorded in each `incoming/gpu*/results/full-ci-install-audit.json`, `exact-python-install.json` and `aiter-source-check.json`. The consumer prefix is `/opt/rocm`; do not set CPATH, AITER_HIPBLASLT_PATH or HIPBLASLT_TENSILE_LIBPATH.
 
