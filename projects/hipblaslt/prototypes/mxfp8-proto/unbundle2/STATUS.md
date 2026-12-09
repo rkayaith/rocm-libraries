@@ -1,6 +1,6 @@
 # unbundle2 status
 
-2026-12-09T15:42:28.512363+00:00: Measurement complete; preparing artifact/report commits. Both current complete-chain sets have three accepted standard orders. All 52 rows pass strict FP32 in every rotating slot, 20× determinism, 300 stress, wrong-scale negative and head/tail guards. Seven new kernels compile and scan clean. All three task containers stopped; GPUs5/6 idle at baseline; root free space 295.82 GiB. Original final source hashes unchanged.
+2026-12-09T15:42:28.512363+00:00: DONE: complete validated measurement artifact b1a7ce7bda pushed; final reports generated from that artifact. Both current complete-chain sets have three accepted standard orders. All 52 rows pass strict FP32 in every rotating slot, 20× determinism, 300 stress, wrong-scale negative and head/tail guards. Seven new kernels compile and scan clean. All three task containers stopped; GPUs5/6 idle at baseline; root free space 295.82 GiB. Original final source hashes unchanged.
 
 M=25600 N=32 K=6144: final 25.741 µs, paired Δ FlyDSL −0.433 µs. The original register row is split into full preshuffled-LDS unroll, register weights at unchanged depth, fourth stage and three-tile lookahead. The fourth stage is +0.025 µs (own spread 0.012, complete-chain optimization spread 0.137); the third weight depth is −0.011 µs (spread 0.037). No significant early-chain gain from deeper ring/lookahead; lean epilogue recovers the fourth-stage cost.
 
