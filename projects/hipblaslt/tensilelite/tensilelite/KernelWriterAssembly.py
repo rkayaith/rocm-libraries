@@ -12171,6 +12171,8 @@ class KernelWriterAssembly(KernelWriter):
     module.add(self.storeShuffleForLDSTrVW(kernel))
 
     keptSgprs = []
+    if kernel.get("Mxfp8GenSpecializedEpilogue",False):
+      keptSgprs.append("Mxfp8EarlyA")
     # FP32 to FP8 SR without v_prng_b32 needs RNDSeed sgpr preserved
     if kernel["ProblemType"]["DestDataType"].is8bitFloat() and kernel["ProblemType"]["StochasticRounding"] and not self.states.asmCaps["v_prng_b32"]:
       keptSgprs.append("RNDSeed")
@@ -18091,6 +18093,9 @@ class KernelWriterAssembly(KernelWriter):
     if noMultipleBuffer:
       if srdWsAvailableCtx:
         self.removeSgprVarFromPool("SrdWS")
+      if kernel.get("Mxfp8GenSpecializedEpilogue",False):
+        from .Components.Subtile.Mxfp8SpecializedEpilogue import zeroBatch
+        module=zeroBatch(self,kernel,module,srdTcList)
       return module
 
     gsuComponent = Component.GSU.find(self)
@@ -18115,6 +18120,9 @@ class KernelWriterAssembly(KernelWriter):
     if srdWsAvailableCtx:
       self.removeSgprVarFromPool("SrdWS")
 
+    if kernel.get("Mxfp8GenSpecializedEpilogue",False):
+      from .Components.Subtile.Mxfp8SpecializedEpilogue import zeroBatch
+      module=zeroBatch(self,kernel,module,srdTcList)
     return module
 
   ##############################################################################
@@ -18877,6 +18885,9 @@ class KernelWriterAssembly(KernelWriter):
                           or self.states.useBias != DataDirection.NONE)
     if fusedNeedsEpilogue:
       _epMod, fusedEpilogueArgs = self.loadFusedEpilogueStoreSgprs(kernel)
+      if kernel.get("Mxfp8GenSpecializedEpilogue",False):
+        from .Components.Subtile.Mxfp8SpecializedEpilogue import unusedFusedArgs
+        _epMod=unusedFusedArgs(self,_epMod)
       module.add(_epMod)
 
     fusedDefinedSrdD = "SrdD" not in self.sgprs
@@ -19419,6 +19430,9 @@ class KernelWriterAssembly(KernelWriter):
     module.add(SMovB32(dst=sgpr("Srd%s+3"%ch), src="Srd127_96", comment="Set bits 127_96 in post-loop SRD"))
     module.add(self.shiftSrd(ch))
     module.addSpaceLine()
+    if kernel.get("Mxfp8GenSpecializedEpilogue",False):
+      from .Components.Subtile.Mxfp8SpecializedEpilogue import regularSrd
+      module=regularSrd(self,kernel,module,ch)
     return module
 
   def allocPostLoopSrdSuppressRaw(self, ch: str, chAddress: str, labelStr: str, sgprLength) -> Module:

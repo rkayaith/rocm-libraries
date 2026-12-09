@@ -2826,6 +2826,9 @@ class Solution(collections.abc.Mapping):
         reject(state, printRejectionReason,
                "Mxfp8GenFullUnroll requires gfx950 MXFP8 TN MT(16|32)x32x256 PGR2 StaticGrid LSU1")
         return
+    if state.get("Mxfp8GenSpecializedEpilogue",False) and not (state.get("Mxfp8GenAlignedScaleHoist",False) and state["ProblemType"]["ActivationType"]=="none"):
+      reject(state,printRejectionReason,"Mxfp8GenSpecializedEpilogue requires native aligned-scale one-wave chain and activation none")
+      return
     if state.get("Mxfp8GenAlignedScaleHoist",False) and not state.get("Mxfp8GenCrossTilePrefetch",False):
       reject(state,printRejectionReason,"Mxfp8GenAlignedScaleHoist requires native cross-tile prefetch")
       return
