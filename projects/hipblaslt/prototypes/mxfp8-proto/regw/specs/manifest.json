@@ -118,7 +118,7 @@
         "label": "prod",
         "description": "hipBLASLt default (`hipb_mm`, MT64x64x256, selected-kernel replay)",
         "produced_by": "shipped library",
-        "kernel_path": "kernels/128_1280_4096-prod.disasm"
+        "kernel_path": "kernels/default/128_1280_4096.disasm"
       },
       {
         "label": "tuned",
@@ -258,7 +258,7 @@
       },
       {
         "label": "weight_lookahead",
-        "description": "weight-prefetch-lookahead: three 256-K tiles ahead instead of issuing all K tiles in the prologue; reordered final",
+        "description": "weight-prefetch-lookahead: one folded step to the final three (N=128) or four (N=32) 256-K tile window and original interleaved weight issue placement instead of whole-K prologue issue; reordered final",
         "produced_by": "hand-patched assembly",
         "kernel_path": "kernels/128_1280_4096-weight_lookahead.s",
         "requires_register_weights": true,
@@ -326,7 +326,7 @@
       {
         "label": "s5120_c3_cs",
         "spec": "s5120_c3_cs=c:/workspace/kernels/32_2048_5120-s5120_c3_cs.s:160:0x40010001:block=128,info0=0,sk=5120/32/2048/32/32/256/0",
-        "sha256": "6cf918beb65c3cc7b995a903db07799cd716636f8ec721843d9ada5b4689243c"
+        "sha256": "6a1007f5569961e701f92be91b1caab589b221b5f48e00753c7733d46bba0ae2"
       },
       {
         "label": "s5120_c4_sp",
@@ -366,22 +366,17 @@
       {
         "label": "weight_lookahead",
         "spec": "weight_lookahead=pc:/workspace/kernels/32_2048_5120-weight_lookahead.s:160:0x40010001:block=128,info0=0,sk=5120/32/2048/32/32/256/0",
-        "sha256": "d0f7217798cf8221d6c618b3b8850e824a1442835a3f85b1428b990b5574c3d7"
-      },
-      {
-        "label": "weight_lookahead4",
-        "spec": "weight_lookahead4=pc:/workspace/kernels/32_2048_5120-weight_lookahead4.s:160:0x40010001:block=128,info0=0,sk=5120/32/2048/32/32/256/0",
-        "sha256": "80214d2f29b3b061362fecd45a5a7ab6e6482a625c0128148c0bad4d073d3903"
+        "sha256": "2593937b55e85e09acb1d402630341e01b8fa5895b629710f7fa4f41731a5a76"
       },
       {
         "label": "final",
         "spec": "final=pc:/workspace/kernels/32_2048_5120-final.s:160:0x40010001:block=128,info0=0,sk=5120/32/2048/32/32/256/0",
-        "sha256": "d80910e2b655b18876507e21af563ddb46ef846322b840e83f3722cd0ce0d10d"
+        "sha256": "b8057910acbdfb3123e5235f4960372e404bef76bc4be88a4f570ba8092c026d"
       },
       {
         "label": "removal",
         "spec": "removal=c:/workspace/kernels/32_2048_5120-removal.s:160:0x40010001:block=128,info0=0,sk=5120/32/2048/32/32/256/0",
-        "sha256": "ec87219b3dd453bb984bfad63c87e6aa9eb6410c4950b1098e7b13ed396df048"
+        "sha256": "e1da46c88ba8ad6e6a1825843766862926f8a99137ecb3e7214e1f71ab6dbdc3"
       },
       {
         "label": "current_final",
@@ -394,7 +389,7 @@
         "label": "prod",
         "description": "hipBLASLt default (`hipb_mm`, MT64x64x256, selected-kernel replay)",
         "produced_by": "shipped library",
-        "kernel_path": "kernels/32_2048_5120-prod.disasm"
+        "kernel_path": "kernels/default/32_2048_5120.disasm"
       },
       {
         "label": "tuned",
@@ -526,19 +521,11 @@
       },
       {
         "label": "weight_lookahead",
-        "description": "weight-prefetch-lookahead: three 256-K tiles ahead instead of issuing all K tiles in the prologue",
+        "description": "weight-prefetch-lookahead: one folded step to the final three (N=128) or four (N=32) 256-K tile window and original interleaved weight issue placement instead of whole-K prologue issue",
         "produced_by": "hand-patched assembly",
         "kernel_path": "kernels/32_2048_5120-weight_lookahead.s",
         "requires_register_weights": true,
         "reason": "This row specifically schedules VGPR weight buffers; an LDS-prefetch analogue is included in the removal check."
-      },
-      {
-        "label": "weight_lookahead4",
-        "description": "weight-prefetch-lookahead re-tune: four 256-K tiles ahead",
-        "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/32_2048_5120-weight_lookahead4.s",
-        "requires_register_weights": true,
-        "reason": "Retunes the preceding VGPR prefetch window."
       },
       {
         "label": "final",

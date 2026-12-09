@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 from pathlib import Path
 import json,hashlib,difflib,shutil,sys
-from project import through_lds,regschedule
+from project import through_lds,regschedule,early_count
 W=Path(__file__).resolve().parents[1];B=W.parent
 import hazscan
 sha=lambda s:hashlib.sha256(s.encode()).hexdigest()
@@ -13,7 +13,7 @@ for original in json.loads((W/'inputs/plsin2/specs/manifest.json').read_text()):
  def put(name,text,template,desc,requires=False,why='Operates on launch, LDS, or output state; supports generated LDS weights.',chain=True):
   nonlocal_dummy=None
   global parent
-  p=W/'kernels'/f'{shape}-{name}.s';p.write_text(text)
+  p=W/'kernels'/f'{shape}-{name}.s';p.write_text(text);p.with_suffix('.raw.s').unlink(missing_ok=True)
   if name not in ['tuned','base']:
    audit=hazscan.scan(p)
    if audit['sites']:
@@ -49,15 +49,14 @@ for original in json.loads((W/'inputs/plsin2/specs/manifest.json').read_text()):
   put(name,through_lds(regschedule(srcs[old],ring_weights=True,pre=earlypre),M,N,K),v,desc)
  finalold=original['final'];fin=srcs[finalold];v=ovs[finalold]
  put('register_weights',regschedule(fin,ring_weights=True,pre=earlypre),v,'preshuffle-to-registers: one folded change from generated row-major LDS weights to coalesced COL16_4R16 register loads; same whole-K issue order',False,'Switches the weight delivery path; all preceding launch/LDS/output optimizations already work with LDS weights.')
- put('weight_lookahead',regschedule(fin,la=3,pre=earlypre),v,'weight-prefetch-lookahead: three 256-K tiles ahead instead of issuing all K tiles in the prologue',True,'This row specifically schedules VGPR weight buffers; an LDS-prefetch analogue is included in the removal check.')
+ put('weight_lookahead',regschedule(fin,la=3,pre=earlypre) if N==128 else early_count(fin,earlypre),v,'weight-prefetch-lookahead: one folded step to the final three (N=128) or four (N=32) 256-K tile window and original interleaved weight issue placement instead of whole-K prologue issue',True,'This row specifically schedules VGPR weight buffers; an LDS-prefetch analogue is included in the removal check.')
  pre=3 if N==128 else 2;la=3 if N==128 else 4
- if N==32:put('weight_lookahead4',regschedule(fin,la=4,pre=earlypre),v,'weight-prefetch-lookahead re-tune: four 256-K tiles ahead',True,'Retunes the preceding VGPR prefetch window.')
  
- if N==32:put('final',regschedule(fin,la=la,pre=pre),v,'early-weight-fill re-tune: two weight tiles before the kernel-argument wait instead of three',True,'Retunes the existing early weight issue count, as in the current final.')
+ if N==32:put('final',fin,v,'early-weight-fill re-tune: two weight tiles before the kernel-argument wait instead of three',True,'Retunes the existing early weight issue count, as in the current final.')
  else:
   r['final']='weight_lookahead'
   r['path_rows'][-1]['description']+='; reordered final'
- put('removal',through_lds(regschedule(fin,la=la,pre=pre),M,N,K),v,'Removal check: reordered final with generated row-major LDS weight delivery; every other instruction/issue placement retained',False,chain=False)
+ put('removal',through_lds(regschedule(fin,la=la,pre=pre) if N==128 else fin,M,N,K),v,'Removal check: reordered final with generated row-major LDS weight delivery; every other instruction/issue placement retained',False,chain=False)
  put('current_final',fin,v,'Current plsin2 final, exact frozen source bytes',False,chain=False)
  manifest.append(r)
 (W/'specs/manifest.json').write_text(json.dumps(manifest,indent=2)+'\n');(W/'specs/lineage.json').write_text(json.dumps(lineage,indent=2)+'\n')
