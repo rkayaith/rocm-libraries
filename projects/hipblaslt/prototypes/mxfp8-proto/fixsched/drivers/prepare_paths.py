@@ -68,6 +68,7 @@ for manifest_name, lineage_name in [('manifest.json', 'lineage.json'), ('small-m
                 x = next(x for x in lineage if x['shape']==r['shape'] and x['label']==label)
                 initial.append(dict(label=label, description=x['description'], produced_by='hand-patched assembly', kernel_path=x['path']))
             combined = put('entry_window', source('weight_lookahead'), 'weight_lookahead', 'no_entry_register_weights', 'weight-prefetch-lookahead + entry-fill: final three-tile weight window with two early tiles and final activation/weight entry order')
+            combined.update(requires_register_weights=True, reason='The final window schedules VGPR weight buffers; entry-fill and window tuning enter together.')
             initial.append(combined)
             r['path_rows'] = initial
             r['register_step'] = 'no_entry_register_weights'

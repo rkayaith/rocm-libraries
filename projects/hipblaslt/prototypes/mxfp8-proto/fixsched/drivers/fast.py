@@ -1,3 +1,5 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
 """s5120: launch-specialized fast path for hipBLASLt M=5120 N=32 K=2048 (PyTorch Y[32,5120] = X[32,2048] @ W[5120,2048].T).
 
 Derived from round8/s4096b's emitter (M=4096 N=32 K=1280), made size-parametric (m=, k=; K tiles = K/256).
