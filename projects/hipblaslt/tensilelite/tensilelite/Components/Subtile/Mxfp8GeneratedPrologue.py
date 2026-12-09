@@ -71,12 +71,12 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         for name, value in [('WorkGroup1',0),('WorkGroup2',0),('ArgType',0),
                             ('StaggerU',0),('WGM',0x40010001),('NumWorkGroups0',128),
                             ('NumWorkGroups1',1),('StreamKLocalStart',0),('StreamKLocalEnd',5),
-                            ('StridesMXSA',1280),('StridesMXSB',1280)]:
+                            ('StridesMXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280),('StridesMXSB',1280)]:
             module.add(SMovB32(dst=reg(name), src=value))
         module.add(SMulI32(dst=reg('PersistentIterationEnd'), src0=reg('WorkGroup0'), src1=5))
         module.add(SAddU32(dst=reg('PersistentIterationEnd'), src0=reg('PersistentIterationEnd'), src1=5))
         module.add(SMovB32(dst=reg('PersistentIteration'), src=reg('PersistentIterationEnd')))
-        for tc, mult, records in [('A',40960,39936),('MXSA',1280,256),('B',0,39936),('MXSB',0,256)]:
+        for tc, mult, records in [('A',40960,39936),('MXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280,40 if kernel.get('Mxfp8GenCompactScales',False) else 256),('B',0,39936),('MXSB',0,256)]:
             module.add(SMulI32(dst=sgpr(off), src0=reg('WorkGroup0'), src1=mult))
             module.add(SAddU32(dst=reg('Srd'+tc), src0=reg('Address'+tc), src1=sgpr(off)))
             module.add(SAddCU32(dst=reg('Srd'+tc,1), src0=reg('Address'+tc,1), src1=0))

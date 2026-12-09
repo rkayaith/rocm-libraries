@@ -368,7 +368,7 @@ def emitScaleGRPtrUpdate(ti, writer, kernel, holdOnLastIter=False):
   # end at the last real epoch -- clamping the trailing phantom prefetch (which would
   # otherwise read one group past the scale allocation and fault at deep K).  Other
   # swizzled-scale kernels (e.g. MXFP4) keep the legacy fixed num_records.
-  if kernel.get("_DualPeriodMXFP8"):
+  if kernel.get("_DualPeriodMXFP8") or (kernel.get("Mxfp8GenCompactScales",False) and tc == "MXSA"):
     module.add(SSubU32(dst=sgpr(f"Srd{tc}+2"), src0=sgpr(f"Srd{tc}+2"), src1=inc,
                        comment="shrink num_records in lock-step with base advance"))
   return module

@@ -321,14 +321,19 @@ class InstructionEmitter:
                 vdst = next(iter(vgprTilesScale[tile_map[groupKey]]))
                 if mxSubtileCompact(self.kernel, tc):
                     assert dsOffset == 0, "compact scale prototype supports one scale group per wave"
-                    # FlyDSL-style: one byte per MFMA K step, each in its own VGPR
-                    # (block k_lo for K step 0, k_lo + 4 for K step 1).
-                    for kStep in range(2):
-                        module.add(DSLoadU8(
-                            dst=vgpr(vdst + kStep),
-                            src=vgpr(ti.sharedVgprLROffset[0]),
-                            ds=DSModifiers(offset=4 * kStep),
-                            comment=f"scale{tc}[compact,K={placement.tiles.subIterK_start}]: byte k_lo+{4*kStep}"))
+                    if self.kernel.get('Mxfp8GenCompactScales',False):
+                        # Keep aligned dword scale groups. Byte selection occurs
+                        # in the native ScaleFixOp after its native LR wait.
+                        address = ti.scalePermSelVgpr
+                        module.add(VAndB32(dst=vgpr(address),src0="0xfffffffc",
+                                          src1=vgpr(ti.sharedVgprLROffset[0])))
+                        for kStep in range(2):
+                            module.add(DSLoadB32(dst=vgpr(vdst+kStep),src=vgpr(address),
+                                ds=DSModifiers(offset=4*kStep),comment='aligned compact K-half scale group'))
+                    else:
+                        for kStep in range(2):
+                            module.add(DSLoadU8(dst=vgpr(vdst+kStep),src=vgpr(ti.sharedVgprLROffset[0]),
+                                ds=DSModifiers(offset=4*kStep),comment='compact K-half scale byte'))
                     continue
                 module.add(DSLoadB32(
                     dst=vgpr(vdst),
@@ -376,6 +381,14 @@ class InstructionEmitter:
             tiles = self.vgprTilesSA if tensor == 'SA' else self.vgprTilesSB
             for i, dstId, srcId in perUnroll[unroll_iter % len(perUnroll)]:
                 r, nxt = next(iter(tiles[dstId])), next(iter(tiles[srcId]))
+                if tensor == 'SA' and self.kernel.get('Mxfp8GenCompactScales',False):
+                    shift = ti.scalePermSelVgpr
+                    module.add(VAndB32(dst=vgpr(shift),src0=3,src1=vgpr(ti.sharedVgprLROffset[0])))
+                    module.add(VLShiftLeftB32(dst=vgpr(shift),shiftHex=3,src=vgpr(shift)))
+                    for half in range(2):
+                        module.add(VLShiftRightB32(dst=vgpr(r+half),shiftHex=vgpr(shift),src=vgpr(r+half),
+                                                  comment='compact scale lane-byte selector'))
+                    continue
                 module.add(VPermB32(
                     dst=vgpr(r), src0=vgpr(nxt), src1=vgpr(r), src2=vgpr(ti.scalePermSelVgpr),
                     comment=(f"scale{ti.tc}[modtile]: byte fix-up for the 2nd half of the shared group"

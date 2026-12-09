@@ -255,7 +255,7 @@ def _validateMXBlock128Arch(state, asmCaps, printRejectionReason):
     # A when every wave's M tile is exactly one 32-row scale group.
     if tc == "A" and mxBlock == 32 and state["ProblemType"]["MXBlockFreeA"] == 32 \
         and state.get("UseSubtileImpl") and state["ISA"][:2] == (9, 5) \
-        and (state["MacroTile0"] // state["MIWaveGroup"][0] == 32):
+        and (state["MacroTile0"] // state["MIWaveGroup"][0] == 32 or state.get("Mxfp8GenCompactScales",False)):
       continue
     if mxBlock == 128 or (mxBlock and state["ProblemType"][f"MXBlockFree{tc}"] > 1):
       reject(state, printRejectionReason,
@@ -2817,7 +2817,7 @@ class Solution(collections.abc.Mapping):
               and state["DirectToLdsA"] and state["DirectToLdsB"]
               and not state["SourceSwap"] and pt["TransposeA"] and not pt["TransposeB"]
               and pt["MXBlockA"] == 32 and pt["MXBlockB"] == 32
-              and pt["MXBlockFreeA"] == 1 and pt["MXBlockFreeB"] == 1
+              and pt["MXBlockFreeA"] == (32 if state.get("Mxfp8GenCompactScales",False) else 1) and pt["MXBlockFreeB"] == 1
               and state["TileProcessingStrategy"] == "StreamK"
               and state["WorkAssignment"] == "StaticGrid"
               and pt["DataType"].isFloat8() and pt["DestDataType"].isBFloat16()
@@ -2825,6 +2825,9 @@ class Solution(collections.abc.Mapping):
         reject(state, printRejectionReason,
                "Mxfp8GenFullUnroll requires gfx950 MXFP8 TN MT32x32x256 PGR2 StaticGrid LSU1")
         return
+    if state.get("Mxfp8GenCompactScales",False) and not state.get("Mxfp8GenKernargPreloadLoads",False):
+      reject(state,printRejectionReason,"Mxfp8GenCompactScales requires the native kernarg-preload chain")
+      return
     if state.get("Mxfp8GenKernargPreloadLoads", False) and not (state.get("Mxfp8GenPreloadEntry", False) and state.get("Mxfp8GenLdsRing",False)):
       reject(state, printRejectionReason, "Mxfp8GenKernargPreloadLoads requires native preload entry and whole-K ring")
       return
