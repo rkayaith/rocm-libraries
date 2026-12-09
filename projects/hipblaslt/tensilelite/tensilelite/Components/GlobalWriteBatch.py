@@ -4176,7 +4176,15 @@ class GlobalWriteBatchWriter:
         if pairCapture is not None:
           srcs = getattr(readInst, "srcs", None)
           pairCapture["reads"].append((readInst, srcs[0] if srcs else None))
-        module.add(readInst)
+        if (self.kernel.get("Mxfp8GenEpilogueTrim", False)
+            and self.kernel["MIArchVgpr"] and self._fusedFullTileNoGuards()
+            and not self._weaveReadBeforeEpilogue):
+          assert isinstance(readInst, VMovB32)
+          if not hasattr(self, "_mxfp8RawAccumulatorSources"):
+            self._mxfp8RawAccumulatorSources = {}
+          self._mxfp8RawAccumulatorSources[dstIdx] = readInst.srcs[0]
+        else:
+          module.add(readInst)
     return module
 
   def _weaveReadForEpilogue(self, module, elementIdx: int):
@@ -5493,7 +5501,8 @@ class GlobalWriteBatchWriter:
 
     def vc(vi):
       idx = sumIdx0 + vi - prefixOffset
-      return vgpr("ValuC+" + str(idx))
+      raw = getattr(self, "_mxfp8RawAccumulatorSources", {})
+      return raw[idx] if idx in raw else vgpr("ValuC+" + str(idx))
 
     # Derive the D-stride sgpr name (e.g. "StrideDJ") the same way incrementToNextRow does.
     packedC1  = self.kernel["PackedC1IndicesX"]
@@ -5534,103 +5543,110 @@ class GlobalWriteBatchWriter:
     module.addComment1("compute per-lane orphan vaddr = N_col_off + LG_M_off + wg0_M_off [+ wave offsets]")
 
     # N-col byte offset: (lane_id & 15) * StrideD1J * bpe
-    module.add(VAndB32(dst=vgpr(vPack+2), src0=15, src1=vgpr("Serial"),
-                       comment="col_in_wave = lane_id & 15  (N-column index)"))
-    module.add(VMulLOU32(dst=vgpr(vPack+3), src0=vgpr(vPack+2), src1=sgpr(strideD1J),
-                         comment="col_in_wave * StrideD1J"))
-    if bpe == 2:
-      module.add(VLShiftLeftB32(dst=vgpr(vPack+2), shiftHex=1, src=vgpr(vPack+3),
-                                comment="N_col_off = col_in_wave * StrideD1J * 2"))
-    else:
-      module.add(VMulLOU32(dst=vgpr(vPack+2), src0=vgpr(vPack+3), src1=bpe,
-                           comment="N_col_off = col_in_wave * StrideD1J * bpe"))
+    reuseAddress = (self.kernel.get("Mxfp8GenEpilogueTrim", False)
+                    and self._fusedFullTileNoGuards()
+                    and self.kernel["MIWaveGroup"] == [1, 1])
+    if not reuseAddress or not getattr(self, "_mxfp8OrphanAddressReady", False):
+      module.add(VAndB32(dst=vgpr(vPack+2), src0=15, src1=vgpr("Serial"),
+                         comment="col_in_wave = lane_id & 15  (N-column index)"))
+      module.add(VMulLOU32(dst=vgpr(vPack+3), src0=vgpr(vPack+2), src1=sgpr(strideD1J),
+                           comment="col_in_wave * StrideD1J"))
+      if bpe == 2:
+        module.add(VLShiftLeftB32(dst=vgpr(vPack+2), shiftHex=1, src=vgpr(vPack+3),
+                                  comment="N_col_off = col_in_wave * StrideD1J * 2"))
+      else:
+        module.add(VMulLOU32(dst=vgpr(vPack+2), src0=vgpr(vPack+3), src1=bpe,
+                             comment="N_col_off = col_in_wave * StrideD1J * bpe"))
 
-    # Add LG M-row offset: vLGDelta = LG*4*bpe = LG*8 bytes (pre-computed at batch start)
-    module.add(VAddU32(dst=vgpr(vPack+2), src0=vgpr(vPack+2), src1=vgpr(vLGDelta),
-                       comment="vaddr += LG_M_off (= vLGDelta = LG*4*bpe)"))
+      # Add LG M-row offset: vLGDelta = LG*4*bpe = LG*8 bytes (pre-computed at batch start)
+      module.add(VAddU32(dst=vgpr(vPack+2), src0=vgpr(vPack+2), src1=vgpr(vLGDelta),
+                         comment="vaddr += LG_M_off (= vLGDelta = LG*4*bpe)"))
 
-    # Add M-WG offset: wg0 * MT0 * bpe
-    module.add(SMulI32(dst=sgpr(tmpS), src0=sgpr("WorkGroup0"), src1=mt0bpe,
-                       comment="wg0_M_off = WorkGroup0 * MT0 * bpe"))
-    module.add(VAddU32(dst=vgpr(vPack+2), src0=vgpr(vPack+2), src1=sgpr(tmpS),
-                       comment="vaddr += wg0_M_off"))
+      # Add M-WG offset: wg0 * MT0 * bpe
+      module.add(SMulI32(dst=sgpr(tmpS), src0=sgpr("WorkGroup0"), src1=mt0bpe,
+                         comment="wg0_M_off = WorkGroup0 * MT0 * bpe"))
+      module.add(VAddU32(dst=vgpr(vPack+2), src0=vgpr(vPack+2), src1=sgpr(tmpS),
+                         comment="vaddr += wg0_M_off"))
 
-    # Add M-wave offset: waveId0 * MIWaveTile[0] * matM * bpe.
-    if miwg0 > 1:
-      wsLog2 = int(log2(ws))
-      waveM_stride_bpe = self.kernel["MIWaveTile"][0] * matM * bpe
-      modM = modTileDim(self.parentWriter, 0)
-      if modM is not None:
-        # "modtile" ownership.  Pair part: wave w starts at tile w*(n-1).  Mod
-        # tile (the last slot): tile W*(n-1)+w, i.e. w + (W-1)*(n-1) tiles past
-        # what the slot's own offset (n-1 tiles) already adds.
-        numWavesM, waveTilesM = modM
-        if blockIdxM == waveTilesM - 1:
-          modTileRequire(self.parentWriter, tt0 == blockIdxM, "the single-tile store of slot %u is given tile %u" % (blockIdxM, tt0))
-          waveM_stride_bpe = matM * bpe
-          module.add(SMovB32(dst=sgpr(tmpS), src=modTileDistance(numWavesM, waveTilesM)[0] * matM * bpe,
-                             comment="mod tile: (W-1)*(n-1) tiles"))
-          module.add(VAddU32(dst=vgpr(vPack+2), src0=vgpr(vPack+2), src1=sgpr(tmpS),
-                             comment="vaddr += mod tiles base"))
+      # Add M-wave offset: waveId0 * MIWaveTile[0] * matM * bpe.
+      if miwg0 > 1:
+        wsLog2 = int(log2(ws))
+        waveM_stride_bpe = self.kernel["MIWaveTile"][0] * matM * bpe
+        modM = modTileDim(self.parentWriter, 0)
+        if modM is not None:
+          # "modtile" ownership.  Pair part: wave w starts at tile w*(n-1).  Mod
+          # tile (the last slot): tile W*(n-1)+w, i.e. w + (W-1)*(n-1) tiles past
+          # what the slot's own offset (n-1 tiles) already adds.
+          numWavesM, waveTilesM = modM
+          if blockIdxM == waveTilesM - 1:
+            modTileRequire(self.parentWriter, tt0 == blockIdxM, "the single-tile store of slot %u is given tile %u" % (blockIdxM, tt0))
+            waveM_stride_bpe = matM * bpe
+            module.add(SMovB32(dst=sgpr(tmpS), src=modTileDistance(numWavesM, waveTilesM)[0] * matM * bpe,
+                               comment="mod tile: (W-1)*(n-1) tiles"))
+            module.add(VAddU32(dst=vgpr(vPack+2), src0=vgpr(vPack+2), src1=sgpr(tmpS),
+                               comment="vaddr += mod tiles base"))
+          else:
+            waveM_stride_bpe = (waveTilesM - 1) * matM * bpe
+        module.add(VLShiftRightB32(dst=vgpr(vPack+3), shiftHex=wsLog2, src=vgpr("Serial"),
+                                   comment=f"waveId = Serial >> {wsLog2}"))
+        if miwg0 & (miwg0 - 1) == 0:  # power of 2 — use AND mask
+          module.add(VAndB32(dst=vgpr(vPack+3), src0=miwg0 - 1, src1=vgpr(vPack+3),
+                             comment=f"waveId0 = waveId & {miwg0-1}"))
         else:
-          waveM_stride_bpe = (waveTilesM - 1) * matM * bpe
-      module.add(VLShiftRightB32(dst=vgpr(vPack+3), shiftHex=wsLog2, src=vgpr("Serial"),
-                                 comment=f"waveId = Serial >> {wsLog2}"))
-      if miwg0 & (miwg0 - 1) == 0:  # power of 2 — use AND mask
-        module.add(VAndB32(dst=vgpr(vPack+3), src0=miwg0 - 1, src1=vgpr(vPack+3),
-                           comment=f"waveId0 = waveId & {miwg0-1}"))
-      else:
-        raise NotImplementedError(f"Non-power-of-2 MIWaveGroup[0]={miwg0} not supported in orphan store")
-      module.add(SMovB32(dst=sgpr(tmpS), src=waveM_stride_bpe,
-                         comment=f"waveM_stride_bpe={waveM_stride_bpe}"))
-      module.add(VMulLOU32(dst=vgpr(vPack+3), src0=vgpr(vPack+3), src1=sgpr(tmpS),
-                           comment=f"wave_M_off = waveId0 * {waveM_stride_bpe}"))
-      module.add(VAddU32(dst=vgpr(vPack+2), src0=vgpr(vPack+2), src1=vgpr(vPack+3),
-                         comment="vaddr += wave_M_off"))
+          raise NotImplementedError(f"Non-power-of-2 MIWaveGroup[0]={miwg0} not supported in orphan store")
+        module.add(SMovB32(dst=sgpr(tmpS), src=waveM_stride_bpe,
+                           comment=f"waveM_stride_bpe={waveM_stride_bpe}"))
+        module.add(VMulLOU32(dst=vgpr(vPack+3), src0=vgpr(vPack+3), src1=sgpr(tmpS),
+                             comment=f"wave_M_off = waveId0 * {waveM_stride_bpe}"))
+        module.add(VAddU32(dst=vgpr(vPack+2), src0=vgpr(vPack+2), src1=vgpr(vPack+3),
+                           comment="vaddr += wave_M_off"))
 
-    # Add N-wave offset: waveId1 * MIWaveTile[1] * matN * StrideD1J * bpe.
-    if miwg1 > 1:
-      wsLog2 = int(log2(ws))
-      waveN_stride_bpe = self.kernel["MIWaveTile"][1] * matN * bpe
-      if modTileDim(self.parentWriter, 1) is not None:
-        # "modtile" ownership: the pair part of wave w starts at tile w*(n-1); the
-        # SrdD cursor carries the step onto the mod tile.
-        modTileRequire(self.parentWriter, not self._subtileAbsRowAddr,
-                       "the SrdD cursor carries the step onto the mod tile, and absolute row addressing does not walk it")
-        waveN_stride_bpe = (self.kernel["MIWaveTile"][1] - 1) * matN * bpe
-      module.add(VLShiftRightB32(dst=vgpr(vPack+3), shiftHex=wsLog2, src=vgpr("Serial"),
-                                 comment=f"waveId = Serial >> {wsLog2}"))
-      if miwg0 & (miwg0 - 1) == 0:  # miwg0 is power of 2
-        module.add(VLShiftRightB32(dst=vgpr(vPack+3), shiftHex=int(log2(miwg0)),
-                                   src=vgpr(vPack+3),
-                                   comment=f"waveId1 = waveId / {miwg0}"))
-      else:
-        raise NotImplementedError(f"Non-power-of-2 MIWaveGroup[0]={miwg0} not supported in orphan store")
-      if lsuGroups > 1:
-        module.add(VAndB32(dst=vgpr(vPack+3), src0=miwg1 - 1, src1=vgpr(vPack+3),
-                           comment=f"waveId1 &= {miwg1-1}, dropping the LocalSplitU group bits"))
-      module.add(SMovB32(dst=sgpr(tmpS), src=waveN_stride_bpe,
-                         comment=f"waveN_stride_bpe={waveN_stride_bpe}"))
-      module.add(VMulLOU32(dst=vgpr(vPack+3), src0=vgpr(vPack+3), src1=sgpr(tmpS),
-                           comment=f"waveId1 * {waveN_stride_bpe}"))
-      module.add(VMulLOU32(dst=vgpr(vPack+3), src0=vgpr(vPack+3), src1=sgpr(strideD1J),
-                           comment=f"wave_N_off = waveId1 * {waveN_stride_bpe} * StrideD1J"))
-      module.add(VAddU32(dst=vgpr(vPack+2), src0=vgpr(vPack+2), src1=vgpr(vPack+3),
-                         comment="vaddr += wave_N_off"))
+      # Add N-wave offset: waveId1 * MIWaveTile[1] * matN * StrideD1J * bpe.
+      if miwg1 > 1:
+        wsLog2 = int(log2(ws))
+        waveN_stride_bpe = self.kernel["MIWaveTile"][1] * matN * bpe
+        if modTileDim(self.parentWriter, 1) is not None:
+          # "modtile" ownership: the pair part of wave w starts at tile w*(n-1); the
+          # SrdD cursor carries the step onto the mod tile.
+          modTileRequire(self.parentWriter, not self._subtileAbsRowAddr,
+                         "the SrdD cursor carries the step onto the mod tile, and absolute row addressing does not walk it")
+          waveN_stride_bpe = (self.kernel["MIWaveTile"][1] - 1) * matN * bpe
+        module.add(VLShiftRightB32(dst=vgpr(vPack+3), shiftHex=wsLog2, src=vgpr("Serial"),
+                                   comment=f"waveId = Serial >> {wsLog2}"))
+        if miwg0 & (miwg0 - 1) == 0:  # miwg0 is power of 2
+          module.add(VLShiftRightB32(dst=vgpr(vPack+3), shiftHex=int(log2(miwg0)),
+                                     src=vgpr(vPack+3),
+                                     comment=f"waveId1 = waveId / {miwg0}"))
+        else:
+          raise NotImplementedError(f"Non-power-of-2 MIWaveGroup[0]={miwg0} not supported in orphan store")
+        if lsuGroups > 1:
+          module.add(VAndB32(dst=vgpr(vPack+3), src0=miwg1 - 1, src1=vgpr(vPack+3),
+                             comment=f"waveId1 &= {miwg1-1}, dropping the LocalSplitU group bits"))
+        module.add(SMovB32(dst=sgpr(tmpS), src=waveN_stride_bpe,
+                           comment=f"waveN_stride_bpe={waveN_stride_bpe}"))
+        module.add(VMulLOU32(dst=vgpr(vPack+3), src0=vgpr(vPack+3), src1=sgpr(tmpS),
+                             comment=f"waveId1 * {waveN_stride_bpe}"))
+        module.add(VMulLOU32(dst=vgpr(vPack+3), src0=vgpr(vPack+3), src1=sgpr(strideD1J),
+                             comment=f"wave_N_off = waveId1 * {waveN_stride_bpe} * StrideD1J"))
+        module.add(VAddU32(dst=vgpr(vPack+2), src0=vgpr(vPack+2), src1=vgpr(vPack+3),
+                           comment="vaddr += wave_N_off"))
 
-    # Add the LocalSplitU slice offset: lsuGroup * sliceCols * StrideD1J * bpe.
-    if lsuSliceCols:
-      groupShift = int(log2(ws * wavesPerLsuGroup(self.kernel)))
-      module.add(VLShiftRightB32(dst=vgpr(vPack+3), shiftHex=groupShift, src=vgpr("Serial"),
-                                 comment=f"LSU group id = Serial >> {groupShift}"))
-      module.add(SMovB32(dst=sgpr(tmpS), src=lsuSliceCols * bpe,
-                         comment=f"sliceCols*bpe={lsuSliceCols * bpe}"))
-      module.add(VMulLOU32(dst=vgpr(vPack+3), src0=vgpr(vPack+3), src1=sgpr(tmpS),
-                           comment=f"lsuGroup * {lsuSliceCols * bpe}"))
-      module.add(VMulLOU32(dst=vgpr(vPack+3), src0=vgpr(vPack+3), src1=sgpr(strideD1J),
-                           comment=f"lsu_slice_off = lsuGroup * {lsuSliceCols * bpe} * StrideD1J"))
-      module.add(VAddU32(dst=vgpr(vPack+2), src0=vgpr(vPack+2), src1=vgpr(vPack+3),
-                         comment="vaddr += lsu_slice_off"))
+      # Add the LocalSplitU slice offset: lsuGroup * sliceCols * StrideD1J * bpe.
+      if lsuSliceCols:
+        groupShift = int(log2(ws * wavesPerLsuGroup(self.kernel)))
+        module.add(VLShiftRightB32(dst=vgpr(vPack+3), shiftHex=groupShift, src=vgpr("Serial"),
+                                   comment=f"LSU group id = Serial >> {groupShift}"))
+        module.add(SMovB32(dst=sgpr(tmpS), src=lsuSliceCols * bpe,
+                           comment=f"sliceCols*bpe={lsuSliceCols * bpe}"))
+        module.add(VMulLOU32(dst=vgpr(vPack+3), src0=vgpr(vPack+3), src1=sgpr(tmpS),
+                             comment=f"lsuGroup * {lsuSliceCols * bpe}"))
+        module.add(VMulLOU32(dst=vgpr(vPack+3), src0=vgpr(vPack+3), src1=sgpr(strideD1J),
+                             comment=f"lsu_slice_off = lsuGroup * {lsuSliceCols * bpe} * StrideD1J"))
+        module.add(VAddU32(dst=vgpr(vPack+2), src0=vgpr(vPack+2), src1=vgpr(vPack+3),
+                           comment="vaddr += lsu_slice_off"))
+
+    if reuseAddress:
+      self._mxfp8OrphanAddressReady = True
 
     # Pack all 4 16bit values (consecutive M-rows at fixed N-col) into 2 dwords.
     # vc=0 → M-row+0 (lo16 of dword0), vc=1 → M-row+1 (hi16 of dword0)

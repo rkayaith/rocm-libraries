@@ -19004,7 +19004,7 @@ class KernelWriterAssembly(KernelWriter):
       # common numIter>=PGR path keeps the latency-hidden hoisted coords and pays only
       # a scalar compare + (not-taken) branch.
       pgr = kernel["PrefetchGlobalRead"]
-      if pgr >= 2:
+      if pgr >= 2 and not kernel.get("Mxfp8GenEpilogueTrim", False):
         depthU = kernel["DepthU"]
         skipRecompute = Label(label=self.labels.getNameInc("PLSIN_coordsValid"), comment="")
         module.addComment1("PLSIN numIter<PGR: refill hoisted store coords when NGLL was skipped")

@@ -5765,6 +5765,11 @@ class LogicalScheduler:
             # Generate the coord instructions (also checks out the persistent coord
             # VGPRs via the writer register pool — that side effect must happen here).
             coordInsts = list(writer.notLocalSplitUGlobalWriteIndices(kernel).flatitems())
+            if kernel.get("Mxfp8GenEpilogueTrim", False):
+                # The exact one-wave fused owner uses the native orphan store's
+                # Serial-derived address. Keep its register leases and hoisted
+                # state, but do not emit unused general write coordinates.
+                coordInsts = []
             writer.states.subtileHoistedWriteIndices = {
                 "coord0":         writer.vgprs.coord0,
                 "coord1":         writer.vgprs.coord1,

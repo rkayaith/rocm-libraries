@@ -376,6 +376,11 @@ class AddrCalculation:
 
         module = Module("emitScaleToBpe")
         kw = self.kernelWriter
+        if (tc == 'D' and kernel.get("Mxfp8GenEpilogueTrim", False)
+                and kw._plsinFusedNoGuards()):
+            # The exact one-wave native orphan store derives D's vaddr from
+            # Serial; the generic shared-column address is never consumed.
+            return module
         (d1,d0,vc1,vc0) = self.element
         rowPtr = self.getRowPtr(kw, tc)
         addrVgpr = self.getAddrVgpr(kw, tc)
