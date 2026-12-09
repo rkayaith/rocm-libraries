@@ -7,13 +7,13 @@ Aligned scale reads account for the regression. Reverting them with PLR preserve
 | Variant | µs | Paired Δ current µs | Δ spread µs | Paired Δ FlyDSL µs |
 |---|---:|---:|---:|---:|
 | prod | 18.025 | +12.219 | 0.108 | +10.188 |
-| [current_final](https://github.com/rkayaith/rocm-libraries/blob/rkayaith/mxfp8-proto/projects/hipblaslt/prototypes/mxfp8-proto/n128chk/kernels/128_5120_1152-current_final.s) | 5.805 | +0.000 | 0.000 | -2.010 |
-| [revert_PLR](https://github.com/rkayaith/rocm-libraries/blob/rkayaith/mxfp8-proto/projects/hipblaslt/prototypes/mxfp8-proto/n128chk/kernels/128_5120_1152-revert_PLR.s) | 6.051 | +0.247 | 0.004 | -1.763 |
-| [revert_global_read_spreading](https://github.com/rkayaith/rocm-libraries/blob/rkayaith/mxfp8-proto/projects/hipblaslt/prototypes/mxfp8-proto/n128chk/kernels/128_5120_1152-revert_global_read_spreading.s) | 5.803 | +0.002 | 0.003 | -2.011 |
-| [revert_aligned_scales](https://github.com/rkayaith/rocm-libraries/blob/rkayaith/mxfp8-proto/projects/hipblaslt/prototypes/mxfp8-proto/n128chk/kernels/128_5120_1152-revert_aligned_scales.s) | 5.313 | -0.488 | 0.006 | -2.503 |
-| [restore_copy_issue_order](https://github.com/rkayaith/rocm-libraries/blob/rkayaith/mxfp8-proto/projects/hipblaslt/prototypes/mxfp8-proto/n128chk/kernels/128_5120_1152-restore_copy_issue_order.s) | 5.802 | -0.001 | 0.006 | -2.011 |
-| [all_reverted](https://github.com/rkayaith/rocm-libraries/blob/rkayaith/mxfp8-proto/projects/hipblaslt/prototypes/mxfp8-proto/n128chk/kernels/128_5120_1152-all_reverted.s) | 5.369 | -0.440 | 0.024 | -2.455 |
-| [previous_final](https://github.com/rkayaith/rocm-libraries/blob/rkayaith/mxfp8-proto/projects/hipblaslt/prototypes/mxfp8-proto/n128chk/kernels/128_5120_1152-previous_final.s) | 5.371 | -0.438 | 0.030 | -2.456 |
+| [current_final](https://github.com/rkayaith/rocm-libraries/blob/36796d17d9a5d43c5a1265ba5d1b49097fc95f6d/projects/hipblaslt/prototypes/mxfp8-proto/n128chk/kernels/128_5120_1152-current_final.s) | 5.805 | +0.000 | 0.000 | -2.010 |
+| [revert_PLR](https://github.com/rkayaith/rocm-libraries/blob/36796d17d9a5d43c5a1265ba5d1b49097fc95f6d/projects/hipblaslt/prototypes/mxfp8-proto/n128chk/kernels/128_5120_1152-revert_PLR.s) | 6.051 | +0.247 | 0.004 | -1.763 |
+| [revert_global_read_spreading](https://github.com/rkayaith/rocm-libraries/blob/36796d17d9a5d43c5a1265ba5d1b49097fc95f6d/projects/hipblaslt/prototypes/mxfp8-proto/n128chk/kernels/128_5120_1152-revert_global_read_spreading.s) | 5.803 | +0.002 | 0.003 | -2.011 |
+| [revert_aligned_scales](https://github.com/rkayaith/rocm-libraries/blob/36796d17d9a5d43c5a1265ba5d1b49097fc95f6d/projects/hipblaslt/prototypes/mxfp8-proto/n128chk/kernels/128_5120_1152-revert_aligned_scales.s) | 5.313 | -0.488 | 0.006 | -2.503 |
+| [restore_copy_issue_order](https://github.com/rkayaith/rocm-libraries/blob/36796d17d9a5d43c5a1265ba5d1b49097fc95f6d/projects/hipblaslt/prototypes/mxfp8-proto/n128chk/kernels/128_5120_1152-restore_copy_issue_order.s) | 5.802 | -0.001 | 0.006 | -2.011 |
+| [all_reverted](https://github.com/rkayaith/rocm-libraries/blob/36796d17d9a5d43c5a1265ba5d1b49097fc95f6d/projects/hipblaslt/prototypes/mxfp8-proto/n128chk/kernels/128_5120_1152-all_reverted.s) | 5.369 | -0.440 | 0.024 | -2.455 |
+| [previous_final](https://github.com/rkayaith/rocm-libraries/blob/36796d17d9a5d43c5a1265ba5d1b49097fc95f6d/projects/hipblaslt/prototypes/mxfp8-proto/n128chk/kernels/128_5120_1152-previous_final.s) | 5.371 | -0.438 | 0.030 | -2.456 |
 | flydsl | 7.815 | +2.010 | 0.040 | +0.000 |
 
 - Proposed final: `revert_aligned_scales` (5.313 µs), -2.503 µs versus FlyDSL and -0.050 µs versus the previous final (spread 0.024 µs). It replaces generator-style aligned b64 scale reads with the previous unaligned b32 byte windows. The aligned address masking and byte reconstruction cost more here. PLR remains enabled; future scale words stay in separate scratch until their tile becomes current.
