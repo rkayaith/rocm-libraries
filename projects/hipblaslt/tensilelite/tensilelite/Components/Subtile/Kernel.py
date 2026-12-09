@@ -880,7 +880,7 @@ class TileInfo:
       maxAgpr = 0
 
     for i in range(numMMATiles):
-      if isDTile and writer.agprPool.size() < maxAgpr:
+      if isDTile and not kernel["MIArchVgpr"] and writer.agprPool.size() < maxAgpr:
         pool = writer.agprPool
         regType = RegisterType.Accvgpr
       else:
