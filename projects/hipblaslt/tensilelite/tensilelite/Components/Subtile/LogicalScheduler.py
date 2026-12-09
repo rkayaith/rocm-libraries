@@ -5336,7 +5336,10 @@ class LogicalScheduler:
             # vmcnt(N_gr1) so both prefetch batches are in flight at once. This
             # is independent of the MT0 clustering above. Off outside MXF4 so
             # other subtile kernels keep develop's emission order.
-            do_reorder = bool(self._kernel) and isMxf4SubtilePath(self._kernel)
+            # Reuse the native two-batch preloop overlap for the exact MXFP8
+            # ring: its five disjoint stages remove the two-stage overwrite.
+            do_reorder = bool(self._kernel) and (isMxf4SubtilePath(self._kernel)
+                or self._kernel.get('Mxfp8GenLdsRing',False))
             if maxUnroll > 1:
                 preloop_ops = []
                 for uid in range(maxUnroll):
