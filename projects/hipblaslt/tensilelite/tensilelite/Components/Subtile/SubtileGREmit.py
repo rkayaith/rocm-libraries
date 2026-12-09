@@ -713,6 +713,8 @@ def _grComputeOffset_legacy(module, writer, tileInfo, colId, rowId, output):
     subIterKBytes = tileInfo.subIterKBytes
     module.add(VLShiftLeftB32(dst=vgpr(tmpVgpr), shiftHex=hex(subIterKBytes.bit_length()-1),
                               src=vgpr(rowId), comment="%s: rowId * subIterKBytes"%tc))
+  elif tc=="B" and getattr(writer,"_mxfp8ExactEntry",False):
+    module.add(VMulLOU32(dst=vgpr(tmpVgpr),src0=sgpr("StrideB1J"),src1=vgpr(rowId),comment="native exact B byte stride"))
   else:
     strideRef = "StrideA0I" if tc == 'A' else "StrideB1J"
     module.add(VMulLOU32(dst=vgpr(tmpVgpr), src0=sgpr(strideRef), src1=vgpr(rowId), comment="%s: rowId * stride"%tc))
@@ -1002,9 +1004,11 @@ def _graTileAssignment_legacy(writer, kernel, useSwizzling=True):
   if swizzlePairs:
     _grSwizzleColIds(module, kernel, writer, swizzlePairs,
                      blockSize, numRowsPerLDSBanks, laneId, waveId)
-  _grComputeRowPartition_legacy(module, kernel, writer, tileInfoA, waveId, rowOffsetA, forGlobal=True)
+  if not getattr(writer,"_mxfp8ExactEntry",False):
+    _grComputeRowPartition_legacy(module, kernel, writer, tileInfoA, waveId, rowOffsetA, forGlobal=True)
   _grComputeRowPartition_legacy(module, kernel, writer, tileInfoB, waveId, rowOffsetB, forGlobal=True)
-  _grComputeAllOffsets_legacy(module, writer, tileInfoA, colIdA, rowId, rowOffsetA)
+  if not getattr(writer,"_mxfp8ExactEntry",False):
+    _grComputeAllOffsets_legacy(module, writer, tileInfoA, colIdA, rowId, rowOffsetA)
   _grComputeAllOffsets_legacy(module, writer, tileInfoB, colIdB, rowId, rowOffsetB)
 
   for tile, rowOff in ((tileInfoA, rowOffsetA), (tileInfoB, rowOffsetB)):
@@ -1012,7 +1016,8 @@ def _graTileAssignment_legacy(writer, kernel, useSwizzling=True):
       _addPreShuffleCorrectionToGROffsets(module, writer, kernel, tile, rowOff)
 
   writer.vgprPool.checkIn(tmpVgpr)
-  _grComputeSubtileOffsets_legacy(writer, module, tileInfoA)
+  if not getattr(writer,"_mxfp8ExactEntry",False):
+    _grComputeSubtileOffsets_legacy(writer, module, tileInfoA)
   _grComputeSubtileOffsets_legacy(writer, module, tileInfoB)
   return module
 

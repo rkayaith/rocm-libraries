@@ -8328,7 +8328,9 @@ class LogicalScheduler:
         if kernel.get('Mxfp8GenKernargPreloadLoads',False):
             self._mxfp8AcceptedPreloop=copy.deepcopy(self._preloop_emitted)
             emitter._mxfp8AcceptedPreloop=True
+            writer._mxfp8FixedStoreOwner=True
             emitter.populate(self._mxfp8AcceptedPreloop,unroll_iter=0)
+            writer._mxfp8FixedStoreOwner=False
             emitter._mxfp8AcceptedPreloop=False
         writer._mxfp8NativeEntryB={}
         emitter.populate(self._preloop_emitted, unroll_iter=0)
@@ -8342,19 +8344,21 @@ class LogicalScheduler:
             m=writer._mxfp8EntryBModule
             from rocisa.code import RegSet
             m.add(RegSet('s','sgprSrdB',writer.sgprs['SrdB']))
-            for tile in range(2):
-                if tile:
-                    m.add(SAddU32(dst=sgpr('SrdB'),src0=sgpr('SrdB'),src1=256))
-                    m.add(SAddCU32(dst=sgpr('SrdB+1'),src0=sgpr('SrdB+1'),src1=0))
-                    m.add(SAddU32(dst=sgpr('LocalWriteBaseAddrB'),src0=sgpr('LocalWriteBaseAddrB'),src1=writer.ldsTotalSize))
-                for inst in writer._mxfp8NativeEntryB[tile]:
-                    m.add(inst)
-                    if isinstance(inst,BufferLoadB128):
-                        writer._mxfp8PreloadedRequests.append(writer._mxfp8Requests[id(inst)][1])
-                if kernel.get('Mxfp8GenWeightWindow',False):
-                    from .Mxfp8RegisterWeights import emitRemainingEntryRegisters
-                    for t in ([2] if tile==0 else [3,4]):
-                        m.add(emitRemainingEntryRegisters(writer,kernel,t))
+            with writer.allocTmpSgpr(5,alignment=4,tag='mxfp8RemainingEntryWeights') as st:
+                assert not st.idx <= writer._mxfp8EntrySavedWg < st.idx+5
+                for tile in range(2):
+                    if tile:
+                        m.add(SAddU32(dst=sgpr('SrdB'),src0=sgpr('SrdB'),src1=256))
+                        m.add(SAddCU32(dst=sgpr('SrdB+1'),src0=sgpr('SrdB+1'),src1=0))
+                        m.add(SAddU32(dst=sgpr('LocalWriteBaseAddrB'),src0=sgpr('LocalWriteBaseAddrB'),src1=writer.ldsTotalSize))
+                    for inst in writer._mxfp8NativeEntryB[tile]:
+                        m.add(inst)
+                        if isinstance(inst,BufferLoadB128):
+                            writer._mxfp8PreloadedRequests.append(writer._mxfp8Requests[id(inst)][1])
+                    if kernel.get('Mxfp8GenWeightWindow',False):
+                        from .Mxfp8RegisterWeights import emitRemainingEntryRegisters
+                        for t in ([2] if tile==0 else [3,4]):
+                            m.add(emitRemainingEntryRegisters(writer,kernel,t,st.idx))
             writer._mxfp8PreloadedRequests.extend(savedRequests[prefix:])
             m.add(SSubU32(dst=sgpr('SrdB'),src0=sgpr('SrdB'),src1=256))
             m.add(SSubBU32(dst=sgpr('SrdB+1'),src0=sgpr('SrdB+1'),src1=0))

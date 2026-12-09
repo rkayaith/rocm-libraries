@@ -532,7 +532,8 @@ class InstructionEmitter:
     def emit_sync(self):
         if (self.kernel.get('Mxfp8GenFullUnroll',False)
                 and self.kernel['NumThreads']==self.kernel['WavefrontSize']
-                and getattr(self,'_mxfp8FixedTile',None) is not None):
+                and (getattr(self,'_mxfp8FixedTile',None) is not None
+                     or getattr(self,'_mxfp8AcceptedPreloop',False))):
             # The exact fixed owner has one wave. Native request waits still
             # order its DTL/DS consumers; there is no second wave to rendezvous.
             return []

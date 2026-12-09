@@ -5770,6 +5770,13 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
       module.add(initTDMDescriptorSubtile(self, kernel, tensorParametersB))
     if not hasTDM:
       atom = graTileAssignment(self, kernel)
+      self._mxfp8EntryGraAtom=atom
+      if kernel.get("Mxfp8GenEntryFill",False):
+        # The accepted register-weight owner needs only native B geometry.
+        # Keep the complete atom above for every generic launch.
+        self._mxfp8ExactEntry=True
+        self._mxfp8AcceptedGraAtom=graTileAssignment(self,kernel)
+        self._mxfp8ExactEntry=False
       module.add(atom)
       mxfp8GeneratedAtoms.append(atom)
       module.add(emitLsuGroupKOffset(self, kernel))

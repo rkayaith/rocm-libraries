@@ -29,7 +29,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         bad, off = available[:2]
         if direct:
             module.add(SMovB32(dst=sgpr(bad), src=0))
-            for regIndex, value in [(entry['preload'],1), (entry['preload']+2,0x40010001),
+            for regIndex, value in [(entry['preload'],1), (entry['preload']+1,0), (entry['preload']+2,0x40010001),
                                     (entry['preload']+3,groups), (entry['preload']+4,4096),
                                     (entry['preload']+5,32), (entry['preload']+6,1),
                                     (entry['preload']+7,1280)]:
@@ -45,9 +45,10 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             module.add(SMovB32(dst=sgpr(entry['gemms']),src=1))
         if prefetchEligibility:
             names,sizes=writer.states.numStoreSgprNames,writer.states.numStoreSgprNameSizes
-            for i,name in enumerate(('AddressScaleAlphaVec','AddressBias','AddressScaleA','AddressScaleB')):
-                offset=writer.argLoader.getOffset()+sum(sizes[:names.index(name)])*4
-                module.add(writer.argLoader.loadKernArg(tmp.idx+2*i,'KernArgAddress',sgprOffset=hex(offset),dword=2))
+            offsets=sorted(writer.argLoader.getOffset()+sum(sizes[:names.index(name)])*4
+                           for name in ('AddressScaleAlphaVec','AddressBias','AddressScaleA','AddressScaleB'))
+            assert offsets==list(range(offsets[0],offsets[0]+32,8)), 'native optional pointers must form one 32-byte argument group'
+            module.add(writer.argLoader.loadKernArg(tmp.idx,'KernArgAddress',sgprOffset=hex(offsets[0]),dword=8))
         if kernel.get('Mxfp8GenKernargPreloadLoads',False):
             from .Mxfp8EarlyWeights import emitEarlyWeights
             module.add(VMovB32(dst=vgpr('Serial'),src=vgpr(0)))
@@ -87,7 +88,6 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         module.add(SCmpLtU32(src0=sgpr(rawWg), src1=groups))
         module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
         if kernel.get('Mxfp8GenEntryFill',False):
-            from .SubtileGREmit import _graTileAssignment_rowMajorSingle,_grComputeSubtileOffsets_legacy
             from .Mxfp8ScalePanels import emitScalePanels
             from rocisa.instruction import SLShiftRightB32,SMovB64
             writer._mxfp8EntrySavedWg=writer.sgprs['WorkGroup0']
@@ -106,8 +106,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+2),src=39936))
             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+3),src='Srd127_96'))
             module.add(SMovB32(dst=sgpr('LocalWriteBaseAddrB'),src=writer.ldsStartOffsetB))
-            _graTileAssignment_rowMajorSingle(writer,kernel,module,writer.states.b.tileInfo)
-            _grComputeSubtileOffsets_legacy(writer,module,writer.states.b.tileInfo)
+            module.add(writer._mxfp8AcceptedGraAtom)
             writer._mxfp8EntryBModule=Module('native early interleaved window requests')
             module.add(writer._mxfp8EntryBModule)
             module.add(SMovB32(dst=sgpr(rawWg),src=sgpr(writer._mxfp8EntrySavedWg)))
@@ -129,6 +128,8 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         module.add(SAddU32(dst=reg('PersistentIterationEnd'), src0=reg('PersistentIterationEnd'), src1=5))
         module.add(SMovB32(dst=reg('PersistentIteration'), src=reg('PersistentIterationEnd')))
         for tc, mult, records in [('A',mt0*1280,(mt0-1)*1280+256),('MXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280,40 if kernel.get('Mxfp8GenCompactScales',False) else 256),('B',0,39936),('MXSB',0,256)]:
+            if kernel.get('Mxfp8GenEntryFill',False) and tc in ('B','MXSA','MXSB'):
+                continue
             if tc=='A' and kernel.get('Mxfp8GenPreshuffle',False):
                 records=mt0*1280
             if tc=='MXSA' and mt0==16:
@@ -145,8 +146,15 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         from .Mxfp8ScalePanels import emitScalePanels, emitPanelReadBases
         module.add(emitScalePanels(writer,kernel))
     for atom in atoms:
+        if kernel.get("Mxfp8GenEntryFill",False) and atom is writer._mxfp8EntryGraAtom:
+            continue
         module.add(atom)
 
+    if kernel.get("Mxfp8GenEntryFill",False):
+        from .SubtileGREmit import _grComputeSubtileOffsets_legacy
+        # Hardware WG input and the native B strip offset share a slot.
+        # The saved WG has now been consumed; restore the native strip offset.
+        _grComputeSubtileOffsets_legacy(writer,module,writer.states.b.tileInfo)
     if kernel.get("Mxfp8GenScalePreload",False):
         from .Mxfp8ScalePanels import emitPanelReadBases
         module.add(emitPanelReadBases(writer))
