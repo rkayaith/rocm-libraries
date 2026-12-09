@@ -1,0 +1,26 @@
+--- /home/rkayaith/repos/iree-workspace/workspaces/aiter-custom-hipblaslt-image/tmp/gap-prototype-20261201/round8/plsinkeep3/kernels/2048_5120_1152-decoupled_barriers.s
++++ /home/rkayaith/repos/iree-workspace/workspaces/aiter-custom-hipblaslt-image/tmp/gap-prototype-20261201/round8/plsinkeep3/kernels/diagnostic/2048_5120_1152-decoupled_barriers.s
+@@ -3049,6 +3049,11 @@
+ /* ValuC range: [8-56),  */
+ .set vgprValuC, 8
+ label_Summation_End_26:
++/* Diagnostic: full-tile generic route must never execute. */
++s_cmp_lt_u32 s3, 21
++s_cbranch_scc0 label_DiagAllowEdge_1
++s_endpgm
++label_DiagAllowEdge_1:
+ .set sgprLoopCounterL, UNDEF
+ .set sgprOrigLoopCounter, UNDEF
+ .set sgprSrdA, UNDEF
+@@ -3097,6 +3102,11 @@
+ /* FUSED NLL already stored D -> skip redundant post-loop store-init + store */
+ s_branch label_SkipPostLoopStore
+ label_DoPostLoopStore:
++/* Diagnostic: full-tile generic route must never execute. */
++s_cmp_lt_u32 s3, 21
++s_cbranch_scc0 label_DiagAllowEdge_0
++s_endpgm
++label_DiagAllowEdge_0:
+ s_nop 1                                            // alpha >= numSgprPreload, wait for kern args before
+ s_and_b32 s8, s[sgprArgType], 0xff                 // mask ArgType domain (bits 8+ are internal flags)
+ s_cmp_eq_u32 s8, 3                                 // ArgType == 3 for General Batched GEMM

@@ -1,0 +1,50 @@
+--- kernels/2048_5120_1152-n2048b-original-chain_base.s
++++ kernels/generic/2048_5120_1152-n2048b-original-chain_base.s
+@@ -2445,6 +2445,7 @@
+ /* PostLoopStoreInNll front guard: FUSED iff (no tail) && beta==0 && full-tile, else PLAIN */
+ 
+ /* Fused-store guard: FULL eligibility hoisted (no-tail && beta==0 && full-tile(M,N) && SK-owner && alpha==1 && SAV==null) -> PostLoopFusedStore, else -> label_NGLL_C1_PlainNGLL */
++s_mov_b32 s10, 0 // diagnostic: force layout-aware generic route
+ s_cmp_eq_u32 s[sgprPostLoopFusedStore], 1          // fused guard: hoisted full eligibility == 1?
+ s_cbranch_scc1 label_NoBranch_16                   // Only branch on scc0
+ // not eligible -> not fused (long)
+@@ -2682,6 +2683,7 @@
+ /* PostLoopStoreInNll front guard: FUSED iff (no tail) && beta==0 && full-tile, else PLAIN */
+ 
+ /* Fused-store guard: FULL eligibility hoisted (no-tail && beta==0 && full-tile(M,N) && SK-owner && alpha==1 && SAV==null) -> PostLoopFusedStore, else -> label_NLL_C1_PlainNLL */
++s_mov_b32 s10, 0 // diagnostic: force layout-aware generic route
+ s_cmp_eq_u32 s[sgprPostLoopFusedStore], 1          // fused guard: hoisted full eligibility == 1?
+ s_cbranch_scc1 label_NoBranch_18                   // Only branch on scc0
+ // not eligible -> not fused (long)
+@@ -3368,6 +3370,7 @@
+ /* PostLoopStoreInNll front guard: FUSED iff (no tail) && beta==0 && full-tile, else PLAIN */
+ 
+ /* Fused-store guard: FULL eligibility hoisted (no-tail && beta==0 && full-tile(M,N) && SK-owner && alpha==1 && SAV==null) -> PostLoopFusedStore, else -> label_NGLL_C0_PlainNGLL */
++s_mov_b32 s10, 0 // diagnostic: force layout-aware generic route
+ s_cmp_eq_u32 s[sgprPostLoopFusedStore], 1          // fused guard: hoisted full eligibility == 1?
+ s_cbranch_scc1 label_NoBranch_20                   // Only branch on scc0
+ // not eligible -> not fused (long)
+@@ -3606,6 +3609,7 @@
+ /* PostLoopStoreInNll front guard: FUSED iff (no tail) && beta==0 && full-tile, else PLAIN */
+ 
+ /* Fused-store guard: FULL eligibility hoisted (no-tail && beta==0 && full-tile(M,N) && SK-owner && alpha==1 && SAV==null) -> PostLoopFusedStore, else -> label_NLL_C0_PlainNLL */
++s_mov_b32 s10, 0 // diagnostic: force layout-aware generic route
+ s_cmp_eq_u32 s[sgprPostLoopFusedStore], 1          // fused guard: hoisted full eligibility == 1?
+ s_cbranch_scc1 label_NoBranch_22                   // Only branch on scc0
+ // not eligible -> not fused (long)
+@@ -4479,6 +4483,7 @@
+ .set sgpractivationAlpha, 82
+ .set sgpractivationBeta, 83
+ .set sgprActivationType, 84
++s_mov_b32 s10, 0 // diagnostic: force layout-aware generic route
+ s_cmp_eq_u32 s[sgprPostLoopFusedStore], 1          // PostLoopStoreInNll: fused owner already loaded store kernargs?
+ s_cbranch_scc1 label_SkipStoreSgprLoad             // PostLoopStoreInNll: skip redundant store-kernarg reload for fused owner
+ /* Check if custom structure pointer is null */
+@@ -4505,6 +4510,7 @@
+ /* Mapping of Acc register -> C Vgpr register */
+ 
+ /* Fused-store guard: FULL eligibility hoisted (no-tail && beta==0 && full-tile(M,N) && SK-owner && alpha==1 && SAV==null) -> PostLoopFusedStore, else -> label_DoPostLoopStore */
++s_mov_b32 s10, 0 // diagnostic: force layout-aware generic route
+ s_cmp_eq_u32 s[sgprPostLoopFusedStore], 1          // fused guard: hoisted full eligibility == 1?
+ s_cbranch_scc0 label_DoPostLoopStore               // not eligible -> not fused
+ 

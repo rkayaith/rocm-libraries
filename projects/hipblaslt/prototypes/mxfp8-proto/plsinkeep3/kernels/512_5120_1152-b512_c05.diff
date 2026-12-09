@@ -1,0 +1,113 @@
+--- frozen/512_5120_1152-b512_c05.s
++++ 512_5120_1152-b512_c05.s
+@@ -1657,7 +1657,9 @@
+ s_mov_b32 s76, 256                                 // scaleMXSA: group bytes
+ v_mul_lo_u32 v20, s76, v20                         // scaleMXSA: group offset
+ v_and_b32 v19, 1, v19                              // scaleMXSA: wave byte
+-v_add_u32 v13, v20, v19                            // scaleMXSA: group + byte
++v_add_u32 v13, v20, 0
++v_readfirstlane_b32 s79, v19
++s_lshl_b32 s79, s79, 3                            // scaleMXSA: group + byte
+ v_lshrrev_b32 v19, 2, v18                          // scaleMXSB: waveId / numWavesM
+ s_mov_b32 s76, 256                                 // scaleMXSB: scale region
+ v_mul_lo_u32 v16, s76, v19                         // scaleMXSB: partition offset
+@@ -1925,6 +1927,9 @@
+ s_addc_u32 s85, s85, 0
+ /* partition=0 subIterK=0 */
+ s_waitcnt vmcnt(20) lgkmcnt(0)              // DTV(j) landed
++s_waitcnt lgkmcnt(0)
++v_lshrrev_b32 v18, s79, v18
++s_nop 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(20)                  // ring: iteration j k1 half landed
+ s_barrier                                          // Barrier
+@@ -2046,6 +2051,9 @@
+ s_addc_u32 s85, s85, 0
+ /* partition=0 subIterK=0 */
+ s_waitcnt vmcnt(20) lgkmcnt(0)              // DTV(j) landed
++s_waitcnt lgkmcnt(0)
++v_lshrrev_b32 v19, s79, v19
++s_nop 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(20)                  // ring: iteration j k1 half landed
+ s_barrier                                          // Barrier
+@@ -2167,6 +2175,9 @@
+ s_addc_u32 s85, s85, 0
+ /* partition=0 subIterK=0 */
+ s_waitcnt vmcnt(20) lgkmcnt(0)              // DTV(j) landed
++s_waitcnt lgkmcnt(0)
++v_lshrrev_b32 v18, s79, v18
++s_nop 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(20)                  // ring: iteration j k1 half landed
+ s_barrier                                          // Barrier
+@@ -2288,6 +2299,9 @@
+ s_addc_u32 s85, s85, 0
+ /* partition=0 subIterK=0 */
+ s_waitcnt vmcnt(20) lgkmcnt(0)              // DTV(j) landed
++s_waitcnt lgkmcnt(0)
++v_lshrrev_b32 v19, s79, v19
++s_nop 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(20)                  // ring: iteration j k1 half landed
+ s_barrier                                          // Barrier
+@@ -2405,6 +2419,9 @@
+ /* NGLL_C1 start */
+ /* partition=0 subIterK=0 */
+ s_waitcnt vmcnt(16) lgkmcnt(0)              // DTV(j) landed
++s_waitcnt lgkmcnt(0)
++v_lshrrev_b32 v18, s79, v18
++s_nop 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+@@ -2492,6 +2509,9 @@
+ v_perm_b32 v86, v87, v86, s82                  // tile48: realign MXSB d0 (odd tile)
+ v_perm_b32 v87, v87, v87, s83                  // tile48: realign MXSB d1 (odd tile)
+ s_nop 2                                            // tile48: VALU -> MFMA scale
++s_waitcnt lgkmcnt(0)
++v_lshrrev_b32 v19, s79, v19
++s_nop 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+@@ -2621,6 +2641,9 @@
+ /* NLL_C0 start */
+ /* partition=0 subIterK=0 */
+ s_waitcnt vmcnt(0) lgkmcnt(0)              // DTV(j) landed
++s_waitcnt lgkmcnt(0)
++v_lshrrev_b32 v18, s79, v18
++s_nop 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+@@ -2749,6 +2772,9 @@
+ v_perm_b32 v86, v87, v86, s82                  // tile48: realign MXSB d0 (odd tile)
+ v_perm_b32 v87, v87, v87, s83                  // tile48: realign MXSB d1 (odd tile)
+ s_nop 2                                            // tile48: VALU -> MFMA scale
++s_waitcnt lgkmcnt(0)
++v_lshrrev_b32 v19, s79, v19
++s_nop 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+@@ -2879,6 +2905,9 @@
+ /* NLL_C0 start */
+ /* partition=0 subIterK=0 */
+ s_waitcnt vmcnt(0) lgkmcnt(0)              // DTV(j) landed
++s_waitcnt lgkmcnt(0)
++v_lshrrev_b32 v18, s79, v18
++s_nop 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+@@ -3029,6 +3058,9 @@
+ v_perm_b32 v19, v52, v19, s82                  // tile48: realign MXSB d0 (odd tile)
+ v_perm_b32 v52, v52, v52, s83                  // tile48: realign MXSB d1 (odd tile)
+ s_nop 2                                            // tile48: VALU -> MFMA scale
++s_waitcnt lgkmcnt(0)
++v_lshrrev_b32 v18, s79, v18
++s_nop 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[28:35], acc[0:3], v18, v19 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[20:27], v[36:43], acc[4:7], v18, v19 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[44:51], acc[8:11], v18, v52 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
