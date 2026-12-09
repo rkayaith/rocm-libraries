@@ -52,6 +52,18 @@ def clean(x):
  return x
 (W/'results.json').write_text(json.dumps(clean(result),indent=2,allow_nan=False)+'\n')
 lines=['# n2048chk: BLOCKED on intermittent correctness','','- hipBLASLt descriptor M=1152, N=2048, K=5120. PyTorch Y[N,M]=X[N,K]@W[M,K].T. Physical GPU7 only.','- Reproduced wrong results; no validated correction. No candidate is promoted. Assembly graph replay excludes host API and heuristic overhead.',f'- Retained {strict:,} extended strict slot checks and {stress:,} stress launches across {len(extended)} attempts. Attempts include forward/reverse/random slot orders and independent-stream same-task compute load. Failed and aborted attempts remain explicit.','', 'The first retained fused rejection was reverse order, round4 slot3: 3043 bad elements in token864–959, feature960–991. This is one wave in an interior tile and excludes clipped partial-token handling for that rejection. The compact-scale chain row, both terminal-store choices, and SA byte-read replacements also failed. The earliest failing chain row is only established to the extent shown by the retained preceding-row tests.','', 'The following interventions did not establish a repair: complete global-load waits; immediate SA direct-to-LDS completion; ordinary SA register loads followed by explicitly waited LDS publication; their combination; three additional NOP wait states after SA direct-to-LDS; and reverting aligned SA reads to the previous ds_read_u8 address/loads while preserving PLR. Any delay controls that pass are diagnostic evidence, not a proven cause. FIFO accounting found no pending current-tile global operand at the existing frontier; this is not a hardware guarantee. ECC counters were zero.','', 'The terminal-store isolation changes only terminal dispatch. The direct candidate runs all 24 final-tile MFMAs and enters the existing direct BF16 whole-line store. It replaces the generated fused terminal MFMA/read/store interleave and is labelled lean-epilogue. The requested byte-read controls change only SA addressing, ds_read_b32 to ds_read_u8, and remove the aligned byte selectors. SB reads and native PLR are retained. Parent hashes and exact diffs are preserved.','']
+totals={}
+for attempt in extended:
+ for n,q in attempt['checks'].items():
+  t=totals.setdefault(n,dict(strict=0,stress=0,failures=0))
+  t['strict']+=q.get('strict_slot_checks',0);t['stress']+=q.get('stress_launches',0);t['failures']+=int(not q['ok'] or bool(q.get('stress_mismatches')))
+lines+=['| Candidate / control | Extended strict slot checks | Stress launches | Rejected attempts |','|---|---:|---:|---:|']
+for n in ['widerow-JN-fwd_w1fc','epilogue_overlap','direct_terminal','previous_final','widerow-JN-fwd_w1fc_unaligned','epilogue_overlap_unaligned','direct_terminal_unaligned','epilogue_overlap_lgkm0','direct_terminal_lgkm0','epilogue_overlap_both0','direct_terminal_both0','frontier_delay','mfma_delay15','mfma_delay31','lds_read_drain']:
+ if n in totals:
+  t=totals[n];lines.append(f'| {n} | {t["strict"]:,} | {t["stress"]:,} | {t["failures"]} |')
+lines+=['']
+pf=[x for x in failures if 'preceding-' in x['run_file']]
+lines += ['Extended preceding-row tests rejected: '+(', '.join(sorted({x['label'] for x in pf})) if pf else 'none of the completed preceding-row checks')+'. See each attempt for completed check counts and gates.','']
 if ds:
  lines+=['| Paired diagnostic contrast (After − Before) | Δ µs | Spread µs |','|---|---:|---:|']
  for k,q in contrasts.items():lines.append(f'| {k} | {q["paired_delta_us"]:+.3f} | {q["paired_spread_us"]:.3f} |')
@@ -65,5 +77,5 @@ if ds:
   v=next(v for v in r['variants'] if v['label']==n);p=v['spec'].split(':')[1].removeprefix('/workspace/');lines.append(f'| [{n}]({url+p}) | {med(n):.3f} | {pair(n,"flydsl")["paired_delta_us"]:+.3f} |')
  lines+=['', 'The complete paired set uses identical buffers for assembly and FlyDSL, 26-slot rotation above 400 MiB, sacrificial copies around prod, and 3-second sustained windows measured over the final 2 seconds. Absolute values are approximate; comparisons are paired within each order.']
 else:lines+=['The paired timing set did not complete. No timing claims are made.']
-lines+=['',f'Raw attempts, gates, source scans and failure-localization evidence are linked from [results.json]({url}results.json). Sources: finalchk2 parent4fe8e1d1; generator0dc576dd7fcbe34f99044e09748805557abd2e05; full CI46930039836 ROCm prefix; clean AITER78f416704fa989cc9db3765bcdccc10f89e8afb8; FlyDSL0.4.0. Default CI develop library and generated subtile sources differ as recorded in finalchk2. The owned container was stopped.','']
+lines+=['',f'Raw attempts, gates, source scans and failure-localization evidence are linked from [results.json](results.json). Sources: finalchk2 parent4fe8e1d1; generator0dc576dd7fcbe34f99044e09748805557abd2e05; full CI46930039836 ROCm prefix; clean AITER78f416704fa989cc9db3765bcdccc10f89e8afb8; FlyDSL0.4.0. Default CI develop library and generated subtile sources differ as recorded in finalchk2. The owned container was stopped.','']
 (W/'RESULTS.md').write_text('\n'.join(lines));print('RENDERED BLOCKED',len(ds),strict,stress,len(failures))

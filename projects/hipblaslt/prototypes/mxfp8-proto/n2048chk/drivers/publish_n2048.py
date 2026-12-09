@@ -17,7 +17,7 @@ for p in (w/'drivers').glob('*'):
  if p.is_file() and p.suffix in ['.py','.sh']:copy(p.relative_to(w))
 for p in (w/'specs').glob('*.json'):copy(p.relative_to(w))
 paths=set()
-for name in ['complete-manifest.json','race-controls.json','scale-controls.json','completion-controls.json','drain-controls.json','unaligned-controls.json','unaligned-chain.json','preceding-controls.json','safe-manifest.json']:
+for name in ['complete-manifest.json','race-controls.json','scale-controls.json','completion-controls.json','drain-controls.json','unaligned-controls.json','unaligned-chain.json','preceding-controls.json','fullwait-controls.json','mfma31-controls.json','safe-manifest.json']:
  for r in json.loads((w/'specs'/name).read_text()):
   paths.update(q['kernel_path'] for q in r.get('path_rows',[]))
   for v in r['variants']:

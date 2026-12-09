@@ -72,7 +72,9 @@ def check_variant(v, ref, golden, repeat: int) -> dict:
             checks += 1
             if not r['ok']:
                 res.update(ok=False, failing_slot=i, failing_round=round_, slot_result=r)
-                torch.save(dict(output=o.cpu(), reference=ref.cpu()), 'results/failure-'+v.label+'.pt')
+                import sys
+                tag = Path(sys.argv[sys.argv.index('--out')+1]).stem if '--out' in sys.argv else 'untagged'
+                torch.save(dict(output=o.cpu(), reference=ref.cpu()), 'results/failure-'+v.label+'-'+tag+'.pt')
                 break
         if not res['ok']: break
     res.update(strict_slot_checks=checks, all_slot_rounds=rounds, slot_order=order_mode)
