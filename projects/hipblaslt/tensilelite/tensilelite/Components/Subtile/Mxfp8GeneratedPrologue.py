@@ -48,6 +48,8 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
                   ('StrideA0I', 1280), ('StrideB1J', 1280), ('StrideD1J', 4096)]
         if direct:
             fields = fields[-3:]
+        if kernel.get('Mxfp8GenCompactScales',False):
+            fields.append(('StridesMXSA',40))
         aliases = {'SizeI': ('SizesFree',0), 'SizeJ': ('SizesFree',1), 'SizeK': ('SizesFree',2),
                    'StrideA0I': ('StridesA',0), 'StrideB1J': ('StridesB',0), 'StrideD1J': ('StridesD',0)}
         for name, value in fields:
