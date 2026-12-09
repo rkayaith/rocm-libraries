@@ -20646,12 +20646,16 @@ class KernelWriterAssembly(KernelWriter):
             + self.states.userArgsInfo.scaleCSize
             + self.states.userArgsInfo.scaleDSize)
           extBias = extSav + self.states.userArgsInfo.scaleAlphaVecSize
-        if kernel["ProblemType"]["UseScaleAlphaVec"]:
-          self._plsinFoldDeferredPtrNull(
-            kernel, m, "AddressScaleAlphaVec", bad, flag, off, extSav)
-        if kernel["ProblemType"]["UseBias"]:
-          self._plsinFoldDeferredPtrNull(
-            kernel, m, "AddressBias", bad, flag, off, extBias)
+        if kernel.get('Mxfp8GenSpecializedGenerated',False) and kernel["ProblemType"]["UseScaleAlphaVec"] and kernel["ProblemType"]["UseBias"]:
+          from .Components.Subtile.Mxfp8GeneratedPrologue import foldOptionalPointers
+          foldOptionalPointers(self,kernel,m,bad,extSav,extBias)
+        else:
+          if kernel["ProblemType"]["UseScaleAlphaVec"]:
+            self._plsinFoldDeferredPtrNull(
+              kernel, m, "AddressScaleAlphaVec", bad, flag, off, extSav)
+          if kernel["ProblemType"]["UseBias"]:
+            self._plsinFoldDeferredPtrNull(
+              kernel, m, "AddressBias", bad, flag, off, extBias)
         # StreamK: this WG started the tile (LocalStart == 0).
         if useStreamK:
           m.add(SOrB32(dst=sgpr(bad), src0=sgpr("StreamKLocalStart"), src1=sgpr(bad),
