@@ -32,6 +32,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
     tiSA, tiSB = writer.states.mxsa.tileInfo, writer.states.mxsb.tileInfo
     dtiles = writer.states.d.tileInfo.vgprTiles
     stageBytes = kernel["_Mxfp8GenStageBytes"]
+    crossPrefetch = kernel.get("Mxfp8GenCrossTileLdsPrefetch",False)
     entryFill = kernel.get("Mxfp8GenEntryFill",False)
     epilogueTrim = kernel.get("Mxfp8GenEpilogueTrim",False)
     scalePreload = kernel.get("Mxfp8GenScalePreload",False)
@@ -305,7 +306,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             for tc in (["B"] if scalePreload else (["B","MXSB"] if compact else ["B","MXSA","MXSB"])):
                 advance(tc,256)
 
-        def compute(tile):
+        def readTile(tile):
             b = alt if lrPrefetch and tile % 2 else operands
             if compact:
                 sa, sb = (alt+32,alt+34) if lrPrefetch and tile % 2 else (cRegs+2,scaleB)
@@ -327,7 +328,13 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             else:
                 module.add(DSLoadB32(dst=vgpr(sa),src=vgpr(bases[2]),ds=DSModifiers(offset=0)))
             module.add(DSLoadB32(dst=vgpr(sb),src=vgpr(sbPanel+1 if scalePreload else bases[3]),ds=DSModifiers(offset=256*tile if scalePreload else 0)))
-            module.add(SWaitCnt(dscnt=0, kmcnt=0))
+        def mmaTile(tile, outstanding=0):
+            b = alt if lrPrefetch and tile % 2 else operands
+            if compact:
+                sa, sb = (alt+32,alt+34) if lrPrefetch and tile % 2 else (cRegs+2,scaleB)
+            else:
+                sa, sb = (alt+32,alt+33) if lrPrefetch and tile % 2 else (scaleA,scaleB)
+            module.add(SWaitCnt(dscnt=outstanding, kmcnt=0))
             # The branch's odd-M tile scale fetch is an aligned pair read.
             # Each wave's selector rotates its own group's scale bytes.
             for ti, reg in [(tiSA, sa), (tiSB, sb)]:
@@ -348,6 +355,10 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
                 module.add(SNop(waitState=7))
                 module.add(SNop(waitState=7,comment="MFMA source WAR before reuse"))
 
+        def compute(tile):
+            readTile(tile)
+            mmaTile(tile)
+
         if ring:
             # Three tiles of weight lookahead, all activation/scale stages
             # filled before the first MFMA. Wait counts reflect load issue
@@ -364,10 +375,19 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
                 for tile in range(5):
                     activationLoad(tile)
                 weightLoad(3)
-            for tile in range(5):
-                compute(tile)
-                if tile == 0 and not entryFill:
-                    weightLoad(4)
+            if crossPrefetch:
+                # Ten LDS operations per tile. One next tile may remain
+                # outstanding while the current tile's four MFMAs execute.
+                readTile(0)
+                for tile in range(5):
+                    if tile < 4:
+                        readTile(tile+1)
+                    mmaTile(tile,outstanding=10 if tile < 4 else 0)
+            else:
+                for tile in range(5):
+                    compute(tile)
+                    if tile == 0 and not entryFill:
+                        weightLoad(4)
         else:
             for tile in range(4):
                 weightLoad(tile)
