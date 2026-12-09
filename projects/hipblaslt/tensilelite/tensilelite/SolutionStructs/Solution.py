@@ -2826,6 +2826,9 @@ class Solution(collections.abc.Mapping):
         reject(state, printRejectionReason,
                "Mxfp8GenFullUnroll requires gfx950 MXFP8 TN MT(16|32)x32x256 PGR2 StaticGrid LSU1")
         return
+    if state.get("Mxfp8GenMfmaInterleave",False) and not state.get("Mxfp8GenRegisterWeights",False):
+      reject(state,printRejectionReason,"Mxfp8GenMfmaInterleave requires native register weights")
+      return
     if state.get("Mxfp8GenRegisterWeights",False) and not state.get("Mxfp8GenPreshuffle",False):
       reject(state,printRejectionReason,"Mxfp8GenRegisterWeights requires native COL16_4R16 one-wave chain")
       return

@@ -7709,6 +7709,9 @@ class LogicalScheduler:
                                           unroll_iter=nll_ui))
         module.add(SBranch(labelName=endLabel.getLabelName()))
         module.add(fallback)
+        if kernel.get("Mxfp8GenMfmaInterleave",False):
+            from .Mxfp8LocalPipeline import partialWaits
+            module=partialWaits(module)
         return module
 
     def emitMainAndExitLoops(self, writer, kernel, tensorParametersA=None, tensorParametersB=None):
