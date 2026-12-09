@@ -90,6 +90,7 @@ cap = lab.Capture(a.cap); assert tuple(cap.roles['Y']['shape']) == (fixture.T, f
 cap.ref = ref; cap.golden = realhip[0](); torch.cuda.synchronize()
 # PLSKEEP ineligible-epilogue probe: alpha=2, exact power-of-two reference.
 ref=ref*2; cap.ref=ref; cap.golden=cap.golden*2
+optional_scale=torch.tensor([2.0],device="cuda",dtype=torch.float32) if os.environ.get("RT_OPTIONAL_SCALE") else None
 _slot_bytes = r['W'].numel() * r['W'].element_size() + r['SW'].numel() * r['SW'].element_size() + \
     ((r['X'].numel() * r['X'].element_size() + r['SX'].numel() * r['SX'].element_size()) if os.environ.get('RT_XROT') else 0)
 ns = int(os.environ.get('RT_SLOTS') or (4 if a.mode == 'check' else min(96, max(4, -(-400 * 2**20 // _slot_bytes)))))
@@ -146,12 +147,20 @@ for spec in a.v:
             m_, n_, k_, a_, b_, du_, u_, *g_ = xo['sk'].split('/')   # optional 8th field: StreamK grid if it differs from the launch grid
             st_ = {'streamk': dict(m=int(m_), n=int(n_), k=int(k_), mt0=int(a_), mt1=int(b_), du=int(du_), grid=int(g_[0]) if g_ else int(grid), uniform=u_ == '1')}
         argp_ = {k_[4:].replace('_', ' '): int(v_, 0) for k_, v_ in xo.items() if k_.startswith('arg.')}
+        if optional_scale is not None:
+            argp_['alpha']=0x3f800000
         import yaml as _y
-        _an = {a_['.name'].lower().replace(' ', '').replace('_', '') for a_ in _y.safe_load(Path(code).read_text().split('.amdgpu_metadata', 1)[1].split('.end_amdgpu_metadata', 1)[0])['amdhsa.kernels'][0]['.args']}
+        _arg_defs = _y.safe_load(Path(code).read_text().split('.amdgpu_metadata', 1)[1].split('.end_amdgpu_metadata', 1)[0])['amdhsa.kernels'][0]['.args']
+        _an = {a_['.name'].lower().replace(' ', '').replace('_', '') for a_ in _arg_defs}
         if 'skgrid' not in _an: xo['nosk'] = '1'   # non-StreamK kernel: no skGrid / skTiles arguments
         c = adapt(vcap, code, {**st_, 'block': [int(xo.get('block', 256)), 1, 1], 'grid': [int(grid), 1, 1],
                               'args': {'numWG': int(grid), 'kernel info1': int(word, 0), 'kernel info0': int(xo.get('info0', os.environ.get('RT_INFO0', '0')), 0),
                                        **({} if (os.environ.get('RT_NOSK') or xo.get('nosk') or st_) else {'skGrid': int(grid), 'skTiles': int(grid)}), **argp_}})
+    if optional_scale is not None:
+        import struct
+        scale_arg=next(x for x in _arg_defs if x['.name']==os.environ['RT_OPTIONAL_SCALE'])
+        assert scale_arg['.size']==8
+        ka_=bytearray(c.kernarg);struct.pack_into('<Q',ka_,scale_arg['.offset'],optional_scale.data_ptr());c.kernarg=bytes(ka_)
     c.ref, c.golden = cap.ref, cap.golden
     v = lab.Variant(label, c, code, nslots=1)
     v.shared = {} if XROT else {'X': r['X'].view(torch.uint8), 'SX': r['SX'].view(torch.uint8)}

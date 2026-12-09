@@ -71,7 +71,8 @@ def native(s):
   for l in segment.splitlines():
    if l.startswith('ds_read') and ('MXSA' in l or 'MXSB' in l):scale_ids.update(regs(l.split(',',1)[0]))
  assert len(scale_ids)<=16,scale_ids
- alt={v:208+j for j,v in enumerate(sorted(scale_ids))}
+ altbase=256 if n128 else (112 if nt>5 else 208)
+ alt={v:altbase+j for j,v in enumerate(sorted(scale_ids))}
  def scale_remap(line):
   line=re.sub(r'v\[(\d+):(\d+)\]',lambda m:f'v[{alt.get(int(m[1]),int(m[1]))}:{alt.get(int(m[2]),int(m[2]))}]',line)
   return re.sub(r'\bv(\d+)\b',lambda m:'v'+str(alt.get(int(m[1]),int(m[1]))),line)
@@ -98,7 +99,7 @@ def native(s):
  for key,g in groups.items():
   if key in early:continue
   role,t=key
-  depth=max(2,int(opts.get('la','3'))-1) if role=='A' and 'LDS' not in g.splitlines()[0] else 2
+  depth=int(opts.get('nd',max(2,int(opts.get('la','3'))-1))) if role=='A' and 'LDS' not in g.splitlines()[0] else 2
   if role=='B' and opts.get('lb'):depth=max(2,int(opts['lb']))
   # Native PGR2 is preserved; later explicit lookahead is still an increment.
   at=t-depth
@@ -131,7 +132,23 @@ def native(s):
  for t in range(nt):
   complete(t,0)
   # The native scheduler emits half1 reads in the first MFMA interval.
-  spread=due.get(t,[])
+  spread=[]
+  for key,g in due.get(t,[]):
+   # Native spreadBufferLoads places individual dependency atoms across
+   # MFMA intervals. Keep each M0 setup/load chain intact, and defer the
+   # SRD advance until that group's final request has been issued.
+   chunks=[];pos=0
+   for m in re.finditer(r'^buffer_load_[^\n]*\n',g,re.M):
+    chunks.append(g[pos:m.end()]);pos=m.end()
+   assert chunks,g
+   chunks[-1]+=g[pos:]
+   m0=re.search(r'^s_\w+ m0,',chunks[0],re.M)
+   atom_prefix=chunks[0][:m0.start()] if m0 else ''
+   # A dynamic wave-base scratch may be reused by native scale selection;
+   # recompute its original mapped setup before subsequent LDS-DMA atoms.
+   if atom_prefix and any(x in atom_prefix for x in ['v_readfirstlane','s_lshl']):
+    chunks=[chunks[0]]+[atom_prefix+c for c in chunks[1:]]
+   spread.extend((key,c) for c in chunks)
   for j in range(n):
    if partial and j>0:complete(t,j//half,j)
    elif j==half:complete(t,1)
@@ -140,10 +157,16 @@ def native(s):
    # SPREAD at GR-group granularity (same native dependency units). Newer
    # DTL atoms carry their M0 setup and don't reuse operand destinations.
    for k,(key,g) in enumerate(spread):
-    if j==min(n-2,(k+1)*(n-1)//(len(spread)+1)):issue(key,g)
-   if j==(half if cross else n-2) and t+1<nt:
+    if j==min(n-2,k*(n-1)//len(spread)):issue(key,g)
+   if j==int(opts.get('xp',half if cross else n-2)) and t+1<nt:
     wait(t+1);read(t+1,0)
     if cross:read(t+1,1)
  # Existing partial-lgkmcnt rows can be measured separately after baseline;
  # this control intentionally uses the generator's full local-read waits.
- return s[:a]+prefix+''.join(body)+tail+s[b:]
+ out=s[:a]+prefix+''.join(body)+tail+s[b:]
+ if n128:
+  # Reserve an independent scale bank; weight tiles occupy v176..255.
+  for key in ['amdhsa_next_free_vgpr','amdhsa_accum_offset']:
+   out=re.sub(r'(\.'+key+r' )\d+',lambda m:m[1]+'272',out)
+  out=re.sub(r'(\.vgpr_count:\s+)\d+',lambda m:m[1]+'272',out)
+ return out

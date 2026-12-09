@@ -645,7 +645,6 @@ s_add_u32 s65, s93, 0x4000 // LWB MXSA
 s_add_u32 s64, s93, 0x4800 // LWB MXSB
 s_waitcnt lgkmcnt(0) // kernargs
 s_mov_b32 s92, 0
-s_or_b32 s92, s92, s69 // no scaleA/B, SAV, bias
 s_xor_b32 s94, s28, 1280
 s_or_b32 s92, s92, s94
 s_xor_b32 s94, s32, 1280
@@ -664,6 +663,7 @@ s_cmp_eq_u32 s92, 0
 s_cbranch_scc0 label_FP_Fallback
 /* PLSKEEP eligibility: structural guard passed; s92 carries epilogue ineligibility through K */
 s_or_b32 s92, s92, s68 // no scaleA/B, SAV, bias
+s_or_b32 s92, s92, s69 // no scaleA/B, SAV, bias
 s_or_b32 s92, s92, s70 // no scaleA/B, SAV, bias
 s_or_b32 s92, s92, s71 // no scaleA/B, SAV, bias
 s_or_b32 s92, s92, s72 // no scaleA/B, SAV, bias
@@ -825,7 +825,6 @@ ds_read_b128 v[52:55], v1 offset:4096
 ds_read_b128 v[56:59], v2 offset:4096
 ds_read_b128 v[60:63], v1 offset:6144
 ds_read_b128 v[64:67], v2 offset:6144
-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[128:135], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
 /* B + scales K tile 2 -> stage 2 */
 s_add_u32 m0, s66, 40960
 s_nop 0 // hazscan: m0-ldsdma
@@ -839,6 +838,7 @@ buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
 s_add_u32 m0, s66, 46976
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[128:135], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
 s_add_u32 m0, s65, 40960
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v12, s[80:83], 0 offen offset:0 lds // MXSA
@@ -851,8 +851,6 @@ s_add_u32 s80, s80, 256
 s_addc_u32 s81, s81, 0
 s_add_u32 s84, s84, 256
 s_addc_u32 s85, s85, 0
-s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1
-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[136:143], v[52:59], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
 /* weights K tile 2 -> LDS, generated row-major DTL */
 v_lshrrev_b32 v5, 6, v0
 s_nop 1
@@ -861,12 +859,29 @@ s_lshl_b32 s94, s94, 11
 s_add_u32 m0, s94, 40960
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v9, s[88:91], 0 offen offset:0 nt lds
+s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1
+v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[136:143], v[52:59], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+/* weights K tile 2 -> LDS, generated row-major DTL */
+v_lshrrev_b32 v5, 6, v0
+s_nop 1
+v_readfirstlane_b32 s94, v5
+s_lshl_b32 s94, s94, 11
 s_add_u32 m0, s94, 41984
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v20, s[88:91], 0 offen offset:0 nt lds
+/* weights K tile 2 -> LDS, generated row-major DTL */
+v_lshrrev_b32 v5, 6, v0
+s_nop 1
+v_readfirstlane_b32 s94, v5
+s_lshl_b32 s94, s94, 11
 s_add_u32 m0, s94, 44928
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v9, s[88:91], 0 offen offset:128 nt lds
+/* weights K tile 2 -> LDS, generated row-major DTL */
+v_lshrrev_b32 v5, 6, v0
+s_nop 1
+v_readfirstlane_b32 s94, v5
+s_lshl_b32 s94, s94, 11
 s_add_u32 m0, s94, 45952
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
@@ -910,7 +925,6 @@ ds_read_b128 v[86:89], v1 offset:4096
 ds_read_b128 v[90:93], v2 offset:4096
 ds_read_b128 v[94:97], v1 offset:6144
 ds_read_b128 v[98:101], v2 offset:6144
-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[144:151], v[78:85], v[28:31], v210, v211 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
 /* B + scales K tile 3 -> stage 3 */
 s_add_u32 m0, s66, 61440
 s_nop 0 // hazscan: m0-ldsdma
@@ -924,6 +938,7 @@ buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
 s_add_u32 m0, s66, 67456
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[144:151], v[78:85], v[28:31], v210, v211 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
 s_add_u32 m0, s65, 61440
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v12, s[80:83], 0 offen offset:0 lds // MXSA
@@ -936,8 +951,6 @@ s_add_u32 s80, s80, 256
 s_addc_u32 s81, s81, 0
 s_add_u32 s84, s84, 256
 s_addc_u32 s85, s85, 0
-s_waitcnt lgkmcnt(0) // native LDS reads of K tile 1 half 1
-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[152:159], v[86:93], v[24:27], v210, v211 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
 /* weights K tile 3 -> LDS, generated row-major DTL */
 v_lshrrev_b32 v5, 6, v0
 s_nop 1
@@ -946,12 +959,29 @@ s_lshl_b32 s94, s94, 11
 s_add_u32 m0, s94, 61440
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v9, s[88:91], 0 offen offset:0 nt lds
+s_waitcnt lgkmcnt(0) // native LDS reads of K tile 1 half 1
+v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[152:159], v[86:93], v[24:27], v210, v211 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+/* weights K tile 3 -> LDS, generated row-major DTL */
+v_lshrrev_b32 v5, 6, v0
+s_nop 1
+v_readfirstlane_b32 s94, v5
+s_lshl_b32 s94, s94, 11
 s_add_u32 m0, s94, 62464
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v20, s[88:91], 0 offen offset:0 nt lds
+/* weights K tile 3 -> LDS, generated row-major DTL */
+v_lshrrev_b32 v5, 6, v0
+s_nop 1
+v_readfirstlane_b32 s94, v5
+s_lshl_b32 s94, s94, 11
 s_add_u32 m0, s94, 65408
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v9, s[88:91], 0 offen offset:128 nt lds
+/* weights K tile 3 -> LDS, generated row-major DTL */
+v_lshrrev_b32 v5, 6, v0
+s_nop 1
+v_readfirstlane_b32 s94, v5
+s_lshl_b32 s94, s94, 11
 s_add_u32 m0, s94, 66432
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
@@ -995,7 +1025,6 @@ ds_read_b128 v[52:55], v1 offset:4096
 ds_read_b128 v[56:59], v2 offset:4096
 ds_read_b128 v[60:63], v1 offset:6144
 ds_read_b128 v[64:67], v2 offset:6144
-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[160:167], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
 /* B + scales K tile 4 -> stage 4 */
 s_add_u32 m0, s66, 81920
 s_nop 0 // hazscan: m0-ldsdma
@@ -1009,6 +1038,7 @@ buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
 s_add_u32 m0, s66, 87936
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[160:167], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
 s_add_u32 m0, s65, 81920
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v12, s[80:83], 0 offen offset:0 lds // MXSA
@@ -1021,8 +1051,6 @@ s_add_u32 s80, s80, 256
 s_addc_u32 s81, s81, 0
 s_add_u32 s84, s84, 256
 s_addc_u32 s85, s85, 0
-s_waitcnt lgkmcnt(0) // native LDS reads of K tile 2 half 1
-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[168:175], v[52:59], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
 /* weights K tile 4 -> LDS, generated row-major DTL */
 v_lshrrev_b32 v5, 6, v0
 s_nop 1
@@ -1031,12 +1059,29 @@ s_lshl_b32 s94, s94, 11
 s_add_u32 m0, s94, 81920
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v9, s[88:91], 0 offen offset:0 nt lds
+s_waitcnt lgkmcnt(0) // native LDS reads of K tile 2 half 1
+v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[168:175], v[52:59], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+/* weights K tile 4 -> LDS, generated row-major DTL */
+v_lshrrev_b32 v5, 6, v0
+s_nop 1
+v_readfirstlane_b32 s94, v5
+s_lshl_b32 s94, s94, 11
 s_add_u32 m0, s94, 82944
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v20, s[88:91], 0 offen offset:0 nt lds
+/* weights K tile 4 -> LDS, generated row-major DTL */
+v_lshrrev_b32 v5, 6, v0
+s_nop 1
+v_readfirstlane_b32 s94, v5
+s_lshl_b32 s94, s94, 11
 s_add_u32 m0, s94, 85888
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v9, s[88:91], 0 offen offset:128 nt lds
+/* weights K tile 4 -> LDS, generated row-major DTL */
+v_lshrrev_b32 v5, 6, v0
+s_nop 1
+v_readfirstlane_b32 s94, v5
+s_lshl_b32 s94, s94, 11
 s_add_u32 m0, s94, 86912
 s_nop 0 // hazscan: m0-ldsdma
 buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds

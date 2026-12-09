@@ -5,7 +5,7 @@ import json,re,hashlib,difflib
 W=Path(__file__).resolve().parents[1];rows=json.loads((W/'specs/manifest.json').read_text());out=[]
 for r in rows:
  for v in r['variants']:
-  if v['label']=='prod':continue
+  if v['label']=='prod' or v.get('historical_comparator'):continue
   p=W/v['spec'].split(':')[1].removeprefix('/workspace/');s=p.read_text();sites=[]
   for label in re.findall(r'^(label_(?:NLL_C[01]_PlainNLL|DoPostLoopStore|PLSKEEP_GenericFinal|specfirst_invalid|FP_Fallback)):',s,re.M):
    s=s.replace(label+':',label+':\ns_trap 2 // PLSKEEP diagnostic: generic store reached for eligible benchmark',1);sites.append(label)

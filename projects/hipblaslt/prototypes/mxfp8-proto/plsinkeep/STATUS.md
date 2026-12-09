@@ -9,3 +9,7 @@
 2026-12-09T19:05Z: Tightened preservation after audit: every replacement now transplants the generated fused NLL body, including former lean descendants; generated one-wave uses its own emitted fused block. Lean rows are instruction-identical to their ring controls and will be removed with built paired evidence. Revalidating exact sources after hazard fixes; current data are not final.
 
 2026-12-09T19:44Z: Priority M4096/N32 passed full-slot strict/frozen/trap checks and alpha2 fallback including actual generated MT16x32 one-wave parent. Initial three-order paired set complete. Four additional low-value rows removed in code with rebased descendants and controls; exact revalidation and paired removal set running. No other chain work started.
+
+2026-12-09T19:54Z: M=4096 N=32 K=1280 READY, published 400cc892b47ec1b45a9d5781fc7668117ec91020, exact measurement sources dedd1d0b07028eb77c5296b579737fb156499db3. Three final paired orders: final 3.6502678 us vs FlyDSL 3.4852787 us, paired +0.1656234 us. Eight rows removed with built controls; store-hint moved after actual generated one-wave tile. Remote measurement-host/public GitHub byte verification passed, and authorized READY prompt sent. Container remains running for remaining chains.
+
+READY2 audit: paired historical sepopt final against READY1; built individual final add-backs and old-tail combinations. Additional controls specialize unused generated optional/batch store setup and one-wave redundant barriers; generated NLL store bundle remains. GPU5 only.

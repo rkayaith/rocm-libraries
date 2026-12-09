@@ -9,12 +9,12 @@
  s_mov_b32 s92, 0
  s_xor_b32 s94, s2, 1
  s_or_b32 s92, s92, s94
-@@ -645,22 +645,12 @@
+@@ -645,22 +645,11 @@
  s_add_u32 s64, s93, 0x4800 // LWB MXSB
  s_waitcnt lgkmcnt(0) // kernargs
  s_mov_b32 s92, 0
 -s_or_b32 s92, s92, s68 // no scaleA/B, SAV, bias
- s_or_b32 s92, s92, s69 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s69 // no scaleA/B, SAV, bias
 -s_or_b32 s92, s92, s70 // no scaleA/B, SAV, bias
 -s_or_b32 s92, s92, s71 // no scaleA/B, SAV, bias
 -s_or_b32 s92, s92, s72 // no scaleA/B, SAV, bias
@@ -32,12 +32,13 @@
  s_or_b32 s92, s92, s94
  s_xor_b32 s94, s38, 5
  s_or_b32 s92, s92, s94
-@@ -672,6 +662,19 @@
+@@ -672,6 +661,20 @@
  s_or_b32 s92, s92, s94
  s_cmp_eq_u32 s92, 0
  s_cbranch_scc0 label_FP_Fallback
 +/* PLSKEEP eligibility: structural guard passed; s92 carries epilogue ineligibility through K */
 +s_or_b32 s92, s92, s68 // no scaleA/B, SAV, bias
++s_or_b32 s92, s92, s69 // no scaleA/B, SAV, bias
 +s_or_b32 s92, s92, s70 // no scaleA/B, SAV, bias
 +s_or_b32 s92, s92, s71 // no scaleA/B, SAV, bias
 +s_or_b32 s92, s92, s72 // no scaleA/B, SAV, bias
@@ -158,7 +159,7 @@
  s_nop 0 // hazscan: m0-ldsdma
  buffer_load_dwordx4 v12, s[84:87], 0 offen offset:0 lds // MXSB
  s_add_u32 s76, s76, 256
-@@ -859,6 +788,71 @@
+@@ -859,6 +788,69 @@
  buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
  s_add_u32 s88, s88, 256
  s_addc_u32 s89, s89, 0
@@ -199,7 +200,6 @@
 +ds_read_b128 v[56:59], v2 offset:4096
 +ds_read_b128 v[60:63], v1 offset:6144
 +ds_read_b128 v[64:67], v2 offset:6144
-+v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[128:135], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
 +/* B + scales K tile 2 -> stage 2 */
 +s_add_u32 m0, s66, 40960
 +s_nop 0 // hazscan: m0-ldsdma
@@ -213,6 +213,7 @@
 +s_add_u32 m0, s66, 46976
 +s_nop 0 // hazscan: m0-ldsdma
 +buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
++v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[128:135], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
 +s_add_u32 m0, s65, 40960
 +s_nop 0 // hazscan: m0-ldsdma
 +buffer_load_dwordx4 v12, s[80:83], 0 offen offset:0 lds // MXSA
@@ -225,12 +226,38 @@
 +s_addc_u32 s81, s81, 0
 +s_add_u32 s84, s84, 256
 +s_addc_u32 s85, s85, 0
-+s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1
-+v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[136:143], v[52:59], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
  /* weights K tile 2 -> LDS, generated row-major DTL */
  v_lshrrev_b32 v5, 6, v0
  s_nop 1
-@@ -878,6 +872,72 @@
+@@ -867,17 +859,98 @@
+ s_add_u32 m0, s94, 40960
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v9, s[88:91], 0 offen offset:0 nt lds
++s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1
++v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[136:143], v[52:59], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* weights K tile 2 -> LDS, generated row-major DTL */
++v_lshrrev_b32 v5, 6, v0
++s_nop 1
++v_readfirstlane_b32 s94, v5
++s_lshl_b32 s94, s94, 11
+ s_add_u32 m0, s94, 41984
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v20, s[88:91], 0 offen offset:0 nt lds
++/* weights K tile 2 -> LDS, generated row-major DTL */
++v_lshrrev_b32 v5, 6, v0
++s_nop 1
++v_readfirstlane_b32 s94, v5
++s_lshl_b32 s94, s94, 11
+ s_add_u32 m0, s94, 44928
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v9, s[88:91], 0 offen offset:128 nt lds
++/* weights K tile 2 -> LDS, generated row-major DTL */
++v_lshrrev_b32 v5, 6, v0
++s_nop 1
++v_readfirstlane_b32 s94, v5
++s_lshl_b32 s94, s94, 11
+ s_add_u32 m0, s94, 45952
+ s_nop 0 // hazscan: m0-ldsdma
  buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
  s_add_u32 s88, s88, 256
  s_addc_u32 s89, s89, 0
@@ -272,7 +299,6 @@
 +ds_read_b128 v[90:93], v2 offset:4096
 +ds_read_b128 v[94:97], v1 offset:6144
 +ds_read_b128 v[98:101], v2 offset:6144
-+v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[144:151], v[78:85], v[28:31], v210, v211 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
 +/* B + scales K tile 3 -> stage 3 */
 +s_add_u32 m0, s66, 61440
 +s_nop 0 // hazscan: m0-ldsdma
@@ -286,6 +312,7 @@
 +s_add_u32 m0, s66, 67456
 +s_nop 0 // hazscan: m0-ldsdma
 +buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
++v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[144:151], v[78:85], v[28:31], v210, v211 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
 +s_add_u32 m0, s65, 61440
 +s_nop 0 // hazscan: m0-ldsdma
 +buffer_load_dwordx4 v12, s[80:83], 0 offen offset:0 lds // MXSA
@@ -298,12 +325,38 @@
 +s_addc_u32 s81, s81, 0
 +s_add_u32 s84, s84, 256
 +s_addc_u32 s85, s85, 0
-+s_waitcnt lgkmcnt(0) // native LDS reads of K tile 1 half 1
-+v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[152:159], v[86:93], v[24:27], v210, v211 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
  /* weights K tile 3 -> LDS, generated row-major DTL */
  v_lshrrev_b32 v5, 6, v0
  s_nop 1
-@@ -897,6 +957,72 @@
+@@ -886,17 +959,98 @@
+ s_add_u32 m0, s94, 61440
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v9, s[88:91], 0 offen offset:0 nt lds
++s_waitcnt lgkmcnt(0) // native LDS reads of K tile 1 half 1
++v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[152:159], v[86:93], v[24:27], v210, v211 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* weights K tile 3 -> LDS, generated row-major DTL */
++v_lshrrev_b32 v5, 6, v0
++s_nop 1
++v_readfirstlane_b32 s94, v5
++s_lshl_b32 s94, s94, 11
+ s_add_u32 m0, s94, 62464
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v20, s[88:91], 0 offen offset:0 nt lds
++/* weights K tile 3 -> LDS, generated row-major DTL */
++v_lshrrev_b32 v5, 6, v0
++s_nop 1
++v_readfirstlane_b32 s94, v5
++s_lshl_b32 s94, s94, 11
+ s_add_u32 m0, s94, 65408
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v9, s[88:91], 0 offen offset:128 nt lds
++/* weights K tile 3 -> LDS, generated row-major DTL */
++v_lshrrev_b32 v5, 6, v0
++s_nop 1
++v_readfirstlane_b32 s94, v5
++s_lshl_b32 s94, s94, 11
+ s_add_u32 m0, s94, 66432
+ s_nop 0 // hazscan: m0-ldsdma
  buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
  s_add_u32 s88, s88, 256
  s_addc_u32 s89, s89, 0
@@ -345,7 +398,6 @@
 +ds_read_b128 v[56:59], v2 offset:4096
 +ds_read_b128 v[60:63], v1 offset:6144
 +ds_read_b128 v[64:67], v2 offset:6144
-+v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[160:167], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
 +/* B + scales K tile 4 -> stage 4 */
 +s_add_u32 m0, s66, 81920
 +s_nop 0 // hazscan: m0-ldsdma
@@ -359,6 +411,7 @@
 +s_add_u32 m0, s66, 87936
 +s_nop 0 // hazscan: m0-ldsdma
 +buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
++v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[160:167], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
 +s_add_u32 m0, s65, 81920
 +s_nop 0 // hazscan: m0-ldsdma
 +buffer_load_dwordx4 v12, s[80:83], 0 offen offset:0 lds // MXSA
@@ -371,12 +424,38 @@
 +s_addc_u32 s81, s81, 0
 +s_add_u32 s84, s84, 256
 +s_addc_u32 s85, s85, 0
-+s_waitcnt lgkmcnt(0) // native LDS reads of K tile 2 half 1
-+v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[168:175], v[52:59], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
  /* weights K tile 4 -> LDS, generated row-major DTL */
  v_lshrrev_b32 v5, 6, v0
  s_nop 1
-@@ -916,177 +1042,615 @@
+@@ -905,188 +1059,643 @@
+ s_add_u32 m0, s94, 81920
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v9, s[88:91], 0 offen offset:0 nt lds
++s_waitcnt lgkmcnt(0) // native LDS reads of K tile 2 half 1
++v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[168:175], v[52:59], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* weights K tile 4 -> LDS, generated row-major DTL */
++v_lshrrev_b32 v5, 6, v0
++s_nop 1
++v_readfirstlane_b32 s94, v5
++s_lshl_b32 s94, s94, 11
+ s_add_u32 m0, s94, 82944
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v20, s[88:91], 0 offen offset:0 nt lds
++/* weights K tile 4 -> LDS, generated row-major DTL */
++v_lshrrev_b32 v5, 6, v0
++s_nop 1
++v_readfirstlane_b32 s94, v5
++s_lshl_b32 s94, s94, 11
+ s_add_u32 m0, s94, 85888
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v9, s[88:91], 0 offen offset:128 nt lds
++/* weights K tile 4 -> LDS, generated row-major DTL */
++v_lshrrev_b32 v5, 6, v0
++s_nop 1
++v_readfirstlane_b32 s94, v5
++s_lshl_b32 s94, s94, 11
+ s_add_u32 m0, s94, 86912
+ s_nop 0 // hazscan: m0-ldsdma
  buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
  s_add_u32 s88, s88, 256
  s_addc_u32 s89, s89, 0
@@ -1147,7 +1226,7 @@
  /* ===== end s5120 fast path; stock preload code follows ===== */
  s_and_b32 s56, 0x3fffffff, s2                      // Get nums of gemm
  s_lshr_b32 s57, s2, 0x1e                           // Get arg type
-@@ -4888,14 +5452,14 @@
+@@ -4888,14 +5497,14 @@
  ds_read_b128 v[40:43], v25 offset:512              // load scaleAlpha
  /* (d1,vc1,d0,vc0)=(1,0,0,0) */
  v_add_lshl_u32 v13, v12, v9, 1                     // optSingleColVgpr scaleToBpe: sharedAddrVgpr <- cinRowPtr + coord0, scaled by BPE. BSHERE:coord0=9, coord0Vgpr=9 (multiple bpe)
@@ -1170,7 +1249,7 @@
  
  /* rC *= alpha batchElements=[(0, 0, 0, 0), (1, 0, 0, 0)] */
  v_pk_mul_f32 v[vgprValuC+20:vgprValuC+20+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+20:vgprValuC+20+1] op_sel_hi:[0,1,1] // *= alpha (pk)
-@@ -5167,14 +5731,14 @@
+@@ -5167,14 +5776,14 @@
  buffer_load_dwordx2 v[44:45], v17, s[sgprSrdC:sgprSrdC+3], 0 offen offset:0 // load C
  v_add_lshl_u32 v13, v12, v9, 1                     // optSingleColVgpr scaleToBpe: sharedAddrVgpr <- cinRowPtr + coord0, scaled by BPE. BSHERE:coord0=9, coord0Vgpr=9 (multiple bpe)
  s_mov_b32 s[sgprSrdC+2], BufferOOB                 // restore SrdC+2 after subtile NonEdge C-load OOB gating
@@ -1193,7 +1272,7 @@
  
  /* rC *= alpha batchElements=[(0, 0, 0, 0), (1, 0, 0, 0)] */
  v_pk_mul_f32 v[vgprValuC+20:vgprValuC+20+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+20:vgprValuC+20+1] op_sel_hi:[0,1,1] // *= alpha (pk)
-@@ -5459,14 +6023,14 @@
+@@ -5459,14 +6068,14 @@
  buffer_load_dwordx4 v[36:39], v17, s[sgprSrdWS:sgprSrdWS+3], s64 offen offset:0 sc0 sc1 // load WS
  s_add_u32 s64, s64, 2048                           // Inc sgpr offset
  buffer_load_dwordx4 v[40:43], v17, s[sgprSrdWS:sgprSrdWS+3], s64 offen offset:0 sc0 sc1 // load WS
@@ -1216,7 +1295,7 @@
  s_nop 1                                            // 2 wait states required before reading vgpr
  
  /* apply mask, calc new C and issue writes */
-@@ -5533,8 +6097,8 @@
+@@ -5533,8 +6142,8 @@
  s_and_b64 s[76:77], s[72:73], s[76:77]             // in0 && in1
  v_add_lshl_u32 v26, v12, v14, 2                    // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v26, v16, v26, s[76:77]              // LDD clip if OOB. offset
@@ -1227,7 +1306,7 @@
  
  /* rC *= alpha batchElements=[(0, 0, 0, 0), (0, 0, 0, 1)] */
  
-@@ -5567,8 +6131,8 @@
+@@ -5567,8 +6176,8 @@
  s_and_b64 s[76:77], s[72:73], s[76:77]             // in0 && in1
  v_add_lshl_u32 v26, v12, v14, 2                    // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v26, v16, v26, s[76:77]              // LDD clip if OOB. offset
@@ -1238,7 +1317,7 @@
  
  /* rC *= alpha batchElements=[(0, 0, 0, 2), (0, 0, 0, 3)] */
  
-@@ -5607,8 +6171,8 @@
+@@ -5607,8 +6216,8 @@
  s_and_b64 s[76:77], s[72:73], s[76:77]             // in0 && in1
  v_add_lshl_u32 v26, v12, v14, 2                    // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v26, v16, v26, s[76:77]              // LDD clip if OOB. offset
@@ -1249,7 +1328,7 @@
  
  /* rC *= alpha batchElements=[(1, 0, 0, 0), (1, 0, 0, 1)] */
  
-@@ -5641,8 +6205,8 @@
+@@ -5641,8 +6250,8 @@
  s_and_b64 s[76:77], s[72:73], s[76:77]             // in0 && in1
  v_add_lshl_u32 v26, v12, v14, 2                    // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v26, v16, v26, s[76:77]              // LDD clip if OOB. offset
@@ -1260,7 +1339,7 @@
  
  /* rC *= alpha batchElements=[(1, 0, 0, 2), (1, 0, 0, 3)] */
  
-@@ -5696,14 +6260,14 @@
+@@ -5696,14 +6305,14 @@
  s_and_b64 s[76:77], s[72:73], s[76:77]             // in0 && in1
  v_add_lshl_u32 v17, v12, v9, 2                     // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v17, v16, v17, s[76:77]              // LDD clip if OOB. offset
@@ -1283,7 +1362,7 @@
  
  /* rC *= alpha batchElements=[(0, 0, 0, 0), (1, 0, 0, 0)] */
  
-@@ -5769,8 +6333,8 @@
+@@ -5769,8 +6378,8 @@
  ds_read_b32 v32, v34 offset:512                    // load scaleAlpha
  v_add_lshl_u32 v33, v12, v14, 1                    // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v33, v16, v33, s[76:77]              // LDD clip if OOB. offset
@@ -1294,7 +1373,7 @@
  
  /* rC *= alpha batchElements=[(0, 0, 0, 0), (0, 0, 0, 1)] */
  v_mul_f32 v[vgprValuC+5], s[sgprAlpha], v[vgprValuC+5] // *= alpha
-@@ -5835,8 +6399,8 @@
+@@ -5835,8 +6444,8 @@
  ds_read_b32 v32, v34 offset:512                    // load scaleAlpha
  v_add_lshl_u32 v33, v12, v14, 1                    // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v33, v16, v33, s[76:77]              // LDD clip if OOB. offset
@@ -1305,7 +1384,7 @@
  
  /* rC *= alpha batchElements=[(0, 0, 0, 2), (0, 0, 0, 3)] */
  v_mul_f32 v[vgprValuC+5], s[sgprAlpha], v[vgprValuC+5] // *= alpha
-@@ -5907,8 +6471,8 @@
+@@ -5907,8 +6516,8 @@
  ds_read_b32 v32, v34 offset:512                    // load scaleAlpha
  v_add_lshl_u32 v33, v12, v14, 1                    // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v33, v16, v33, s[76:77]              // LDD clip if OOB. offset
@@ -1316,7 +1395,7 @@
  
  /* rC *= alpha batchElements=[(1, 0, 0, 0), (1, 0, 0, 1)] */
  v_mul_f32 v[vgprValuC+5], s[sgprAlpha], v[vgprValuC+5] // *= alpha
-@@ -5973,8 +6537,8 @@
+@@ -5973,8 +6582,8 @@
  ds_read_b32 v32, v34 offset:512                    // load scaleAlpha
  v_add_lshl_u32 v33, v12, v14, 1                    // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v33, v16, v33, s[76:77]              // LDD clip if OOB. offset
@@ -1327,7 +1406,7 @@
  
  /* rC *= alpha batchElements=[(1, 0, 0, 2), (1, 0, 0, 3)] */
  v_mul_f32 v[vgprValuC+5], s[sgprAlpha], v[vgprValuC+5] // *= alpha
-@@ -6060,14 +6624,14 @@
+@@ -6060,14 +6669,14 @@
  v_lshlrev_b32 v46, 0x2, v46                        // Bias address scaled by BPE
  v_add_lshl_u32 v25, v12, v9, 1                     // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v25, v16, v25, s[76:77]              // LDD clip if OOB. offset
@@ -1350,7 +1429,7 @@
  
  /* rC *= alpha batchElements=[(0, 0, 0, 0), (1, 0, 0, 0)] */
  v_pk_mul_f32 v[vgprValuC+20:vgprValuC+20+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+20:vgprValuC+20+1] op_sel_hi:[0,1,1] // *= alpha (pk)
-@@ -6163,8 +6727,8 @@
+@@ -6163,8 +6772,8 @@
  ds_read_b32 v30, v32 offset:512                    // load scaleAlpha
  v_add_lshl_u32 v31, v12, v14, 1                    // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v31, v16, v31, s[76:77]              // LDD clip if OOB. offset
@@ -1361,7 +1440,7 @@
  
  /* rC *= alpha batchElements=[(0, 0, 0, 0), (0, 0, 0, 1)] */
  v_mul_f32 v[vgprValuC+5], s[sgprAlpha], v[vgprValuC+5] // *= alpha
-@@ -6219,8 +6783,8 @@
+@@ -6219,8 +6828,8 @@
  ds_read_b32 v30, v32 offset:512                    // load scaleAlpha
  v_add_lshl_u32 v31, v12, v14, 1                    // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v31, v16, v31, s[76:77]              // LDD clip if OOB. offset
@@ -1372,7 +1451,7 @@
  
  /* rC *= alpha batchElements=[(0, 0, 0, 2), (0, 0, 0, 3)] */
  v_mul_f32 v[vgprValuC+5], s[sgprAlpha], v[vgprValuC+5] // *= alpha
-@@ -6281,8 +6845,8 @@
+@@ -6281,8 +6890,8 @@
  ds_read_b32 v30, v32 offset:512                    // load scaleAlpha
  v_add_lshl_u32 v31, v12, v14, 1                    // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v31, v16, v31, s[76:77]              // LDD clip if OOB. offset
@@ -1383,7 +1462,7 @@
  
  /* rC *= alpha batchElements=[(1, 0, 0, 0), (1, 0, 0, 1)] */
  v_mul_f32 v[vgprValuC+5], s[sgprAlpha], v[vgprValuC+5] // *= alpha
-@@ -6337,8 +6901,8 @@
+@@ -6337,8 +6946,8 @@
  ds_read_b32 v30, v32 offset:512                    // load scaleAlpha
  v_add_lshl_u32 v31, v12, v14, 1                    // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v31, v16, v31, s[76:77]              // LDD clip if OOB. offset
@@ -1394,7 +1473,7 @@
  
  /* rC *= alpha batchElements=[(1, 0, 0, 2), (1, 0, 0, 3)] */
  v_mul_f32 v[vgprValuC+5], s[sgprAlpha], v[vgprValuC+5] // *= alpha
-@@ -6414,14 +6978,14 @@
+@@ -6414,14 +7023,14 @@
  v_lshlrev_b32 v26, 0x2, v26                        // Bias address scaled by BPE
  v_add_lshl_u32 v25, v12, v9, 1                     // scaleToBpe: accumulate d0 lower and *= bpe into Cin addr (multiple bpe)
  v_cndmask_b32 v25, v16, v25, s[76:77]              // LDD clip if OOB. offset
@@ -1417,7 +1496,7 @@
  
  /* rC *= alpha batchElements=[(0, 0, 0, 0), (1, 0, 0, 0)] */
  v_pk_mul_f32 v[vgprValuC+20:vgprValuC+20+1], s[sgprAlpha:sgprAlpha+1], v[vgprValuC+20:vgprValuC+20+1] op_sel_hi:[0,1,1] // *= alpha (pk)
-@@ -6485,14 +7049,14 @@
+@@ -6485,14 +7094,14 @@
  /******************************************/
  
  /* calc coords, apply mask, and issue loads (if necessary) */
@@ -1440,7 +1519,7 @@
  s_nop 1                                            // 2 wait states required before reading vgpr
  
  /* apply mask, calc new C and issue writes */
-@@ -6584,14 +7148,14 @@
+@@ -6584,14 +7193,14 @@
  /* (d1,vc1,d0,vc0)=(0,0,0,0) */
  /* (d1,vc1,d0,vc0)=(1,0,0,0) */
  v_add_lshl_u32 v13, v12, v9, 2                     // optSingleColVgpr scaleToBpe: sharedAddrVgpr <- cinRowPtr + coord0, scaled by BPE. BSHERE:coord0=9, coord0Vgpr=9 (multiple bpe)
@@ -1463,7 +1542,7 @@
  
  /* rC *= alpha batchElements=[(0, 0, 0, 0), (1, 0, 0, 0)] */
  
-@@ -6676,3 +7240,5647 @@
+@@ -6676,3 +7285,5647 @@
  label_KernelEnd:
  s_endpgm                                           // Kernel End
  label_ASM_End:  /// The end of the kernel

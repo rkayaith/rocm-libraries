@@ -57,4 +57,15 @@ for p in (W/'results/validation').glob('*'):
 for p in ['projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Kernel.py','projects/hipblaslt/tensilelite/tensilelite/KernelWriterModules.py','projects/hipblaslt/tensilelite/CLAUDE.md']:
  if (W/'generator'/p).exists():copy('generator/'+p)
 if '128_1280_4096' in shapes:copy('kernels/native-xcc.s.inc')
+for fr in json.loads((W/'specs/frozen-manifest.json').read_text()):
+ if fr['shape'] in shapes:
+  for v in fr['variants']:copy(v['frozen_path'])
+if '32_1280_4096' in shapes:
+ copy('specs/completed-32_1280_4096.json')
+ for n in [2,3,4]:
+  for name in [f'experiment-v{n}.json',f'experiment-v{n}-source-audit.json']:
+   if (W/'specs'/name).exists():copy('specs/'+name)
+  audit=W/f'specs/experiment-v{n}-source-audit.json'
+  if audit.exists():
+   for q in json.loads(audit.read_text()):copy(q['archive_source'])
 print('STAGED',len(rows),'chains',D)

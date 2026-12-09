@@ -27,7 +27,7 @@ def guard(f):
  i=f.index('s_waitcnt lgkmcnt(0) // kernargs');j=f.index('s_cbranch_scc0 label_FP_Fallback',i)+len('s_cbranch_scc0 label_FP_Fallback');old=f[i:j];ls=old.splitlines();structural=[];ep=[];skip=False
  for l in ls:
   if skip:skip=False;continue
-  if re.match(r's_or_b32 s92, s92, s(?:6[78]|7[0-5])\b',l):
+  if re.match(r's_or_b32 s92, s92, s(?:6[789]|7[0-5])\b',l):
    ep.append(l)
    continue
   if re.match(r's_xor_b32 s94, s(?:44|45),',l):
