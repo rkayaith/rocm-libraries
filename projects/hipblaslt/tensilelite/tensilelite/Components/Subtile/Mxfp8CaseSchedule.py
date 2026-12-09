@@ -39,6 +39,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
         return sgpr(writer.sgprs[name]+offset, size) if entry else sgpr(name+("+%u"%offset if offset else ""),size)
 
     ring = kernel.get("Mxfp8GenLdsRing", False)
+    trim = kernel.get("Mxfp8GenPrologueTrim", False)
     lrPrefetch = kernel.get("Mxfp8GenLdsReadPrefetch", False)
     # All live operand/register leases come from the writer's pools. No
     # assumption about the baseline allocator's numerical assignment.
@@ -53,10 +54,41 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
     scaleA, scaleB = scratch+7, scratch+8
     with writer.allocTmpSgpr(2, tag="mxfp8CaseStage") as st:
         stage, base = st.idx, st.idx+1
+        def setupWeights():
+            module.add(VLShiftRightB32(dst=vgpr(aAddr), shiftHex=6, src=vgpr("Serial")))
+            if entry and trim:
+                module.add(SMovB32(dst=sgpr(stage), src=20480))
+            else:
+                module.add(SLShiftLeftB32(dst=sgpr(stage), shiftHex=4, src=sgpr("StrideA0I")))
+            module.add(VMulLOU32(dst=vgpr(aAddr), src0=sgpr(stage), src1=vgpr(aAddr)))
+            module.add(VAndB32(dst=vgpr(lane), src0=63, src1=vgpr("Serial")))
+            module.add(VLShiftRightB32(dst=vgpr(tmp), shiftHex=4, src=vgpr(lane)))
+            module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=8, src=vgpr(tmp)))
+            module.add(VAndB32(dst=vgpr(lane), src0=15, src1=vgpr(lane)))
+            module.add(VLShiftLeftB32(dst=vgpr(lane), shiftHex=4, src=vgpr(lane)))
+            module.add(VAddU32(dst=vgpr(aAddr), src0=vgpr(aAddr), src1=vgpr(lane)))
+            module.add(VAddU32(dst=vgpr(aAddr), src0=vgpr(aAddr), src1=vgpr(tmp)))
+
+        def advance(tc, amount):
+            module.add(SAddU32(dst=srd(tc), src0=srd(tc), src1=amount))
+            module.add(SAddCU32(dst=srd(tc,1), src0=srd(tc,1), src1=0))
+
+        def weightLoad(tile):
+            module.addComment0("COL16_4R16 weight tile %u" % tile)
+            for i in range(4):
+                module.add(BufferLoadB128(dst=vgpr(weights+16*tile+4*i, 4),
+                    vaddr=vgpr(aAddr), saddr=srd("A",size=4), soffset=0,
+                    mubuf=MUBUFModifiers(offen=True, offset12=1024*i, nt=True)))
+            advance("A", 4096)
+
         if entry:
             module.add(VMovB32(dst=vgpr("Serial"), src=vgpr(0)))
-            # Per-lane work is independent of deferred SMEM argument loads.
             bgr, sgr, blr0, blr1, slrA, slrB, sel, wave = [scratch+9+i for i in range(8)]
+            mathScratch = scaleB if trim else aAddr
+            laneSetup = Module("case per-lane GR/LR addresses")
+            savedModule = module
+            module = laneSetup
+            # Per-lane work is independent of deferred SMEM argument loads.
             module.add(VLShiftRightB32(dst=vgpr(wave), shiftHex=6, src=vgpr("Serial")))
             module.add(VAndB32(dst=vgpr(lane), src0=63, src1=vgpr("Serial")))
             module.add(VLShiftRightB32(dst=vgpr(tmp), shiftHex=3, src=vgpr(lane)))
@@ -64,19 +96,19 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             module.add(VAddU32(dst=vgpr(bgr), src0=vgpr(bgr), src1=vgpr(tmp)))
             module.add(SMovB32(dst=sgpr(stage), src=1280))
             module.add(VMulLOU32(dst=vgpr(bgr), src0=sgpr(stage), src1=vgpr(bgr)))
-            module.add(VAndB32(dst=vgpr(aAddr), src0=7, src1=vgpr(lane)))
+            module.add(VAndB32(dst=vgpr(mathScratch), src0=7, src1=vgpr(lane)))
             module.add(VLShiftRightB32(dst=vgpr(tmp), shiftHex=4, src=vgpr(lane)))
             module.add(VAndB32(dst=vgpr(tmp), src0=1, src1=vgpr(tmp)))
             module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=2, src=vgpr(tmp)))
-            module.add(VXorB32(dst=vgpr(aAddr), src0=vgpr(aAddr), src1=vgpr(tmp)))
-            module.add(VAndB32(dst=vgpr(tmp), src0=3, src1=vgpr(aAddr)))
+            module.add(VXorB32(dst=vgpr(mathScratch), src0=vgpr(mathScratch), src1=vgpr(tmp)))
+            module.add(VAndB32(dst=vgpr(tmp), src0=3, src1=vgpr(mathScratch)))
             module.add(VLShiftLeftB32(dst=vgpr(baseS := bases[0]), shiftHex=1, src=vgpr(wave)))
             module.add(VAddU32(dst=vgpr(tmp), src0=vgpr(tmp), src1=vgpr(baseS)))
             module.add(VAndB32(dst=vgpr(tmp), src0=3, src1=vgpr(tmp)))
-            module.add(VAndB32(dst=vgpr(aAddr), src0=4, src1=vgpr(aAddr)))
-            module.add(VAddU32(dst=vgpr(aAddr), src0=vgpr(aAddr), src1=vgpr(tmp)))
-            module.add(VLShiftLeftB32(dst=vgpr(aAddr), shiftHex=4, src=vgpr(aAddr)))
-            module.add(VAddU32(dst=vgpr(bgr), src0=vgpr(bgr), src1=vgpr(aAddr)))
+            module.add(VAndB32(dst=vgpr(mathScratch), src0=4, src1=vgpr(mathScratch)))
+            module.add(VAddU32(dst=vgpr(mathScratch), src0=vgpr(mathScratch), src1=vgpr(tmp)))
+            module.add(VLShiftLeftB32(dst=vgpr(mathScratch), shiftHex=4, src=vgpr(mathScratch)))
+            module.add(VAddU32(dst=vgpr(bgr), src0=vgpr(bgr), src1=vgpr(mathScratch)))
             module.add(VLShiftRightB32(dst=vgpr(sgr), shiftHex=4, src=vgpr("Serial")))
             module.add(VMulLOU32(dst=vgpr(sgr), src0=sgpr(stage), src1=vgpr(sgr)))
             module.add(VAndB32(dst=vgpr(tmp), src0=15, src1=vgpr("Serial")))
@@ -86,9 +118,9 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             module.add(VLShiftLeftB32(dst=vgpr(blr0), shiftHex=7, src=vgpr(lane)))
             module.add(VLShiftRightB32(dst=vgpr(tmp), shiftHex=3, src=vgpr(lane)))
             module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=1, src=vgpr(tmp)))
-            module.add(VAndB32(dst=vgpr(aAddr), src0=63, src1=vgpr("Serial")))
-            module.add(VLShiftRightB32(dst=vgpr(aAddr), shiftHex=4, src=vgpr(aAddr)))
-            module.add(VAddU32(dst=vgpr(tmp), src0=vgpr(tmp), src1=vgpr(aAddr)))
+            module.add(VAndB32(dst=vgpr(mathScratch), src0=63, src1=vgpr("Serial")))
+            module.add(VLShiftRightB32(dst=vgpr(mathScratch), shiftHex=4, src=vgpr(mathScratch)))
+            module.add(VAddU32(dst=vgpr(tmp), src0=vgpr(tmp), src1=vgpr(mathScratch)))
             module.add(VAndB32(dst=vgpr(tmp), src0=3, src1=vgpr(tmp)))
             module.add(VLShiftRightB32(dst=vgpr(lane), shiftHex=1, src=vgpr(lane)))
             module.add(VAndB32(dst=vgpr(lane), src0=1, src1=vgpr(lane)))
@@ -113,6 +145,11 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             module.add(VReadfirstlaneB32(dst=sgpr(base), src=vgpr(tmp)))
             for tc, offset in [("B",writer.ldsStartOffsetB),("MXSA",writer.ldsStartOffsetMXSA),("MXSB",writer.ldsStartOffsetMXSB)]:
                 module.add(SAddU32(dst=sgpr("LocalWriteBaseAddr"+tc), src0=sgpr(base), src1=offset))
+            module = savedModule
+            if trim:
+                setupWeights()
+            else:
+                module.add(laneSetup)
             module.add(SWaitCnt(kmcnt=0))
             pre = entry["preload"]
             rawWg = pre + writer.states.numSgprPreload
@@ -139,33 +176,19 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
                 module.add(SAddCU32(dst=srd(tc,1), src0=sgpr("Address"+tc+"+1"), src1=0))
                 module.add(SMovB32(dst=srd(tc,2), src=records))
                 module.add(SMovB32(dst=srd(tc,3), src="Srd127_96"))
+                if tc == "A" and trim:
+                    module.add(SNop(waitState=4, comment="early A SRD -> VMEM"))
+                    for tile in range(3):
+                        weightLoad(tile)
+                    module.add(laneSetup)
+
         for tile in dtiles:
             for reg in tile.regList.indices:
                 module.add((VMovB32 if tile.regList.is_vgpr else VAccvgprWrite)(
                     dst=(vgpr if tile.regList.is_vgpr else accvgpr)(reg), src=0))
         module.add(SMovB32(dst=srd("A",2), src=hex(0x10000000)))
-        module.add(VLShiftRightB32(dst=vgpr(aAddr), shiftHex=6, src=vgpr("Serial")))
-        module.add(SLShiftLeftB32(dst=sgpr(stage), shiftHex=4, src=sgpr("StrideA0I")))
-        module.add(VMulLOU32(dst=vgpr(aAddr), src0=sgpr(stage), src1=vgpr(aAddr)))
-        module.add(VAndB32(dst=vgpr(lane), src0=63, src1=vgpr("Serial")))
-        module.add(VLShiftRightB32(dst=vgpr(tmp), shiftHex=4, src=vgpr(lane)))
-        module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=8, src=vgpr(tmp)))
-        module.add(VAndB32(dst=vgpr(lane), src0=15, src1=vgpr(lane)))
-        module.add(VLShiftLeftB32(dst=vgpr(lane), shiftHex=4, src=vgpr(lane)))
-        module.add(VAddU32(dst=vgpr(aAddr), src0=vgpr(aAddr), src1=vgpr(lane)))
-        module.add(VAddU32(dst=vgpr(aAddr), src0=vgpr(aAddr), src1=vgpr(tmp)))
-
-        def advance(tc, amount):
-            module.add(SAddU32(dst=srd(tc), src0=srd(tc), src1=amount))
-            module.add(SAddCU32(dst=srd(tc,1), src0=srd(tc,1), src1=0))
-
-        def weightLoad(tile):
-            module.addComment0("COL16_4R16 weight tile %u" % tile)
-            for i in range(4):
-                module.add(BufferLoadB128(dst=vgpr(weights+16*tile+4*i, 4),
-                    vaddr=vgpr(aAddr), saddr=srd("A",size=4), soffset=0,
-                    mubuf=MUBUFModifiers(offen=True, offset12=1024*i, nt=True)))
-            advance("A", 4096)
+        if not (entry and trim):
+            setupWeights()
 
         def activationLoad(tile):
             module.addComment0("activation and scales tile %u, independent LDS stage" % tile)
@@ -232,8 +255,9 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             # Three tiles of weight lookahead, all activation/scale stages
             # filled before the first MFMA. Wait counts reflect load issue
             # order: each activation stage is four B + two scale loads.
-            for tile in range(3):
-                weightLoad(tile)
+            if not (entry and trim):
+                for tile in range(3):
+                    weightLoad(tile)
             for tile in range(5):
                 activationLoad(tile)
             weightLoad(3)
