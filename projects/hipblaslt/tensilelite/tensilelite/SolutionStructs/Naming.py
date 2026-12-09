@@ -231,7 +231,10 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
 
     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
-    requiredParametersTemp.add("Mxfp8GenPreloadEntry")
+    if not state.get("Mxfp8GenPreloadEntry", False):
+      requiredParametersTemp.discard("Mxfp8GenPreloadEntry")
+    else:
+      requiredParametersTemp.add("Mxfp8GenPreloadEntry")
     if not state.get("Mxfp8GenSpecializedGenerated", False):
       requiredParametersTemp.discard("Mxfp8GenSpecializedGenerated")
     else:

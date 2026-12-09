@@ -790,6 +790,7 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenLdsRing": [False]})
 
 defaultBenchmarkCommonParameters.append({"Mxfp8GenFullUnroll": [False]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenSpecializedGenerated": [False]})
+defaultBenchmarkCommonParameters.append({"Mxfp8GenPreloadEntry": [False]})
 
 defaultSolution = {}
 for paramDict in defaultBenchmarkCommonParameters:

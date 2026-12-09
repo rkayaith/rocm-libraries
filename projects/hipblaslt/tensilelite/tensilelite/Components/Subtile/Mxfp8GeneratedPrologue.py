@@ -11,7 +11,8 @@ from rocisa.instruction import (SCmpEQU32, SCmpLtU32, SCBranchSCC0, SBranch,
 def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
     module = Module("Mxfp8GeneratedPrologue")
     fallback = Label(writer.labels.getNameInc('Mxfp8GeneratedReject'), '')
-    rawFallback = entry['ready']
+    rawFallback = entry.get('rawFallback', entry['ready'])
+    direct = entry.get('direct', False)
     rawWg = entry['preload'] + writer.states.numSgprPreload
     for reg in [rawWg+1, rawWg+2]:
         module.add(SCmpEQU32(src0=sgpr(reg), src1=0))
@@ -19,12 +20,30 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
     with writer.allocTmpSgpr(5, tag='mxfp8GeneratedEntry') as tmp:
         available = [v for v in range(tmp.idx, tmp.idx+5) if v not in range(rawWg, rawWg+3)]
         bad, off = available[:2]
+        if direct:
+            module.add(SMovB32(dst=sgpr(bad), src=0))
+            for regIndex, value in [(entry['preload'],1), (entry['preload']+2,0x40010001),
+                                    (entry['preload']+3,128), (entry['preload']+4,4096),
+                                    (entry['preload']+5,32), (entry['preload']+6,1),
+                                    (entry['preload']+7,1280)]:
+                module.add(SXorB32(dst=sgpr(off),src0=sgpr(regIndex),src1=value))
+                module.add(SOrB32(dst=sgpr(bad),src0=sgpr(bad),src1=sgpr(off)))
+            module.add(SCmpEQU32(src0=sgpr(bad),src1=0))
+            module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
+            module.add(SAddU32(dst=sgpr('KernArgAddress'),src0=sgpr('KernArgAddress'),src1=entry['commonBytes']))
+            module.add(SAddCU32(dst=sgpr('KernArgAddress+1'),src0=sgpr('KernArgAddress+1'),src1=0))
+            module.add(entry['loads'])
+            module.add(entry['moves'])
+            module.add(SMovB32(dst=sgpr(entry['argType']),src=0))
+            module.add(SMovB32(dst=sgpr(entry['gemms']),src=1))
         module.add(SWaitCnt(kmcnt=0))
         module.add(SMovB32(dst=sgpr(bad), src=0))
         fields = [(entry['argType'], 0), (entry['gemms'], 1),
                   (entry['preload']+2, 0x40010001), (entry['preload']+3, 128),
                   ('SizeI', 4096), ('SizeJ', 32), ('SizeK', 1), ('SizesSum', 1280),
                   ('StrideA0I', 1280), ('StrideB1J', 1280), ('StrideD1J', 4096)]
+        if direct:
+            fields = fields[-3:]
         aliases = {'SizeI': ('SizesFree',0), 'SizeJ': ('SizesFree',1), 'SizeK': ('SizesFree',2),
                    'StrideA0I': ('StridesA',0), 'StrideB1J': ('StridesB',0), 'StrideD1J': ('StridesD',0)}
         for name, value in fields:

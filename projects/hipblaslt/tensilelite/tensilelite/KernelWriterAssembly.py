@@ -4125,6 +4125,11 @@ class KernelWriterAssembly(KernelWriter):
           for i in range(64 - total_inst_dwords):
             moduleArgs.add(SNop(waitState=0, comment=""))
         moduleArgs.add(Label("Preload_Offset_Start", ""))
+        if kernel.get("Mxfp8GenPreloadEntry", False):
+          self._mxfp8GeneratedDirectEntry = Module("Mxfp8 native preload entry")
+          self._mxfp8GeneratedDirectFallback = Label(self.labels.getNameInc("Mxfp8NativePreloadFallback"), "")
+          moduleArgs.add(self._mxfp8GeneratedDirectEntry)
+          moduleArgs.add(self._mxfp8GeneratedDirectFallback)
 
         # Common args preload
         preloadSgprStartIdx = self.states.rpga
@@ -4176,7 +4181,14 @@ class KernelWriterAssembly(KernelWriter):
           self._mxfp8GeneratedEntryArgs = dict(preload=preloadSgprStartIdx,
               argType=sgprArgType, gemms=sgprNumsOfGemm, ready=perloadLabelLoadEnd,
               consts={n:self.sgprs[n] for n in self.persistentConstVgprNames(kernel) if n in self.sgprs})
-          moduleArgs.add(self._mxfp8GeneratedEntryModule)
+          if kernel.get("Mxfp8GenPreloadEntry", False):
+            self._mxfp8GeneratedEntryModule = self._mxfp8GeneratedDirectEntry
+            self._mxfp8GeneratedEntryArgs.update(direct=True,
+                loads=deepcopy(preloadLoads), moves=deepcopy(preloadMoves),
+                rawFallback=self._mxfp8GeneratedDirectFallback,
+                commonBytes=self.states.userArgsInfo.commonArgsSize)
+          else:
+            moduleArgs.add(self._mxfp8GeneratedEntryModule)
 
 
         moduleArgs.add(SBranch(labelName=perloadLabelLoadEnd.getLabelName()))

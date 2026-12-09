@@ -2825,6 +2825,9 @@ class Solution(collections.abc.Mapping):
         reject(state, printRejectionReason,
                "Mxfp8GenFullUnroll requires gfx950 MXFP8 TN MT32x32x256 PGR2 StaticGrid LSU1")
         return
+    if state.get("Mxfp8GenPreloadEntry", False) and not state.get("Mxfp8GenSpecializedGenerated", False):
+      reject(state, printRejectionReason, "Mxfp8GenPreloadEntry requires native specialized prologue")
+      return
     if state.get("Mxfp8GenLdsRing", False) and not state.get("Mxfp8GenFullUnroll", False):
       reject(state, printRejectionReason, "Mxfp8GenLdsRing requires native Mxfp8GenFullUnroll")
       return
