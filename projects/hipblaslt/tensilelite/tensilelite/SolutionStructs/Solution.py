@@ -2810,7 +2810,7 @@ class Solution(collections.abc.Mapping):
       if not (tuple(state["ISA"]) == (9, 5, 0) and state["UseSubtileImpl"]
               and state["KernelLanguage"] == "Assembly"
               and state["MatrixInstruction"] == [16, 16, 128, 1]
-              and state["MIWaveTile"] == [1, 2] and state["MIWaveGroup"] == [2, 1]
+              and state["MIWaveTile"] == [1, 2] and state["MIWaveGroup"] in ([2, 1],[1, 1])
               and state["DepthU"] == 256 and state["PrefetchGlobalRead"] == 2
               and state["LocalSplitU"] == 1 and state["GlobalSplitU"] == 0
               and state["WavefrontSize"] == 64 and state["PrefetchLocalRead"] == 1
@@ -2823,7 +2823,7 @@ class Solution(collections.abc.Mapping):
               and pt["DataType"].isFloat8() and pt["DestDataType"].isBFloat16()
               and pt["ComputeDataType"].isSingle()):
         reject(state, printRejectionReason,
-               "Mxfp8GenFullUnroll requires gfx950 MXFP8 TN MT32x32x256 PGR2 StaticGrid LSU1")
+               "Mxfp8GenFullUnroll requires gfx950 MXFP8 TN MT(16|32)x32x256 PGR2 StaticGrid LSU1")
         return
     if state.get("Mxfp8GenActivationLookahead",False) and not state.get("Mxfp8GenScalePreload",False):
       reject(state,printRejectionReason,"Mxfp8GenActivationLookahead requires the exact native scale-preload ring")

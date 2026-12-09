@@ -15,10 +15,10 @@ def emitEarlyWeights(writer, kernel, rawWg):
         srd, stride, wave, tmp = st.idx, st.idx+4, st.idx+5, st.idx+5
         v = writer.vgprPool.checkOut(4, tag='mxfp8EarlyARowMajor')
         addr, row, col, fix = v, v+1, v+2, v+3
-        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(rawWg),src1=40960))
+        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(rawWg),src1=kernel["MacroTile0"]*1280))
         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(writer.sgprs['AddressA']),src1=sgpr(tmp)))
         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
-        module.add(SMovB32(dst=sgpr(srd+2),src=39936))
+        module.add(SMovB32(dst=sgpr(srd+2),src=(kernel["MacroTile0"]-1)*1280+256))
         module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
         module.add(SMovB32(dst=sgpr(stride),src=1280))
         module.add(VLShiftRightB32(dst=vgpr(fix),shiftHex=6,src=vgpr('Serial')))
@@ -48,7 +48,7 @@ def emitEarlyWeights(writer, kernel, rawWg):
                 module.add(VLShiftLeftB32(dst=vgpr(fix),shiftHex=4,src=vgpr(col)))
                 module.add(VAddU32(dst=vgpr(addr),src0=vgpr(addr),src1=vgpr(fix)))
                 for half in range(2):
-                    module.add(SAddU32(dst=mgpr(0),src0=sgpr(wave),src1=tile*writer.ldsTotalSize+read*1024+half*3968))
+                    module.add(SAddU32(dst=mgpr(0),src0=sgpr(wave),src1=tile*writer.ldsTotalSize+read*1024+half*(kernel["MacroTile0"]*128-128)))
                     module.add(SNop(waitState=0))
                     module.add(BufferLoadB128(dst=None,vaddr=vgpr(addr),saddr=sgpr(srd,4),soffset=0,
                         mubuf=MUBUFModifiers(offen=True,lds=True,nt=True,offset12=half*128)))

@@ -10,6 +10,8 @@ from rocisa.instruction import (SCmpEQU32, SCmpLtU32, SCBranchSCC0, SBranch,
 
 def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
     module = Module("Mxfp8GeneratedPrologue")
+    mt0=kernel["MacroTile0"]
+    groups=4096//mt0
     fallback = Label(writer.labels.getNameInc('Mxfp8GeneratedReject'), '')
     rawFallback = entry.get('rawFallback', entry['ready'])
     direct = entry.get('direct', False)
@@ -23,7 +25,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         if direct:
             module.add(SMovB32(dst=sgpr(bad), src=0))
             for regIndex, value in [(entry['preload'],1), (entry['preload']+2,0x40010001),
-                                    (entry['preload']+3,128), (entry['preload']+4,4096),
+                                    (entry['preload']+3,groups), (entry['preload']+4,4096),
                                     (entry['preload']+5,32), (entry['preload']+6,1),
                                     (entry['preload']+7,1280)]:
                 module.add(SXorB32(dst=sgpr(off),src0=sgpr(regIndex),src1=value))
@@ -43,7 +45,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         module.add(SWaitCnt(kmcnt=0))
         module.add(SMovB32(dst=sgpr(bad), src=0))
         fields = [(entry['argType'], 0), (entry['gemms'], 1),
-                  (entry['preload']+2, 0x40010001), (entry['preload']+3, 128),
+                  (entry['preload']+2, 0x40010001), (entry['preload']+3, groups),
                   ('SizeI', 4096), ('SizeJ', 32), ('SizeK', 1), ('SizesSum', 1280),
                   ('StrideA0I', 1280), ('StrideB1J', 1280), ('StrideD1J', 4096)]
         if direct:
@@ -59,7 +61,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             module.add(SOrB32(dst=sgpr(bad), src0=sgpr(bad), src1=sgpr(off)))
         module.add(SCmpEQU32(src0=sgpr(bad), src1=0))
         module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
-        module.add(SCmpLtU32(src0=sgpr(rawWg), src1=128))
+        module.add(SCmpLtU32(src0=sgpr(rawWg), src1=groups))
         module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
         def reg(name, offset=0):
             return sgpr(writer.sgprs[name]+offset)
@@ -71,15 +73,20 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             module.add(VMovB32(dst=vgpr(writer.states.persistentConstVgprs['PersistentWorkGroupIndex']), src=sgpr(rawWg)))
         module.add(SMovB32(dst=reg('WorkGroup0'), src=sgpr(rawWg)))
         for name, value in [('WorkGroup1',0),('WorkGroup2',0),('ArgType',0),
-                            ('StaggerU',0),('WGM',0x40010001),('NumWorkGroups0',128),
+                            ('StaggerU',0),('WGM',0x40010001),('NumWorkGroups0',groups),
                             ('NumWorkGroups1',1),('StreamKLocalStart',0),('StreamKLocalEnd',5),
                             ('StridesMXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280),('StridesMXSB',1280)]:
             module.add(SMovB32(dst=reg(name), src=value))
         module.add(SMulI32(dst=reg('PersistentIterationEnd'), src0=reg('WorkGroup0'), src1=5))
         module.add(SAddU32(dst=reg('PersistentIterationEnd'), src0=reg('PersistentIterationEnd'), src1=5))
         module.add(SMovB32(dst=reg('PersistentIteration'), src=reg('PersistentIterationEnd')))
-        for tc, mult, records in [('A',40960,39936),('MXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280,40 if kernel.get('Mxfp8GenCompactScales',False) else 256),('B',0,39936),('MXSB',0,256)]:
-            module.add(SMulI32(dst=sgpr(off), src0=reg('WorkGroup0'), src1=mult))
+        for tc, mult, records in [('A',mt0*1280,(mt0-1)*1280+256),('MXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280,40 if kernel.get('Mxfp8GenCompactScales',False) else 256),('B',0,39936),('MXSB',0,256)]:
+            if tc=='MXSA' and kernel.get('Mxfp8GenCompactScales',False) and mt0==16:
+                from rocisa.instruction import SLShiftRightB32
+                module.add(SLShiftRightB32(dst=sgpr(off),shiftHex=1,src=reg('WorkGroup0')))
+                module.add(SMulI32(dst=sgpr(off),src0=sgpr(off),src1=mult))
+            else:
+                module.add(SMulI32(dst=sgpr(off), src0=reg('WorkGroup0'), src1=mult))
             module.add(SAddU32(dst=reg('Srd'+tc), src0=reg('Address'+tc), src1=sgpr(off)))
             module.add(SAddCU32(dst=reg('Srd'+tc,1), src0=reg('Address'+tc,1), src1=0))
             module.add(SMovB32(dst=reg('Srd'+tc,2), src=records))
