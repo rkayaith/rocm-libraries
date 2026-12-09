@@ -801,6 +801,7 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenMfmaInterleave": [False]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenCrossTilePrefetch": [False]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenAlignedScaleHoist": [False]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenSpecializedEpilogue": [False]})
+defaultBenchmarkCommonParameters.append({"Mxfp8GenEntryFill": [False]})
 
 defaultSolution = {}
 for paramDict in defaultBenchmarkCommonParameters:
@@ -1168,6 +1169,5 @@ def setupRestoreClocks():
 
 setupRestoreClocks()
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenEntryFill": [False]})
 
 
