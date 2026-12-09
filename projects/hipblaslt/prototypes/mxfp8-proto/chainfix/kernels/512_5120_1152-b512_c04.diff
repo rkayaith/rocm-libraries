@@ -1,0 +1,1174 @@
+--- kernels/512_5120_1152-b512_c02.s
++++ kernels/512_5120_1152-b512_c04.s
+@@ -12,10 +12,10 @@
+ .p2align 6
+ .amdhsa_kernel Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT64x48x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS0_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT1_3_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA0_NTB0_NTC0_NTD0_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PAP0_PGL0_PGR2_PLR0_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSN_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB1_WS64_WG64_4_1_WGMXCC1
+   .amdhsa_user_sgpr_kernarg_segment_ptr 1
+-  .amdhsa_accum_offset 156 // accvgpr offset
+-  .amdhsa_next_free_vgpr 168 // vgprs
+-  .amdhsa_next_free_sgpr 92 // sgprs
+-  .amdhsa_group_segment_fixed_size 81920 // lds bytes
++  .amdhsa_accum_offset 188 // accvgpr offset
++  .amdhsa_next_free_vgpr 200 // vgprs
++  .amdhsa_next_free_sgpr 100 // sgprs
++  .amdhsa_group_segment_fixed_size 122880 // lds bytes
+   .amdhsa_private_segment_fixed_size 0
+   .amdhsa_system_sgpr_workgroup_id_x 1
+   .amdhsa_system_sgpr_workgroup_id_y 1
+@@ -274,14 +274,14 @@
+         .offset:          212
+         .value_kind:      by_value
+         .value_type:      u64
+-    .group_segment_fixed_size:   81920
++    .group_segment_fixed_size:   122880
+     .kernarg_segment_align:      8
+     .kernarg_segment_size:       224
+     .max_flat_workgroup_size:    256
+     .private_segment_fixed_size: 0
+-    .sgpr_count:                 92
++    .sgpr_count:                 100
+     .sgpr_spill_count:           0
+-    .vgpr_count:                 168
++    .vgpr_count:                 200
+     .vgpr_spill_count:           0
+     .wavefront_size:             64
+ ...
+@@ -1305,7 +1305,7 @@
+ s_sub_u32 s76, s76, 1                              // numLine = min - 1 (0-based index)
+ s_mul_hi_u32 s77, s76, s[sgprStrideB1J]            // numLine * stride
+ s_mul_i32 s76, s76, s[sgprStrideB1J]               // numLine * stride
+-s_add_u32 s76, s76, 256                            // + DepthU (one K step)
++s_add_u32 s76, s76, s[sgprStrideB1J] // r512fix: full K row bound
+ s_lshl_b32 s[sgprSrdB+2], s76, 0                   // buffer_load limit for B (tile-boundary, avoids 32-bit overflow) (multiple bpe)
+ s_mul_hi_u32 s79, s78, s[sgprStrideB1J]            // tlu=0, scaled tile-offset by stride
+ s_mul_i32 s78, s78, s[sgprStrideB1J]               // tlu=0, scaled tile-offset by stride
+@@ -1399,7 +1399,7 @@
+ s_sub_u32 s76, s76, 1                              // numLine = min - 1 (0-based index)
+ s_mul_hi_u32 s77, s76, s[sgprStrideMXSB1J]         // numLine * stride
+ s_mul_i32 s76, s76, s[sgprStrideMXSB1J]            // numLine * stride
+-s_add_u32 s[sgprSrdMXSB+2], s76, 256               // buffer_load limit for MXSB
++s_add_u32 s[sgprSrdMXSB+2], s76, s[sgprStrideMXSB1J] // r512fix: full K scale row bound               // buffer_load limit for MXSB
+ s_mul_hi_u32 s79, s78, s[sgprStrideMXSB1J]         // tlu=0, scaled tile-offset by stride
+ s_mul_i32 s78, s78, s[sgprStrideMXSB1J]            // tlu=0, scaled tile-offset by stride
+ s_and_b32 s76, s[sgprGSU], 0x8000                  // SCC = (GSUC == 1) ?
+@@ -1663,26 +1663,37 @@
+ s_cmp_eq_u32 s[sgprLoopCounterL], 0                // K < DepthU? skip prefetch GR to initC
+ s_cbranch_scc1 label_SkipPreloopGR                 // K < DepthU: skip prefetch GR, still run initC
+ /* PRELOOP start */
++s_mov_b32 s90, 0
++s_mov_b32 s92, 0
++s_mov_b32 s93, 0
++s_mov_b32 s94, 0
+ /* partition=0 subIterK=0 */
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+-/* DTV setup: SRD copy (iteration 0) and lane offset */
++/* DTV setup: SRD copy (iteration 0, limit 64*K) and lane offset */
+ s_mov_b64 s[84:85], s[sgprSrdA:sgprSrdA+1]
+-s_mov_b32 s86, 0x10000000
++s_lshl_b32 s86, s[sgprStrideA0I], 6
+ s_mov_b32 s87, s[sgprSrdA+3]
+-v_lshrrev_b32 v152, 6, v[vgprSerial]
++v_lshrrev_b32 v184, 6, v[vgprSerial]
+ s_lshl_b32 s91, s[sgprStrideA0I], 4   // 16*K per wave rowgroup
+-v_mul_lo_u32 v152, s91, v152
+-v_and_b32 v153, 63, v[vgprSerial]
+-v_lshrrev_b32 v150, 4, v153
+-v_lshlrev_b32 v150, 8, v150
+-v_and_b32 v153, 15, v153
+-v_lshlrev_b32 v153, 4, v153
+-v_add3_u32 v152, v152, v153, v150                // w*16K + 256*g + 16*row
++v_mul_lo_u32 v184, s91, v184
++v_and_b32 v185, 63, v[vgprSerial]
++v_lshrrev_b32 v186, 4, v185
++v_lshlrev_b32 v186, 8, v186
++v_and_b32 v185, 15, v185
++v_lshlrev_b32 v185, 4, v185
++v_add3_u32 v184, v184, v185, v186                // w*16K + 256*g + 16*row
+ /* DTV A -> v[120:135] */
+-buffer_load_dwordx4 v[120:123], v152, s[84:87], 0 offen offset:0
+-buffer_load_dwordx4 v[124:127], v152, s[84:87], 0 offen offset:1024
+-buffer_load_dwordx4 v[128:131], v152, s[84:87], 0 offen offset:2048
+-buffer_load_dwordx4 v[132:135], v152, s[84:87], 0 offen offset:3072
++buffer_load_dwordx4 v[120:123], v184, s[84:87], 0 offen offset:0
++buffer_load_dwordx4 v[124:127], v184, s[84:87], 0 offen offset:1024
++buffer_load_dwordx4 v[128:131], v184, s[84:87], 0 offen offset:2048
++buffer_load_dwordx4 v[132:135], v184, s[84:87], 0 offen offset:3072
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
++/* DTV A -> v[136:151] */
++buffer_load_dwordx4 v[136:139], v184, s[84:87], 0 offen offset:0
++buffer_load_dwordx4 v[140:143], v184, s[84:87], 0 offen offset:1024
++buffer_load_dwordx4 v[144:147], v184, s[84:87], 0 offen offset:2048
++buffer_load_dwordx4 v[148:151], v184, s[84:87], 0 offen offset:3072
+ s_add_u32 s84, s84, 4096
+ s_addc_u32 s85, s85, 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
+@@ -1714,18 +1725,35 @@
+ s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_sub_u32 s[sgprSrdB+2], s[sgprSrdB+2], 256 // r512fix: X bound follows base
+ /* Emit code to swap B GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
++s_add_u32 s92, s92, 1
++s_cmp_eq_u32 s92, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s92, 0, s92
++s_add_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s88            // ring: next stage (wrap after 3)
+ /* Scale SRD update: MXSA += 256 */
+ s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ /* Emit code to swap MXSA GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s[sgprSwapMXSA]
++s_add_u32 s93, s93, 1
++s_cmp_eq_u32 s93, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s93, 0, s93
++s_add_u32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s88            // ring: next stage (wrap after 3)
+ /* Scale SRD update: MXSB += 256 */
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
++s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256 // r512fix: SX bound follows base
+ /* Emit code to swap MXSB GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s[sgprSwapMXSB]
++s_add_u32 s94, s94, 1
++s_cmp_eq_u32 s94, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s94, 0, s94
++s_add_u32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s88            // ring: next stage (wrap after 3)
+ label_SkipPreloopGR:
+ /* Init D vgprTiles to zero */
+ v_accvgpr_write acc0, 0                            // initD zero-src v0
+@@ -1772,11 +1800,11 @@
+ s_nop 2                                            // tile48: VALU -> MFMA scale
+ s_cbranch_scc1 label_SkipToNLL                     // skip to NLL
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+-/* DTV vmcnt padding: 4 loads stand in for the iteration-1 A loads */
+-buffer_load_dword v153, v152, s[84:87], 0 offen offset:0
+-buffer_load_dword v153, v152, s[84:87], 0 offen offset:0
+-buffer_load_dword v153, v152, s[84:87], 0 offen offset:0
+-buffer_load_dword v153, v152, s[84:87], 0 offen offset:0
++/* DTV vmcnt padding: 4 loads stand in for the generated iteration-1 A loads */
++buffer_load_dword v185, v184, s[84:87], 0 offen offset:0
++buffer_load_dword v185, v184, s[84:87], 0 offen offset:0
++buffer_load_dword v185, v184, s[84:87], 0 offen offset:0
++buffer_load_dword v185, v184, s[84:87], 0 offen offset:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
+ s_nop 0 // hazscan: m0-ldsdma
+@@ -1802,22 +1830,79 @@
+ buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:128 lds // grBaseId = 3, i= 0 (tile48)
+ s_cmp_le_u32 s[sgprLoopCounterL], 2                // LoopCounter LE 2?
+ s_cbranch_scc1 label_SkipToNGLL                    // skip to NGLL
++/* ring: preloop iteration 2 */
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_sub_u32 s[sgprSrdB+2], s[sgprSrdB+2], 256 // r512fix: X bound follows base
++s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256
++s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0
++s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256
++s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0
++s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256 // r512fix: SX bound follows base
++s_add_u32 s92, s92, 1
++s_cmp_eq_u32 s92, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s92, 0, s92
++s_add_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s88            // ring: next stage (wrap after 3)
++s_add_u32 s93, s93, 1
++s_cmp_eq_u32 s93, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s93, 0, s93
++s_add_u32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s88            // ring: next stage (wrap after 3)
++s_add_u32 s94, s94, 1
++s_cmp_eq_u32 s94, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s94, 0, s94
++s_add_u32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s88            // ring: next stage (wrap after 3)
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
++/* DTV vmcnt padding: 4 loads stand in for the generated iteration-1 A loads */
++buffer_load_dword v185, v184, s[84:87], 0 offen offset:0
++buffer_load_dword v185, v184, s[84:87], 0 offen offset:0
++buffer_load_dword v185, v184, s[84:87], 0 offen offset:0
++buffer_load_dword v185, v184, s[84:87], 0 offen offset:0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:0 lds // grBaseId = 1, i= 0
++/* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
++s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
++/* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
++s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSB]        // scaleMXSB: M0 = scaleLdsBase
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 8064
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 9088
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 8064                // tile48: B k1 rows 0-31
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0 (tile48)
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 12160               // tile48: B k1 rows 32-63 (48-63 ghost)
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:128 lds // grBaseId = 3, i= 0 (tile48)
++s_mov_b32 s90, 0                          // ring LR stage counter
+ /* PRELOOP end */
+ /* MAINLOOP */
+ .align 16
+ label_LoopBeginL:
+ /* MAINLOOP_C0 start */
+-/* DTV A -> v[136:151] */
+-buffer_load_dwordx4 v[136:139], v152, s[84:87], 0 offen offset:0
+-buffer_load_dwordx4 v[140:143], v152, s[84:87], 0 offen offset:1024
+-buffer_load_dwordx4 v[144:147], v152, s[84:87], 0 offen offset:2048
+-buffer_load_dwordx4 v[148:151], v152, s[84:87], 0 offen offset:3072
++/* DTV A -> v[152:167] */
++buffer_load_dwordx4 v[152:155], v184, s[84:87], 0 offen offset:0
++buffer_load_dwordx4 v[156:159], v184, s[84:87], 0 offen offset:1024
++buffer_load_dwordx4 v[160:163], v184, s[84:87], 0 offen offset:2048
++buffer_load_dwordx4 v[164:167], v184, s[84:87], 0 offen offset:3072
+ s_add_u32 s84, s84, 4096
+ s_addc_u32 s85, s85, 0
+ /* partition=0 subIterK=0 */
+-s_waitcnt vmcnt(10) lgkmcnt(0)              // DTV(j) landed
++s_waitcnt vmcnt(20) lgkmcnt(0)              // DTV(j) landed
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-s_waitcnt vmcnt(10)                                // Wait GR (per-subIterK): A=2 B=4 SA=1 SB=1
++s_waitcnt vmcnt(20)                  // ring: iteration j k1 half landed
+ s_barrier                                          // Barrier
+ ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
+@@ -1835,8 +1920,14 @@
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_sub_u32 s[sgprSrdB+2], s[sgprSrdB+2], 256 // r512fix: X bound follows base
+ /* Emit code to swap B GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
++s_add_u32 s92, s92, 1
++s_cmp_eq_u32 s92, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s92, 0, s92
++s_add_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s88            // ring: next stage (wrap after 3)
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -1847,7 +1938,12 @@
+ s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ /* Emit code to swap MXSA GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s[sgprSwapMXSA]
++s_add_u32 s93, s93, 1
++s_cmp_eq_u32 s93, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s93, 0, s93
++s_add_u32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s88            // ring: next stage (wrap after 3)
+ /* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+@@ -1856,18 +1952,23 @@
+ /* partition=0 subIterK=1 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[60:67], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-s_waitcnt vmcnt(9)                                 // Wait GR (per-subIterK): A=2 B=4 SA=1 SB=0
++s_waitcnt vmcnt(19)                  // ring: iteration j+1 k0 half landed
+ s_barrier                                          // Barrier
+ /* Emit code to swap A LR vgpr offsets */
+-v_xor_b32 v3, v3, v4
+-v_xor_b32 v5, v5, v6
++s_add_u32 s90, s90, 1                     // ring LR stage++
++s_cmp_eq_u32 s90, 3
++s_mov_b32 s89, 40960
++s_cselect_b32 s89, -81920, s89
++s_cselect_b32 s90, 0, s90
++v_add_u32 v3, s89, v3   // ring LR rotate
++v_add_u32 v5, s89, v5   // ring LR rotate
+ /* Emit code to swap B LR vgpr offsets */
+-v_xor_b32 v8, v8, v9
+-v_xor_b32 v10, v10, v11
++v_add_u32 v8, s89, v8   // ring LR rotate
++v_add_u32 v10, s89, v10   // ring LR rotate
+ /* Emit code to swap MXSA LR vgpr offsets */
+-v_xor_b32 v13, v13, v14
++v_add_u32 v13, s89, v13   // ring LR rotate
+ /* Emit code to swap MXSB LR vgpr offsets */
+-v_xor_b32 v16, v16, v17
++v_add_u32 v16, s89, v16   // ring LR rotate
+ ds_read_b128 v[36:39], v8 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+ ds_read_b128 v[40:43], v10 offset:0                // SubtileB[0, 0] subIterK=0 read=1
+ ds_read_b128 v[44:47], v8 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+@@ -1881,8 +1982,14 @@
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ ds_read_b32 v87, v16 offset:256                    // scaleMXSB[group1,K=0]: load 4B from LDS
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
++s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256 // r512fix: SX bound follows base
+ /* Emit code to swap MXSB GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s[sgprSwapMXSB]
++s_add_u32 s94, s94, 1
++s_cmp_eq_u32 s94, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s94, 0, s94
++s_add_u32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s88            // ring: next stage (wrap after 3)
+ /* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSB]        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+@@ -1904,19 +2011,19 @@
+ v_perm_b32 v86, v87, v86, s82                  // tile48: realign MXSB d0 (odd tile)
+ v_perm_b32 v87, v87, v87, s83                  // tile48: realign MXSB d1 (odd tile)
+ s_nop 2                                            // tile48: VALU -> MFMA scale
+-s_cbranch_scc1 label_ExitC0                        // copy 0 exit → NGLL_C0
++s_cbranch_scc1 label_DTV_ExitA                        // copy 0 exit → NGLL_C0
+ /* MAINLOOP_C1 start */
+-/* DTV A -> v[120:135] */
+-buffer_load_dwordx4 v[120:123], v152, s[84:87], 0 offen offset:0
+-buffer_load_dwordx4 v[124:127], v152, s[84:87], 0 offen offset:1024
+-buffer_load_dwordx4 v[128:131], v152, s[84:87], 0 offen offset:2048
+-buffer_load_dwordx4 v[132:135], v152, s[84:87], 0 offen offset:3072
++/* DTV A -> v[168:183] */
++buffer_load_dwordx4 v[168:171], v184, s[84:87], 0 offen offset:0
++buffer_load_dwordx4 v[172:175], v184, s[84:87], 0 offen offset:1024
++buffer_load_dwordx4 v[176:179], v184, s[84:87], 0 offen offset:2048
++buffer_load_dwordx4 v[180:183], v184, s[84:87], 0 offen offset:3072
+ s_add_u32 s84, s84, 4096
+ s_addc_u32 s85, s85, 0
+ /* partition=0 subIterK=0 */
+-s_waitcnt vmcnt(10) lgkmcnt(0)              // DTV(j) landed
++s_waitcnt vmcnt(20) lgkmcnt(0)              // DTV(j) landed
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-s_waitcnt vmcnt(10)                                // Wait GR (per-subIterK): A=2 B=4 SA=1 SB=1
++s_waitcnt vmcnt(20)                  // ring: iteration j k1 half landed
+ s_barrier                                          // Barrier
+ ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
+@@ -1934,8 +2041,14 @@
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_sub_u32 s[sgprSrdB+2], s[sgprSrdB+2], 256 // r512fix: X bound follows base
+ /* Emit code to swap B GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
++s_add_u32 s92, s92, 1
++s_cmp_eq_u32 s92, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s92, 0, s92
++s_add_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s88            // ring: next stage (wrap after 3)
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -1946,7 +2059,12 @@
+ s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ /* Emit code to swap MXSA GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s[sgprSwapMXSA]
++s_add_u32 s93, s93, 1
++s_cmp_eq_u32 s93, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s93, 0, s93
++s_add_u32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s88            // ring: next stage (wrap after 3)
+ /* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+@@ -1955,18 +2073,23 @@
+ /* partition=0 subIterK=1 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[60:67], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-s_waitcnt vmcnt(9)                                 // Wait GR (per-subIterK): A=2 B=4 SA=1 SB=0
++s_waitcnt vmcnt(19)                  // ring: iteration j+1 k0 half landed
+ s_barrier                                          // Barrier
+ /* Emit code to swap A LR vgpr offsets */
+-v_xor_b32 v3, v3, v4
+-v_xor_b32 v5, v5, v6
++s_add_u32 s90, s90, 1                     // ring LR stage++
++s_cmp_eq_u32 s90, 3
++s_mov_b32 s89, 40960
++s_cselect_b32 s89, -81920, s89
++s_cselect_b32 s90, 0, s90
++v_add_u32 v3, s89, v3   // ring LR rotate
++v_add_u32 v5, s89, v5   // ring LR rotate
+ /* Emit code to swap B LR vgpr offsets */
+-v_xor_b32 v8, v8, v9
+-v_xor_b32 v10, v10, v11
++v_add_u32 v8, s89, v8   // ring LR rotate
++v_add_u32 v10, s89, v10   // ring LR rotate
+ /* Emit code to swap MXSA LR vgpr offsets */
+-v_xor_b32 v13, v13, v14
++v_add_u32 v13, s89, v13   // ring LR rotate
+ /* Emit code to swap MXSB LR vgpr offsets */
+-v_xor_b32 v16, v16, v17
++v_add_u32 v16, s89, v16   // ring LR rotate
+ ds_read_b128 v[36:39], v8 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+ ds_read_b128 v[40:43], v10 offset:0                // SubtileB[0, 0] subIterK=0 read=1
+ ds_read_b128 v[44:47], v8 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+@@ -1980,8 +2103,14 @@
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ ds_read_b32 v85, v16 offset:256                    // scaleMXSB[group1,K=0]: load 4B from LDS
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
++s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256 // r512fix: SX bound follows base
+ /* Emit code to swap MXSB GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s[sgprSwapMXSB]
++s_add_u32 s94, s94, 1
++s_cmp_eq_u32 s94, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s94, 0, s94
++s_add_u32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s88            // ring: next stage (wrap after 3)
+ /* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSB]        // scaleMXSB: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+@@ -2003,22 +2132,257 @@
+ v_perm_b32 v84, v85, v84, s82                  // tile48: realign MXSB d0 (odd tile)
+ v_perm_b32 v85, v85, v85, s83                  // tile48: realign MXSB d1 (odd tile)
+ s_nop 2                                            // tile48: VALU -> MFMA scale
++s_cbranch_scc1 label_DTV_ExitB                    // restart mainloop
++/* MAINLOOP_C0 start */
++/* DTV A -> v[120:135] */
++buffer_load_dwordx4 v[120:123], v184, s[84:87], 0 offen offset:0
++buffer_load_dwordx4 v[124:127], v184, s[84:87], 0 offen offset:1024
++buffer_load_dwordx4 v[128:131], v184, s[84:87], 0 offen offset:2048
++buffer_load_dwordx4 v[132:135], v184, s[84:87], 0 offen offset:3072
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
++/* partition=0 subIterK=0 */
++s_waitcnt vmcnt(20) lgkmcnt(0)              // DTV(j) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_waitcnt vmcnt(20)                  // ring: iteration j k1 half landed
++s_barrier                                          // Barrier
++ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
++ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
++ds_read_b128 v[68:71], v8 offset:10240              // SubtileB[1, 1] subIterK=0 read=0 (tile48 k1 @8192)
++ds_read_b128 v[72:75], v10 offset:10240             // SubtileB[1, 1] subIterK=0 read=1 (tile48 k1 @8192)
++s_barrier                                          // Barrier
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[44:51], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++ds_read_b128 v[76:79], v8 offset:12288             // SubtileB[2, 1] subIterK=0 read=0 (tile48 k1 @8192)
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++ds_read_b128 v[80:83], v10 offset:12288            // SubtileB[2, 1] subIterK=0 read=1 (tile48 k1 @8192)
++s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
++/* Emit code to swap A GR m0 offsets */
++s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_sub_u32 s[sgprSrdB+2], s[sgprSrdB+2], 256 // r512fix: X bound follows base
++/* Emit code to swap B GR m0 offsets */
++s_add_u32 s92, s92, 1
++s_cmp_eq_u32 s92, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s92, 0, s92
++s_add_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s88            // ring: next stage (wrap after 3)
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:0 lds // grBaseId = 1, i= 0
++/* Scale SRD update: MXSA += 256 */
++s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
++/* Emit code to swap MXSA GR m0 offsets */
++s_add_u32 s93, s93, 1
++s_cmp_eq_u32 s93, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s93, 0, s93
++s_add_u32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s88            // ring: next stage (wrap after 3)
++/* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
++s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[152:159], v[52:59], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
++/* partition=0 subIterK=1 */
++s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[60:67], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_waitcnt vmcnt(19)                  // ring: iteration j+1 k0 half landed
++s_barrier                                          // Barrier
++/* Emit code to swap A LR vgpr offsets */
++s_add_u32 s90, s90, 1                     // ring LR stage++
++s_cmp_eq_u32 s90, 3
++s_mov_b32 s89, 40960
++s_cselect_b32 s89, -81920, s89
++s_cselect_b32 s90, 0, s90
++v_add_u32 v3, s89, v3   // ring LR rotate
++v_add_u32 v5, s89, v5   // ring LR rotate
++/* Emit code to swap B LR vgpr offsets */
++v_add_u32 v8, s89, v8   // ring LR rotate
++v_add_u32 v10, s89, v10   // ring LR rotate
++/* Emit code to swap MXSA LR vgpr offsets */
++v_add_u32 v13, s89, v13   // ring LR rotate
++/* Emit code to swap MXSB LR vgpr offsets */
++v_add_u32 v16, s89, v16   // ring LR rotate
++ds_read_b128 v[36:39], v8 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
++ds_read_b128 v[40:43], v10 offset:0                // SubtileB[0, 0] subIterK=0 read=1
++ds_read_b128 v[44:47], v8 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
++ds_read_b128 v[48:51], v10 offset:2048             // SubtileB[1, 0] subIterK=0 read=1
++ds_read_b128 v[52:55], v8 offset:4096              // SubtileB[2, 0] subIterK=0 read=0
++ds_read_b128 v[56:59], v10 offset:4096             // SubtileB[2, 0] subIterK=0 read=1
++ds_read_b32 v19, v13 offset:0                      // scaleMXSA[group0,K=0]: load 4B from LDS
++/* Scale SRD update: MXSB += 256 */
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[68:75], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++ds_read_b32 v86, v16 offset:0                      // scaleMXSB[group0,K=0]: load 4B from LDS
++s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
++ds_read_b32 v87, v16 offset:256                    // scaleMXSB[group1,K=0]: load 4B from LDS
++s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
++s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256 // r512fix: SX bound follows base
++/* Emit code to swap MXSB GR m0 offsets */
++s_add_u32 s94, s94, 1
++s_cmp_eq_u32 s94, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s94, 0, s94
++s_add_u32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s88            // ring: next stage (wrap after 3)
++/* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
++s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSB]        // scaleMXSB: M0 = scaleLdsBase
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
++s_barrier                                          // Barrier
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 8064
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 9088
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 8064                // tile48: B k1 rows 0-31
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0 (tile48)
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 12160               // tile48: B k1 rows 32-63 (48-63 ghost)
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:128 lds // grBaseId = 3, i= 0 (tile48)
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[76:83], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
++/* MAINLOOP_C0 end */
++s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1 // dec counterL (copy 0)
++s_cmp_eq_u32 s[sgprLoopCounterL], 2                // counterL == 2? (copy 0 exit)
++s_waitcnt lgkmcnt(0)                               // tile48: scale realign before block end
++v_perm_b32 v86, v87, v86, s82                  // tile48: realign MXSB d0 (odd tile)
++v_perm_b32 v87, v87, v87, s83                  // tile48: realign MXSB d1 (odd tile)
++s_nop 2                                            // tile48: VALU -> MFMA scale
++s_cbranch_scc1 label_ExitC0                        // copy 0 exit → NGLL_C0
++/* MAINLOOP_C1 start */
++/* DTV A -> v[136:151] */
++buffer_load_dwordx4 v[136:139], v184, s[84:87], 0 offen offset:0
++buffer_load_dwordx4 v[140:143], v184, s[84:87], 0 offen offset:1024
++buffer_load_dwordx4 v[144:147], v184, s[84:87], 0 offen offset:2048
++buffer_load_dwordx4 v[148:151], v184, s[84:87], 0 offen offset:3072
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
++/* partition=0 subIterK=0 */
++s_waitcnt vmcnt(20) lgkmcnt(0)              // DTV(j) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_waitcnt vmcnt(20)                  // ring: iteration j k1 half landed
++s_barrier                                          // Barrier
++ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
++ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
++ds_read_b128 v[68:71], v8 offset:10240              // SubtileB[1, 1] subIterK=0 read=0 (tile48 k1 @8192)
++ds_read_b128 v[72:75], v10 offset:10240             // SubtileB[1, 1] subIterK=0 read=1 (tile48 k1 @8192)
++s_barrier                                          // Barrier
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[44:51], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++ds_read_b128 v[76:79], v8 offset:12288             // SubtileB[2, 1] subIterK=0 read=0 (tile48 k1 @8192)
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++ds_read_b128 v[80:83], v10 offset:12288            // SubtileB[2, 1] subIterK=0 read=1 (tile48 k1 @8192)
++s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
++/* Emit code to swap A GR m0 offsets */
++s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_sub_u32 s[sgprSrdB+2], s[sgprSrdB+2], 256 // r512fix: X bound follows base
++/* Emit code to swap B GR m0 offsets */
++s_add_u32 s92, s92, 1
++s_cmp_eq_u32 s92, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s92, 0, s92
++s_add_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s88            // ring: next stage (wrap after 3)
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:0 lds // grBaseId = 1, i= 0
++/* Scale SRD update: MXSA += 256 */
++s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
++/* Emit code to swap MXSA GR m0 offsets */
++s_add_u32 s93, s93, 1
++s_cmp_eq_u32 s93, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s93, 0, s93
++s_add_u32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s88            // ring: next stage (wrap after 3)
++/* Scale GR: MXSA (DTL: BufferLoadB128 -> LDS) */
++s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v12, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[168:175], v[52:59], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
++/* partition=0 subIterK=1 */
++s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[60:67], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_waitcnt vmcnt(19)                  // ring: iteration j+1 k0 half landed
++s_barrier                                          // Barrier
++/* Emit code to swap A LR vgpr offsets */
++s_add_u32 s90, s90, 1                     // ring LR stage++
++s_cmp_eq_u32 s90, 3
++s_mov_b32 s89, 40960
++s_cselect_b32 s89, -81920, s89
++s_cselect_b32 s90, 0, s90
++v_add_u32 v3, s89, v3   // ring LR rotate
++v_add_u32 v5, s89, v5   // ring LR rotate
++/* Emit code to swap B LR vgpr offsets */
++v_add_u32 v8, s89, v8   // ring LR rotate
++v_add_u32 v10, s89, v10   // ring LR rotate
++/* Emit code to swap MXSA LR vgpr offsets */
++v_add_u32 v13, s89, v13   // ring LR rotate
++/* Emit code to swap MXSB LR vgpr offsets */
++v_add_u32 v16, s89, v16   // ring LR rotate
++ds_read_b128 v[36:39], v8 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
++ds_read_b128 v[40:43], v10 offset:0                // SubtileB[0, 0] subIterK=0 read=1
++ds_read_b128 v[44:47], v8 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
++ds_read_b128 v[48:51], v10 offset:2048             // SubtileB[1, 0] subIterK=0 read=1
++ds_read_b128 v[52:55], v8 offset:4096              // SubtileB[2, 0] subIterK=0 read=0
++ds_read_b128 v[56:59], v10 offset:4096             // SubtileB[2, 0] subIterK=0 read=1
++ds_read_b32 v18, v13 offset:0                      // scaleMXSA[group0,K=0]: load 4B from LDS
++/* Scale SRD update: MXSB += 256 */
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[68:75], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++ds_read_b32 v84, v16 offset:0                      // scaleMXSB[group0,K=0]: load 4B from LDS
++s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
++ds_read_b32 v85, v16 offset:256                    // scaleMXSB[group1,K=0]: load 4B from LDS
++s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
++s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256 // r512fix: SX bound follows base
++/* Emit code to swap MXSB GR m0 offsets */
++s_add_u32 s94, s94, 1
++s_cmp_eq_u32 s94, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s94, 0, s94
++s_add_u32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s88            // ring: next stage (wrap after 3)
++/* Scale GR: MXSB (DTL: BufferLoadB128 -> LDS) */
++s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSB]        // scaleMXSB: M0 = scaleLdsBase
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v15, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds // scaleMXSB: DTL b128 load
++s_barrier                                          // Barrier
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 8064
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 9088
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 8064                // tile48: B k1 rows 0-31
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0 (tile48)
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 12160               // tile48: B k1 rows 32-63 (48-63 ghost)
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v90, s[sgprSrdB:sgprSrdB+3], s75 offen offset:128 lds // grBaseId = 3, i= 0 (tile48)
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
++/* MAINLOOP_C1 end */
++s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1 // dec counterL (copy 1)
++s_cmp_eq_u32 s[sgprLoopCounterL], 2                // counterL == 2? (copy 1 exit)
++s_waitcnt lgkmcnt(0)                               // tile48: scale realign before block end
++v_perm_b32 v84, v85, v84, s82                  // tile48: realign MXSB d0 (odd tile)
++v_perm_b32 v85, v85, v85, s83                  // tile48: realign MXSB d1 (odd tile)
++s_nop 2                                            // tile48: VALU -> MFMA scale
+ s_cbranch_scc0 label_LoopBeginL                    // restart mainloop
+ label_SkipMainloop:
+ label_SkipToNGLL:
+ /* NGLL_C1 */
+ /* NGLL_C1 start */
+-/* DTV A -> v[136:151] */
+-buffer_load_dwordx4 v[136:139], v152, s[84:87], 0 offen offset:0
+-buffer_load_dwordx4 v[140:143], v152, s[84:87], 0 offen offset:1024
+-buffer_load_dwordx4 v[144:147], v152, s[84:87], 0 offen offset:2048
+-buffer_load_dwordx4 v[148:151], v152, s[84:87], 0 offen offset:3072
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ /* partition=0 subIterK=0 */
+-s_waitcnt vmcnt(10) lgkmcnt(0)              // DTV(j) landed
++s_waitcnt vmcnt(16) lgkmcnt(0)              // DTV(j) landed
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-s_waitcnt vmcnt(4)                           // DTV: all but DTV(n-1)
++s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+ ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
+@@ -2034,29 +2398,45 @@
+ s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_sub_u32 s[sgprSrdB+2], s[sgprSrdB+2], 256 // r512fix: X bound follows base
+ /* Emit code to swap B GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
++s_add_u32 s92, s92, 1
++s_cmp_eq_u32 s92, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s92, 0, s92
++s_add_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s88            // ring: next stage (wrap after 3)
+ /* Scale SRD update: MXSA += 256 */
+ s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ /* Emit code to swap MXSA GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s[sgprSwapMXSA]
++s_add_u32 s93, s93, 1
++s_cmp_eq_u32 s93, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s93, 0, s93
++s_add_u32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s88            // ring: next stage (wrap after 3)
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[120:127], v[52:59], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+ /* partition=0 subIterK=1 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[60:67], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-s_waitcnt vmcnt(4)                           // DTV: all but DTV(n-1)
++s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+ /* Emit code to swap A LR vgpr offsets */
+-v_xor_b32 v3, v3, v4
+-v_xor_b32 v5, v5, v6
++s_add_u32 s90, s90, 1                     // ring LR stage++
++s_cmp_eq_u32 s90, 3
++s_mov_b32 s89, 40960
++s_cselect_b32 s89, -81920, s89
++s_cselect_b32 s90, 0, s90
++v_add_u32 v3, s89, v3   // ring LR rotate
++v_add_u32 v5, s89, v5   // ring LR rotate
+ /* Emit code to swap B LR vgpr offsets */
+-v_xor_b32 v8, v8, v9
+-v_xor_b32 v10, v10, v11
++v_add_u32 v8, s89, v8   // ring LR rotate
++v_add_u32 v10, s89, v10   // ring LR rotate
+ /* Emit code to swap MXSA LR vgpr offsets */
+-v_xor_b32 v13, v13, v14
++v_add_u32 v13, s89, v13   // ring LR rotate
+ /* Emit code to swap MXSB LR vgpr offsets */
+-v_xor_b32 v16, v16, v17
++v_add_u32 v16, s89, v16   // ring LR rotate
+ ds_read_b128 v[36:39], v8 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+ ds_read_b128 v[40:43], v10 offset:0                // SubtileB[0, 0] subIterK=0 read=1
+ ds_read_b128 v[44:47], v8 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+@@ -2070,8 +2450,14 @@
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ ds_read_b32 v87, v16 offset:256                    // scaleMXSB[group1,K=0]: load 4B from LDS
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
++s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256 // r512fix: SX bound follows base
+ /* Emit code to swap MXSB GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s[sgprSwapMXSB]
++s_add_u32 s94, s94, 1
++s_cmp_eq_u32 s94, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s94, 0, s94
++s_add_u32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s88            // ring: next stage (wrap after 3)
+ s_barrier                                          // Barrier
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[76:83], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ /* NGLL_C1 end */
+@@ -2100,33 +2486,31 @@
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+ /* Emit code to swap A LR vgpr offsets */
+-v_xor_b32 v3, v3, v4
+-v_xor_b32 v5, v5, v6
++s_add_u32 s90, s90, 1                     // ring LR stage++
++s_cmp_eq_u32 s90, 3
++s_mov_b32 s89, 40960
++s_cselect_b32 s89, -81920, s89
++s_cselect_b32 s90, 0, s90
++v_add_u32 v3, s89, v3   // ring LR rotate
++v_add_u32 v5, s89, v5   // ring LR rotate
+ /* Emit code to swap B LR vgpr offsets */
+-v_xor_b32 v8, v8, v9
+-v_xor_b32 v10, v10, v11
++v_add_u32 v8, s89, v8   // ring LR rotate
++v_add_u32 v10, s89, v10   // ring LR rotate
+ /* Emit code to swap MXSA LR vgpr offsets */
+-v_xor_b32 v13, v13, v14
++v_add_u32 v13, s89, v13   // ring LR rotate
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[68:75], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* Emit code to swap MXSB LR vgpr offsets */
+-v_xor_b32 v16, v16, v17
++v_add_u32 v16, s89, v16   // ring LR rotate
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ /* NLL_C1 end */
+ s_branch label_SkipToEnd                           // skip other exit paths
+-label_ExitC0:
++label_DTV_ExitA:
+ /* NGLL_C0 */
+ /* NGLL_C0 start */
+-/* DTV A -> v[120:135] */
+-buffer_load_dwordx4 v[120:123], v152, s[84:87], 0 offen offset:0
+-buffer_load_dwordx4 v[124:127], v152, s[84:87], 0 offen offset:1024
+-buffer_load_dwordx4 v[128:131], v152, s[84:87], 0 offen offset:2048
+-buffer_load_dwordx4 v[132:135], v152, s[84:87], 0 offen offset:3072
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ /* partition=0 subIterK=0 */
+-s_waitcnt vmcnt(10) lgkmcnt(0)              // DTV(j) landed
++s_waitcnt vmcnt(16) lgkmcnt(0)              // DTV(j) landed
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+-s_waitcnt vmcnt(4)                           // DTV: all but DTV(n-1)
++s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+ ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
+ ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
+@@ -2142,29 +2526,45 @@
+ s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_sub_u32 s[sgprSrdB+2], s[sgprSrdB+2], 256 // r512fix: X bound follows base
+ /* Emit code to swap B GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s[sgprSwapB]
++s_add_u32 s92, s92, 1
++s_cmp_eq_u32 s92, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s92, 0, s92
++s_add_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s88            // ring: next stage (wrap after 3)
+ /* Scale SRD update: MXSA += 256 */
+ s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ /* Emit code to swap MXSA GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s[sgprSwapMXSA]
++s_add_u32 s93, s93, 1
++s_cmp_eq_u32 s93, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s93, 0, s93
++s_add_u32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s88            // ring: next stage (wrap after 3)
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[136:143], v[52:59], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
+ /* partition=0 subIterK=1 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[60:67], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+-s_waitcnt vmcnt(4)                           // DTV: all but DTV(n-1)
++s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+ /* Emit code to swap A LR vgpr offsets */
+-v_xor_b32 v3, v3, v4
+-v_xor_b32 v5, v5, v6
++s_add_u32 s90, s90, 1                     // ring LR stage++
++s_cmp_eq_u32 s90, 3
++s_mov_b32 s89, 40960
++s_cselect_b32 s89, -81920, s89
++s_cselect_b32 s90, 0, s90
++v_add_u32 v3, s89, v3   // ring LR rotate
++v_add_u32 v5, s89, v5   // ring LR rotate
+ /* Emit code to swap B LR vgpr offsets */
+-v_xor_b32 v8, v8, v9
+-v_xor_b32 v10, v10, v11
++v_add_u32 v8, s89, v8   // ring LR rotate
++v_add_u32 v10, s89, v10   // ring LR rotate
+ /* Emit code to swap MXSA LR vgpr offsets */
+-v_xor_b32 v13, v13, v14
++v_add_u32 v13, s89, v13   // ring LR rotate
+ /* Emit code to swap MXSB LR vgpr offsets */
+-v_xor_b32 v16, v16, v17
++v_add_u32 v16, s89, v16   // ring LR rotate
+ ds_read_b128 v[36:39], v8 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
+ ds_read_b128 v[40:43], v10 offset:0                // SubtileB[0, 0] subIterK=0 read=1
+ ds_read_b128 v[44:47], v8 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
+@@ -2178,10 +2578,273 @@
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ ds_read_b32 v85, v16 offset:256                    // scaleMXSB[group1,K=0]: load 4B from LDS
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
++s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256 // r512fix: SX bound follows base
+ /* Emit code to swap MXSB GR m0 offsets */
+-s_xor_b32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s[sgprSwapMXSB]
++s_add_u32 s94, s94, 1
++s_cmp_eq_u32 s94, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s94, 0, s94
++s_add_u32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s88            // ring: next stage (wrap after 3)
+ s_barrier                                          // Barrier
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
++/* NGLL_C0 end */
++s_waitcnt lgkmcnt(0)                               // tile48: scale realign before block end
++v_perm_b32 v84, v85, v84, s82                  // tile48: realign MXSB d0 (odd tile)
++v_perm_b32 v85, v85, v85, s83                  // tile48: realign MXSB d1 (odd tile)
++s_nop 2                                            // tile48: VALU -> MFMA scale
++/* NLL_C0 */
++/* NLL_C0 start */
++/* partition=0 subIterK=0 */
++s_waitcnt vmcnt(0) lgkmcnt(0)              // DTV(j) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
++s_barrier                                          // Barrier
++ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
++ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
++ds_read_b128 v[68:71], v8 offset:10240              // SubtileB[1, 1] subIterK=0 read=0 (tile48 k1 @8192)
++ds_read_b128 v[72:75], v10 offset:10240             // SubtileB[1, 1] subIterK=0 read=1 (tile48 k1 @8192)
++s_barrier                                          // Barrier
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[44:51], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++ds_read_b128 v[76:79], v8 offset:12288             // SubtileB[2, 1] subIterK=0 read=0 (tile48 k1 @8192)
++ds_read_b128 v[80:83], v10 offset:12288            // SubtileB[2, 1] subIterK=0 read=1 (tile48 k1 @8192)
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[152:159], v[52:59], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
++/* partition=0 subIterK=1 */
++s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[60:67], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
++s_barrier                                          // Barrier
++/* Emit code to swap A LR vgpr offsets */
++s_add_u32 s90, s90, 1                     // ring LR stage++
++s_cmp_eq_u32 s90, 3
++s_mov_b32 s89, 40960
++s_cselect_b32 s89, -81920, s89
++s_cselect_b32 s90, 0, s90
++v_add_u32 v3, s89, v3   // ring LR rotate
++v_add_u32 v5, s89, v5   // ring LR rotate
++/* Emit code to swap B LR vgpr offsets */
++v_add_u32 v8, s89, v8   // ring LR rotate
++v_add_u32 v10, s89, v10   // ring LR rotate
++/* Emit code to swap MXSA LR vgpr offsets */
++v_add_u32 v13, s89, v13   // ring LR rotate
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[68:75], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++/* Emit code to swap MXSB LR vgpr offsets */
++v_add_u32 v16, s89, v16   // ring LR rotate
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[76:83], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
++/* NLL_C0 end */
++s_branch label_SkipToEnd
++label_DTV_ExitB:
++/* NGLL_C1 */
++/* NGLL_C1 start */
++/* partition=0 subIterK=0 */
++s_waitcnt vmcnt(16) lgkmcnt(0)              // DTV(j) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[36:43], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
++s_barrier                                          // Barrier
++ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
++ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
++ds_read_b128 v[68:71], v8 offset:10240              // SubtileB[1, 1] subIterK=0 read=0 (tile48 k1 @8192)
++ds_read_b128 v[72:75], v10 offset:10240             // SubtileB[1, 1] subIterK=0 read=1 (tile48 k1 @8192)
++s_barrier                                          // Barrier
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[44:51], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++ds_read_b128 v[76:79], v8 offset:12288             // SubtileB[2, 1] subIterK=0 read=0 (tile48 k1 @8192)
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++ds_read_b128 v[80:83], v10 offset:12288            // SubtileB[2, 1] subIterK=0 read=1 (tile48 k1 @8192)
++s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
++/* Emit code to swap A GR m0 offsets */
++s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_sub_u32 s[sgprSrdB+2], s[sgprSrdB+2], 256 // r512fix: X bound follows base
++/* Emit code to swap B GR m0 offsets */
++s_add_u32 s92, s92, 1
++s_cmp_eq_u32 s92, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s92, 0, s92
++s_add_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s88            // ring: next stage (wrap after 3)
++/* Scale SRD update: MXSA += 256 */
++s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
++/* Emit code to swap MXSA GR m0 offsets */
++s_add_u32 s93, s93, 1
++s_cmp_eq_u32 s93, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s93, 0, s93
++s_add_u32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s88            // ring: next stage (wrap after 3)
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[152:159], v[52:59], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
++/* partition=0 subIterK=1 */
++s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[60:67], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
++s_barrier                                          // Barrier
++/* Emit code to swap A LR vgpr offsets */
++s_add_u32 s90, s90, 1                     // ring LR stage++
++s_cmp_eq_u32 s90, 3
++s_mov_b32 s89, 40960
++s_cselect_b32 s89, -81920, s89
++s_cselect_b32 s90, 0, s90
++v_add_u32 v3, s89, v3   // ring LR rotate
++v_add_u32 v5, s89, v5   // ring LR rotate
++/* Emit code to swap B LR vgpr offsets */
++v_add_u32 v8, s89, v8   // ring LR rotate
++v_add_u32 v10, s89, v10   // ring LR rotate
++/* Emit code to swap MXSA LR vgpr offsets */
++v_add_u32 v13, s89, v13   // ring LR rotate
++/* Emit code to swap MXSB LR vgpr offsets */
++v_add_u32 v16, s89, v16   // ring LR rotate
++ds_read_b128 v[36:39], v8 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
++ds_read_b128 v[40:43], v10 offset:0                // SubtileB[0, 0] subIterK=0 read=1
++ds_read_b128 v[44:47], v8 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
++ds_read_b128 v[48:51], v10 offset:2048             // SubtileB[1, 0] subIterK=0 read=1
++ds_read_b128 v[52:55], v8 offset:4096              // SubtileB[2, 0] subIterK=0 read=0
++ds_read_b128 v[56:59], v10 offset:4096             // SubtileB[2, 0] subIterK=0 read=1
++ds_read_b32 v19, v13 offset:0                      // scaleMXSA[group0,K=0]: load 4B from LDS
++/* Scale SRD update: MXSB += 256 */
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[68:75], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++ds_read_b32 v86, v16 offset:0                      // scaleMXSB[group0,K=0]: load 4B from LDS
++s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
++ds_read_b32 v87, v16 offset:256                    // scaleMXSB[group1,K=0]: load 4B from LDS
++s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
++s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256 // r512fix: SX bound follows base
++/* Emit code to swap MXSB GR m0 offsets */
++s_add_u32 s94, s94, 1
++s_cmp_eq_u32 s94, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s94, 0, s94
++s_add_u32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s88            // ring: next stage (wrap after 3)
++s_barrier                                          // Barrier
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[76:83], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
++/* NGLL_C1 end */
++/* NLL_C1 */
++/* NLL_C1 start */
++/* partition=0 subIterK=0 */
++s_waitcnt vmcnt(0) lgkmcnt(0)              // DTV(j) landed
++v_perm_b32 v86, v87, v86, s82                  // tile48: realign MXSB d0 (odd tile)
++v_perm_b32 v87, v87, v87, s83                  // tile48: realign MXSB d1 (odd tile)
++s_nop 2                                            // tile48: VALU -> MFMA scale
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
++s_barrier                                          // Barrier
++ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
++ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
++ds_read_b128 v[68:71], v8 offset:10240              // SubtileB[1, 1] subIterK=0 read=0 (tile48 k1 @8192)
++ds_read_b128 v[72:75], v10 offset:10240             // SubtileB[1, 1] subIterK=0 read=1 (tile48 k1 @8192)
++s_barrier                                          // Barrier
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[44:51], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++ds_read_b128 v[76:79], v8 offset:12288             // SubtileB[2, 1] subIterK=0 read=0 (tile48 k1 @8192)
++ds_read_b128 v[80:83], v10 offset:12288            // SubtileB[2, 1] subIterK=0 read=1 (tile48 k1 @8192)
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[168:175], v[52:59], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
++/* partition=0 subIterK=1 */
++s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[60:67], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
++s_barrier                                          // Barrier
++/* Emit code to swap A LR vgpr offsets */
++s_add_u32 s90, s90, 1                     // ring LR stage++
++s_cmp_eq_u32 s90, 3
++s_mov_b32 s89, 40960
++s_cselect_b32 s89, -81920, s89
++s_cselect_b32 s90, 0, s90
++v_add_u32 v3, s89, v3   // ring LR rotate
++v_add_u32 v5, s89, v5   // ring LR rotate
++/* Emit code to swap B LR vgpr offsets */
++v_add_u32 v8, s89, v8   // ring LR rotate
++v_add_u32 v10, s89, v10   // ring LR rotate
++/* Emit code to swap MXSA LR vgpr offsets */
++v_add_u32 v13, s89, v13   // ring LR rotate
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[68:75], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++/* Emit code to swap MXSB LR vgpr offsets */
++v_add_u32 v16, s89, v16   // ring LR rotate
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
++/* NLL_C1 end */
++s_branch label_SkipToEnd                           // skip other exit paths
++label_ExitC0:
++/* NGLL_C0 */
++/* NGLL_C0 start */
++/* partition=0 subIterK=0 */
++s_waitcnt vmcnt(16) lgkmcnt(0)              // DTV(j) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[36:43], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
++s_barrier                                          // Barrier
++ds_read_b128 v[60:63], v8 offset:8192              // SubtileB[0, 1] subIterK=0 read=0 (tile48 k1 @8192)
++ds_read_b128 v[64:67], v10 offset:8192             // SubtileB[0, 1] subIterK=0 read=1 (tile48 k1 @8192)
++ds_read_b128 v[68:71], v8 offset:10240              // SubtileB[1, 1] subIterK=0 read=0 (tile48 k1 @8192)
++ds_read_b128 v[72:75], v10 offset:10240             // SubtileB[1, 1] subIterK=0 read=1 (tile48 k1 @8192)
++s_barrier                                          // Barrier
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[44:51], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++ds_read_b128 v[76:79], v8 offset:12288             // SubtileB[2, 1] subIterK=0 read=0 (tile48 k1 @8192)
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++ds_read_b128 v[80:83], v10 offset:12288            // SubtileB[2, 1] subIterK=0 read=1 (tile48 k1 @8192)
++s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
++/* Emit code to swap A GR m0 offsets */
++s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_sub_u32 s[sgprSrdB+2], s[sgprSrdB+2], 256 // r512fix: X bound follows base
++/* Emit code to swap B GR m0 offsets */
++s_add_u32 s92, s92, 1
++s_cmp_eq_u32 s92, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s92, 0, s92
++s_add_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], s88            // ring: next stage (wrap after 3)
++/* Scale SRD update: MXSA += 256 */
++s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
++/* Emit code to swap MXSA GR m0 offsets */
++s_add_u32 s93, s93, 1
++s_cmp_eq_u32 s93, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s93, 0, s93
++s_add_u32 s[sgprLocalWriteBaseAddrMXSA], s[sgprLocalWriteBaseAddrMXSA], s88            // ring: next stage (wrap after 3)
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[168:175], v[52:59], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=0] * B[2,K=0]
++/* partition=0 subIterK=1 */
++s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[60:67], acc[0:3], v19, v86 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
++s_barrier                                          // Barrier
++/* Emit code to swap A LR vgpr offsets */
++s_add_u32 s90, s90, 1                     // ring LR stage++
++s_cmp_eq_u32 s90, 3
++s_mov_b32 s89, 40960
++s_cselect_b32 s89, -81920, s89
++s_cselect_b32 s90, 0, s90
++v_add_u32 v3, s89, v3   // ring LR rotate
++v_add_u32 v5, s89, v5   // ring LR rotate
++/* Emit code to swap B LR vgpr offsets */
++v_add_u32 v8, s89, v8   // ring LR rotate
++v_add_u32 v10, s89, v10   // ring LR rotate
++/* Emit code to swap MXSA LR vgpr offsets */
++v_add_u32 v13, s89, v13   // ring LR rotate
++/* Emit code to swap MXSB LR vgpr offsets */
++v_add_u32 v16, s89, v16   // ring LR rotate
++ds_read_b128 v[36:39], v8 offset:0                 // SubtileB[0, 0] subIterK=0 read=0
++ds_read_b128 v[40:43], v10 offset:0                // SubtileB[0, 0] subIterK=0 read=1
++ds_read_b128 v[44:47], v8 offset:2048              // SubtileB[1, 0] subIterK=0 read=0
++ds_read_b128 v[48:51], v10 offset:2048             // SubtileB[1, 0] subIterK=0 read=1
++ds_read_b128 v[52:55], v8 offset:4096              // SubtileB[2, 0] subIterK=0 read=0
++ds_read_b128 v[56:59], v10 offset:4096             // SubtileB[2, 0] subIterK=0 read=1
++ds_read_b32 v18, v13 offset:0                      // scaleMXSA[group0,K=0]: load 4B from LDS
++/* Scale SRD update: MXSB += 256 */
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[68:75], acc[4:7], v19, v86 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++ds_read_b32 v84, v16 offset:0                      // scaleMXSB[group0,K=0]: load 4B from LDS
++s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
++ds_read_b32 v85, v16 offset:256                    // scaleMXSB[group1,K=0]: load 4B from LDS
++s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
++s_sub_u32 s[sgprSrdMXSB+2], s[sgprSrdMXSB+2], 256 // r512fix: SX bound follows base
++/* Emit code to swap MXSB GR m0 offsets */
++s_add_u32 s94, s94, 1
++s_cmp_eq_u32 s94, 3
++s_mov_b32 s88, 40960
++s_cselect_b32 s88, -81920, s88
++s_cselect_b32 s94, 0, s94
++s_add_u32 s[sgprLocalWriteBaseAddrMXSB], s[sgprLocalWriteBaseAddrMXSB], s88            // ring: next stage (wrap after 3)
++s_barrier                                          // Barrier
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v19, v87 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ /* NGLL_C0 end */
+ s_waitcnt lgkmcnt(0)                               // tile48: scale realign before block end
+ v_perm_b32 v84, v85, v84, s82                  // tile48: realign MXSB d0 (odd tile)
+@@ -2210,16 +2873,21 @@
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+ /* Emit code to swap A LR vgpr offsets */
+-v_xor_b32 v3, v3, v4
+-v_xor_b32 v5, v5, v6
++s_add_u32 s90, s90, 1                     // ring LR stage++
++s_cmp_eq_u32 s90, 3
++s_mov_b32 s89, 40960
++s_cselect_b32 s89, -81920, s89
++s_cselect_b32 s90, 0, s90
++v_add_u32 v3, s89, v3   // ring LR rotate
++v_add_u32 v5, s89, v5   // ring LR rotate
+ /* Emit code to swap B LR vgpr offsets */
+-v_xor_b32 v8, v8, v9
+-v_xor_b32 v10, v10, v11
++v_add_u32 v8, s89, v8   // ring LR rotate
++v_add_u32 v10, s89, v10   // ring LR rotate
+ /* Emit code to swap MXSA LR vgpr offsets */
+-v_xor_b32 v13, v13, v14
++v_add_u32 v13, s89, v13   // ring LR rotate
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[68:75], acc[4:7], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* Emit code to swap MXSB LR vgpr offsets */
+-v_xor_b32 v16, v16, v17
++v_add_u32 v16, s89, v16   // ring LR rotate
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[76:83], acc[8:11], v18, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,2] += A[0,K=1] * B[2,K=1]
+ /* NLL_C0 end */
+ label_SkipToEnd:

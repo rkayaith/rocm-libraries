@@ -1,0 +1,63 @@
+--- inputs/2048_5120_1152-n2048b-final1_e2t.s
++++ kernels/2048_5120_1152-n2048b-final1_e2t.s
+@@ -1887,7 +1887,6 @@
+ s_cmp_eq_u32 s[sgprLoopCounterL], 0                // K < DepthU? skip prefetch GR to initC
+ s_cbranch_scc1 label_SkipPreloopGR                 // K < DepthU: skip prefetch GR, still run initC
+ /* PRELOOP start */
+-/* rb3 explicit adapter: branch prologue -> hand-written-loop register contract */
+ v_writelane_b32 v255, s40, 0
+ v_writelane_b32 v255, s41, 1
+ v_writelane_b32 v255, s42, 2
+@@ -2781,6 +2780,52 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[40:43], v[176:183], a[136:143], a[40:43], v19, v153 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[184:191], a[136:143], a[44:47], v19, v153 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ label_SkipPreloopGR:
++.set sgprSrdD, 72
++.set vgprValuC, 168
++.set sgprAddressScaleA, 40
++.set sgprAddressScaleB, 42
++.set sgprAddressScaleAlphaVec, 56
++.set sgprAddressBias, 60
++.set sgprBiasType, 62
++.set sgprBiasStride, 63
++.set sgpractivationAlpha, 64
++.set sgpractivationBeta, 65
++.set sgprActivationType, 66
++.set sgprSrdBias, 76
++.set sgprSrdD, UNDEF
++.set sgprSrdBias, UNDEF
++.set sgprActivationType, UNDEF
++.set sgpractivationBeta, UNDEF
++.set sgpractivationAlpha, UNDEF
++.set sgprBiasStride, UNDEF
++.set sgprBiasType, UNDEF
++.set sgprAddressBias, UNDEF
++.set sgprAddressScaleAlphaVec, UNDEF
++.set sgprAddressScaleB, UNDEF
++.set sgprAddressScaleA, UNDEF
++.set sgprSrdD, 72
++.set vgprValuC, 168
++.set sgprAddressScaleA, 40
++.set sgprAddressScaleB, 42
++.set sgprAddressScaleAlphaVec, 56
++.set sgprAddressBias, 60
++.set sgprBiasType, 62
++.set sgprBiasStride, 63
++.set sgpractivationAlpha, 64
++.set sgpractivationBeta, 65
++.set sgprActivationType, 66
++.set sgprSrdBias, 76
++.set sgprSrdD, UNDEF
++.set sgprSrdBias, UNDEF
++.set sgprActivationType, UNDEF
++.set sgpractivationBeta, UNDEF
++.set sgpractivationAlpha, UNDEF
++.set sgprBiasStride, UNDEF
++.set sgprBiasType, UNDEF
++.set sgprAddressBias, UNDEF
++.set sgprAddressScaleAlphaVec, UNDEF
++.set sgprAddressScaleB, UNDEF
++.set sgprAddressScaleA, UNDEF
+ label_SkipToEnd:
+ /* n2048b: direct lean store (launch-specific, see patch_direct.py) */
+ s_mov_b32 m0, 0x30000                        // DS clamp above every LDS address used here

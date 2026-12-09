@@ -1,0 +1,250 @@
+--- inputs/2048_5120_1152-n2048b-original-chain_Px4.s
++++ kernels/2048_5120_1152-n2048b-original-chain_Px4.s
+@@ -2168,25 +2168,33 @@
+ s_barrier                                          // Barrier
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[28:35], v[68:75], acc[8:11], v25, v27 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++ds_read_b128 v[128:131], v17 offset:16384          // SubtileB[2, 1] subIterK=0 read=1
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[28:35], v[76:83], acc[16:19], v25, v156 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ /* Emit code to swap A GR m0 offsets */
++ds_read_b128 v[132:135], v15 offset:18432          // SubtileB[3, 1] subIterK=0 read=0
+ s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[28:35], v[84:91], acc[24:27], v25, v156 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+-buffer_load_dwordx4 v[220:223], v252, s[88:91], 0 offen offset:0   // DTV part0 sub0 half0
+-ds_read_b128 v[128:131], v17 offset:16384          // SubtileB[2, 1] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[28:35], v[76:83], acc[16:19], v25, v156 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
+-buffer_load_dwordx4 v[224:227], v252, s[88:91], 0 offen offset:1024   // DTV part0 sub0 half1
+-ds_read_b128 v[132:135], v15 offset:18432          // SubtileB[3, 1] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[28:35], v[84:91], acc[24:27], v25, v156 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 2048
+-buffer_load_dwordx4 v[228:231], v252, s[88:91], s92 offen offset:0   // DTV part0 sub1 half0
+ ds_read_b128 v[136:139], v17 offset:18432          // SubtileB[3, 1] subIterK=0 read=1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[28:35], v[92:99], acc[32:35], v25, v157 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 3072
+-buffer_load_dwordx4 v[232:235], v252, s[88:91], s92 offen offset:1024   // DTV part0 sub1 half1
++buffer_load_dwordx4 v[220:223], v252, s[88:91], 0 offen offset:0   // DTV part0 sub0 half0
+ ds_read_b128 v[140:143], v15 offset:20480          // SubtileB[4, 1] subIterK=0 read=0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[28:35], v[100:107], acc[40:43], v25, v157 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
++ds_read_b128 v[144:147], v17 offset:20480          // SubtileB[4, 1] subIterK=0 read=1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[36:43], v[60:67], acc[4:7], v25, v27 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++buffer_load_dwordx4 v[224:227], v252, s[88:91], 0 offen offset:1024   // DTV part0 sub0 half1
++ds_read_b128 v[148:151], v15 offset:22528          // SubtileB[5, 1] subIterK=0 read=0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[36:43], v[68:75], acc[12:15], v25, v27 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[152:155], v17 offset:22528          // SubtileB[5, 1] subIterK=0 read=1
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 2048
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[36:43], v[76:83], acc[20:23], v25, v156 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++buffer_load_dwordx4 v[228:231], v252, s[88:91], s92 offen offset:0   // DTV part0 sub1 half0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[36:43], v[84:91], acc[28:31], v25, v156 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 3072
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[36:43], v[92:99], acc[36:39], v25, v157 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++buffer_load_dwordx4 v[232:235], v252, s[88:91], s92 offen offset:1024   // DTV part0 sub1 half1
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+ /* Emit code to swap B GR m0 offsets */
+@@ -2194,18 +2202,12 @@
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v14, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-ds_read_b128 v[144:147], v17 offset:20480          // SubtileB[4, 1] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[36:43], v[60:67], acc[4:7], v25, v27 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v14, s[sgprSrdB:sgprSrdB+3], s14 offen offset:0 lds // grBaseId = 1, i= 0
+-ds_read_b128 v[148:151], v15 offset:22528          // SubtileB[5, 1] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[36:43], v[68:75], acc[12:15], v25, v27 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 8192
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v14, s[sgprSrdB:sgprSrdB+3], s15 offen offset:0 lds // grBaseId = 2, i= 0
+-ds_read_b128 v[152:155], v17 offset:22528          // SubtileB[5, 1] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[36:43], v[76:83], acc[20:23], v25, v156 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ /* Scale SRD update: MXSA += 256 */
+ s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+@@ -2215,12 +2217,6 @@
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v19, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[36:43], v[84:91], acc[28:31], v25, v156 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[36:43], v[92:99], acc[36:39], v25, v157 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-s_nop 0 // hazscan: m0-ldsdma
+-s_nop 0 // hazscan: m0-ldsdma
+-s_nop 0 // hazscan: m0-ldsdma
+-s_nop 0 // hazscan: m0-ldsdma
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[36:43], v[100:107], acc[44:47], v25, v157 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ /* partition=0 subIterK=1 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+@@ -2266,37 +2262,34 @@
+ s_barrier                                          // Barrier
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[44:51], v[148:155], acc[40:43], v25, v157 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 16256
+-buffer_load_dwordx4 v[236:239], v252, s[88:91], 0 offen offset:2048   // DTV part1 sub0 half0
+ ds_read_b32 v158, v23 offset:0                     // scaleMXSB[group0,K=0]: load 4B from LDS
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[52:59], v[108:115], acc[4:7], v25, v27 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 17280
+-buffer_load_dwordx4 v[240:243], v252, s[88:91], 0 offen offset:3072   // DTV part1 sub0 half1
++buffer_load_dwordx4 v[236:239], v252, s[88:91], 0 offen offset:2048   // DTV part1 sub0 half0
+ ds_read_b32 v159, v23 offset:256                   // scaleMXSB[group1,K=0]: load 4B from LDS
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[52:59], v[116:123], acc[12:15], v25, v27 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b32 v160, v23 offset:512                   // scaleMXSB[group2,K=0]: load 4B from LDS
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 17280
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[52:59], v[124:131], acc[20:23], v25, v156 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++buffer_load_dwordx4 v[240:243], v252, s[88:91], 0 offen offset:3072   // DTV part1 sub0 half1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[52:59], v[132:139], acc[28:31], v25, v156 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 18304
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[52:59], v[140:147], acc[36:39], v25, v157 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[244:247], v252, s[88:91], s92 offen offset:2048   // DTV part1 sub1 half0
+-ds_read_b32 v160, v23 offset:512                   // scaleMXSB[group2,K=0]: load 4B from LDS
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[52:59], v[124:131], acc[20:23], v25, v156 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 19328
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v[248:251], v252, s[88:91], s92 offen offset:3072   // DTV part1 sub1 half1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[52:59], v[132:139], acc[28:31], v25, v156 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_add_u32 s88, s88, 4096                     // DTV: next K iteration
+ s_addc_u32 s89, s89, 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 12160
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v14, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 3, i= 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[52:59], v[140:147], acc[36:39], v25, v157 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 16256
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v14, s[sgprSrdB:sgprSrdB+3], s14 offen offset:128 lds // grBaseId = 4, i= 0
+-s_nop 0 // hazscan: m0-ldsdma
+-s_nop 0 // hazscan: m0-ldsdma
+-s_nop 0 // hazscan: m0-ldsdma
+-s_nop 0 // hazscan: m0-ldsdma
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[52:59], v[148:155], acc[44:47], v25, v157 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 20352
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v14, s[sgprSrdB:sgprSrdB+3], s15 offen offset:128 lds // grBaseId = 5, i= 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[52:59], v[148:155], acc[44:47], v25, v157 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ /* MAINLOOP_C0 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1 // dec counterL (copy 0)
+ s_cmp_eq_u32 s[sgprLoopCounterL], 2                // counterL == 2? (copy 0 exit)
+@@ -2323,25 +2316,33 @@
+ s_barrier                                          // Barrier
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[220:227], v[68:75], acc[8:11], v26, v158 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_add_u32 s[sgprSrdA], s[sgprSrdA], 256            // A: advance SRD by 256 bytes
++ds_read_b128 v[128:131], v17 offset:16384          // SubtileB[2, 1] subIterK=0 read=1
+ s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[220:227], v[76:83], acc[16:19], v26, v159 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ /* Emit code to swap A GR m0 offsets */
++ds_read_b128 v[132:135], v15 offset:18432          // SubtileB[3, 1] subIterK=0 read=0
+ s_xor_b32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], s[sgprSwapA]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[220:227], v[84:91], acc[24:27], v26, v159 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 0
+-buffer_load_dwordx4 v[28:31], v252, s[88:91], 0 offen offset:0   // DTV part0 sub0 half0
+-ds_read_b128 v[128:131], v17 offset:16384          // SubtileB[2, 1] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[220:227], v[76:83], acc[16:19], v26, v159 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
+-buffer_load_dwordx4 v[32:35], v252, s[88:91], 0 offen offset:1024   // DTV part0 sub0 half1
+-ds_read_b128 v[132:135], v15 offset:18432          // SubtileB[3, 1] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[24:27], v[220:227], v[84:91], acc[24:27], v26, v159 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 2048
+-buffer_load_dwordx4 v[36:39], v252, s[88:91], s92 offen offset:0   // DTV part0 sub1 half0
+ ds_read_b128 v[136:139], v17 offset:18432          // SubtileB[3, 1] subIterK=0 read=1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[32:35], v[220:227], v[92:99], acc[32:35], v26, v160 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 3072
+-buffer_load_dwordx4 v[40:43], v252, s[88:91], s92 offen offset:1024   // DTV part0 sub1 half1
++buffer_load_dwordx4 v[28:31], v252, s[88:91], 0 offen offset:0   // DTV part0 sub0 half0
+ ds_read_b128 v[140:143], v15 offset:20480          // SubtileB[4, 1] subIterK=0 read=0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[220:227], v[100:107], acc[40:43], v26, v160 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 1024
++ds_read_b128 v[144:147], v17 offset:20480          // SubtileB[4, 1] subIterK=0 read=1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[228:235], v[60:67], acc[4:7], v26, v158 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++buffer_load_dwordx4 v[32:35], v252, s[88:91], 0 offen offset:1024   // DTV part0 sub0 half1
++ds_read_b128 v[148:151], v15 offset:22528          // SubtileB[5, 1] subIterK=0 read=0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[228:235], v[68:75], acc[12:15], v26, v158 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[152:155], v17 offset:22528          // SubtileB[5, 1] subIterK=0 read=1
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 2048
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[228:235], v[76:83], acc[20:23], v26, v159 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++buffer_load_dwordx4 v[36:39], v252, s[88:91], s92 offen offset:0   // DTV part0 sub1 half0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[228:235], v[84:91], acc[28:31], v26, v159 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 3072
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[228:235], v[92:99], acc[36:39], v26, v160 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++buffer_load_dwordx4 v[40:43], v252, s[88:91], s92 offen offset:1024   // DTV part0 sub1 half1
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
+ /* Emit code to swap B GR m0 offsets */
+@@ -2349,18 +2350,12 @@
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v14, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-ds_read_b128 v[144:147], v17 offset:20480          // SubtileB[4, 1] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[228:235], v[60:67], acc[4:7], v26, v158 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 4096
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v14, s[sgprSrdB:sgprSrdB+3], s14 offen offset:0 lds // grBaseId = 1, i= 0
+-ds_read_b128 v[148:151], v15 offset:22528          // SubtileB[5, 1] subIterK=0 read=0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[228:235], v[68:75], acc[12:15], v26, v158 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 8192
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v14, s[sgprSrdB:sgprSrdB+3], s15 offen offset:0 lds // grBaseId = 2, i= 0
+-ds_read_b128 v[152:155], v17 offset:22528          // SubtileB[5, 1] subIterK=0 read=1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[228:235], v[76:83], acc[20:23], v26, v159 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ /* Scale SRD update: MXSA += 256 */
+ s_add_u32 s[sgprSrdMXSA], s[sgprSrdMXSA], 256      // MXSA: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+@@ -2370,12 +2365,6 @@
+ s_mov_b32 m0, s[sgprLocalWriteBaseAddrMXSA]        // scaleMXSA: M0 = scaleLdsBase
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v19, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds // scaleMXSA: DTL b128 load
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[228:235], v[84:91], acc[28:31], v26, v159 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[228:235], v[92:99], acc[36:39], v26, v160 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-s_nop 0 // hazscan: m0-ldsdma
+-s_nop 0 // hazscan: m0-ldsdma
+-s_nop 0 // hazscan: m0-ldsdma
+-s_nop 0 // hazscan: m0-ldsdma
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[228:235], v[100:107], acc[44:47], v26, v160 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ /* partition=0 subIterK=1 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+@@ -2421,37 +2410,34 @@
+ s_barrier                                          // Barrier
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[40:43], v[236:243], v[148:155], acc[40:43], v26, v160 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 16256
+-buffer_load_dwordx4 v[44:47], v252, s[88:91], 0 offen offset:2048   // DTV part1 sub0 half0
+ ds_read_b32 v27, v23 offset:0                      // scaleMXSB[group0,K=0]: load 4B from LDS
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[244:251], v[108:115], acc[4:7], v26, v158 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 17280
+-buffer_load_dwordx4 v[48:51], v252, s[88:91], 0 offen offset:3072   // DTV part1 sub0 half1
++buffer_load_dwordx4 v[44:47], v252, s[88:91], 0 offen offset:2048   // DTV part1 sub0 half0
+ ds_read_b32 v156, v23 offset:256                   // scaleMXSB[group1,K=0]: load 4B from LDS
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[244:251], v[116:123], acc[12:15], v26, v158 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b32 v157, v23 offset:512                   // scaleMXSB[group2,K=0]: load 4B from LDS
++s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 17280
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[244:251], v[124:131], acc[20:23], v26, v159 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++buffer_load_dwordx4 v[48:51], v252, s[88:91], 0 offen offset:3072   // DTV part1 sub0 half1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[244:251], v[132:139], acc[28:31], v26, v159 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 18304
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[244:251], v[140:147], acc[36:39], v26, v160 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[52:55], v252, s[88:91], s92 offen offset:2048   // DTV part1 sub1 half0
+-ds_read_b32 v157, v23 offset:512                   // scaleMXSB[group2,K=0]: load 4B from LDS
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[20:23], v[244:251], v[124:131], acc[20:23], v26, v159 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrA], 19328
++s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v[56:59], v252, s[88:91], s92 offen offset:3072   // DTV part1 sub1 half1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[28:31], v[244:251], v[132:139], acc[28:31], v26, v159 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_add_u32 s88, s88, 4096                     // DTV: next K iteration
+ s_addc_u32 s89, s89, 0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 12160
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v14, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 3, i= 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[36:39], v[244:251], v[140:147], acc[36:39], v26, v160 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 16256
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v14, s[sgprSrdB:sgprSrdB+3], s14 offen offset:128 lds // grBaseId = 4, i= 0
+-s_nop 0 // hazscan: m0-ldsdma
+-s_nop 0 // hazscan: m0-ldsdma
+-s_nop 0 // hazscan: m0-ldsdma
+-s_nop 0 // hazscan: m0-ldsdma
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[244:251], v[148:155], acc[44:47], v26, v160 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 20352
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v14, s[sgprSrdB:sgprSrdB+3], s15 offen offset:128 lds // grBaseId = 5, i= 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[44:47], v[244:251], v[148:155], acc[44:47], v26, v160 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ /* MAINLOOP_C1 end */
+ s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1 // dec counterL (copy 1)
+ s_cmp_eq_u32 s[sgprLoopCounterL], 2                // counterL == 2? (copy 1 exit)

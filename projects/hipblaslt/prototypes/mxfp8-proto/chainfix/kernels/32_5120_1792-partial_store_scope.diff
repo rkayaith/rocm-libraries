@@ -1,0 +1,30 @@
+--- kernels/32_5120_1792-m1792_kp.s
++++ kernels/32_5120_1792-partial_store_scope.s
+@@ -1095,13 +1095,13 @@
+ v_accvgpr_read_b32 v34, acc14
+ v_accvgpr_read_b32 v35, acc15
+ v_mov_b32 v11, 1
+-buffer_store_dwordx4 v[20:23], v94, s[56:59], 0 offen offset:0 sc0 sc1
+-buffer_store_dwordx4 v[24:27], v94, s[56:59], 0 offen offset:1024 sc0 sc1
+-buffer_store_dwordx4 v[28:31], v94, s[56:59], 0 offen offset:2048 sc0 sc1
+-buffer_store_dwordx4 v[32:35], v94, s[56:59], 0 offen offset:3072 sc0 sc1
++buffer_store_dwordx4 v[20:23], v94, s[56:59], 0 offen offset:0
++buffer_store_dwordx4 v[24:27], v94, s[56:59], 0 offen offset:1024
++buffer_store_dwordx4 v[28:31], v94, s[56:59], 0 offen offset:2048
++buffer_store_dwordx4 v[32:35], v94, s[56:59], 0 offen offset:3072
+ s_waitcnt vmcnt(0) // release: partial stores complete
+ s_mov_b64 exec, 1
+-buffer_atomic_add v11, off, s[60:63], s97 offset:0 sc0 sc1
++buffer_atomic_add v11, off, s[60:63], s97 offset:0 sc0
+ s_waitcnt vmcnt(0)
+ s_mov_b64 exec, -1
+ v_readfirstlane_b32 s20, v11
+@@ -1112,7 +1112,7 @@
+ label_SP_Last:
+ v_mov_b32 v11, 0 // reset counter (same scope as the atomic)
+ s_mov_b64 exec, 1
+-buffer_store_dword v11, off, s[60:63], s97 offset:0 sc0 sc1
++buffer_store_dword v11, off, s[60:63], s97 offset:0
+ s_mov_b64 exec, -1
+ s_mov_b32 s20, 0x1000
+ s_mov_b32 s21, 0x2000

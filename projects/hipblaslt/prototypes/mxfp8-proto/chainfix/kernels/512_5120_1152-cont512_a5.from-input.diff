@@ -1,0 +1,45 @@
+--- inputs/512_5120_1152-cont512_a5.s
++++ kernels/512_5120_1152-cont512_a5.s
+@@ -814,8 +814,11 @@
+ v_bfe_u32 v185, v185, 4, 1
+ v_lshlrev_b32 v185, 2, v185
+ v_xor_b32 v187, v187, v185             // p ^ (r>>1 & 1)<<2
+-s_mov_b32 s89, s88                     // rb = w
+-s_mov_b32 s90, 0                     // h
++s_add_u32 s89, s88, 0               // q = w + 4i
++s_cmp_ge_u32 s89, 6
++s_cselect_b32 s90, 1, 0                // h
++s_cselect_b32 s91, 6, 0
++s_sub_u32 s89, s89, s91                // rb
+ s_mul_i32 s91, s90, 6144
+ s_lshl_b32 s92, s89, 10
+ s_add_u32 s92, s92, s91        // h*KH1 + rb*1024
+@@ -828,8 +831,11 @@
+ v_mul_lo_u32 v1, v1, s19      // r * K
+ s_lshl_b32 s91, s90, 7
+ v_add3_u32 v1, v1, v185, s91   // + h*128 + chunk
+-s_mov_b32 s89, s88                     // rb = w
+-s_mov_b32 s90, 1                     // h
++s_add_u32 s89, s88, 4               // q = w + 4i
++s_cmp_ge_u32 s89, 6
++s_cselect_b32 s90, 1, 0                // h
++s_cselect_b32 s91, 6, 0
++s_sub_u32 s89, s89, s91                // rb
+ s_mul_i32 s91, s90, 6144
+ s_lshl_b32 s93, s89, 10
+ s_add_u32 s93, s93, s91        // h*KH1 + rb*1024
+@@ -842,9 +848,11 @@
+ v_mul_lo_u32 v2, v2, s19      // r * K
+ s_lshl_b32 s91, s90, 7
+ v_add3_u32 v2, v2, v185, s91   // + h*128 + chunk
+-s_and_b32 s90, s88, 1                  // h = w & 1
+-s_lshr_b32 s89, s88, 1
+-s_add_u32 s89, s89, 4                  // rb = 4 + w / 2
++s_add_u32 s89, s88, 8               // q = w + 4i
++s_cmp_ge_u32 s89, 6
++s_cselect_b32 s90, 1, 0                // h
++s_cselect_b32 s91, 6, 0
++s_sub_u32 s89, s89, s91                // rb
+ s_mul_i32 s91, s90, 6144
+ s_lshl_b32 s94, s89, 10
+ s_add_u32 s94, s94, s91        // h*KH1 + rb*1024

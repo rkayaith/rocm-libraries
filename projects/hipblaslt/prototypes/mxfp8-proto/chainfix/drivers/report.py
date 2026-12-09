@@ -1,0 +1,65 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
+"""Regenerate every chain delta from the accepted paired run set."""
+from pathlib import Path
+import json,statistics as st,hashlib,sys
+W=Path(__file__).resolve().parents[1];read=lambda p:json.loads(p.read_text());sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest();commit=sys.argv[1]
+base=f'https://github.com/rkayaith/rocm-libraries/blob/{commit}/projects/hipblaslt/prototypes/mxfp8-proto/chainfix/'
+rs=read(W/'specs/current-manifest.json');lineage={(x['shape'],x['label']):x for x in read(W/'specs/current-lineage.json')};changes=read(W/'specs/current-changes.json');static=read(W/'results/current-static.json');identities={x['shape']:x for x in read(W/'specs/default-identities.json')};out=[]
+median=st.median
+for r in rs:
+ ds=[read(W/f) for f in r['run_files']];rows=[];prev=None
+ for d,f in zip(ds,r['run_files']):
+  g=read(W/f.replace('.json','-gate.json'));assert g['pass_'] and g['foreign_vram_max']==0 and g['foreign_gfx_ns_growth']==0 and g['own_workload_pids_max']==1,(r['shape'],g)
+  assert d['flydsl_binding']==dict(same_X_bytes=True,same_W_bytes=True)
+  assert d['slots']==r['slots']
+  for n,c in d['check'].items():assert c['ok'] and c['deterministic'] and c.get('repeat',20)==20 and c['stress_launches']==300 and c['stress_mismatches']==0,(r['shape'],n,c)
+  for c in d['slot_check'].values():assert c['rotation_MiB']>=400 and c['slots']==r['slots'] and all(c[f'distinct_{x}_ptrs']==r['slots'] for x in ['W','SW','X','SX'])
+ for mode in ['head','tail','negative']:
+  vdata=read(W/'results/validation'/f'{r["id"]}-{mode}.json');assert vdata['validation_pass']
+  for v in r['variants']:
+   n=v['label'];c=vdata['check'][n]
+   if n!='prod':assert vdata['variants'][n]['source_sha256']==v['sha256']
+   if mode=='negative':assert not c['ok']
+   else:assert c['ok'] and c['deterministic'] and c['stress_mismatches']==0
+ for q in r['path_rows']:
+  n=q['label'];v=next(v for v in r['variants'] if v['label']==n);p=W/q['kernel_path'];h=sha(p);l=lineage[r['shape'],n];assert l['output_sha256']==h
+  if n!='prod':
+   assert v['sha256']==h and all(d['variants'][n]['source_sha256']==h for d in ds)
+   assert any(a['shape']==r['shape'] and a['label']==n and a['output_sha256']==h for a in static),(r['shape'],n,'no exact static audit')
+  else:assert identities[r['shape']]['source_sha256']==h and all(d['variants']['prod']['hsaco_sha256']==identities[r['shape']]['hsaco_sha256'] for d in ds)
+  delta=[d['timing'][n]['median_us']-d['timing'][prev]['median_us'] for d in ds] if prev else []
+  vsfly=[d['timing'][n]['median_us']-d['timing']['flydsl']['median_us'] for d in ds]
+  desc=q['description'];kind=q['produced_by']
+  if n=='prod':desc='hipBLASLt default (`hipb_mm`, fresh selected-kernel replay)';kind='shipped library'
+  if r['N']==512 and n=='b512_c00':desc='Chain base: retained hand-built MT64x48, 4 waves, grid 198 (branch rejects this configuration)';kind='hand-built assembly; retained generator exception'
+  row=dict(label=n,description=desc,produced_by=kind,median_us=median(d['timing'][n]['median_us'] for d in ds),paired_delta_vs_previous_us=median(delta) if delta else None,paired_percent_of_before=median(100*(d['timing'][n]['median_us']/d['timing'][prev]['median_us']-1) for d in ds) if prev else None,paired_delta_spread_us=max(delta)-min(delta) if delta else None,paired_delta_sd_us=st.pstdev(delta) if delta else None,paired_delta_vs_flydsl_us=median(vsfly),paired_delta_vs_flydsl_spread_us=max(vsfly)-min(vsfly),kernel_path=q['kernel_path'],kernel_url=base+q['kernel_path'],source_sha256=h,launch_spec=v['spec'],hsaco_sha256=ds[0]['variants'][n]['hsaco_sha256'],provenance=l)
+  rows.append(row);prev=n
+ by={x['label']:x for x in rows};default=by['prod'];tuned=by.get(r['tuned_label']);final=by[r['final']]
+ result=dict(shape=r['shape'],M=r['M'],N=r['N'],K=r['K'],physical_gpu=r['physical_gpu'],bdf=r['bdf'],rows=rows,default_us=default['median_us'],tuned_label=r['tuned_label'],tuned_us=tuned['median_us'] if tuned else None,final=r['final'],final_us=final['median_us'],flydsl_us=median(d['timing']['flydsl']['median_us'] for d in ds),default_vs_flydsl_paired_delta_us=default['paired_delta_vs_flydsl_us'],tuned_vs_flydsl_paired_delta_us=tuned['paired_delta_vs_flydsl_us'] if tuned else None,final_vs_flydsl_paired_delta_us=final['paired_delta_vs_flydsl_us'],largest_paired_delta_spread_us=max(x['paired_delta_spread_us'] or 0 for x in rows),largest_paired_delta_sd_us=max(x['paired_delta_sd_us'] or 0 for x in rows),sacrificial_copy_spread_us=max(abs(d['timing']['sacL']['median_us']-d['timing']['sacR']['median_us']) for d in ds),slots=r['slots'],accepted_orders=len(ds),orders=[d['order'] for d in ds],run_files=r['run_files'],run_urls=[base+f for f in r['run_files']],power_max_w=max(d['telemetry']['power_w']['max'] for d in ds),window_method=r['window_method'],changes=[x for x in changes if x['shape']==r['shape']],controls=[])
+ if r.get('controls'):
+  for v in r['controls']:
+   n=v['label'];a=[d['timing'][n]['median_us']-d['timing']['initm128_tuned']['median_us'] for d in ds];b=[d['timing']['initm128_base']['median_us']-d['timing'][n]['median_us'] for d in ds]
+   result['controls'].append(dict(label=n,median_us=median(d['timing'][n]['median_us'] for d in ds),paired_delta_vs_tuned_us=median(a),paired_delta_vs_tuned_spread_us=max(a)-min(a),split_base_vs_unsplit_paired_delta_us=median(b),split_base_vs_unsplit_spread_us=max(b)-min(b),launch_spec=v['spec'],source_sha256=v['sha256'],kernel_url=by['initm128_base']['kernel_url']))
+ out.append(result)
+result=dict(status='DONE',kernel_commit=commit,generator_revision='0dc576dd7fcbe34f99044e09748805557abd2e05',default_measurement='fresh hipb_mm capture selected-kernel replay',verification_phase='targeted complete-chain A/B; no production-library regression claim',pattern_check_result='known gfx950 hazards scanned; private harness database not configured',dimension_convention='hipBLASLt descriptor M=H2, N=T, K=H1; PyTorch activation [N,K], output [N,M]',shapes=out,exceptions=['M=25600 N=8192 K=6144 remains slower than FlyDSL in all six current sustained paired orders.','An inherited GPU0/BDF mapping error was corrected; all earlier GPU0-labelled data were discarded and every GPU0 chain was rerun at BDF05 with matching process gates.'])
+(W/'results.json').write_text(json.dumps(result,indent=2)+'\n')
+md=['# Chain structure fixes on MI355X','All dimensions below are hipBLASLt descriptor dimensions: M=H2, N=T, K=H1. PyTorch activations are [N,K] and outputs [N,M]. Every row is a built kernel from the complete current chain and its accepted paired run set. Absolute times are medians across runs; every delta is the median of same-run A−B, so rounded medians need not telescope. Comparator: FlyDSL’s shipped vLLM configuration.', 'Generator: `users/liu-yiqian/subtile-lsu-odd-wavetile` at `0dc576dd7fcbe34f99044e09748805557abd2e05`, default PostLoopStoreInNll=1. Generated rows retain that ancestor; hand-patched assembly and handwritten K loops are labelled below. The N=512 hand-built MT64x48 base remains the existing branch-rejection exception. Exact timed source hashes, original source revisions, frozen inputs and immediate-parent diffs are in [current-lineage.json](specs/current-lineage.json).', 'Environment: clean AITER 78f416, FlyDSL 0.4.0, Torch 2.16, complete ROCm CI run 46930039836, image `sha256:04d8773313bfc2661b799a554a024c67d0109964c7cddc2fc3bb5fc4f7e5fcb8`, single read-only /opt/rocm prefix. Both per-GPU installation/source audits are retained. All selected rows passed strict FP32 checks, 20 repetitions, 300 stress launches, wrong-scale negative checks, head/tail unmapped guards and exact-source hazard scans (clean hand patches; unchanged generated baselines with identical audited shipped patterns). Each run rotated all four inputs through at least 400 MiB, bracketed production with sacrificial final copies, sampled foreign VRAM/activity and passed the 2% FlyDSL drift gate. Standard windows use three orders; the large shape uses six 3 s sustained windows, taking the last 2 s.', 'An inherited device mapping error was caught during the final identity audit: the first GPU0-labelled container targeted BDF75 while the process gate queried GPU0. All those datasets were discarded. The delivered GPU0 sets were rerun on physical GPU0/BDF05 with matching process gates; physical GPU6/BDFe5 was correct throughout. All owned containers, including the discarded container, are stopped.']
+md += ['| hipBLASLt M / N / K | Default µs (Δ FlyDSL) | Tuned µs (Δ FlyDSL) | Final µs (Δ FlyDSL) | FlyDSL µs |','|---|---:|---:|---:|---:|']
+fmt=lambda x:f'{x:.3f}'
+for r in out:md.append(f'| {r["M"]} / {r["N"]} / {r["K"]} | {fmt(r["default_us"])} ({r["default_vs_flydsl_paired_delta_us"]:+.3f}) | '+(f'{fmt(r["tuned_us"])} ({r["tuned_vs_flydsl_paired_delta_us"]:+.3f})' if r['tuned_us'] else '—')+f' | {fmt(r["final_us"])} ({r["final_vs_flydsl_paired_delta_us"]:+.3f}) | {fmt(r["flydsl_us"])} |')
+for r in out:
+ md += [f'## M={r["M"]} N={r["N"]} K={r["K"]}',f'Physical GPU {r["physical_gpu"]}, BDF {r["bdf"]}; {r["accepted_orders"]} accepted orders; {r["window_method"]}; sampled maximum power {r["power_max_w"]:.0f} W.']
+ for c in r['changes']:md.append('- '+(f'Fold `{c["removed"]}` into `{c["folded_into"]}`. ' if c.get('folded_into') else f'Remove `{c["removed"]}`. ' if c.get('removed') else '')+c['reason'])
+ if r['N']==2048:md += ['The standalone lean epilogue was redundant with the generated fused NLL store: it doubled active-path stores from six dwordx4 to twelve dwordx2, inserted 48 zero additions, and drained accumulators after the last MFMA. The wide child restores six wide stores and lane swaps while retaining the lean conversion contract needed by the later whole-line store. Active-path counts are in [lean-cause.json](specs/lean-cause.json); retained unreachable fallback code is excluded. The folded wide step is measured directly from the unspread generated DTV parent. The direct-entry step has a small cost but supplies the specialized last-iteration entry used by subsequent whole-line staging. From prefetch-lookahead onward the K loop is handwritten, emitted by the existing prototype script; these are assembly prototype times.']
+ if r['N']==512:md += ['From prefetch-lookahead onward the K loop is handwritten, emitted by the existing prototype script. Every affected intermediate uses the final 11-stage/D3 form; early copy order and row-complete layout were removed in code. The wide-row final kernels define their own full-row layout. These are assembly prototype times. The base uses four waves × 198 groups (792 waves), while the tuned MT32x48 row uses two waves × 288 groups (576 waves); the retained base also differs in its generated store path. The paired base cost is measured here, but these coupled differences do not establish an isolated causal attribution.']
+ if r['controls']:
+  c=r['controls'][0];md += [f'The same MT64x64 base on an unsplit 36-group launch takes {c["median_us"]:.3f} µs: {c["paired_delta_vs_tuned_us"]:+.3f} µs vs the tuned MT32x32 row. Splitting that same base to 144 groups changes time by {c["split_base_vs_unsplit_paired_delta_us"]:+.3f} µs (paired spread {c["split_base_vs_unsplit_spread_us"]:.3f} µs). Thus splitting helps this large tile; the base remains slower than tuned because changing tile/wave count and generated schedule changes the work distribution. This control isolates splitting, not each tile/layout feature. It is off the final path; its exact source is the linked chain-base kernel with the launch in results.json.']
+ if r['M']==25600:md += ['Exception: the final remains slower than FlyDSL in all six sustained orders. Removing the final barrier-trim step restores the requested preceding sc1/nt kernel; the earlier GPU5 result is not substituted for this GPU6 run. MFMA/LDS interleave is slightly positive within its paired spread and supplies the later cross-tile pipeline. Further tuning is outside this chain-structure rerun.']
+ md += ['| Built kernel / step | Produced by | µs | Paired Δ previous µs | Paired Δ FlyDSL µs |','|---|---|---:|---:|---:|']
+ for q in r['rows']:
+  desc=q['description'].replace('|','/');md.append(f'| [{desc}]({q["kernel_url"]}) | {q["produced_by"]} | {q["median_us"]:.3f} | '+(f'{q["paired_delta_vs_previous_us"]:+.3f}' if q['paired_delta_vs_previous_us'] is not None else '—')+f' | {q["paired_delta_vs_flydsl_us"]:+.3f} |')
+ md += [f'Run-to-run noise: largest paired adjacent-step spread {r["largest_paired_delta_spread_us"]:.3f} µs; final-vs-FlyDSL spread {r["rows"][-1]["paired_delta_vs_flydsl_spread_us"]:.3f} µs; maximum sacrificial-copy difference {r["sacrificial_copy_spread_us"]:.3f} µs. Raw paired run files: '+', '.join(f'[{Path(f).name}]({base+f})' for f in r['run_files'])+'.']
+import re
+(W/'RESULTS.md').write_text(re.sub(r'(?<=\|)\n\n(?=\|)', '\n', '\n\n'.join(md))+'\n')
+print('REPORT',[(r['shape'],r['final_us'],r['final_vs_flydsl_paired_delta_us']) for r in out])

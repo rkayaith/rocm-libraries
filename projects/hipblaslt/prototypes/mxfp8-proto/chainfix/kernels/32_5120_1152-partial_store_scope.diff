@@ -1,0 +1,72 @@
+--- kernels/32_5120_1152-m32_kp.s
++++ kernels/32_5120_1152-partial_store_scope.s
+@@ -552,19 +552,24 @@
+ s_and_b32 s16, s6, 31 // SP guard: M % 32 == 0
+ s_cmp_eq_u32 s16, 0
+ s_cbranch_scc0 label_SP_Generic
+-s_lshr_b32 s16, s6, 3 // numWG == M/32 * 4
++s_add_u32 s16, s6, 255 // numWG == ceil(M/32 / 8) * 8 * 4
++s_lshr_b32 s16, s16, 8
++s_mul_i32 s16, s16, 32
+ s_cmp_eq_u32 s5, s16
+ s_cbranch_scc0 label_SP_Generic
+ s_and_b32 s16, s5, 7 // numWG % 8 == 0 (XCD grouping)
+ s_cmp_eq_u32 s16, 0
+ s_cbranch_scc0 label_SP_Generic
+-s_lshr_b32 s16, s5, 3
+-s_and_b32 s17, s13, 7
+-s_mul_i32 s16, s17, s16
+-s_lshr_b32 s17, s13, 3
+-s_add_u32 s16, s16, s17 // L
+-s_lshr_b32 s17, s16, 2 // tile
+-s_and_b32 s18, s16, 3 // split
++s_lshr_b32 s17, s13, 5
++s_lshl_b32 s17, s17, 3
++s_and_b32 s16, s13, 7
++s_add_u32 s17, s17, s16 // tile
++s_bfe_u32 s18, s13, 0x20003 // split = pid >> 3 & 3
++s_lshr_b32 s16, s6, 5
++s_cmp_ge_u32 s17, s16
++s_cbranch_scc1 label_SP_Idle
++s_mul_i32 s16, s17, 4
++s_add_u32 s16, s16, s18 // slot L = tile*S + split
+ s_mov_b32 s19, 81920 // 16 rows of A or B
+ s_mul_i32 s20, s17, 163840
+ s_mul_i32 s21, s18, 20480
+@@ -653,8 +658,6 @@
+ v_lshlrev_b32 v93, 2, v93 // partner lane * 4
+ s_waitcnt lgkmcnt(0) // kernargs
+ s_cmpk_eq_u32 s38, 20 // ItersPerTile
+-s_cbranch_scc0 label_SP_Late
+-s_cmpk_eq_u32 s41, 5 // SKItersPerWG
+ s_cbranch_scc0 label_SP_Late
+ s_cmp_eq_u32 s42, s5 // skGrid
+ s_cbranch_scc0 label_SP_Late
+@@ -1095,13 +1098,13 @@
+ v_accvgpr_read_b32 v34, acc14
+ v_accvgpr_read_b32 v35, acc15
+ v_mov_b32 v11, 1
+-buffer_store_dwordx4 v[20:23], v94, s[56:59], 0 offen offset:0 sc0 sc1
+-buffer_store_dwordx4 v[24:27], v94, s[56:59], 0 offen offset:1024 sc0 sc1
+-buffer_store_dwordx4 v[28:31], v94, s[56:59], 0 offen offset:2048 sc0 sc1
+-buffer_store_dwordx4 v[32:35], v94, s[56:59], 0 offen offset:3072 sc0 sc1
++buffer_store_dwordx4 v[20:23], v94, s[56:59], 0 offen offset:0
++buffer_store_dwordx4 v[24:27], v94, s[56:59], 0 offen offset:1024
++buffer_store_dwordx4 v[28:31], v94, s[56:59], 0 offen offset:2048
++buffer_store_dwordx4 v[32:35], v94, s[56:59], 0 offen offset:3072
+ s_waitcnt vmcnt(0) // release: partial stores complete
+ s_mov_b64 exec, 1
+-buffer_atomic_add v11, off, s[60:63], s97 offset:0 sc0 sc1
++buffer_atomic_add v11, off, s[60:63], s97 offset:0 sc0
+ s_waitcnt vmcnt(0)
+ s_mov_b64 exec, -1
+ v_readfirstlane_b32 s20, v11
+@@ -1112,7 +1115,7 @@
+ label_SP_Last:
+ v_mov_b32 v11, 0 // reset counter (same scope as the atomic)
+ s_mov_b64 exec, 1
+-buffer_store_dword v11, off, s[60:63], s97 offset:0 sc0 sc1
++buffer_store_dword v11, off, s[60:63], s97 offset:0
+ s_mov_b64 exec, -1
+ s_mov_b32 s20, 0x1000
+ s_mov_b32 s21, 0x2000

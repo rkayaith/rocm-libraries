@@ -1,0 +1,108 @@
+[
+  {
+    "shape": "8192_6144_25600",
+    "removed": "coalesced_lds_reuse",
+    "folded_into": "cross_tile_lds_prefetch",
+    "reason": "Coalesced staging supplies the contiguous cross-tile LDS refill layout; keep the complete child and measure it directly from MFMA/LDS interleave."
+  },
+  {
+    "shape": "8192_6144_25600",
+    "removed": "output_sc1nt_nll_barriers",
+    "folded_into": null,
+    "reason": "One-off final-tile reuse barrier removal has no later dependent and its prior -0.709 us is below 5.703 us spread; restore the preceding sc1/nt store kernel."
+  },
+  {
+    "shape": "32_5120_1152",
+    "removed": "early_partial_only",
+    "folded_into": "initm32_early",
+    "reason": "Early partial writes are integral to the existing parallel peer reload: publishing before the arrival atomic makes every peer available to the last arriver. Keep the complete parallel child. "
+  },
+  {
+    "shape": "32_5120_1152",
+    "removed": "fixed_schedule_generic",
+    "folded_into": "specialized_stock_reduce",
+    "reason": "Fixed five-tile body exists only to enable closed-form setup; keep the specialized child."
+  },
+  {
+    "shape": "32_5120_1152",
+    "removed": "padded_tile_map",
+    "folded_into": "partial_store_scope",
+    "reason": "Padding 36 row tiles to 40 supplies the XCD map used by device-scope partial communication. Keep the complete child, grid 160."
+  },
+  {
+    "shape": "32_5120_1152",
+    "removed": "compact_lds",
+    "folded_into": "s5_s5ds",
+    "reason": "Packed LDS stages supply the 5-way split child, which uses four K tiles per split; keep the complete child."
+  },
+  {
+    "shape": "32_5120_1792",
+    "removed": "early_partial_only",
+    "folded_into": "inits1792_early",
+    "reason": "Early partial writes are integral to the existing parallel peer reload: publishing before the arrival atomic makes every peer available to the last arriver. Keep the complete parallel child. "
+  },
+  {
+    "shape": "32_5120_1792",
+    "removed": "fixed_schedule_generic",
+    "folded_into": "specialized_stock_reduce",
+    "reason": "Fixed five-tile body exists only to enable closed-form setup; keep the specialized child."
+  },
+  {
+    "shape": "32_5120_1792",
+    "removed": "compact_lds",
+    "folded_into": null,
+    "reason": "Packed LDS only enabled the now-removed padded-grid mapping. The output hint changes four partial-store flags and needs neither. "
+  },
+  {
+    "shape": "32_5120_1792",
+    "removed": "nt1792_final",
+    "folded_into": null,
+    "reason": "56 row tiles already fill seven 8-tile groups; grid stays 224. Rebuild output hint on scale-preload, retaining its exact unpadded mapping and original LDS pitch. "
+  },
+  {
+    "shape": "512_5120_1152",
+    "removed": "b512_c08",
+    "reason": "Reverse the one-off loop trim in generated-loop descendants; emitted loops replace its bookkeeping. No later dependency."
+  },
+  {
+    "shape": "512_5120_1152",
+    "removed": "cont512_a4",
+    "folded_into": "b512_c14",
+    "reason": "Emit the final 11-stage activation ring and 3-tile weight lookahead once at prefetch-lookahead, rebuild intervening loops."
+  },
+  {
+    "shape": "512_5120_1152",
+    "removed": "b512_c15",
+    "folded_into": "cont512_a3",
+    "reason": "Keep WLB through intermediates; apply the final WLMB copy order once."
+  },
+  {
+    "shape": "512_5120_1152",
+    "removed": "cont512_a2",
+    "reason": "No layout/resource dependency: rebuild grouped prefetch and map on per-wave half copies; later wide-row copies define their own layout."
+  },
+  {
+    "shape": "2048_5120_1152",
+    "removed": "n2048b-original-chain_Pspl",
+    "folded_into": "n2048b-original-chain_Px4",
+    "reason": "Generator fused NLL already has six dwordx4 stores and 12 lane swaps; standalone lean serializes drain, adds 48 zero additions and doubles store count. Fold conversion contract into the wide-store child required by direct/whole-line epilogue."
+  },
+  {
+    "shape": "2048_5120_1152",
+    "removed": "n2048b-final1_e3",
+    "folded_into": "rotgap-timex1-chain-n2048_b2",
+    "reason": "Keep two stages until LDS-ring; emit final four stages once."
+  },
+  {
+    "shape": "2048_5120_1152",
+    "removed": "n2048b-original-chain_Psp",
+    "folded_into": "load_spread_even2",
+    "reason": "The initial generated-loop partial spread is superseded. Apply the full even placement once immediately after the first handwritten loop, carry it through scale preload, specialization and the four-stage ring."
+  },
+  {
+    "shape": "2048_5120_1152",
+    "removed": "rotgap-timex1-chain-n2048_c7",
+    "folded_into": "load_spread_even2",
+    "reason": "The full even placement is already present; the later completion row is removed in code."
+  }
+]
