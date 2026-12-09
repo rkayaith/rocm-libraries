@@ -1,0 +1,50 @@
+--- kernels/32_6144_25600-n25600_pre.s
++++ kernels/32_6144_25600-n25600_pre-diag.s
+@@ -2978,6 +2978,7 @@
+ .set sgprAddressScaleB, UNDEF
+ .set sgprAddressScaleA, UNDEF
+ label_KEEP_Generic_Ring:
++s_trap 2 // PLSKEEP_DIAGNOSTIC: forbidden generic store
+ s_waitcnt lgkmcnt(0)
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v18, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[60:67], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+@@ -3537,6 +3538,7 @@
+ v_add_u32 v94, s14, v94                            // coord 1 = (tid0%MI_m) + waveG1*MIB_n + MT1*SG1
+ s_branch label_NGLL_C1_PostInitNGLL                // PostLoopStoreInNll: PostLoopInitInNGLL done, skip plainNGLL
+ label_NGLL_C1_PlainNGLL:
++s_trap 2 // PLSKEEP_DIAGNOSTIC: forbidden generic store
+ /* NGLL_C1 start */
+ /* partition=0 subIterK=0 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+@@ -4006,6 +4008,7 @@
+ s_addc_u32 s57, s57, 0                             // add high and carry
+ s_setpc_b64 s[56:57]                               // branch to label_SkipPostLoopStore
+ label_NLL_C1_PlainNLL:
++s_trap 2 // PLSKEEP_DIAGNOSTIC: forbidden generic store
+ /* NLL_C1 start */
+ /* partition=0 subIterK=0 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+@@ -4152,6 +4155,7 @@
+ v_add_u32 v94, s14, v94                            // coord 1 = (tid0%MI_m) + waveG1*MIB_n + MT1*SG1
+ s_branch label_NGLL_C0_PostInitNGLL                // PostLoopStoreInNll: PostLoopInitInNGLL done, skip plainNGLL
+ label_NGLL_C0_PlainNGLL:
++s_trap 2 // PLSKEEP_DIAGNOSTIC: forbidden generic store
+ /* NGLL_C0 start */
+ /* partition=0 subIterK=0 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+@@ -4622,6 +4626,7 @@
+ s_addc_u32 s57, s57, 0                             // add high and carry
+ s_setpc_b64 s[56:57]                               // branch to label_SkipPostLoopStore
+ label_NLL_C0_PlainNLL:
++s_trap 2 // PLSKEEP_DIAGNOSTIC: forbidden generic store
+ /* NLL_C0 start */
+ /* partition=0 subIterK=0 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+@@ -4891,6 +4896,7 @@
+ /* FUSED NLL already stored D -> skip redundant post-loop store-init + store */
+ s_branch label_SkipPostLoopStore
+ label_DoPostLoopStore:
++s_trap 2 // PLSKEEP_DIAGNOSTIC: forbidden generic store
+ s_nop 1                                            // alpha >= numSgprPreload, wait for kern args before
+ s_and_b32 s8, s[sgprArgType], 0xff                 // mask ArgType domain (bits 8+ are internal flags)
+ s_cmp_eq_u32 s8, 3                                 // ArgType == 3 for General Batched GEMM

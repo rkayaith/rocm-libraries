@@ -1,0 +1,870 @@
+--- kernels/32_6144_25600-term_trim_entry.s
++++ kernels/32_6144_25600-cross_trim_entry.s
+@@ -2687,6 +2687,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 1: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(12) // CROSS_LR activation tile 1
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 8192, v8
++v_add_u32 v89, 8192, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[208:211], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 3
+ buffer_load_dwordx4 v[212:215], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 3
+ buffer_load_dwordx4 v[216:219], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 3
+@@ -2700,8 +2711,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 1 */
+-s_waitcnt vmcnt(16) // tile 1 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 4 -> VGPR buffer 0 */
+ buffer_load_dwordx4 v[96:99], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 4
+ buffer_load_dwordx4 v[100:103], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 4
+@@ -2712,10 +2721,6 @@
+ ds_read_b32 v92, v86 offset:8 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:12 // K-half 1
+ ds_read_b32 v84, v91 offset:256 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -2746,6 +2751,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 2: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(20) // CROSS_LR activation tile 2
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 16384, v8
++v_add_u32 v89, 16384, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[112:115], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 4
+ buffer_load_dwordx4 v[116:119], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 4
+ buffer_load_dwordx4 v[120:123], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 4
+@@ -2759,8 +2775,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 2 */
+-s_waitcnt vmcnt(24) // tile 2 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 5 -> VGPR buffer 1 */
+ buffer_load_dwordx4 v[128:131], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 5
+ buffer_load_dwordx4 v[132:135], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 5
+@@ -2771,10 +2785,6 @@
+ ds_read_b32 v92, v86 offset:16 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:20 // K-half 1
+ ds_read_b32 v84, v91 offset:512 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -2805,6 +2815,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 3: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(28) // CROSS_LR activation tile 3
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 24576, v8
++v_add_u32 v89, 24576, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[144:147], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 5
+ buffer_load_dwordx4 v[148:151], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 5
+ buffer_load_dwordx4 v[152:155], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 5
+@@ -2818,8 +2839,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 3 */
+-s_waitcnt vmcnt(32) // tile 3 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 6 -> VGPR buffer 2 */
+ buffer_load_dwordx4 v[160:163], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 6
+ buffer_load_dwordx4 v[164:167], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 6
+@@ -2830,10 +2849,6 @@
+ ds_read_b32 v92, v86 offset:24 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:28 // K-half 1
+ ds_read_b32 v84, v91 offset:768 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -2864,6 +2879,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 4: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(36) // CROSS_LR activation tile 4
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 32768, v8
++v_add_u32 v89, 32768, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[176:179], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 6
+ buffer_load_dwordx4 v[180:183], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 6
+ buffer_load_dwordx4 v[184:187], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 6
+@@ -2877,8 +2903,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 4 */
+-s_waitcnt vmcnt(40) // tile 4 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 7 -> VGPR buffer 3 */
+ buffer_load_dwordx4 v[192:195], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 7
+ buffer_load_dwordx4 v[196:199], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 7
+@@ -2889,10 +2913,6 @@
+ ds_read_b32 v92, v86 offset:32 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:36 // K-half 1
+ ds_read_b32 v84, v91 offset:1024 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -2923,6 +2943,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 5: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 5
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 40960, v8
++v_add_u32 v89, 40960, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[208:211], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 7
+ buffer_load_dwordx4 v[212:215], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 7
+ buffer_load_dwordx4 v[216:219], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 7
+@@ -2936,8 +2967,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 5 */
+-s_waitcnt vmcnt(44) // tile 5 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 8 -> VGPR buffer 0 */
+ buffer_load_dwordx4 v[96:99], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 8
+ buffer_load_dwordx4 v[100:103], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 8
+@@ -2948,10 +2977,6 @@
+ ds_read_b32 v92, v86 offset:40 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:44 // K-half 1
+ ds_read_b32 v84, v91 offset:1280 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -2982,6 +3007,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 6: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 6
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 0, v8
++v_add_u32 v89, 0, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[112:115], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 8
+ buffer_load_dwordx4 v[116:119], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 8
+ buffer_load_dwordx4 v[120:123], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 8
+@@ -2995,8 +3031,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 6 */
+-s_waitcnt vmcnt(44) // tile 6 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 9 -> VGPR buffer 1 */
+ buffer_load_dwordx4 v[128:131], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 9
+ buffer_load_dwordx4 v[132:135], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 9
+@@ -3007,10 +3041,6 @@
+ ds_read_b32 v92, v86 offset:48 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:52 // K-half 1
+ ds_read_b32 v84, v91 offset:1536 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3041,6 +3071,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 7: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 7
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 8192, v8
++v_add_u32 v89, 8192, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[144:147], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 9
+ buffer_load_dwordx4 v[148:151], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 9
+ buffer_load_dwordx4 v[152:155], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 9
+@@ -3054,8 +3095,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 7 */
+-s_waitcnt vmcnt(44) // tile 7 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 10 -> VGPR buffer 2 */
+ buffer_load_dwordx4 v[160:163], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 10
+ buffer_load_dwordx4 v[164:167], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 10
+@@ -3066,10 +3105,6 @@
+ ds_read_b32 v92, v86 offset:56 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:60 // K-half 1
+ ds_read_b32 v84, v91 offset:1792 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3100,6 +3135,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 8: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 8
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 16384, v8
++v_add_u32 v89, 16384, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[176:179], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 10
+ buffer_load_dwordx4 v[180:183], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 10
+ buffer_load_dwordx4 v[184:187], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 10
+@@ -3113,8 +3159,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 8 */
+-s_waitcnt vmcnt(44) // tile 8 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 11 -> VGPR buffer 3 */
+ buffer_load_dwordx4 v[192:195], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 11
+ buffer_load_dwordx4 v[196:199], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 11
+@@ -3125,10 +3169,6 @@
+ ds_read_b32 v92, v86 offset:64 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:68 // K-half 1
+ ds_read_b32 v84, v91 offset:2048 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3159,6 +3199,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 9: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 9
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 24576, v8
++v_add_u32 v89, 24576, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[208:211], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 11
+ buffer_load_dwordx4 v[212:215], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 11
+ buffer_load_dwordx4 v[216:219], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 11
+@@ -3172,8 +3223,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 9 */
+-s_waitcnt vmcnt(44) // tile 9 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 12 -> VGPR buffer 0 */
+ buffer_load_dwordx4 v[96:99], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 12
+ buffer_load_dwordx4 v[100:103], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 12
+@@ -3184,10 +3233,6 @@
+ ds_read_b32 v92, v86 offset:72 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:76 // K-half 1
+ ds_read_b32 v84, v91 offset:2304 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3218,6 +3263,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 10: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 10
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 32768, v8
++v_add_u32 v89, 32768, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[112:115], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 12
+ buffer_load_dwordx4 v[116:119], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 12
+ buffer_load_dwordx4 v[120:123], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 12
+@@ -3231,8 +3287,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 10 */
+-s_waitcnt vmcnt(44) // tile 10 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 13 -> VGPR buffer 1 */
+ buffer_load_dwordx4 v[128:131], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 13
+ buffer_load_dwordx4 v[132:135], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 13
+@@ -3243,10 +3297,6 @@
+ ds_read_b32 v92, v86 offset:80 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:84 // K-half 1
+ ds_read_b32 v84, v91 offset:2560 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3277,6 +3327,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 11: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 11
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 40960, v8
++v_add_u32 v89, 40960, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[144:147], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 13
+ buffer_load_dwordx4 v[148:151], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 13
+ buffer_load_dwordx4 v[152:155], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 13
+@@ -3290,8 +3351,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 11 */
+-s_waitcnt vmcnt(44) // tile 11 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 14 -> VGPR buffer 2 */
+ buffer_load_dwordx4 v[160:163], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 14
+ buffer_load_dwordx4 v[164:167], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 14
+@@ -3302,10 +3361,6 @@
+ ds_read_b32 v92, v86 offset:88 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:92 // K-half 1
+ ds_read_b32 v84, v91 offset:2816 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3336,6 +3391,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 12: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 12
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 0, v8
++v_add_u32 v89, 0, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[176:179], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 14
+ buffer_load_dwordx4 v[180:183], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 14
+ buffer_load_dwordx4 v[184:187], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 14
+@@ -3349,8 +3415,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 12 */
+-s_waitcnt vmcnt(44) // tile 12 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 15 -> VGPR buffer 3 */
+ buffer_load_dwordx4 v[192:195], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 15
+ buffer_load_dwordx4 v[196:199], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 15
+@@ -3361,10 +3425,6 @@
+ ds_read_b32 v92, v86 offset:96 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:100 // K-half 1
+ ds_read_b32 v84, v91 offset:3072 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3395,6 +3455,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 13: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 13
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 8192, v8
++v_add_u32 v89, 8192, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[208:211], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 15
+ buffer_load_dwordx4 v[212:215], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 15
+ buffer_load_dwordx4 v[216:219], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 15
+@@ -3408,8 +3479,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 13 */
+-s_waitcnt vmcnt(44) // tile 13 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 16 -> VGPR buffer 0 */
+ buffer_load_dwordx4 v[96:99], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 16
+ buffer_load_dwordx4 v[100:103], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 16
+@@ -3420,10 +3489,6 @@
+ ds_read_b32 v92, v86 offset:104 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:108 // K-half 1
+ ds_read_b32 v84, v91 offset:3328 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3454,6 +3519,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 14: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 14
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 16384, v8
++v_add_u32 v89, 16384, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[112:115], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 16
+ buffer_load_dwordx4 v[116:119], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 16
+ buffer_load_dwordx4 v[120:123], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 16
+@@ -3467,8 +3543,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 14 */
+-s_waitcnt vmcnt(44) // tile 14 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 17 -> VGPR buffer 1 */
+ buffer_load_dwordx4 v[128:131], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 17
+ buffer_load_dwordx4 v[132:135], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 17
+@@ -3479,10 +3553,6 @@
+ ds_read_b32 v92, v86 offset:112 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:116 // K-half 1
+ ds_read_b32 v84, v91 offset:3584 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3513,6 +3583,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 15: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 15
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 24576, v8
++v_add_u32 v89, 24576, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[144:147], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 17
+ buffer_load_dwordx4 v[148:151], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 17
+ buffer_load_dwordx4 v[152:155], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 17
+@@ -3526,8 +3607,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 15 */
+-s_waitcnt vmcnt(44) // tile 15 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 18 -> VGPR buffer 2 */
+ buffer_load_dwordx4 v[160:163], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 18
+ buffer_load_dwordx4 v[164:167], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 18
+@@ -3538,10 +3617,6 @@
+ ds_read_b32 v92, v86 offset:120 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:124 // K-half 1
+ ds_read_b32 v84, v91 offset:3840 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3572,6 +3647,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 16: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 16
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 32768, v8
++v_add_u32 v89, 32768, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[176:179], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 18
+ buffer_load_dwordx4 v[180:183], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 18
+ buffer_load_dwordx4 v[184:187], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 18
+@@ -3585,8 +3671,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 16 */
+-s_waitcnt vmcnt(44) // tile 16 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 19 -> VGPR buffer 3 */
+ buffer_load_dwordx4 v[192:195], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 19
+ buffer_load_dwordx4 v[196:199], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 19
+@@ -3597,10 +3681,6 @@
+ ds_read_b32 v92, v86 offset:128 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:132 // K-half 1
+ ds_read_b32 v84, v91 offset:4096 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3631,6 +3711,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 17: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 17
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 40960, v8
++v_add_u32 v89, 40960, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[208:211], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 19
+ buffer_load_dwordx4 v[212:215], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 19
+ buffer_load_dwordx4 v[216:219], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 19
+@@ -3644,8 +3735,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 17 */
+-s_waitcnt vmcnt(44) // tile 17 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 20 -> VGPR buffer 0 */
+ buffer_load_dwordx4 v[96:99], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 20
+ buffer_load_dwordx4 v[100:103], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 20
+@@ -3656,10 +3745,6 @@
+ ds_read_b32 v92, v86 offset:136 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:140 // K-half 1
+ ds_read_b32 v84, v91 offset:4352 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3690,6 +3775,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 18: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 18
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 0, v8
++v_add_u32 v89, 0, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[112:115], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 20
+ buffer_load_dwordx4 v[116:119], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 20
+ buffer_load_dwordx4 v[120:123], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 20
+@@ -3703,8 +3799,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 18 */
+-s_waitcnt vmcnt(44) // tile 18 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 21 -> VGPR buffer 1 */
+ buffer_load_dwordx4 v[128:131], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 21
+ buffer_load_dwordx4 v[132:135], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 21
+@@ -3715,10 +3809,6 @@
+ ds_read_b32 v92, v86 offset:144 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:148 // K-half 1
+ ds_read_b32 v84, v91 offset:4608 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3749,6 +3839,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 19: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(40) // CROSS_LR activation tile 19
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 8192, v8
++v_add_u32 v89, 8192, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[144:147], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 21
+ buffer_load_dwordx4 v[148:151], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 21
+ buffer_load_dwordx4 v[152:155], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 21
+@@ -3762,8 +3863,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 19 */
+-s_waitcnt vmcnt(44) // tile 19 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 22 -> VGPR buffer 2 */
+ buffer_load_dwordx4 v[160:163], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 22
+ buffer_load_dwordx4 v[164:167], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 22
+@@ -3774,10 +3873,6 @@
+ ds_read_b32 v92, v86 offset:152 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:156 // K-half 1
+ ds_read_b32 v84, v91 offset:4864 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3798,6 +3893,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 20: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(38) // CROSS_LR activation tile 20
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 16384, v8
++v_add_u32 v89, 16384, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[176:179], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 22
+ buffer_load_dwordx4 v[180:183], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 22
+ buffer_load_dwordx4 v[184:187], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 22
+@@ -3811,8 +3917,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 20 */
+-s_waitcnt vmcnt(42) // tile 20 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 23 -> VGPR buffer 3 */
+ buffer_load_dwordx4 v[192:195], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 23
+ buffer_load_dwordx4 v[196:199], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 23
+@@ -3823,10 +3927,6 @@
+ ds_read_b32 v92, v86 offset:160 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:164 // K-half 1
+ ds_read_b32 v84, v91 offset:5120 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3847,6 +3947,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 21: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(36) // CROSS_LR activation tile 21
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 24576, v8
++v_add_u32 v89, 24576, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ buffer_load_dwordx4 v[208:211], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 23
+ buffer_load_dwordx4 v[212:215], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 23
+ buffer_load_dwordx4 v[216:219], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 23
+@@ -3860,17 +3971,11 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 21 */
+-s_waitcnt vmcnt(40) // tile 21 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 24576, v8
+ v_add_u32 v89, 24576, v10
+ ds_read_b32 v92, v86 offset:168 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:172 // K-half 1
+ ds_read_b32 v84, v91 offset:5376 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3891,6 +3996,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 22: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(30) // CROSS_LR activation tile 22
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 32768, v8
++v_add_u32 v89, 32768, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+@@ -3898,17 +4014,11 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 22 */
+-s_waitcnt vmcnt(30) // tile 22 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 32768, v8
+ v_add_u32 v89, 32768, v10
+ ds_read_b32 v92, v86 offset:176 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:180 // K-half 1
+ ds_read_b32 v84, v91 offset:5632 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+@@ -3929,6 +4039,17 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* CROSS_LR next tile 23: K0 operands beyond native K-half PLR */
++s_waitcnt vmcnt(20) // CROSS_LR activation tile 23
++s_barrier // move next tile activation barrier ahead of current K1 MFMAs
++s_nop 7
++s_nop 7 // preserve MFMA operand WAR retirement before reusing K0 bank
++v_add_u32 v88, 40960, v8
++v_add_u32 v89, 40960, v10
++ds_read_b128 v[52:55], v88 offset:0
++ds_read_b128 v[56:59], v89 offset:0
++ds_read_b128 v[60:63], v88 offset:2048
++ds_read_b128 v[64:67], v89 offset:2048
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+@@ -3936,17 +4057,11 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 23 */
+-s_waitcnt vmcnt(20) // tile 23 activations landed (own loads)
+-s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 40960, v8
+ v_add_u32 v89, 40960, v10
+ ds_read_b32 v92, v86 offset:184 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:188 // K-half 1
+ ds_read_b32 v84, v91 offset:5888 // activation-scale panel
+-ds_read_b128 v[52:55], v88 offset:0
+-ds_read_b128 v[56:59], v89 offset:0
+-ds_read_b128 v[60:63], v88 offset:2048
+-ds_read_b128 v[64:67], v89 offset:2048
+ ds_read_b128 v[68:71], v88 offset:4096
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144

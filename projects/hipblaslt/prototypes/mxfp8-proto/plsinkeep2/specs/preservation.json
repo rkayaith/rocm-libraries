@@ -1,0 +1,74 @@
+{
+  "32_5120_1792": {
+    "fused_store_eligible": false,
+    "generated_flag": false,
+    "reason": "_GlobalAccumulation=MultipleBuffer is excluded by assignPostLoopStoreInNll.pairedStoreAvailable.",
+    "state_evidence": "specs/1792-mt16-state.json",
+    "tuned_comparator_fused_store": true,
+    "tuned_runtime_evidence": "results/mt-tuned-fused-32_5120_1792.json",
+    "runtime_diagnostic": "Current/frozen bitwise parity for every nondefault row; no fused store exists in the exact generated parent.",
+    "notes": [
+      "The exact MT16 branch state resolves PostLoopStoreInNll=false: _GlobalAccumulation=MultipleBuffer fails pairedStoreAvailable. GSU1 and LSU1 alone do not make this generated parent eligible; its source contains no fused NLL store to bypass.",
+      "Lean epilogue simplifies the generic epilogue through guarded direct BF16 accumulator conversion and contiguous lane stores. Its paired gain is independent of fused-store restoration. Specialized setup and prologue trim retain the original generated K loop.",
+      "The COL16_4R16-through-LDS and register-weight rows remain separate built steps. Both replacement loops preserve independent K128 local-read banks, native global-read spreading, aligned dword scale groups and exact byte selectors. Their added work is weight layout/delivery, rather than restoring those native features.",
+      "Every nondefault row matches its frozen original bitwise on four diagnostic slots, 20 determinism repeats and 300 stress launches. Full paired timing rotates 45 slots (>400 MiB). The unchanged tuned MT32 comparator is separately eligible and passes a generic-path trap diagnostic; the MT16 base and its descendants have no generated fused path."
+    ]
+  },
+  "32_5120_1152": {
+    "fused_store_eligible": false,
+    "generated_flag": false,
+    "reason": "_GlobalAccumulation=MultipleBuffer is excluded by assignPostLoopStoreInNll.pairedStoreAvailable.",
+    "state_evidence": "specs/1152-mt16-state.json",
+    "tuned_comparator_fused_store": true,
+    "tuned_runtime_evidence": "results/mt-tuned-fused-32_5120_1152.json",
+    "runtime_diagnostic": "Current/frozen bitwise parity for every nondefault row; no fused store exists in the exact generated parent.",
+    "notes": [
+      "The exact MT16 branch state resolves PostLoopStoreInNll=false: _GlobalAccumulation=MultipleBuffer fails pairedStoreAvailable. GSU1 and LSU1 alone do not make this generated parent eligible; its source contains no fused NLL store to bypass.",
+      "Lean epilogue simplifies the generic epilogue through guarded direct BF16 accumulator conversion and contiguous lane stores. Its paired gain is independent of fused-store restoration. Specialized setup and prologue trim retain the original generated K loop.",
+      "The COL16_4R16-through-LDS and register-weight rows remain separate built steps. Both replacement loops preserve independent K128 local-read banks, native global-read spreading, aligned dword scale groups and exact byte selectors. Their added work is weight layout/delivery, rather than restoring those native features.",
+      "Every nondefault row matches its frozen original bitwise on four diagnostic slots, 20 determinism repeats and 300 stress launches. Full paired timing rotates 70 slots (>400 MiB). The unchanged tuned MT32 comparator is separately eligible and passes a generic-path trap diagnostic; the MT16 base and its descendants have no generated fused path."
+    ]
+  },
+  "32_6144_25600": {
+    "fused_store_eligible": true,
+    "generated_flag": true,
+    "guard": "Exact whole-tile/whole-K launch plus alpha/beta/null-pointer/identity-activation guard; entry proof cached in v240 for specialization.",
+    "replacement_method": "Own generated NLL terminal body with replacement operand registers; generic layout-aware epilogue on ineligibility.",
+    "runtime_diagnostic": "Trap on generic stores, plain NLL/NGLL, replacement generic-final and specialized generic-entry; strict outputs prove fused eligible execution.",
+    "ineligible_evidence": [
+      "results/extra-alpha2-32_6144_25600.json",
+      "results/extra-relu-32_6144_25600.json"
+    ],
+    "native_store_remap": {
+      "requested_widths": [
+        2,
+        4,
+        8
+      ],
+      "legal_resolved_widths": [
+        2,
+        4,
+        4
+      ],
+      "resolved_plsin": [
+        false,
+        false,
+        false
+      ],
+      "bf16_store_bytes": 8,
+      "required_store_bytes": 16,
+      "decision": "Keep hand whole-line-output-store.",
+      "generation_evidence": "results/remap-generation.json",
+      "runtime_rejection": "results/extra-remap-32_6144_25600.json"
+    },
+    "notes": [
+      "The branch parent resolves PostLoopStoreInNll=true. Every replacement terminal uses its generated eight-MFMA fused NLL body and D-SRD setup. Known-null bias/identity activation side work is normalized out; actual BF16 conversion/permutations, store addressing and synchronization are retained until the explicit whole-line layout row.",
+      "Eligibility pointer/activation fields are prefetched ahead of early weights and retired before entry comparisons; this preserves the guard without introducing a late scalar-load stall. The exact guard proves M=25600, N=32, K=6144, batch1, alpha1, beta0, null scalar scales/ScaleAlphaVec/Bias, identity activation, no tail and one whole-K owner in the 200-workgroup grid. Ineligible alpha2 and ReLU5 launches pass through the layout-aware generic epilogue for every row.",
+      "Every rewritten path retains PLR1 K-half operand banks, dependency-safe native GR SPREAD and aligned scale groups. Compact scales changes panel residency; scale preload changes whole-K activation-scale residency; neither row restores alignment. There are no standalone local-read or aligned-scale restoration rows.",
+      "Unroll4 supplies the exact constant-stage loop used by register delivery. The fourth activation stage supports three-tile weight lookahead; compact-scales and deep activation lookahead retain that four-buffer emitter. These are capability prerequisites, rather than claimed standalone gains. Decoupled waits support independent early weights and deeper activation lookahead. Whole-K scale preload is required by that lookahead emitter.",
+      "Native SRVW2/4 are legal but disable PLSIN and emit 8-byte BF16 stores; requested8 resolves4. Their strict runtime probes also fail. None reproduces the 16-byte BF16 layout with fused NLL. The hand whole-line store remains an independently paired change.",
+      "Generic-path traps pass for all nondefault rows, including specialized entry. Current kernels equal frozen originals bitwise. Removal probes are fully validated built variants in the same final complete paired set. Lean epilogue, copy-issue-order, load-spread and unneeded final candidates are excluded from the actual code path. Ordinary output-store policy is independently retained after native XCC8. Next-tile K0 LDS prefetch is removed after final-level paired checks show no gain beyond noise and no downstream requirement.",
+      "XCD-grouping uses the native WorkGroupMappingXCC launch field, with its exact permutation also retained in early weight addressing and closed-form specialized setup. The ordinary generated fallback reads the same native field. The fixed mapping word and 200-workgroup grid are launch-spec preconditions; the runtime eligibility guard checks the shape, whole-K ownership and epilogue fields. Exact patch and tested alternatives are recorded in the manifest and native mapping audits."
+    ]
+  }
+}

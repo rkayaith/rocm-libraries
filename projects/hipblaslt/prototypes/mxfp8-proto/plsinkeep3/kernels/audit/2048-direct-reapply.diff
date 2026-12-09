@@ -1,0 +1,138 @@
+--- frozen/2048-direct-reapply.s
++++ 2048-direct-reapply.s
+@@ -3731,6 +3731,135 @@
+ /* NLL_C0 end */
+ label_NLL_C0_PostFusedNLL:
+ label_SkipToEnd:
++s_mov_b32 s10, 0
++s_branch label_Summation_End_26
++/* n2048b: direct lean store (launch-specific, see patch_direct.py) */
++s_mov_b32 m0, 0x30000                        // DS clamp above every LDS address used here
++s_nop 7
++s_nop 7
++v_accvgpr_read_b32 v120, acc0
++v_accvgpr_read_b32 v121, acc1
++v_accvgpr_read_b32 v122, acc2
++v_accvgpr_read_b32 v123, acc3
++v_accvgpr_read_b32 v124, acc4
++v_accvgpr_read_b32 v125, acc5
++v_accvgpr_read_b32 v126, acc6
++v_accvgpr_read_b32 v127, acc7
++v_accvgpr_read_b32 v128, acc8
++v_accvgpr_read_b32 v129, acc9
++v_accvgpr_read_b32 v130, acc10
++v_accvgpr_read_b32 v131, acc11
++v_accvgpr_read_b32 v132, acc12
++v_accvgpr_read_b32 v133, acc13
++v_accvgpr_read_b32 v134, acc14
++v_accvgpr_read_b32 v135, acc15
++v_accvgpr_read_b32 v136, acc16
++v_accvgpr_read_b32 v137, acc17
++v_accvgpr_read_b32 v138, acc18
++v_accvgpr_read_b32 v139, acc19
++v_accvgpr_read_b32 v140, acc20
++v_accvgpr_read_b32 v141, acc21
++v_accvgpr_read_b32 v142, acc22
++v_accvgpr_read_b32 v143, acc23
++v_accvgpr_read_b32 v144, acc24
++v_accvgpr_read_b32 v145, acc25
++v_accvgpr_read_b32 v146, acc26
++v_accvgpr_read_b32 v147, acc27
++v_accvgpr_read_b32 v148, acc28
++v_accvgpr_read_b32 v149, acc29
++v_accvgpr_read_b32 v150, acc30
++v_accvgpr_read_b32 v151, acc31
++v_accvgpr_read_b32 v152, acc32
++v_accvgpr_read_b32 v153, acc33
++v_accvgpr_read_b32 v154, acc34
++v_accvgpr_read_b32 v155, acc35
++v_accvgpr_read_b32 v156, acc36
++v_accvgpr_read_b32 v157, acc37
++v_accvgpr_read_b32 v158, acc38
++v_accvgpr_read_b32 v159, acc39
++v_accvgpr_read_b32 v160, acc40
++v_accvgpr_read_b32 v161, acc41
++v_accvgpr_read_b32 v162, acc42
++v_accvgpr_read_b32 v163, acc43
++v_accvgpr_read_b32 v164, acc44
++v_accvgpr_read_b32 v165, acc45
++v_accvgpr_read_b32 v166, acc46
++v_accvgpr_read_b32 v167, acc47
++s_mul_i32 s8, s[sgprWorkGroup1], 96
++s_sub_u32 s9, s[sgprSizesFree+1], s8   // tokens left
++s_min_u32 s9, s9, 96
++s_mul_i32 s9, s9, s[sgprStridesD]
++s_lshl_b32 s14, s9, 1   // num_records
++s_mul_i32 s8, s8, s[sgprStridesD]
++s_mul_hi_u32 s9, s8, 2
++s_lshl_b32 s8, s8, 1
++s_add_u32 s12, s[sgprAddressD], s8
++s_addc_u32 s13, s[sgprAddressD+1], s9
++s_mov_b32 s15, Srd127_96
++v_and_b32 v192, 63, v[vgprSerial]
++v_lshrrev_b32 v193, 4, v192
++v_and_b32 v196, 1, v193
++v_lshrrev_b32 v193, 1, v193
++v_lshlrev_b32 v193, 3, v193
++v_lshl_add_u32 v193, v196, 4, v193
++s_mul_i32 s8, s[sgprWorkGroup0], 128
++v_add_u32 v193, s8, v193
++v_lshrrev_b32 v195, 6, v[vgprSerial]
++v_lshl_add_u32 v193, v195, 5, v193     // m
++v_and_b32 v194, 15, v192
++v_mul_lo_u32 v195, v194, s[sgprStridesD]
++v_add_u32 v195, v195, v193
++v_lshlrev_b32 v195, 1, v195                // byte offset of (m, n) relative to the token tile
++s_mul_i32 s9, s[sgprStridesD], 32          // 16 tokens (bytes)
++v_cvt_pk_bf16_f32 v168, v120, v121
++v_cvt_pk_bf16_f32 v169, v122, v123
++v_cvt_pk_bf16_f32 v170, v124, v125
++v_cvt_pk_bf16_f32 v171, v126, v127
++v_cvt_pk_bf16_f32 v172, v128, v129
++v_cvt_pk_bf16_f32 v173, v130, v131
++v_cvt_pk_bf16_f32 v174, v132, v133
++v_cvt_pk_bf16_f32 v175, v134, v135
++v_cvt_pk_bf16_f32 v176, v136, v137
++v_cvt_pk_bf16_f32 v177, v138, v139
++v_cvt_pk_bf16_f32 v178, v140, v141
++v_cvt_pk_bf16_f32 v179, v142, v143
++v_cvt_pk_bf16_f32 v180, v144, v145
++v_cvt_pk_bf16_f32 v181, v146, v147
++v_cvt_pk_bf16_f32 v182, v148, v149
++v_cvt_pk_bf16_f32 v183, v150, v151
++v_cvt_pk_bf16_f32 v184, v152, v153
++v_cvt_pk_bf16_f32 v185, v154, v155
++v_cvt_pk_bf16_f32 v186, v156, v157
++v_cvt_pk_bf16_f32 v187, v158, v159
++v_cvt_pk_bf16_f32 v188, v160, v161
++v_cvt_pk_bf16_f32 v189, v162, v163
++v_cvt_pk_bf16_f32 v190, v164, v165
++v_cvt_pk_bf16_f32 v191, v166, v167
++v_permlane16_swap_b32 v168, v170
++v_permlane16_swap_b32 v169, v171
++v_permlane16_swap_b32 v172, v174
++v_permlane16_swap_b32 v173, v175
++v_permlane16_swap_b32 v176, v178
++v_permlane16_swap_b32 v177, v179
++v_permlane16_swap_b32 v180, v182
++v_permlane16_swap_b32 v181, v183
++v_permlane16_swap_b32 v184, v186
++v_permlane16_swap_b32 v185, v187
++v_permlane16_swap_b32 v188, v190
++v_permlane16_swap_b32 v189, v191
++s_nop 1
++buffer_store_dwordx4 v[168:171], v195, s[12:15], 0 offen offset:0
++v_add_u32 v195, s9, v195
++buffer_store_dwordx4 v[172:175], v195, s[12:15], 0 offen offset:0
++v_add_u32 v195, s9, v195
++buffer_store_dwordx4 v[176:179], v195, s[12:15], 0 offen offset:0
++v_add_u32 v195, s9, v195
++buffer_store_dwordx4 v[180:183], v195, s[12:15], 0 offen offset:0
++v_add_u32 v195, s9, v195
++buffer_store_dwordx4 v[184:187], v195, s[12:15], 0 offen offset:0
++v_add_u32 v195, s9, v195
++buffer_store_dwordx4 v[188:191], v195, s[12:15], 0 offen offset:0
++s_endpgm
+ 
+ // numIterL = LOCAL_SPLITU * min(sizeL % LOCAL_DEPTHU, DEPTHU / LOCAL_SPLITU)
+ s_and_b32 s[sgprLoopCounterL], 255, s[sgprSizesSum+0] // s[sgprLoopCounterL] = s[sgprSizesSum+0] % 256

@@ -1,0 +1,68 @@
+--- kernels/rebuilt/epilogue_overlap.s
++++ kernels/fullwait-controls/epilogue_overlap_lgkm0.s
+@@ -2922,18 +2922,18 @@
+ ds_read_b128 v[180:183], v197 offset:13056
+ ds_read_b128 v[184:187], v197 offset:17408
+ ds_read_b128 v[188:191], v197 offset:21760
+-s_waitcnt lgkmcnt(5)
++s_waitcnt lgkmcnt(0)
+ buffer_store_dwordx4 v[168:171], v195, s[12:15], 0 offen offset:0 nt
+-s_waitcnt lgkmcnt(4)
++s_waitcnt lgkmcnt(0)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[172:175], v195, s[12:15], 0 offen offset:0 nt
+-s_waitcnt lgkmcnt(3)
++s_waitcnt lgkmcnt(0)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[176:179], v195, s[12:15], 0 offen offset:0 nt
+-s_waitcnt lgkmcnt(2)
++s_waitcnt lgkmcnt(0)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[180:183], v195, s[12:15], 0 offen offset:0 nt
+-s_waitcnt lgkmcnt(1)
++s_waitcnt lgkmcnt(0)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[184:187], v195, s[12:15], 0 offen offset:0 nt
+ s_waitcnt lgkmcnt(0)
+@@ -3073,18 +3073,18 @@
+ ds_read_b128 v[180:183], v197 offset:13056
+ ds_read_b128 v[184:187], v197 offset:17408
+ ds_read_b128 v[188:191], v197 offset:21760
+-s_waitcnt lgkmcnt(5)
++s_waitcnt lgkmcnt(0)
+ buffer_store_dwordx4 v[168:171], v195, s[12:15], 0 offen offset:0 nt
+-s_waitcnt lgkmcnt(4)
++s_waitcnt lgkmcnt(0)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[172:175], v195, s[12:15], 0 offen offset:0 nt
+-s_waitcnt lgkmcnt(3)
++s_waitcnt lgkmcnt(0)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[176:179], v195, s[12:15], 0 offen offset:0 nt
+-s_waitcnt lgkmcnt(2)
++s_waitcnt lgkmcnt(0)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[180:183], v195, s[12:15], 0 offen offset:0 nt
+-s_waitcnt lgkmcnt(1)
++s_waitcnt lgkmcnt(0)
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[184:187], v195, s[12:15], 0 offen offset:0 nt
+ s_waitcnt lgkmcnt(0)
+@@ -4207,7 +4207,7 @@
+ 
+ /* 16bit dwordx4: lane_group*8 already hoisted out of the batch preamble */
+ 
+-s_waitcnt lgkmcnt(2)                               // dscnt(2) = 4 - 1 (bias) - 1 (scaleAlphaVec) (interleaved)
++s_waitcnt lgkmcnt(0)                               // dscnt(2) = 4 - 1 (bias) - 1 (scaleAlphaVec) (interleaved)
+ v_pk_mul_f32 v[vgprValuC+20:vgprValuC+20+1], v[80:81], v[vgprValuC+20:vgprValuC+20+1] // *= ScaleAlphaVecVMulPK(80)(0)
+ v_pk_mul_f32 v[vgprValuC+22:vgprValuC+22+1], v[82:83], v[vgprValuC+22:vgprValuC+22+1] // *= ScaleAlphaVecVMulPK(80)(2)
+ v_pk_add_f32 v[14:15], v[76:77], v[vgprValuC+20:vgprValuC+20+1] // C += bias
+@@ -5184,7 +5184,7 @@
+ 
+ /* 16bit dwordx4: lane_group*8 already hoisted out of the batch preamble */
+ 
+-s_waitcnt lgkmcnt(2), vmcnt(11)                    // vlcnt(11) = 12 - 1 (beta) vscnt(0) dscnt(2) = 4 - 1 (bias) - 1 (scaleAlphaVec) (interleaved)
++s_waitcnt lgkmcnt(0), vmcnt(11)                    // vlcnt(11) = 12 - 1 (beta) vscnt(0) dscnt(2) = 4 - 1 (bias) - 1 (scaleAlphaVec) (interleaved)
+ v_pk_mul_f32 v[vgprValuC+20:vgprValuC+20+1], v[84:85], v[vgprValuC+20:vgprValuC+20+1] // *= ScaleAlphaVecVMulPK(84)(0)
+ v_pk_mul_f32 v[vgprValuC+22:vgprValuC+22+1], v[86:87], v[vgprValuC+22:vgprValuC+22+1] // *= ScaleAlphaVecVMulPK(84)(2)
+ v_cvt_f32_bf16 v14, v76 src0_sel:WORD_0            // cvt bf16 to fp32. 

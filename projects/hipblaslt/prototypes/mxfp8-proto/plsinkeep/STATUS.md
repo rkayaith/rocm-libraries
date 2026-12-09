@@ -1,0 +1,31 @@
+# plsinkeep status
+
+2026-12-09T18:09Z: Read brief, common rules, coordinator, fix list and shared environment record. Preparing own checkout and immutable input copies. GPU-free static eligibility and path audit first.
+
+2026-12-09T18:17Z: Scope reduced to four short-K chains on GPU5. Own immutable input freeze and container installation passed. All 73 custom rows assemble; changed rows scan hazard-clean. The first preserved ring passed strict FP32, 20x determinism, 300 stress and exact frozen-row comparison. Full per-slot frozen/diagnostic checks are running. METHOD.md records the generated store transplant and fallback approach.
+
+2026-12-09T18:44Z: All four chains passed preserved-store strict checks on every rotating slot, 20 determinism and 300 stress launches, frozen-row bitwise comparisons and generic-path trap diagnostics (v3). The native PLR/SPREAD/aligned-scale control passed both M=4096/8192 N32 chains and M5120 N32; N128 is under diagnosis. Generated MIArchVgpr and MT16x32 one-wave parents both generated and passed GPU5 probes. Replacing the hand XCD map with the exact emitted chiplet_transform component.
+
+2026-12-09T19:05Z: Tightened preservation after audit: every replacement now transplants the generated fused NLL body, including former lean descendants; generated one-wave uses its own emitted fused block. Lean rows are instruction-identical to their ring controls and will be removed with built paired evidence. Revalidating exact sources after hazard fixes; current data are not final.
+
+2026-12-09T19:44Z: Priority M4096/N32 passed full-slot strict/frozen/trap checks and alpha2 fallback including actual generated MT16x32 one-wave parent. Initial three-order paired set complete. Four additional low-value rows removed in code with rebased descendants and controls; exact revalidation and paired removal set running. No other chain work started.
+
+2026-12-09T19:54Z: M=4096 N=32 K=1280 READY, published 400cc892b47ec1b45a9d5781fc7668117ec91020, exact measurement sources dedd1d0b07028eb77c5296b579737fb156499db3. Three final paired orders: final 3.6502678 us vs FlyDSL 3.4852787 us, paired +0.1656234 us. Eight rows removed with built controls; store-hint moved after actual generated one-wave tile. Remote measurement-host/public GitHub byte verification passed, and authorized READY prompt sent. Container remains running for remaining chains.
+
+READY2 audit: paired historical sepopt final against READY1; built individual final add-backs and old-tail combinations. Additional controls specialize unused generated optional/batch store setup and one-wave redundant barriers; generated NLL store bundle remains. GPU5 only.
+
+2026-12-09T21:01Z: Resumed after checkpoint. M4096/N32 READY2 source/result remains verified at 13cef4e4, 3.085 us. Applied specialized-epilogue naming locally. M8192/N32 final-level tail experiment built with native fused store, PLR1, per-atom SPREAD, aligned reads and generated MIArchVgpr; hazard scan passed 38 custom kernels. Preparing remote paired experiment before final chain selection.
+
+2026-12-09T21:08Z: M8192/N32 initial final-level paired run completed (three accepted orders): preserved final 3.918 us vs FlyDSL 4.140 and historical sepopt 3.860. Final omissions show entry/window/cross/partial/aligned/generated-specialization gains; plain-store hint is within noise. Testing redundant generated final-tile barrier removal next. CPU preparation found N128 already has disjoint native scale banks; keeping them avoids invalid v256+ registers. S5120 aligned b64 reads use even-aligned alternate scale registers and nonoverlapping store scratch for invariant addresses.
+
+2026-12-09T21:31Z: M8192/N32 completed at 3.843468 us versus FlyDSL 4.147285 us, paired -0.303475 us; historical sepopt final 3.867131 us, paired current-final minus sepopt -0.025476 us. Three accepted orders and all frozen/trap/alpha2/allocated-ScaleA checks passed. Final omission controls retain activation lookahead, partial waits, cross reads, aligned hoisting, generated setup specialization, entry fill, larger weight issue window and residual orphan trim. Plain-store hint removed: add-back -0.006799 us with 0.011201 us paired spread. M5120/N32 initial final-level sweep running; N128 constant-divisor native XCC and extra LDS atom spreading prepared on CPU.
+
+2026-12-09T21:57Z: M5120 fused benchmark passed three orders at 4.281 us, all final omissions meaningful. Alpha2 fallback uncovered the aligned b64 scale-bank rename missing in the generic final MFMA arm; fixed only that arm and rerunning complete set/checks.
+
+2026-12-09T22:03Z: M5120/N32 completed all full final checks after scale-bank fallback fix. Three full final orders: 4.2863 us versus FlyDSL 4.4550 us. Small aligned-hoist gain confirmed in three additional paired final-omission orders: removing it regressed 0.008124 us, spread 0.006776 us; retained. Immutable completed snapshot saved. Starting N128 initial sweep.
+
+2026-12-09T22:19Z: N128 native aligned groups beat equivalent hand b64 reads by 0.13 us. Native XCC dynamic-divisor sequence costs 0.177 us and was fixed inside the generator component using its constant divisor eight. Corrected residual orphan trim handles v126/v127 rather than N32 v94/v95. Final candidate with cross prefetch omitted: 4.026844 us versus sepopt 4.038925 us; complete chain plus final controls being built.
+
+2026-12-09T22:21Z: N128 complete first final chain has 39 variants (38 custom), 37 fused-store trap diagnostics and clean CPU/CI static assembly/link scans. GPU5-only full paired set and frozen/trap/alpha2/allocated-ScaleA validation running. No GPU6/7 use.
+
+2026-12-09T22:36Z: All four chains completed on GPU5 only, with complete three-order final paired sets, strict every-slot/20-repeat/300-stress/negative/head-tail, frozen/trap, alpha2 and allocated-ScaleA checks. Finals (M/N/K): 4096/32/1280=3.084704 us; 8192/32/1280=3.843468 us; 5120/32/2048=4.286261 us; 4096/128/1280=3.989413 us. All beat FlyDSL. N128 final preserves aligned groups, native PLR1/SPREAD and generated fused NLL control, retains wide delivery after trim, and removes unneeded XCC map/entry/cross/read-spread rows with final-level paired evidence. Owned container stopped; publishing exact sources and report.

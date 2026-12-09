@@ -1,0 +1,21 @@
+--- kernels/32_6144_25600-add_loadspread.s
++++ kernels/32_6144_25600-term_entry.s
+@@ -712,9 +712,6 @@
+ s_mov_b64 s[84:85], s[sgprAddressMXSB:sgprAddressMXSB+1]
+ s_mov_b32 s86, 256
+ s_mov_b32 s87, Srd127_96 // SrdMXSB
+-s_mov_b32 s68, 24 // original epilogue guard state
+-s_mov_b32 s69, 0
+-s_mov_b32 s5, 0 // ArgType
+ // rb1b: specialized prologue constructs original SRDs, hand loop uses branch SRD aliases
+ s_mov_b64 s[72:73], s[76:77]
+ s_mov_b64 s[74:75], s[78:79]
+@@ -3939,8 +3936,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 23 */
+-s_load_dwordx8 s[88:95], s[sgprKernArgAddress:sgprKernArgAddress+1], 160 // lean: scaleA/B, scaleAlphaVec, bias
+-s_load_dword s98, s[sgprKernArgAddress:sgprKernArgAddress+1], 208 // lean: activation type
+ s_waitcnt vmcnt(20) // tile 23 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 40960, v8

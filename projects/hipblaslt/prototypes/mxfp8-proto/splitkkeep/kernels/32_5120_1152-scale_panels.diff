@@ -1,0 +1,251 @@
+--- frozen/32_5120_1152-scale_panels.s
++++ 32_5120_1152-scale_panels.s
+@@ -859,13 +859,23 @@
+ ds_read_b128 v[56:59], v11 offset:0
+ ds_read_b128 v[60:63], v9 offset:2048
+ ds_read_b128 v[64:67], v11 offset:2048
++v_and_b32 v228, 3, v14
++v_and_b32 v230, 0xfffffffc, v14
++ds_read_b64 v[224:225], v230 offset:0 // native aligned MXSA group
++v_and_b32 v229, 3, v17
++v_and_b32 v231, 0xfffffffc, v17
++ds_read_b64 v[226:227], v231 offset:0 // native aligned MXSB group
++s_waitcnt lgkmcnt(0) // native current half0 operands
++v_alignbyte_b32 v19, v225, v224, v228 // retain exact source scale byte window
++v_alignbyte_b32 v85, v227, v226, v229 // retain exact source scale byte window
++s_nop 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ ds_read_b128 v[68:71], v9 offset:4096
+ ds_read_b128 v[72:75], v11 offset:4096
+ ds_read_b128 v[76:79], v9 offset:6144
+ ds_read_b128 v[80:83], v11 offset:6144
+-ds_read_b32 v19, v14 offset:0 // MXSA
+-ds_read_b32 v85, v17 offset:0 // MXSB
+-s_waitcnt lgkmcnt(0)
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[60:67], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_waitcnt lgkmcnt(0) // current stage consumed before mapped refill
+ /* W3 -> v[176:207] */
+ buffer_load_dwordx4 v[176:179], v1, s[80:83], 0 offen offset:0 nt
+ buffer_load_dwordx4 v[180:183], v1, s[80:83], 0 offen offset:1024 nt
+@@ -873,6 +883,7 @@
+ buffer_load_dwordx4 v[188:191], v1, s[80:83], s19 offen offset:1024 nt
+ buffer_load_dwordx4 v[192:195], v1, s[80:83], 0 offen offset:2048 nt
+ buffer_load_dwordx4 v[196:199], v1, s[80:83], 0 offen offset:3072 nt
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[52:59], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[200:203], v1, s[80:83], s19 offen offset:2048 nt
+ buffer_load_dwordx4 v[204:207], v1, s[80:83], s19 offen offset:3072 nt
+ s_add_u32 s80, s80, 4096
+@@ -887,6 +898,7 @@
+ s_mov_b32 m0, 12160
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:128 lds
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[28:35], v[60:67], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_mov_b32 m0, 13184
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[84:87], 0 offen offset:128 lds
+@@ -904,28 +916,36 @@
+ buffer_load_dwordx4 v8, s[84:87], s19 offen offset:128 lds
+ s_add_u32 s84, s84, 256
+ s_addc_u32 s85, s85, 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[60:67], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[52:59], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[28:35], v[60:67], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_waitcnt lgkmcnt(0) // native current half1 operands
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[36:43], v[68:75], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[76:83], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-s_nop 7
+-s_nop 7 // WAR: MFMA source reads before the next LDS read / load overwrite
+-s_waitcnt vmcnt(32) // K tile 1 landed
++s_waitcnt vmcnt(32) // native next half available
+ ds_read_b128 v[52:55], v9 offset:18432
+ ds_read_b128 v[56:59], v11 offset:18432
+ ds_read_b128 v[60:63], v9 offset:20480
+ ds_read_b128 v[64:67], v11 offset:20480
++v_and_b32 v228, 3, v14
++v_and_b32 v230, 0xfffffffc, v14
++ds_read_b64 v[224:225], v230 offset:256 // native aligned MXSA group
++v_and_b32 v229, 3, v17
++v_and_b32 v231, 0xfffffffc, v17
++ds_read_b64 v[226:227], v231 offset:256 // native aligned MXSB group
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[76:83], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* splitkkeep: native PLR/SPREAD end tile */
++s_nop 7
++s_nop 7 // WAR: MFMA source reads before the next LDS read / load overwrite
++s_waitcnt lgkmcnt(0) // native current half0 operands
++v_alignbyte_b32 v19, v225, v224, v228 // retain exact source scale byte window
++v_alignbyte_b32 v85, v227, v226, v229 // retain exact source scale byte window
++s_nop 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[52:59], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ ds_read_b128 v[68:71], v9 offset:22528
+ ds_read_b128 v[72:75], v11 offset:22528
+ ds_read_b128 v[76:79], v9 offset:24576
+ ds_read_b128 v[80:83], v11 offset:24576
+-ds_read_b32 v19, v14 offset:256 // MXSA
+-ds_read_b32 v85, v17 offset:256 // MXSB
+-s_waitcnt lgkmcnt(0)
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[60:67], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_waitcnt lgkmcnt(0) // current stage consumed before mapped refill
+ /* W4 -> v[20:51] */
+ buffer_load_dwordx4 v[20:23], v1, s[80:83], 0 offen offset:0 nt
+ buffer_load_dwordx4 v[24:27], v1, s[80:83], 0 offen offset:1024 nt
+@@ -933,6 +953,7 @@
+ buffer_load_dwordx4 v[32:35], v1, s[80:83], s19 offen offset:1024 nt
+ buffer_load_dwordx4 v[36:39], v1, s[80:83], 0 offen offset:2048 nt
+ buffer_load_dwordx4 v[40:43], v1, s[80:83], 0 offen offset:3072 nt
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[52:59], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[44:47], v1, s[80:83], s19 offen offset:2048 nt
+ buffer_load_dwordx4 v[48:51], v1, s[80:83], s19 offen offset:3072 nt
+ s_add_u32 s80, s80, 4096
+@@ -947,6 +968,7 @@
+ s_mov_b32 m0, 30592
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[84:87], 0 offen offset:128 lds
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[60:67], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_mov_b32 m0, 31616
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v8, s[84:87], 0 offen offset:128 lds
+@@ -964,80 +986,105 @@
+ buffer_load_dwordx4 v8, s[84:87], s19 offen offset:128 lds
+ s_add_u32 s84, s84, 256
+ s_addc_u32 s85, s85, 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[52:59], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[60:67], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[52:59], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[60:67], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_waitcnt lgkmcnt(0) // native current half1 operands
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[68:75], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[76:83], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[68:75], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[76:83], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-s_nop 7
+-s_nop 7 // WAR: MFMA source reads before the next LDS read / load overwrite
+-s_waitcnt vmcnt(32) // K tile 2 landed
++s_waitcnt vmcnt(32) // native next half available
+ ds_read_b128 v[52:55], v9 offset:36864
+ ds_read_b128 v[56:59], v11 offset:36864
+ ds_read_b128 v[60:63], v9 offset:38912
+ ds_read_b128 v[64:67], v11 offset:38912
++v_and_b32 v228, 3, v14
++v_and_b32 v230, 0xfffffffc, v14
++ds_read_b64 v[224:225], v230 offset:512 // native aligned MXSA group
++v_and_b32 v229, 3, v17
++v_and_b32 v231, 0xfffffffc, v17
++ds_read_b64 v[226:227], v231 offset:512 // native aligned MXSB group
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[76:83], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[68:75], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[76:83], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* splitkkeep: native PLR/SPREAD end tile */
++s_nop 7
++s_nop 7 // WAR: MFMA source reads before the next LDS read / load overwrite
++s_waitcnt lgkmcnt(0) // native current half0 operands
++v_alignbyte_b32 v19, v225, v224, v228 // retain exact source scale byte window
++v_alignbyte_b32 v85, v227, v226, v229 // retain exact source scale byte window
++s_nop 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[52:59], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ ds_read_b128 v[68:71], v9 offset:40960
+ ds_read_b128 v[72:75], v11 offset:40960
+ ds_read_b128 v[76:79], v9 offset:43008
+ ds_read_b128 v[80:83], v11 offset:43008
+-ds_read_b32 v19, v14 offset:512 // MXSA
+-ds_read_b32 v85, v17 offset:512 // MXSB
+-s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[52:59], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[60:67], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[52:59], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[60:67], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_waitcnt lgkmcnt(0) // native current half1 operands
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[68:75], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[76:83], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[68:75], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[76:83], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-s_nop 7
+-s_nop 7 // WAR: MFMA source reads before the next LDS read / load overwrite
+-s_waitcnt vmcnt(16) // K tile 3 landed
++s_waitcnt vmcnt(16) // native next half available
+ ds_read_b128 v[52:55], v9 offset:0
+ ds_read_b128 v[56:59], v11 offset:0
+ ds_read_b128 v[60:63], v9 offset:2048
+ ds_read_b128 v[64:67], v11 offset:2048
++v_and_b32 v228, 3, v14
++v_and_b32 v230, 0xfffffffc, v14
++ds_read_b64 v[224:225], v230 offset:768 // native aligned MXSA group
++v_and_b32 v229, 3, v17
++v_and_b32 v231, 0xfffffffc, v17
++ds_read_b64 v[226:227], v231 offset:768 // native aligned MXSB group
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[76:83], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[68:75], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[168:175], v[76:83], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* splitkkeep: native PLR/SPREAD end tile */
++s_nop 7
++s_nop 7 // WAR: MFMA source reads before the next LDS read / load overwrite
++s_waitcnt lgkmcnt(0) // native current half0 operands
++v_alignbyte_b32 v19, v225, v224, v228 // retain exact source scale byte window
++v_alignbyte_b32 v85, v227, v226, v229 // retain exact source scale byte window
++s_nop 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[52:59], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ ds_read_b128 v[68:71], v9 offset:4096
+ ds_read_b128 v[72:75], v11 offset:4096
+ ds_read_b128 v[76:79], v9 offset:6144
+ ds_read_b128 v[80:83], v11 offset:6144
+-ds_read_b32 v19, v14 offset:768 // MXSA
+-ds_read_b32 v85, v17 offset:768 // MXSB
+-s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[52:59], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[60:67], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[52:59], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[60:67], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_waitcnt lgkmcnt(0) // native current half1 operands
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[68:75], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[76:83], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[68:75], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[76:83], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-s_nop 7
+-s_nop 7 // WAR: MFMA source reads before the next LDS read / load overwrite
+-s_waitcnt vmcnt(0) // K tile 4 landed
++s_waitcnt vmcnt(0) // native next half available
+ ds_read_b128 v[52:55], v9 offset:18432
+ ds_read_b128 v[56:59], v11 offset:18432
+ ds_read_b128 v[60:63], v9 offset:20480
+ ds_read_b128 v[64:67], v11 offset:20480
++v_and_b32 v228, 3, v14
++v_and_b32 v230, 0xfffffffc, v14
++ds_read_b64 v[224:225], v230 offset:1024 // native aligned MXSA group
++v_and_b32 v229, 3, v17
++v_and_b32 v231, 0xfffffffc, v17
++ds_read_b64 v[226:227], v231 offset:1024 // native aligned MXSB group
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[76:83], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[68:75], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[76:83], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* splitkkeep: native PLR/SPREAD end tile */
++s_nop 7
++s_nop 7 // WAR: MFMA source reads before the next LDS read / load overwrite
++s_waitcnt lgkmcnt(0) // native current half0 operands
++v_alignbyte_b32 v19, v225, v224, v228 // retain exact source scale byte window
++v_alignbyte_b32 v85, v227, v226, v229 // retain exact source scale byte window
++s_nop 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ ds_read_b128 v[68:71], v9 offset:22528
+ ds_read_b128 v[72:75], v11 offset:22528
+ ds_read_b128 v[76:79], v9 offset:24576
+ ds_read_b128 v[80:83], v11 offset:24576
+-ds_read_b32 v19, v14 offset:1024 // MXSA
+-ds_read_b32 v85, v17 offset:1024 // MXSB
+-s_waitcnt lgkmcnt(0)
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[60:67], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[52:59], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[28:35], v[60:67], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_waitcnt lgkmcnt(0) // native current half1 operands
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[36:43], v[68:75], acc[0:3], v19, v85 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[76:83], acc[8:11], v19, v85 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v19, v85 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* splitkkeep: native PLR/SPREAD end tile */
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next LDS read / load overwrite
+ s_nop 7 // MFMA results -> accvgpr reads

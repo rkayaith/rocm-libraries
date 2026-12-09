@@ -1,0 +1,66 @@
+--- kernels/2048_5120_1152-n2048b-final1_ds.s
++++ kernels/generic/2048_5120_1152-n2048b-final1_ds.s
+@@ -2449,6 +2449,7 @@
+ /* PostLoopStoreInNll front guard: FUSED iff (no tail) && beta==0 && full-tile, else PLAIN */
+ 
+ /* Fused-store guard: FULL eligibility hoisted (no-tail && beta==0 && full-tile(M,N) && SK-owner && alpha==1 && SAV==null) -> PostLoopFusedStore, else -> label_NGLL_C1_PlainNGLL */
++s_mov_b32 s10, 0 // diagnostic: force layout-aware generic route
+ s_cmp_eq_u32 s[sgprPostLoopFusedStore], 1          // fused guard: hoisted full eligibility == 1?
+ s_cbranch_scc1 label_NoBranch_16                   // Only branch on scc0
+ // not eligible -> not fused (long)
+@@ -2694,6 +2695,7 @@
+ /* PostLoopStoreInNll front guard: FUSED iff (no tail) && beta==0 && full-tile, else PLAIN */
+ 
+ /* Fused-store guard: FULL eligibility hoisted (no-tail && beta==0 && full-tile(M,N) && SK-owner && alpha==1 && SAV==null) -> PostLoopFusedStore, else -> label_NLL_C1_PlainNLL */
++s_mov_b32 s10, 0 // diagnostic: force layout-aware generic route
+ s_cmp_eq_u32 s[sgprPostLoopFusedStore], 1          // fused guard: hoisted full eligibility == 1?
+ s_cbranch_scc1 label_NoBranch_18                   // Only branch on scc0
+ // not eligible -> not fused (long)
+@@ -2820,6 +2822,7 @@
+ s_cselect_b32 s98, s98, 1
+ s_cmp_eq_u32 s98, 0
+ s_cselect_b32 s10, 1, 0
++s_mov_b32 s10, 0 // diagnostic: force layout-aware generic route
+ s_cmp_eq_u32 s10, 1
+ s_cbranch_scc1 label_PLSKEEP_Fused_1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[236:243], v[124:131], acc[16:19], v26, v159 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+@@ -3104,6 +3107,7 @@
+ /* PostLoopStoreInNll front guard: FUSED iff (no tail) && beta==0 && full-tile, else PLAIN */
+ 
+ /* Fused-store guard: FULL eligibility hoisted (no-tail && beta==0 && full-tile(M,N) && SK-owner && alpha==1 && SAV==null) -> PostLoopFusedStore, else -> label_NGLL_C0_PlainNGLL */
++s_mov_b32 s10, 0 // diagnostic: force layout-aware generic route
+ s_cmp_eq_u32 s[sgprPostLoopFusedStore], 1          // fused guard: hoisted full eligibility == 1?
+ s_cbranch_scc1 label_NoBranch_20                   // Only branch on scc0
+ // not eligible -> not fused (long)
+@@ -3350,6 +3354,7 @@
+ /* PostLoopStoreInNll front guard: FUSED iff (no tail) && beta==0 && full-tile, else PLAIN */
+ 
+ /* Fused-store guard: FULL eligibility hoisted (no-tail && beta==0 && full-tile(M,N) && SK-owner && alpha==1 && SAV==null) -> PostLoopFusedStore, else -> label_NLL_C0_PlainNLL */
++s_mov_b32 s10, 0 // diagnostic: force layout-aware generic route
+ s_cmp_eq_u32 s[sgprPostLoopFusedStore], 1          // fused guard: hoisted full eligibility == 1?
+ s_cbranch_scc1 label_NoBranch_22                   // Only branch on scc0
+ // not eligible -> not fused (long)
+@@ -3476,6 +3481,7 @@
+ s_cselect_b32 s98, s98, 1
+ s_cmp_eq_u32 s98, 0
+ s_cselect_b32 s10, 1, 0
++s_mov_b32 s10, 0 // diagnostic: force layout-aware generic route
+ s_cmp_eq_u32 s10, 1
+ s_cbranch_scc1 label_PLSKEEP_Fused_0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[16:19], v[44:51], v[124:131], acc[16:19], v25, v156 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+@@ -4093,6 +4099,7 @@
+ .set sgpractivationAlpha, 82
+ .set sgpractivationBeta, 83
+ .set sgprActivationType, 84
++s_mov_b32 s10, 0 // diagnostic: force layout-aware generic route
+ s_cmp_eq_u32 s[sgprPostLoopFusedStore], 1          // PostLoopStoreInNll: fused owner already loaded store kernargs?
+ s_cbranch_scc1 label_SkipStoreSgprLoad             // PostLoopStoreInNll: skip redundant store-kernarg reload for fused owner
+ /* Check if custom structure pointer is null */
+@@ -4119,6 +4126,7 @@
+ /* Mapping of Acc register -> C Vgpr register */
+ 
+ /* Fused-store guard: FULL eligibility hoisted (no-tail && beta==0 && full-tile(M,N) && SK-owner && alpha==1 && SAV==null) -> PostLoopFusedStore, else -> label_DoPostLoopStore */
++s_mov_b32 s10, 0 // diagnostic: force layout-aware generic route
+ s_cmp_eq_u32 s[sgprPostLoopFusedStore], 1          // fused guard: hoisted full eligibility == 1?
+ s_cbranch_scc0 label_DoPostLoopStore               // not eligible -> not fused
+ 

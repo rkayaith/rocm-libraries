@@ -1,0 +1,160 @@
+--- kernels/rebuilt/final_load_spread.s
++++ kernels/rebuilt/epilogue_overlap.s
+@@ -2579,113 +2579,113 @@
+ s_addc_u32 s89, s89, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[40:43], v[240:247], a[136:143], a[40:43], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[248:255], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
++/* Epilogue argument reads before K tile18 */
++s_load_dwordx16 s[16:31], s[0:1], 16
++s_load_dwordx16 s[32:47], s[0:1], 80
++s_load_dwordx8 s[48:55], s[0:1], 144
++s_load_dwordx8 s[80:87], s[0:1], 176
++s_load_dword s88, s[0:1], 224
+ /* K tile 18 */
+ s_waitcnt vmcnt(8) lgkmcnt(0)
+ v_lshrrev_b32 v18, v219, v18
+ v_lshrrev_b32 v220, v219, v220
+ s_barrier
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[20:27], v[52:59], a[0:3], v18, v148 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_mov_b32 s4, 0
++s_mov_b32 s5, 0
+ ds_read_b32 v19, v198 offset:152   // SA(19) K half 0 (compact)
+ ds_read_b32 v221, v198 offset:156   // SA(19) K half 1 (compact)
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[4:7], v[28:35], v[52:59], a[4:7], v18, v148 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_mov_b32 s68, 20
++s_mov_b32 s69, 0
+ ds_read_b32 v151, v199 offset:0   // SB(19) group 0
+ ds_read_b32 v152, v199 offset:5120   // SB(19) group 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[8:11], v[20:27], v[60:67], a[8:11], v18, v148 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_mov_b32 s70, 20
+ ds_read_b32 v153, v199 offset:10240   // SB(19) group 2
+ ds_read_b128 a[48:51], v204 offset:24576   // B(19) j0 kh0 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[12:15], v[28:35], v[60:67], a[12:15], v18, v148 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_mov_b32 s71, 20
++s_mov_b32 s11, 9
+ ds_read_b128 a[52:55], v205 offset:24576   // B(19) j0 kh0 r1
+ ds_read_b128 a[56:59], v204 offset:28672   // B(19) j1 kh0 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[16:19], v[20:27], v[68:75], a[16:19], v18, v149 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_mov_b32 s12, 22
+ ds_read_b128 a[60:63], v205 offset:28672   // B(19) j1 kh0 r1
+ ds_read_b128 a[64:67], v204 offset:32768   // B(19) j2 kh0 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[20:23], v[28:35], v[68:75], a[20:23], v18, v149 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mov_b32 v6, 1
++v_mov_b32 v1, 20
+ ds_read_b128 a[68:71], v205 offset:32768   // B(19) j2 kh0 r1
+ ds_read_b128 a[72:75], v204 offset:36864   // B(19) j3 kh0 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[24:27], v[20:27], v[76:83], a[24:27], v18, v149 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_xor_b32 s98, s44, 0x3f800000
+ ds_read_b128 a[76:79], v205 offset:36864   // B(19) j3 kh0 r1
+ ds_read_b128 a[80:83], v204 offset:40960   // B(19) j4 kh0 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[28:31], v[28:35], v[76:83], a[28:31], v18, v149 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_or_b32 s98, s98, s45
++s_or_b32 s98, s98, s80
+ ds_read_b128 a[84:87], v205 offset:40960   // B(19) j4 kh0 r1
+ ds_read_b128 a[88:91], v204 offset:45056   // B(19) j5 kh0 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[32:35], v[20:27], v[84:91], a[32:35], v18, v150 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_or_b32 s98, s98, s81
+ ds_read_b128 a[92:95], v205 offset:45056   // B(19) j5 kh0 r1
+ ds_read_b128 a[96:99], v206 offset:24576   // B(19) j0 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[36:39], v[28:35], v[84:91], a[36:39], v18, v150 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_or_b32 s98, s98, s82
++s_or_b32 s98, s98, s83
+ ds_read_b128 a[100:103], v207 offset:24576   // B(19) j0 kh1 r1
+ ds_read_b128 a[104:107], v206 offset:28672   // B(19) j1 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[40:43], v[20:27], v[92:99], a[40:43], v18, v150 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_or_b32 s98, s98, s84
+ ds_read_b128 a[108:111], v207 offset:28672   // B(19) j1 kh1 r1
+ ds_read_b128 a[112:115], v206 offset:32768   // B(19) j2 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[28:35], v[92:99], a[44:47], v18, v150 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_or_b32 s98, s98, s85
++s_or_b32 s98, s98, s86
+ ds_read_b128 a[116:119], v207 offset:32768   // B(19) j2 kh1 r1
+ ds_read_b128 a[120:123], v206 offset:36864   // B(19) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[36:43], v[100:107], a[0:3], v220, v148 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
++s_or_b32 s98, s98, s87
++s_or_b32 s98, s98, s88
+ ds_read_b128 a[124:127], v207 offset:36864   // B(19) j3 kh1 r1
+ ds_read_b128 a[128:131], v206 offset:40960   // B(19) j4 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[4:7], v[44:51], v[100:107], a[4:7], v220, v148 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
++s_cmp_eq_u32 s16, 1152
+ ds_read_b128 a[132:135], v207 offset:40960   // B(19) j4 kh1 r1
+ ds_read_b128 a[136:139], v206 offset:45056   // B(19) j5 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[8:11], v[36:43], v[108:115], a[8:11], v220, v148 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
++s_cselect_b32 s98, s98, 1
++s_cmp_eq_u32 s17, 2048
+ ds_read_b128 a[140:143], v207 offset:45056   // B(19) j5 kh1 r1
+ v_add_u32 v199, 256, v199
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[12:15], v[44:51], v[108:115], a[12:15], v220, v148 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
++s_cselect_b32 s98, s98, 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[16:19], v[36:43], v[116:123], a[16:19], v220, v149 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
++s_cmp_eq_u32 s18, 1
++s_cselect_b32 s98, s98, 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[20:23], v[44:51], v[116:123], a[20:23], v220, v149 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
++s_cmp_eq_u32 s19, 5120
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[24:27], v[36:43], v[124:131], a[24:27], v220, v149 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
++s_cselect_b32 s98, s98, 1
++s_cmp_lt_u32 s2, 9
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[28:31], v[44:51], v[124:131], a[28:31], v220, v149 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
++s_cselect_b32 s98, s98, 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[32:35], v[36:43], v[132:139], a[32:35], v220, v150 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
++s_cmp_lt_u32 s3, 21
++s_cselect_b32 s98, s98, 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[36:39], v[44:51], v[132:139], a[36:39], v220, v150 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
++s_cmp_eq_u32 s98, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[40:43], v[36:43], v[140:147], a[40:43], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
++s_cselect_b32 s10, 1, 0
++s_add_u32 s0, s0, 16
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[44:51], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
++s_addc_u32 s1, s1, 0
+ /* K tile 19 */
+ s_waitcnt vmcnt(0) lgkmcnt(0)
+ v_lshrrev_b32 v19, v219, v19
+ v_lshrrev_b32 v221, v219, v221
+-/* PLSKEEP restore raw launch state; operands already in registers */
+-s_load_dwordx16 s[16:31], s[0:1], 16
+-s_load_dwordx16 s[32:47], s[0:1], 80
+-s_load_dwordx8 s[48:55], s[0:1], 144
+-s_load_dwordx8 s[80:87], s[0:1], 176
+-s_load_dword s88, s[0:1], 224
+-s_waitcnt lgkmcnt(0)
+-s_mov_b32 s4, 0
+-s_mov_b32 s5, 0
+-s_mov_b32 s68, 20
+-s_mov_b32 s69, 0
+-s_mov_b32 s70, 20
+-s_mov_b32 s71, 20
+-s_mov_b32 s11, 9
+-s_mov_b32 s12, 22
+-v_mov_b32 v6, 1
+-v_mov_b32 v1, 20
+-s_xor_b32 s98, s44, 0x3f800000
+-s_or_b32 s98, s98, s45
+-s_or_b32 s98, s98, s80
+-s_or_b32 s98, s98, s81
+-s_or_b32 s98, s98, s82
+-s_or_b32 s98, s98, s83
+-s_or_b32 s98, s98, s84
+-s_or_b32 s98, s98, s85
+-s_or_b32 s98, s98, s86
+-s_or_b32 s98, s98, s87
+-s_or_b32 s98, s98, s88
+-s_cmp_eq_u32 s16, 1152
+-s_cselect_b32 s98, s98, 1
+-s_cmp_eq_u32 s17, 2048
+-s_cselect_b32 s98, s98, 1
+-s_cmp_eq_u32 s18, 1
+-s_cselect_b32 s98, s98, 1
+-s_cmp_eq_u32 s19, 5120
+-s_cselect_b32 s98, s98, 1
+-s_cmp_lt_u32 s2, 9
+-s_cselect_b32 s98, s98, 1
+-s_cmp_lt_u32 s3, 21
+-s_cselect_b32 s98, s98, 1
+-s_cmp_eq_u32 s98, 0
+-s_cselect_b32 s10, 1, 0
+-s_add_u32 s0, s0, 16
+-s_addc_u32 s1, s1, 0
++/* Raw-ABI epilogue setup overlapped with K tile18. */
+ s_cmp_eq_u32 s10, 1
+ s_cbranch_scc1 label_PLSKEEP_Fused_Loop
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[160:167], a[48:55], a[0:3], v19, v151 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0

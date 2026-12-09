@@ -1,0 +1,21 @@
+# Reproduce finalchk2
+
+Scope is hipBLASLt descriptor M=1152, N={512,2048}, K=5120; PyTorch X[N,K], W[M,K], Y[N,M]. Measurements use physical GPU7, BDF 0000:f5:00.0, on smci355-ccs-aus-n15-17.cs-aus.dcgpu. The authorization for this task ends about 2026-12-09 23:15Z; later GPU work requires its own authorization and the same idle/foreign-activity gate.
+
+Use drivers/start.sh with the immutable image and read-only /opt/rocm, /env and pinned Python archives recorded in results/container-audit.json. Create an independent task root/container; verify its name, task label and mounts before entering it. Keep at least 50 GiB free on root. Set only physical GPU7 visible, with logical GPU0 inside the container. Do not set CPATH, AITER_HIPBLASLT_PATH or HIPBLASLT_TENSILE_LIBPATH.
+
+The preserved inputs match plsinkeep3 commit 7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319. Previous N512 final matches split5998 commit 95f5643a7981717bf6516c73a8050afc10c242cc; previous N2048 final matches sepopt commit 0abe81bc9dd26a0f2a942c8f2e74c7bcc3eb2ba6. Source audits pin every compared file. Generator basis is 0dc576dd7fcbe34f99044e09748805557abd2e05; this task changes assembly only.
+
+specs/additive-manifest.json contains FINAL-level removed-row additions, their interactions and exact previous endpoints. specs/scale-manifest.json checks aligned compact byte selection at the existing current-tile LDS frontier. specs/epilogue-manifest.json checks epilogue argument prefetch after the last global operand refills. specs/overlap-manifest.json checks unchanged ABI setup distributed across K tile18. specs/specialized-manifest.json and specs/specialized-overlap-manifest.json test launch-specialized generated store setup, its argument-prefetch and setup-overlap combinations. specialized-epilogue retains the current terminal stores; lean-epilogue is reserved for replacing them with direct BF16 stores. specs/decisions.json records the selected chain. drivers/rebuild.py builds every reported row and every removed-row control in specs/complete-manifest.json; no report-only folding or reordering is used.
+
+The early N2048 raw-ABI variants use the archived capture copied into this task’s own legacy-cap directory. specs/legacy-capture-source.json pins that immutable input snapshot. Capture tensor data are replaced by current-run rotating buffers. Capture dumps and JIT binaries are not published to Git; preserve or obtain that exact pinned capture when reproducing its raw-ABI early rows. Every ordinary default capture is generated afresh inside this task’s own container.
+
+Run drivers/scan_manifest.py inside the container using the pinned CI LLVM. New kernels must scan clean. Exact previous kernels remain byte-identical even when their static scan has a known shipped pattern. The recorded scan identifies each case.
+
+Run drivers/batch.py on the host with SPECFIRST_GPU=7 and a current SPECFIRST_DEADLINE. The supervisor checks ownership, disk floor and deadline. It waits for the selected GPU to be idle; idle KFD contexts with zero foreign VRAM and zero GFX growth are allowed. It samples foreign activity during each run and rejects contamination or FlyDSL drift above 2%. The manifests require at least 400 MiB rotation, every-slot strict FP32, 20 determinism repetitions, 300 stress launches, wrong-scale negatives and head/tail guards.
+
+A complete chain uses all path rows, all FINAL-level audit controls and FlyDSL’s vLLM configuration in three rotated orders. Sacrificial copies guard both sides of the fresh default. Use standard windows unless sampled power reaches 1330 W; then use 3-second sustained windows measured over the last 2 seconds. N2048 requires sustained windows.
+
+drivers/diagnostic.py builds nontrapping full-tile fused-route proofs. Run them through drivers/evidence.py with the manifest’s EVIDENCE_PAIRS and EVIDENCE_OUT. Successful bitwise output proves eligible tiles used the preserved fused store; partial tiles retain the clipped generic route.
+
+Run drivers/source_audit.py, archive fresh selected default disassembly with drivers/disassemble_defaults.py, and stop only the owned container using drivers/stop.py. drivers/render.py renders current accepted complete sets and FINAL-level evidence against an immutable source commit. drivers/publish.py stages only task sources and current evidence into this task’s own checkout.

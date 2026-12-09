@@ -1,0 +1,38 @@
+--- /home/rkayaith/repos/iree-workspace/workspaces/aiter-custom-hipblaslt-image/tmp/gap-prototype-20261201/round8/plsinkeep3/kernels/2048_5120_1152-n2048b-final1_ds.s
++++ /home/rkayaith/repos/iree-workspace/workspaces/aiter-custom-hipblaslt-image/tmp/gap-prototype-20261201/round8/plsinkeep3/kernels/diagnostic/2048_5120_1152-n2048b-final1_ds.s
+@@ -3033,6 +3033,11 @@
+ s_endpgm
+ 
+ label_NLL_C1_PlainNLL:
++/* Diagnostic: full-tile generic route must never execute. */
++s_cmp_lt_u32 s3, 21
++s_cbranch_scc0 label_DiagAllowEdge_0
++s_endpgm
++label_DiagAllowEdge_0:
+ /* NLL_C1 start */
+ /* partition=0 subIterK=0 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+@@ -3689,6 +3694,11 @@
+ s_endpgm
+ 
+ label_NLL_C0_PlainNLL:
++/* Diagnostic: full-tile generic route must never execute. */
++s_cmp_lt_u32 s3, 21
++s_cbranch_scc0 label_DiagAllowEdge_1
++s_endpgm
++label_DiagAllowEdge_1:
+ /* NLL_C0 start */
+ /* partition=0 subIterK=0 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+@@ -4125,6 +4135,11 @@
+ /* FUSED NLL already stored D -> skip redundant post-loop store-init + store */
+ s_branch label_SkipPostLoopStore
+ label_DoPostLoopStore:
++/* Diagnostic: full-tile generic route must never execute. */
++s_cmp_lt_u32 s3, 21
++s_cbranch_scc0 label_DiagAllowEdge_2
++s_endpgm
++label_DiagAllowEdge_2:
+ s_nop 1                                            // alpha >= numSgprPreload, wait for kern args before
+ s_and_b32 s8, s[sgprArgType], 0xff                 // mask ArgType domain (bits 8+ are internal flags)
+ s_cmp_eq_u32 s8, 3                                 // ArgType == 3 for General Batched GEMM

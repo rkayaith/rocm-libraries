@@ -1,0 +1,37 @@
+--- kernels/32_5120_1792-lean_epilogue.s
++++ kernels/32_5120_1792-specialized_prologue.s
+@@ -519,6 +519,34 @@
+ s_mov_b32 m0, 0x11000                              // LDS clamp at 69632 bytes
+ v_mov_b32 v[vgprSerial], v0                        // thread serial id
+ 
++// mt16chain: specialized-prologue, exact DP grid, two N tiles
++s_cmp_eq_u32 s58, 0
++s_cbranch_scc0 label_MT16_ProGeneric
++s_cmp_eq_u32 s57, 1
++s_cbranch_scc0 label_MT16_ProGeneric
++s_cmp_eq_u32 s59, 1
++s_cbranch_scc0 label_MT16_ProGeneric
++s_cmp_eq_u32 s60, 224
++s_cbranch_scc0 label_MT16_ProGeneric
++s_waitcnt lgkmcnt(0)
++s_cmp_eq_u32 s16, 1792
++s_cbranch_scc0 label_MT16_ProGeneric
++s_cmp_eq_u32 s17, 32
++s_cbranch_scc0 label_MT16_ProGeneric
++s_cmp_eq_u32 s18, 1
++s_cbranch_scc0 label_MT16_ProGeneric
++s_cmp_eq_u32 s19, 5120
++s_cbranch_scc0 label_MT16_ProGeneric
++s_mov_b32 s3, 0
++s_cmp_ge_u32 s13, 112
++s_cselect_b32 s3, 1, 0
++s_mul_i32 s58, s3, 112
++s_sub_u32 s2, s13, s58
++s_mov_b32 s4, 0
++s_mov_b32 s14, 112
++s_mov_b32 s15, 2
++s_branch label_MultiGemmEnd
++label_MT16_ProGeneric:
+ /* remap workgroup to XCCs */
+ s_lshr_b32 s66, s[sgprWGM], 0x10                   // Get WGMXCC
+ s_ff1_i32_b32 s66, s66                             // Get log(WGMXCC)

@@ -1,0 +1,741 @@
+{
+  "status": "DONE",
+  "kernel_commit": "7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319",
+  "generator_revision": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+  "dimension_convention": "hipBLASLt descriptor dimensions",
+  "physical_gpus": [
+    7
+  ],
+  "shapes": [
+    {
+      "shape": "512_5120_1152",
+      "M": 1152,
+      "N": 512,
+      "K": 5120,
+      "physical_gpu": 7,
+      "rows": [
+        {
+          "label": "prod",
+          "description": "hipBLASLt default (`hipb_mm`, fresh selected-kernel replay)",
+          "produced_by": "shipped develop library",
+          "median_us": 18.866991996765137,
+          "paired_delta_vs_previous_us": null,
+          "paired_delta_spread_us": null,
+          "paired_percent_of_before": null,
+          "paired_delta_vs_flydsl_us": 6.812406802663997,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/default/512_5120_1152.disasm",
+          "source_sha256": "eb761d079e2e6bea1fb434f2933543969f3939c2c078eed352b2e6f8aca15c98"
+        },
+        {
+          "label": "initm512_tuned",
+          "description": "`tuned-kernels`: MT32x64x256, 2 waves, PGR2, NTA0, WGM1, StreamK",
+          "produced_by": "TensileLite on requested branch, recovered config, source defaults; hazard padding only",
+          "median_us": 16.59536313037483,
+          "paired_delta_vs_previous_us": -2.271628866390305,
+          "paired_delta_spread_us": 0.35840491859280377,
+          "paired_percent_of_before": -12.040228070165027,
+          "paired_delta_vs_flydsl_us": 4.540777936273692,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-initm512_tuned.s",
+          "source_sha256": "e67d9026012dc379f856966b9d98405ca1b273c70ca5a8e990ac2b52ac7ccab4"
+        },
+        {
+          "label": "b512_c00",
+          "description": "Chain base: MT64x48x256, 4 waves (`MIWaveTile` [1,3]), no K split: FlyDSL's 48 (token) \u00d7 64 (weight) tile",
+          "produced_by": "hand-built base (retained MT64x48 generator exception)",
+          "median_us": 17.414099829537527,
+          "paired_delta_vs_previous_us": 0.8268842891770944,
+          "paired_delta_spread_us": 0.021512654362890515,
+          "paired_percent_of_before": 4.969542101006656,
+          "paired_delta_vs_flydsl_us": 5.34851818668599,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-b512_c00.s",
+          "source_sha256": "e63cba320d0e458fd4a5cd480e452690686304c75057ed6d2e59f6aff0527c56",
+          "required_by": "AIHPBLAS-5998-preshuffle and every later MT64x48 row use this tile orientation and four-wave lane map."
+        },
+        {
+          "label": "preshuffle_lds",
+          "description": "AIHPBLAS-5998-preshuffle: COL16_4R16 weights delivered through LDS; original LDS lane map, reads and issue placement retained",
+          "produced_by": "hand-patched assembly",
+          "median_us": 18.691907610212056,
+          "paired_delta_vs_previous_us": 1.288804229424926,
+          "paired_delta_spread_us": 0.07322856358119623,
+          "paired_percent_of_before": 7.405600031358513,
+          "paired_delta_vs_flydsl_us": 6.637322416110916,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-preshuffle_lds.s",
+          "source_sha256": "33716abebc25e8c395fee87df596ba6f0803912c04e08aa76fdb876443fdbaec",
+          "required_by": "preshuffle-to-registers consumes the separately validated COL16_4R16 weight and scale layout."
+        },
+        {
+          "label": "b512_c01",
+          "description": "preshuffle-to-registers: move COL16_4R16 weights from LDS delivery to direct register loads, retaining the existing weight issue schedule",
+          "produced_by": "hand-patched assembly",
+          "median_us": 16.974442345755442,
+          "paired_delta_vs_previous_us": -1.7236836102544046,
+          "paired_delta_spread_us": 0.023852075849262633,
+          "paired_percent_of_before": -9.22155002153282,
+          "paired_delta_vs_flydsl_us": 4.905819163030511,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-b512_c01.s",
+          "source_sha256": "19a3ca2cef2eadb13871240abd92b6b8056237922923ec8ae7b0eb39c0034f65"
+        },
+        {
+          "label": "b512_c02",
+          "description": "lean-epilogue: guarded no-split accumulator reads, paired BF16 conversion and three 8-byte stores per lane; retains alpha multiplication; the MultipleBuffer parent has no fused NLL store",
+          "produced_by": "hand-patched assembly",
+          "median_us": 16.250437619734782,
+          "paired_delta_vs_previous_us": -0.7194346311141047,
+          "paired_delta_spread_us": 0.02275705337524414,
+          "paired_percent_of_before": -4.238340302790586,
+          "paired_delta_vs_flydsl_us": 4.183869945759678,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-b512_c02.s",
+          "source_sha256": "92522f12374fda878364462819c1dfee9d28474a5c1be0ef5c92cc71e378d766"
+        },
+        {
+          "label": "b512_c04",
+          "description": "lds-ring: three activation/scale stages; retain native per-K-half LDS prefetch/interleave and global-read placement; aligned group-scale selection",
+          "produced_by": "hand-patched assembly",
+          "median_us": 15.365972810862015,
+          "paired_delta_vs_previous_us": -0.8890349037793221,
+          "paired_delta_spread_us": 0.028388354243062963,
+          "paired_percent_of_before": -5.4692985656262945,
+          "paired_delta_vs_flydsl_us": 3.3031891803352202,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-b512_c04.s",
+          "source_sha256": "dafd97821538bdbf9d496ee3345b438c3668462cde5fce833e813bb8fb85d41e"
+        },
+        {
+          "label": "b512_c05",
+          "description": "+ `prologue-trim`: first two weight K tiles issued at kernel entry, ahead of the generic prologue",
+          "produced_by": "hand-patched assembly",
+          "median_us": 14.920179697932028,
+          "paired_delta_vs_previous_us": -0.44771797802983393,
+          "paired_delta_spread_us": 0.021068417296117303,
+          "paired_percent_of_before": -2.9121262177711777,
+          "paired_delta_vs_flydsl_us": 2.849041929050369,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-b512_c05.s",
+          "source_sha256": "b61b11cb62218ecab0f8db6e4b269a49c8f94cc49b4e7a90307d71365c9023bf"
+        },
+        {
+          "label": "b512_c06",
+          "description": "whole-line-output-store: LDS staged output and 16-byte chunks of complete 128-byte lines; SRVW has no legal equivalent for this rejected odd-tile configuration",
+          "produced_by": "hand-patched assembly",
+          "median_us": 14.757973320630132,
+          "paired_delta_vs_previous_us": -0.14787328486539764,
+          "paired_delta_spread_us": 0.021577367977220874,
+          "paired_percent_of_before": -0.9910958705537121,
+          "paired_delta_vs_flydsl_us": 2.691520476827815,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-b512_c06.s",
+          "source_sha256": "67f8789e99f5a55e35680e32f5d9ea6fa5dd1f310de27d1cc73a8ddb756388a0"
+        },
+        {
+          "label": "b512_c07",
+          "description": "+ `decoupled-weight-waits`: 2 of 4 barriers per K tile removed (write-after-read barriers redundant with the 3-stage ring)",
+          "produced_by": "hand-patched assembly",
+          "median_us": 14.496808392660956,
+          "paired_delta_vs_previous_us": -0.2611649279691761,
+          "paired_delta_spread_us": 0.04424051362640924,
+          "paired_percent_of_before": -1.7696530702091346,
+          "paired_delta_vs_flydsl_us": 2.4257333911195076,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-b512_c07.s",
+          "source_sha256": "9ada415b8f78cc13a433aeb16a645d45580af1a6cf825bc5417b8b09f43e36aa"
+        },
+        {
+          "label": "b512_c09",
+          "description": "+ `specialized-prologue`: generic prologue replaced by closed-form setup for this launch",
+          "produced_by": "hand-patched assembly",
+          "median_us": 13.64110367638724,
+          "paired_delta_vs_previous_us": -0.8600675329870082,
+          "paired_delta_spread_us": 0.016141424373701696,
+          "paired_percent_of_before": -5.9328061024964605,
+          "paired_delta_vs_flydsl_us": 1.5699659075055816,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-b512_c09.s",
+          "source_sha256": "7b91ebff0daa97267ecf2f75d74ade179ba32c6395ec117344e571005afe1a4c"
+        },
+        {
+          "label": "b512_c10",
+          "description": "+ `direct-epilogue-entry`: direct branch to the lean store, no post-loop path selection or store guards",
+          "produced_by": "hand-patched assembly",
+          "median_us": 13.555727199632294,
+          "paired_delta_vs_previous_us": -0.0872748238699792,
+          "paired_delta_spread_us": 0.033826000836430836,
+          "paired_percent_of_before": -0.6397039575280736,
+          "paired_delta_vs_flydsl_us": 1.501142005531154,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-b512_c10.s",
+          "source_sha256": "ccf45b7ddb9dabcd0f333ccbe9d8b39b1ee5cf4853e139a9746b58b0f3739244"
+        },
+        {
+          "label": "b512_c11",
+          "description": "+ `scale-preload`: whole-K scale panels loaded into LDS once per workgroup, per-K-tile scale loads removed",
+          "produced_by": "hand-patched assembly",
+          "median_us": 12.778086808263037,
+          "paired_delta_vs_previous_us": -0.7831746218155828,
+          "paired_delta_spread_us": 0.02589785322851057,
+          "paired_percent_of_before": -5.7774445463672865,
+          "paired_delta_vs_flydsl_us": 0.710577137616216,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-b512_c11.s",
+          "source_sha256": "f1611430659942ca4c344efb4a6175ecf2e78d66431ba3d4be93cab5b17ca6d2"
+        },
+        {
+          "label": "decoupled_barriers",
+          "description": "coalesced-lds-reuse: one whole-K publication/reuse barrier instead of two per-K-half barriers; preserve native double-buffered reads, GR spreading and aligned scales",
+          "produced_by": "hand-patched assembly",
+          "median_us": 12.445915718467868,
+          "paired_delta_vs_previous_us": -0.3321710897951693,
+          "paired_delta_spread_us": 0.019385620039340523,
+          "paired_percent_of_before": -2.5995369633924272,
+          "paired_delta_vs_flydsl_us": 0.3747779495862087,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-decoupled_barriers.s",
+          "source_sha256": "b8fc7bbbe7f503d6ae713421cc77d5318d68d485a7ebd1e15910db57f92bee2d"
+        },
+        {
+          "label": "b512_c14",
+          "description": "prefetch-lookahead: final 11-stage activation ring and weights 3 K tiles ahead in 4 register buffers; filled before the loop",
+          "produced_by": "hand-written loop",
+          "median_us": 11.226740661932496,
+          "paired_delta_vs_previous_us": -1.2232140618927616,
+          "paired_delta_spread_us": 0.011551866726001947,
+          "paired_percent_of_before": -9.843778850355818,
+          "paired_delta_vs_flydsl_us": -0.8443343396089524,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-b512_c14.s",
+          "source_sha256": "07bae41d301c41faadfbf20b931111cfad5e13983ec11b302b56fd492f20b59a"
+        },
+        {
+          "label": "b512_c16",
+          "description": "epilogue-trim: shorter scalar output-address setup and conversion/store waits in the no-split lean store; basic PLR, native GR spread and aligned scales already preserved; parent has no fused NLL arm",
+          "produced_by": "hand-patched assembly",
+          "median_us": 11.178557240233129,
+          "paired_delta_vs_previous_us": -0.050779021516138556,
+          "paired_delta_spread_us": 0.014177877075818301,
+          "paired_percent_of_before": -0.4521947715622745,
+          "paired_delta_vs_flydsl_us": -0.8925177613083193,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-b512_c16.s",
+          "source_sha256": "e512156f62b8997b2c33033cc28206aabe9cebfd5c161f4c55f0e2f30af8eb5f"
+        },
+        {
+          "label": "b512_c17",
+          "description": "+ `output-store-hint`: non-temporal output stores",
+          "produced_by": "hand-patched assembly",
+          "median_us": 11.125005994524274,
+          "paired_delta_vs_previous_us": -0.03946727635909042,
+          "paired_delta_spread_us": 0.02608372240650425,
+          "paired_percent_of_before": -0.3530585033742327,
+          "paired_delta_vs_flydsl_us": -0.9413629162068275,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-b512_c17.s",
+          "source_sha256": "08acc8f9b514705831a58e0fe38eac032767807fccac7a5f8a0fd3bd5345153b"
+        },
+        {
+          "label": "cont512_a1",
+          "description": "grouped-activation-prefetch: four K tiles per refill group in the 11-stage ring, retaining the original per-wave half layout",
+          "produced_by": "hand-written loop",
+          "median_us": 10.60273720293629,
+          "paired_delta_vs_previous_us": -0.5210041999816895,
+          "paired_delta_spread_us": 0.022767028030083125,
+          "paired_percent_of_before": -4.683181296604492,
+          "paired_delta_vs_flydsl_us": -1.4670732069988635,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-cont512_a1.s",
+          "source_sha256": "911fef58853a3a71369accdb7797843480afcb643ec3ab70c09be2356cd46762"
+        },
+        {
+          "label": "cont512_a3",
+          "description": "copy-issue-order: weights first, LDS reads, first MFMA half, then grouped activation copies; applied once",
+          "produced_by": "hand-written loop",
+          "median_us": 10.60327096861236,
+          "paired_delta_vs_previous_us": 0.0037560657579085444,
+          "paired_delta_spread_us": 0.017878717305709557,
+          "paired_percent_of_before": 0.03543620432003954,
+          "paired_delta_vs_flydsl_us": -1.4582568285416553,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-cont512_a3.s",
+          "source_sha256": "911fef58853a3a71369accdb7797843480afcb643ec3ab70c09be2356cd46762",
+          "required_by": "xcd-grouping and wide-row-activation-copies retain this weights-first issue order; its measured cost is within paired noise."
+        },
+        {
+          "label": "cont512_a5",
+          "description": "+ `xcd-grouping` refined: 4 \u00d7 2 per-XCD rectangles (weight tiles 5, 5, 4, 4 \u00d7 token tiles 6, 5), grid 240, idle workgroups exit at entry",
+          "produced_by": "hand-written loop",
+          "median_us": 10.515144649817017,
+          "paired_delta_vs_previous_us": -0.09332749308372179,
+          "paired_delta_spread_us": 0.01815703450417061,
+          "paired_percent_of_before": -0.8793794409676273,
+          "paired_delta_vs_flydsl_us": -1.551584321625377,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-cont512_a5.s",
+          "source_sha256": "f3aa416ccfa19c9a58079ca024cf7ddf917468c202c4b5990e918e442515880d"
+        },
+        {
+          "label": "cont512_w5",
+          "description": "+ `wide-row-activation-copies` (new): each activation LDS-DMA copy covers 4 token rows \u00d7 the whole 256-byte K tile (3 copies per wave), instead of 8 rows \u00d7 128 bytes",
+          "produced_by": "hand-written loop",
+          "median_us": 10.412041508421606,
+          "paired_delta_vs_previous_us": -0.10729930838759927,
+          "paired_delta_spread_us": 0.0072325978960314785,
+          "paired_percent_of_before": -1.0199986998077866,
+          "paired_delta_vs_flydsl_us": -1.6590334931198427,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-cont512_w5.s",
+          "source_sha256": "103db75ad17d537d7d7c86ee7807c113d1451b9a7d6c93f61e1570c10c4cb0d3"
+        }
+      ],
+      "removed_rows": [
+        {
+          "label": "cont512_w5c",
+          "description": "AIHPBLAS-5999-compact-scales",
+          "reason": "The residual compact layout uses aligned dword reads and lane-byte selection. It does not gain beyond noise; the final path uses the preceding wide-copy kernel.",
+          "evidence": {
+            "with_row_label": "audit_compact",
+            "without_row_label": "cont512_w5",
+            "with_row_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/audit/512-compact-reapply.s",
+            "without_row_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-cont512_w5.s",
+            "with_row_source_sha256": "1e7a53ca00f5ed5657ee27a634c365c8312681a7c685c0f2ac4efd078fac2042",
+            "without_row_source_sha256": "103db75ad17d537d7d7c86ee7807c113d1451b9a7d6c93f61e1570c10c4cb0d3",
+            "built_without_row": true,
+            "fully_validated": true,
+            "bitwise_equal": true,
+            "run_files": [
+              "results/plsinkeep3-complete512v3-std-r1.json",
+              "results/plsinkeep3-complete512v3-std-r2.json",
+              "results/plsinkeep3-complete512v3-std-r3.json"
+            ],
+            "paired_delta_us": 0.06809477903404826,
+            "paired_spread_us": 0.008941669853367529,
+            "order_deltas_us": [
+              0.06661001516848053,
+              0.06809477903404826,
+              0.07555168502184806
+            ]
+          }
+        },
+        {
+          "label": "b512_c13",
+          "description": "lds-read-prefetch",
+          "reason": "Basic operand double buffering is preserved at the first re-emission. Reapplying the old row is exactly the same source; no extra scheduling behavior or later dependency remains.",
+          "evidence": {
+            "with_row_label": "audit_plr",
+            "without_row_label": "decoupled_barriers",
+            "with_row_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/audit/512-plr-reapply.s",
+            "without_row_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-decoupled_barriers.s",
+            "with_row_source_sha256": "b8fc7bbbe7f503d6ae713421cc77d5318d68d485a7ebd1e15910db57f92bee2d",
+            "without_row_source_sha256": "b8fc7bbbe7f503d6ae713421cc77d5318d68d485a7ebd1e15910db57f92bee2d",
+            "built_without_row": true,
+            "fully_validated": true,
+            "bitwise_equal": true,
+            "run_files": [
+              "results/plsinkeep3-complete512v3-std-r1.json",
+              "results/plsinkeep3-complete512v3-std-r2.json",
+              "results/plsinkeep3-complete512v3-std-r3.json"
+            ],
+            "paired_delta_us": -0.005592618669780336,
+            "paired_spread_us": 0.008351948796489594,
+            "order_deltas_us": [
+              -0.006514666031819161,
+              0.0018372827646704337,
+              -0.005592618669780336
+            ]
+          }
+        },
+        {
+          "label": "b512_c18",
+          "description": "aligned-scale-reads",
+          "reason": "Aligned group addresses and odd-wave byte selection are already preserved. Reapplying the row changes comments only; no extra instructions or later dependency remain.",
+          "evidence": {
+            "with_row_label": "audit_aligned",
+            "without_row_label": "b512_c17",
+            "with_row_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/audit/512-aligned-reapply.s",
+            "without_row_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/512_5120_1152-b512_c17.s",
+            "with_row_source_sha256": "e67deed4477e08894bc6fed1986e8ea4d3db9dddbf8845725b22496882ed216f",
+            "without_row_source_sha256": "08acc8f9b514705831a58e0fe38eac032767807fccac7a5f8a0fd3bd5345153b",
+            "built_without_row": true,
+            "fully_validated": true,
+            "bitwise_equal": true,
+            "run_files": [
+              "results/plsinkeep3-complete512v3-std-r1.json",
+              "results/plsinkeep3-complete512v3-std-r2.json",
+              "results/plsinkeep3-complete512v3-std-r3.json"
+            ],
+            "paired_delta_us": -0.012040381528892752,
+            "paired_spread_us": 0.019680237283511204,
+            "order_deltas_us": [
+              -0.012040381528892752,
+              -0.020657023605034297,
+              -0.0009767863215230932
+            ]
+          }
+        }
+      ],
+      "default_us": 18.866991996765137,
+      "tuned_us": 16.59536313037483,
+      "final_us": 10.412041508421606,
+      "flydsl_us": 12.071075001541448,
+      "tuned_label": "initm512_tuned",
+      "final": "cont512_w5",
+      "default_vs_flydsl_paired_delta_us": 6.812406802663997,
+      "tuned_vs_flydsl_paired_delta_us": 4.540777936273692,
+      "final_vs_flydsl_paired_delta_us": -1.6590334931198427,
+      "largest_paired_delta_spread_us": 0.35840491859280377,
+      "window_method": "standard",
+      "accepted_orders": 3,
+      "slots": 49,
+      "power_max_w": 1019.0,
+      "run_files": [
+        "results/plsinkeep3-complete512v3-std-r1.json",
+        "results/plsinkeep3-complete512v3-std-r2.json",
+        "results/plsinkeep3-complete512v3-std-r3.json"
+      ],
+      "fused_store_eligibility": "MT64x48 MultipleBuffer base and descendants have no generated fused store; the unchanged MT32x64 tuned row is eligible.",
+      "runtime_fused_evidence": "results/diagnostic512.json",
+      "frozen_bitwise_evidence": "results/evidence512.json",
+      "preservation_method": "Generated-derived K-half read/GR schedule is retained in early paths. At the first re-emission, alternate next-tile operand banks and broad GR spreading are preserved. Every replacement uses aligned scale groups with byte selection.",
+      "srvw_evidence": "specs/srvw-audit.json",
+      "retained_store_decisions": {
+        "lean-epilogue": "Guarded no-split accumulator conversion/store on a MultipleBuffer parent with no generated fused arm; alpha multiplication remains.",
+        "epilogue-trim": "Residual shorter scalar address setup and store conversion/waits; basic PLR, native GR spreading and aligned scales are already preserved. The final paired gain exceeds its paired spread."
+      }
+    },
+    {
+      "shape": "2048_5120_1152",
+      "M": 1152,
+      "N": 2048,
+      "K": 5120,
+      "physical_gpu": 7,
+      "rows": [
+        {
+          "label": "prod",
+          "description": "hipBLASLt default (`hipb_mm`, fresh selected-kernel replay)",
+          "produced_by": "shipped develop library",
+          "median_us": 31.764281713045563,
+          "paired_delta_vs_previous_us": null,
+          "paired_delta_spread_us": null,
+          "paired_percent_of_before": null,
+          "paired_delta_vs_flydsl_us": 9.667281921093284,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/default/2048_5120_1152.disasm",
+          "source_sha256": "b75e2133a0298be8d34dac8ed84400f65b8ade6b16fbecf427d611d414ce2e28"
+        },
+        {
+          "label": "n2048b-original-chain_base",
+          "description": "`tuned-kernels`: FlyDSL's orientation, MT128x96x256, 4 waves (`MIWaveTile` [2,6], `MIWaveGroup` [4,1]), PGR2, grid 198",
+          "produced_by": "TensileLite on requested branch, recovered config, source defaults; hazard padding only",
+          "median_us": 26.7386257648468,
+          "paired_delta_vs_previous_us": -5.025655948198761,
+          "paired_delta_spread_us": 0.07673272719750202,
+          "paired_percent_of_before": -15.821720741554588,
+          "paired_delta_vs_flydsl_us": 4.6416259728945235,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-n2048b-original-chain_base.s",
+          "source_sha256": "2c72d73aab887f1f52ae9c632f995d875a47aac584521b23810d6cbc318e8d7b"
+        },
+        {
+          "label": "preshuffle_lds",
+          "description": "AIHPBLAS-5998-preshuffle: COL16_4R16 weights delivered through LDS; original LDS lane map, reads and issue placement retained",
+          "produced_by": "hand-patched assembly",
+          "median_us": 29.996800881165726,
+          "paired_delta_vs_previous_us": 3.258175116318924,
+          "paired_delta_spread_us": 0.0450033407944872,
+          "paired_percent_of_before": 12.185275133333283,
+          "paired_delta_vs_flydsl_us": 7.899801089213447,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-preshuffle_lds.s",
+          "source_sha256": "767ea5d7238fc122d67a8a52f9a9d1817b520ba339a295908acd97efec5550f1",
+          "required_by": "preshuffle-to-registers consumes the separately validated COL16_4R16 weight and scale layout."
+        },
+        {
+          "label": "n2048b-original-chain_Pdtv",
+          "description": "preshuffle-to-registers: move COL16_4R16 weights from LDS delivery to direct register loads, retaining the existing weight issue schedule",
+          "produced_by": "hand-patched assembly",
+          "median_us": 25.611684872553898,
+          "paired_delta_vs_previous_us": -4.380703889406643,
+          "paired_delta_spread_us": 0.05529660444993567,
+          "paired_percent_of_before": -14.606051969300646,
+          "paired_delta_vs_flydsl_us": 3.509340836451603,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-n2048b-original-chain_Pdtv.s",
+          "source_sha256": "1298718d972abb72371387eec17ad1ef2928597cbf96e18a286d31bd2e6920f9"
+        },
+        {
+          "label": "n2048b-original-chain_Px4",
+          "description": "wide-output-store: paired 16-byte lane stores with register lane swaps and a direct scalar address map; preserve generated terminal MFMA/read/store order",
+          "produced_by": "hand-patched assembly",
+          "median_us": 25.45440334540147,
+          "paired_delta_vs_previous_us": -0.16350700305058297,
+          "paired_delta_spread_us": 0.021349925261276326,
+          "paired_percent_of_before": -0.6389783857002969,
+          "paired_delta_vs_flydsl_us": 3.3520593092991753,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-n2048b-original-chain_Px4.s",
+          "source_sha256": "61cfff8d5fc303b056b888b9ff97334d3a2649cae7e0706e8bc8720cc0161fea"
+        },
+        {
+          "label": "n2048b-final1_ds",
+          "description": "+ `whole-line-output-store` (replaces the lane swap): tile staged in LDS, every store instruction writes 4 whole 256-byte token rows (FlyDSL's `store_tile`)",
+          "produced_by": "hand-patched assembly",
+          "median_us": 25.33699640860924,
+          "paired_delta_vs_previous_us": -0.11733357722942728,
+          "paired_delta_spread_us": 0.028342925585235434,
+          "paired_percent_of_before": -0.46095591256757734,
+          "paired_delta_vs_flydsl_us": 3.234725732069748,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-n2048b-final1_ds.s",
+          "source_sha256": "4e284773746b6eae8981a789f221c1d469e5fd33af1eefcb4b543ca2b2f3264a"
+        },
+        {
+          "label": "decoupled_barriers",
+          "description": "decoupled-weight-waits: one publication/reuse barrier per K tile and one-tile weight lookahead; preserve double-buffered LDS read interleave, broad native GR spreading, aligned group scales and fused terminal store",
+          "produced_by": "hand-patched assembly",
+          "median_us": 28.994226455688477,
+          "paired_delta_vs_previous_us": 3.6688456168541563,
+          "paired_delta_spread_us": 0.033345130773692944,
+          "paired_percent_of_before": 14.480191565277728,
+          "paired_delta_vs_flydsl_us": 6.897226663736198,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-decoupled_barriers.s",
+          "source_sha256": "835c4746a0cc47041ebb02372c229b78237d5df12320b483c067f5fdadfe7148",
+          "required_by": "prefetch-lookahead and later scale/ring schedulers consume this emitted whole-K loop, private weight SRDs, operand banks and publication/reuse frontier."
+        },
+        {
+          "label": "n2048b-final1_e2t",
+          "description": "prefetch-lookahead: two-tile weight lookahead in three register buffers; preserve LDS prefetch/interleave, GR spreading, aligned scales and fused terminal store",
+          "produced_by": "hand-written loop (assembly)",
+          "median_us": 22.539467077988846,
+          "paired_delta_vs_previous_us": -6.4572994525616,
+          "paired_delta_spread_us": 0.005539105488701068,
+          "paired_percent_of_before": -22.26222309315395,
+          "paired_delta_vs_flydsl_us": 0.4424672860365675,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-n2048b-final1_e2t.s",
+          "source_sha256": "26e759f3964a471c7d35b1ca04a4c2e47809e958ecf104bfc0569b259310d006"
+        },
+        {
+          "label": "n2048b-final1_e2d",
+          "description": "+ `scale-preload`: whole-K scale panels in LDS, per-tile scale loads removed",
+          "produced_by": "hand-written loop",
+          "median_us": 21.929575846745415,
+          "paired_delta_vs_previous_us": -0.6173344758840713,
+          "paired_delta_spread_us": 0.028497897661647897,
+          "paired_percent_of_before": -2.738904490279346,
+          "paired_delta_vs_flydsl_us": -0.16842576173635848,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-n2048b-final1_e2d.s",
+          "source_sha256": "8a0edf9575305671573a8061444dcd14e8d9c981a9eeacff8130828b352cfcdc"
+        },
+        {
+          "label": "n2048b-final1_e3ws",
+          "description": "+ `specialized-prologue`: generic prologue replaced by closed-form setup, first two weight K tiles issued first",
+          "produced_by": "hand-patched assembly",
+          "median_us": 20.873371912882877,
+          "paired_delta_vs_previous_us": -1.048760689221897,
+          "paired_delta_spread_us": 0.05152913240286239,
+          "paired_percent_of_before": -4.784026756234492,
+          "paired_delta_vs_flydsl_us": -1.2236278790694008,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-n2048b-final1_e3ws.s",
+          "source_sha256": "b633903a1c30a66cd9e8a534b970545ef6b7b2cd39e18e1ba66ba2d9533abc91"
+        },
+        {
+          "label": "rotgap-timex1-chain-n2048_b2",
+          "description": "lds-ring: final 4-stage activation ring, relocated scale panels and output staging; applied once from 2 stages",
+          "produced_by": "hand-written loop",
+          "median_us": 20.55529080904447,
+          "paired_delta_vs_previous_us": -0.33403451626117686,
+          "paired_delta_spread_us": 0.0684201717376709,
+          "paired_percent_of_before": -1.599067997933482,
+          "paired_delta_vs_flydsl_us": -1.5293249717125512,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-rotgap-timex1-chain-n2048_b2.s",
+          "source_sha256": "938b9795d3223512de2bda9eeb6104d9e203e52d0deff47e720f6273a2047f9c"
+        },
+        {
+          "label": "widerow-JN-fwd_w1",
+          "description": "+ `wide-row-activation-copies`: 6 copies per wave of 4 token rows \u00d7 the whole 256-byte K tile, instead of 8 rows \u00d7 the generated layout's 128-byte K halves",
+          "produced_by": "hand-written loop",
+          "median_us": 19.993056700779842,
+          "paired_delta_vs_previous_us": -0.5574519817645722,
+          "paired_delta_spread_us": 0.0404215776003376,
+          "paired_percent_of_before": -2.7119634888322253,
+          "paired_delta_vs_flydsl_us": -2.103943091172436,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-widerow-JN-fwd_w1.s",
+          "source_sha256": "b313eb0e1003ff51a12fee132422f93f49ceae53e90d2ee1825fc48972b51dcf"
+        },
+        {
+          "label": "widerow-JN-fwd_w1f",
+          "description": "+ `copy-issue-order`: weight loads before the activation copies within the spread (FlyDSL's weights-first order)",
+          "produced_by": "hand-written loop",
+          "median_us": 19.89489931326646,
+          "paired_delta_vs_previous_us": -0.10109268701993557,
+          "paired_delta_spread_us": 0.029475413835964304,
+          "paired_percent_of_before": -0.5055180606917921,
+          "paired_delta_vs_flydsl_us": -2.2074447228358345,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-widerow-JN-fwd_w1f.s",
+          "source_sha256": "db08b6cd4882b75b38ab8f00eff67fbd31ed08f7cf3e8db53fb3a38440e8c00e"
+        },
+        {
+          "label": "widerow-JN-fwd_w1fc",
+          "description": "+ `AIHPBLAS-5999-compact-scales`: weight scales from the compact 32\u00d732 tensor",
+          "produced_by": "hand-written loop",
+          "median_us": 19.712438033177303,
+          "paired_delta_vs_previous_us": -0.18242368331322467,
+          "paired_delta_spread_us": 0.03728270530700328,
+          "paired_percent_of_before": -0.9168518411364783,
+          "paired_delta_vs_flydsl_us": -2.384561758774975,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-widerow-JN-fwd_w1fc.s",
+          "source_sha256": "cb72c4392cdba80432fa7a3a674dd9e1916cf1ecb44a4c4fc07d6247cfab4cc2"
+        },
+        {
+          "label": "nt2048-r1-2048_5120_1152_nt",
+          "description": "+ `output-store-hint`: non-temporal output stores",
+          "produced_by": "hand-written loop",
+          "median_us": 19.240777309124287,
+          "paired_delta_vs_previous_us": -0.46596710498516103,
+          "paired_delta_spread_us": 0.022896436544566967,
+          "paired_percent_of_before": -2.3635968519981683,
+          "paired_delta_vs_flydsl_us": -2.8615667269780083,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-nt2048-r1-2048_5120_1152_nt.s",
+          "source_sha256": "cc7080f29ec099809485609f0f986fb81983a4f8865c6f4760b9198c2ff79669"
+        }
+      ],
+      "removed_rows": [
+        {
+          "label": "lds_read_prefetch_only",
+          "description": "lds-read-prefetch",
+          "reason": "The first re-emission already has alternate operand/scale banks and next-tile reads. The old restoration is idempotent; no additional behavior or dependent remains.",
+          "evidence": {
+            "with_row_label": "audit_plr",
+            "without_row_label": "decoupled_barriers",
+            "with_row_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/audit/2048-plr-reapply.s",
+            "without_row_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-decoupled_barriers.s",
+            "with_row_source_sha256": "835c4746a0cc47041ebb02372c229b78237d5df12320b483c067f5fdadfe7148",
+            "without_row_source_sha256": "835c4746a0cc47041ebb02372c229b78237d5df12320b483c067f5fdadfe7148",
+            "built_without_row": true,
+            "fully_validated": true,
+            "bitwise_equal": true,
+            "run_files": [
+              "results/plsinkeep3-complete2048-long-r1.json",
+              "results/plsinkeep3-complete2048-long-r2.json",
+              "results/plsinkeep3-complete2048-long-r3.json"
+            ],
+            "paired_delta_us": -0.005501508712765002,
+            "paired_spread_us": 0.018999209770786507,
+            "order_deltas_us": [
+              0.010615128737228474,
+              -0.005501508712765002,
+              -0.008384081033558033
+            ]
+          }
+        },
+        {
+          "label": "n2048b-final1_d",
+          "description": "direct-epilogue-entry",
+          "reason": "Eligible tiles already enter the terminal fused store. The old direct-entry patch contributes no additional eligible behavior; partial tiles retain a correct clipped generic route.",
+          "evidence": {
+            "with_row_label": "audit_direct",
+            "without_row_label": "n2048b-original-chain_Px4",
+            "with_row_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/audit/2048-direct-reapply.s",
+            "without_row_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-n2048b-original-chain_Px4.s",
+            "with_row_source_sha256": "162dfa1f81cd4405f008ffe254ae27ab9e3fcf372ab3f6cfcbe7acdb88077a41",
+            "without_row_source_sha256": "61cfff8d5fc303b056b888b9ff97334d3a2649cae7e0706e8bc8720cc0161fea",
+            "built_without_row": true,
+            "fully_validated": true,
+            "bitwise_equal": true,
+            "run_files": [
+              "results/plsinkeep3-complete2048-long-r1.json",
+              "results/plsinkeep3-complete2048-long-r2.json",
+              "results/plsinkeep3-complete2048-long-r3.json"
+            ],
+            "paired_delta_us": -0.03644915727468501,
+            "paired_spread_us": 0.037267116399910094,
+            "order_deltas_us": [
+              -8.023702181247927e-05,
+              -0.03644915727468501,
+              -0.03734735342172257
+            ]
+          }
+        },
+        {
+          "label": "lean_epilogue",
+          "description": "lean-epilogue",
+          "reason": "The remaining change reduces generated paired 16-byte packets to two 8-byte lane stores. It loses beyond noise; later fused stores retain the generated conversion and wide packets, so no narrow-store dependency remains.",
+          "evidence": {
+            "with_row_label": "audit_lean_epilogue",
+            "without_row_label": "n2048b-original-chain_Pdtv",
+            "with_row_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-lean_epilogue.s",
+            "without_row_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-n2048b-original-chain_Pdtv.s",
+            "with_row_source_sha256": "180d0cb9c95dfe73f51aa1728abbaecc536aca68c3a86b478eb97b83fbb4b7c8",
+            "without_row_source_sha256": "1298718d972abb72371387eec17ad1ef2928597cbf96e18a286d31bd2e6920f9",
+            "built_without_row": true,
+            "fully_validated": true,
+            "bitwise_equal": true,
+            "run_files": [
+              "results/plsinkeep3-complete2048-long-r1.json",
+              "results/plsinkeep3-complete2048-long-r2.json",
+              "results/plsinkeep3-complete2048-long-r3.json"
+            ],
+            "paired_delta_us": 0.4483553079458389,
+            "paired_spread_us": 0.06204843521117809,
+            "order_deltas_us": [
+              0.4827691958500786,
+              0.4483553079458389,
+              0.4207207606389005
+            ]
+          }
+        },
+        {
+          "label": "load_spread_even2",
+          "description": "load-spread",
+          "reason": "Broad spreading is preserved in every replacement. The residual one-MFMA offset delays the same ordered requests and loses beyond noise; later kernels use native placement without it.",
+          "evidence": {
+            "with_row_label": "audit_load_spread_even2",
+            "without_row_label": "n2048b-final1_e2t",
+            "with_row_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-load_spread_even2.s",
+            "without_row_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/7cdd3fc16d7e5e2a0c4f544120b51efdc9d28319/projects/hipblaslt/prototypes/mxfp8-proto/plsinkeep3/kernels/2048_5120_1152-n2048b-final1_e2t.s",
+            "with_row_source_sha256": "a5c024f14303c2de7da2b1ae4ebdd6edddeba3bae51c01ec77c48d0542fd4418",
+            "without_row_source_sha256": "26e759f3964a471c7d35b1ca04a4c2e47809e958ecf104bfc0569b259310d006",
+            "built_without_row": true,
+            "fully_validated": true,
+            "bitwise_equal": true,
+            "run_files": [
+              "results/plsinkeep3-complete2048-long-r1.json",
+              "results/plsinkeep3-complete2048-long-r2.json",
+              "results/plsinkeep3-complete2048-long-r3.json"
+            ],
+            "paired_delta_us": 0.16450010813199611,
+            "paired_spread_us": 0.02546035326443885,
+            "order_deltas_us": [
+              0.16784851367656728,
+              0.16450010813199611,
+              0.14238816041212843
+            ]
+          }
+        }
+      ],
+      "default_us": 31.764281713045563,
+      "tuned_us": 26.7386257648468,
+      "final_us": 19.240777309124287,
+      "flydsl_us": 22.09699979195228,
+      "tuned_label": "n2048b-original-chain_base",
+      "final": "nt2048-r1-2048_5120_1152_nt",
+      "default_vs_flydsl_paired_delta_us": 9.667281921093284,
+      "tuned_vs_flydsl_paired_delta_us": 4.6416259728945235,
+      "final_vs_flydsl_paired_delta_us": -2.8615667269780083,
+      "largest_paired_delta_spread_us": 0.07958228771503073,
+      "window_method": "3 s sustained, last 2 s",
+      "accepted_orders": 3,
+      "slots": 26,
+      "power_max_w": 1355.0,
+      "run_files": [
+        "results/plsinkeep3-complete2048-long-r1.json",
+        "results/plsinkeep3-complete2048-long-r2.json",
+        "results/plsinkeep3-complete2048-long-r3.json"
+      ],
+      "fused_store_eligibility": "189 full MT128x96 tiles are eligible; nine partial N tiles use the clipped generic store. Fixed grid198 assigns one whole-K owner per tile.",
+      "runtime_fused_evidence": "results/diagnostic2048.json",
+      "frozen_bitwise_evidence": "results/evidence2048.json",
+      "preservation_method": "Generated-derived K-half read/GR schedule is retained in early paths. At the first re-emission, alternate next-tile operand banks and broad GR spreading are preserved. Every replacement uses aligned scale groups with byte selection. Eligible N2048 paths preserve the generated terminal MFMA/read/store order. Scalar/vector ABI and StreamK state are restored for the generic fallback.",
+      "srvw_evidence": "specs/srvw-audit.json",
+      "retained_store_decisions": {
+        "wide-output-store": "Paired 16-byte lane stores with lane swaps and scalar address setup; preserves the generated terminal MFMA/read/store order. Lean width reduction is removed."
+      },
+      "generic_fallback_evidence": "results/generic2048.json"
+    }
+  ],
+  "container_stop_audit": {
+    "container": "rkayaith-aiter-custom-hipblaslt-image-proto-fullci-plsinkeep3-gpu7",
+    "container_stopped": true,
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-12-09T18:13:07.492853734Z",
+      "FinishedAt": "2026-12-09T19:47:54.627828675Z"
+    },
+    "image": "sha256:04d8773313bfc2661b799a554a024c67d0109964c7cddc2fc3bb5fc4f7e5fcb8",
+    "root_free_GiB": 230.76064682006836
+  }
+}

@@ -1,0 +1,32 @@
+--- kernels/32_6144_25600-specialized_guarded_epilogue.s
++++ kernels/32_6144_25600-native_xcc8.s
+@@ -574,10 +574,10 @@
+ /* PLSKEEP prefetch exact eligibility pointer/activation fields while early weights issue */
+ s_load_dwordx8 s[76:83], s[sgprKernArgAddress:sgprKernArgAddress+1], 160
+ s_load_dword s84, s[sgprKernArgAddress:sgprKernArgAddress+1], 208
+-/* s25600b early weights: W(0..P-1) at kernel entry; tile = wg/2 + (wg%2)*100 (WGMXCC 2, 200 WGs) */
+-s_lshr_b32 s97, s[sgprWorkGroup0], 1
+-s_and_b32 s98, s[sgprWorkGroup0], 1
+-s_mul_i32 s98, s98, 100
++/* s25600b early weights: W(0..P-1) at kernel entry; tile = wg/8 + (wg%8)*25 (native WGMXCC 8, 200 WGs) */
++s_lshr_b32 s97, s[sgprWorkGroup0], 3
++s_and_b32 s98, s[sgprWorkGroup0], 7
++s_mul_i32 s98, s98, 25
+ s_add_u32 s97, s97, s98 // tile
+ s_mul_i32 s98, s97, s[sgprSizesSum]
+ s_lshl_b32 s98, s98, 7 // tile*128*K
+@@ -662,10 +662,10 @@
+ s_cmp_eq_u32 s76, 0
+ s_cbranch_scc0 label_KEEP_SpecializedGeneric
+ v_mov_b32 v240, 1 // immutable launch eligibility survives original setup and the hand loop
+-/* s25600b specialized prologue: launch-specific (M=25600 N=32 K=6144, 200 WGs, tile map WGMXCC 2, ArgType 0, GEMM only) */
+-s_lshr_b32 s2, s13, 1
+-s_and_b32 s3, s13, 1
+-s_mul_i32 s3, s3, 100
++/* s25600b specialized prologue: launch-specific (M=25600 N=32 K=6144, 200 WGs, tile map native WGMXCC 8, ArgType 0, GEMM only) */
++s_lshr_b32 s2, s13, 3
++s_and_b32 s3, s13, 7
++s_mul_i32 s3, s3, 25
+ s_add_u32 s2, s2, s3 // WorkGroup0 = tile
+ s_mov_b32 s3, 0 // WorkGroup1
+ v_readfirstlane_b32 s73, v0

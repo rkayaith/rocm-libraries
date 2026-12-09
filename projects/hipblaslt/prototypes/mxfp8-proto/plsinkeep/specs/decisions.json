@@ -1,0 +1,119 @@
+{
+  "32_1280_4096": {
+    "ring_step": {
+      "description": "lds-ring: retain separate LDS stages for the fixed whole-K body and issue mapped loads with native PGR2 spreading and PLR1 reads"
+    },
+    "unroll_generated": {
+      "required_by": "ring_step: the fixed whole-K LDS schedule consumes the straight-line generated tile sequence."
+    },
+    "specialized_preload_entry": {
+      "description": "specialized-prologue at the hardware preload entry: guarded closed-form setup with no weight load before the remaining argument wait"
+    },
+    "no_entry_activation": {
+      "description": "activation-lookahead: issue activations three tiles ahead instead of native PGR2\u2019s two-tile distance"
+    },
+    "no_entry_allcu": {
+      "description": "all-cu-tile: generated MT16x32x256 one-wave parent, 256 workgroups, with preceding loop/layout hooks reapplied",
+      "required_by": "preshuffle_lds and no_entry_register_weights: their inherited generated one-wave geometry supplies 256 workgroups; the store-hint interaction is isolated in the following row."
+    },
+    "preshuffle_lds": {
+      "required_by": "no_entry_register_weights: the direct register-delivery path consumes the COL16_4R16 format; this row isolates the layout change through LDS."
+    },
+    "epilogue_trim_decision": "MIArchVgpr is selected in the generated parent. Final-level checks retain immediate-zero first MFMA initialization (gain 0.009 us versus 0.004 us paired spread in the preceding complete set), orphan-store dead-coordinate/copy removal, and address reuse. Redundant one-wave barrier trimming added no measurable benefit and is not included.",
+    "lean_epilogue_decision": "Removed the original direct-store replacement; the generated fused NLL store stays. Specialized generated setup is a separate specialized-epilogue row.",
+    "entry_fill": {
+      "required_by": "weight_window: the five-tile weight window consumes this two-early-tile/interleaved initial request order. At the final, reverting to the original fill regresses by about 0.055 us in the preceding complete paired set. Its intermediate cost and the subsequent window benefit are shown separately."
+    },
+    "mfma_interleave": {
+      "required_by": "cross_prefetch and weight_window consume this operand-specific LDS wait contract. The partial waits add no standalone gain before cross-tile reads; reverting them at the final regresses by about 0.038 us in the complete paired set."
+    },
+    "specialized_epilogue_decision": "Kept specialized-epilogue after final-level audit: specialize unused generated optional-epilogue loads, zero-batch setup and fixed-K reloads, while retaining generated fused NLL MFMA/store bundle and single-owner exit."
+  },
+  "32_1280_8192": {
+    "unroll_generated": {
+      "required_by": "ring_step: the fixed whole-K LDS schedule consumes the generated straight-line tile sequence."
+    },
+    "entry_fill": {
+      "required_by": "weight_window: the five-tile weight window consumes the early/interleaved fill; final omission regressed 0.0958 us versus 0.0081 us paired spread."
+    },
+    "mfma_interleave": {
+      "required_by": "cross_prefetch and weight_window: their final schedule consumes operand-specific completion waits; final omission regressed 0.0407 us versus 0.0151 us paired spread."
+    },
+    "lean_epilogue_decision": "Removed the original direct-store replacement; every accepted path retains the generated fused NLL store.",
+    "specialized_epilogue_decision": "Kept generated null-optional/batch setup specialization; stores retained.",
+    "epilogue_trim_decision": "Kept residual trim after final-level checks: immediate-zero first MFMA, redundant final barriers/global waits, dead orphan coordinates/copies and identical address reuse; generated conversions and BF16 stores remain.",
+    "core_preshuffle_lds": {
+      "required_by": "core_no_entry_register_weights: the separately measured direct register path consumes COL16_4R16 format; this row isolates its LDS delivery."
+    },
+    "core_ring_step": {
+      "description": "lds-ring: fixed whole-K LDS stages, native PLR1 and individually spread global-read atoms"
+    }
+  },
+  "32_2048_5120": {
+    "unroll_generated": {
+      "required_by": "lds-ring consumes the fixed whole-K tile sequence."
+    },
+    "core_preshuffle_lds": {
+      "required_by": "preshuffle-to-registers consumes this separately measured COL16_4R16 format."
+    },
+    "specialized_epilogue": {
+      "description": "specialized-epilogue: remove null-bias staging, identity activation dispatch/calls, and unused optional/batch/fixed-K setup; retain generated stores"
+    },
+    "lean_epilogue_decision": "Removed the former direct-store replacement; generated fused NLL stores remain.",
+    "specialized_epilogue_decision": "Retained guarded generated setup specialization: null bias and identity activation have no effective setup work for this launch.",
+    "epilogue_trim_decision": "Generated MIArchVgpr is selected before replacement loops. Residual trim removes immediate-zero initialization work, zero-bias additions, dead orphan coordinates/copies, repeated orphan addresses and redundant final waits/barriers.",
+    "preservation_regression_diagnosis": "The preserved generated store carried null-bias OOB loads/LDS staging, identity activation dispatch/calls, unused fixed-K bookkeeping and orphan coordinate/copy work. Specializing only that guarded setup and trimming dead orphan work recovers the historical sepopt performance while keeping generated conversions/stores, native PLR1, global-read spreading and aligned groups.",
+    "entry_fill": {
+      "required_by": "weight_window: the retained five-tile window consumes the early/interleaved fill; corrected-source final omission regressed 0.0418 us versus 0.0031 us paired spread."
+    },
+    "mfma_interleave": {
+      "required_by": "cross_prefetch and weight_window: their final schedule consumes operand-specific completion waits; corrected-source final omission regressed 0.0211 us versus 0.0076 us paired spread."
+    },
+    "epilogue_trim_final": {
+      "description": "epilogue-trim: immediate-zero first MFMA, zero-bias-add elision, redundant final barrier/wait removal, dead orphan coordinates/copies and address reuse; generated MIArchVgpr, conversions and stores retained"
+    },
+    "base": {
+      "required_by": "miarchvgpr_generated and following rows: the generated FlyDSL-matching geometry is the parent of the measured replacement chain."
+    },
+    "aligned_scale_hoist": {
+      "description": "aligned-scale-reads: hoist compact aligned group address/byte selector and combine adjacent aligned dwords in one b64 read; final omission confirmation regressed 0.0081 us versus 0.0068 us paired spread"
+    },
+    "aligned_scale_final_confirmation": {
+      "manifest": "specs/5120-align-confirm.json",
+      "run_files": [
+        "results/final-aligned-confirm-32_2048_5120-std-r1.json",
+        "results/final-aligned-confirm-32_2048_5120-std-r2.json",
+        "results/final-aligned-confirm-32_2048_5120-std-r3.json"
+      ],
+      "paired_without_minus_final_us": 0.00812441110610962,
+      "paired_delta_spread_us": 0.006775707006454468
+    }
+  },
+  "128_1280_4096": {
+    "base": {
+      "required_by": "miarchvgpr_generated and subsequent rows: this generated two-wave register-weight geometry is their parent."
+    },
+    "unroll_generated": {
+      "required_by": "core_ring_step consumes the straight-line whole-K generated tile sequence."
+    },
+    "core_preshuffle_lds": {
+      "required_by": "core_register_weights: the separately measured register-delivery path consumes COL16_4R16 format."
+    },
+    "lean_epilogue_decision": "Removed the former direct generic-epilogue replacement. The accepted wide-output-store row coalesces the generated fused NLL delivery under its preserved eligibility/control.",
+    "specialized_epilogue_decision": "Keep guarded generated null-optional/identity-activation and fixed-K/StreamK setup specialization; generated fused NLL control and stores retained.",
+    "epilogue_trim_decision": "Keep residual immediate-zero initialization, zero-bias-add elision, dead orphan coordinates/copies, identical lane-address reuse and redundant final wait/barrier removal. Generated MIArchVgpr is selected before replacement loops. Final omission regressed 0.1889 us versus 0.0032 us spread; wide delivery is measured separately after this trim.",
+    "preservation_regression_diagnosis": "The native XCC component originally used dynamic f64 division for its constant divisor eight; equivalent generator shifts/masks remove that avoidable cost. After the generated-store setup is specialized and orphan address work is trimmed, native remap arithmetic adds cost without a measured locality gain, so the final-level test selects workgroup order. The generated fused store carries unused fixed-K/StreamK restore, null-bias/identity-activation setup and repeated orphan coordinates/copies/addresses; specializing that setup and trimming dead work retains its fused control, conversions and stores. Aligned group reads are faster than equivalent hand b64 reads for this compact layout. Native PLR1 and individual global-read SPREAD remain.",
+    "specialized_epilogue": {
+      "description": "specialized-epilogue: remove null-bias staging, identity activation dispatch/calls, unused optional/batch setup and fixed-K/StreamK restore; retain generated stores"
+    },
+    "epilogue_trim_final": {
+      "description": "epilogue-trim: immediate-zero first MFMA, zero-bias-add elision, redundant final waits/barriers, dead orphan coordinates/copies and identical address reuse across four generated store batches"
+    },
+    "mfma_interleave": {
+      "required_by": "The final five-tile window and wide-store combination consumes operand-specific completion waits; omission regressed 0.0396 us versus 0.0033 us paired spread."
+    },
+    "wide_store": {
+      "description": "wide-output-store: coalesce generated fused-NLL deliveries into two dwordx4 stores per lane using register exchange, after generated-store setup trim; plain cache policy retained"
+    }
+  }
+}

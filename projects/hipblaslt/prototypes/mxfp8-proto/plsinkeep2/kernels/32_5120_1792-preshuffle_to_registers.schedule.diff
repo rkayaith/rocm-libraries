@@ -1,0 +1,671 @@
+--- fused-only/32_5120_1792-preshuffle_to_registers.s
++++ kernels/32_5120_1792-preshuffle_to_registers.s
+@@ -2526,22 +2526,6 @@
+ // consume K tile 0
+ s_waitcnt vmcnt(34) // exact completion for tile 0, later refills remain live
+ s_barrier
+-ds_read_b128 v[192:195], v9 offset:0
+-ds_read_b128 v[196:199], v11 offset:0
+-ds_read_b128 v[200:203], v9 offset:2048
+-ds_read_b128 v[204:207], v11 offset:2048
+-ds_read_b128 v[208:211], v9 offset:4096
+-ds_read_b128 v[212:215], v11 offset:4096
+-ds_read_b128 v[216:219], v9 offset:6144
+-ds_read_b128 v[220:223], v11 offset:6144
+-ds_read_b128 v[224:227], v9 offset:8192
+-ds_read_b128 v[228:231], v11 offset:8192
+-ds_read_b128 v[232:235], v9 offset:10240
+-ds_read_b128 v[236:239], v11 offset:10240
+-ds_read_b128 v[240:243], v9 offset:12288
+-ds_read_b128 v[244:247], v11 offset:12288
+-ds_read_b128 v[248:251], v9 offset:14336
+-ds_read_b128 v[252:255], v11 offset:14336
+ ds_read_b32 v24, v15 offset:0
+ ds_read_b32 v28, v19 offset:0
+ ds_read_b32 v25, v15 offset:256
+@@ -2559,6 +2543,11 @@
+ v_perm_b32 v30, v30, v30, v18
+ v_perm_b32 v27, v27, v27, v14
+ v_perm_b32 v31, v31, v31, v18
++/* PLSKEEP PLR: separate K128 operand banks, one group ahead */
++ds_read_b128 v[192:195], v9 offset:0
++ds_read_b128 v[196:199], v11 offset:0
++ds_read_b128 v[200:203], v9 offset:2048
++ds_read_b128 v[204:207], v11 offset:2048
+ // B2 -> LDS stage 0
+ s_mov_b32 m0, 16384
+ s_nop 0 // mt16chain minimum hazard padding
+@@ -2569,24 +2558,59 @@
+ s_mov_b32 m0, 18304
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:128 lds
++s_waitcnt lgkmcnt(2) // PLR group 0 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[64:71], v[192:199], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[208:211], v9 offset:4096
++ds_read_b128 v[212:215], v11 offset:4096
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++// W2 preshuffled -> v[64:127]
++buffer_load_dwordx4 v[64:67], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[68:71], v1, s[60:63], 0 offen offset:1024 nt
+ s_mov_b32 m0, 19328
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:128 lds
+ s_mov_b32 m0, 20224
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:256 lds
++s_waitcnt lgkmcnt(2) // PLR group 1 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[72:79], v[200:207], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[216:219], v9 offset:6144
++ds_read_b128 v[220:223], v11 offset:6144
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++buffer_load_dwordx4 v[72:75], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[76:79], v1, s[60:63], 0 offen offset:3072 nt
+ s_mov_b32 m0, 21248
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:256 lds
+ s_mov_b32 m0, 22144
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:384 lds
++s_waitcnt lgkmcnt(2) // PLR group 2 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[80:87], v[208:215], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[224:227], v9 offset:8192
++ds_read_b128 v[228:231], v11 offset:8192
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[80:83], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[84:87], v1, s[60:63], 0 offen offset:1024 nt
+ s_mov_b32 m0, 23168
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:384 lds
+ s_mov_b32 m0, 24064
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:512 lds
++s_waitcnt lgkmcnt(2) // PLR group 3 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[88:95], v[216:223], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[232:235], v9 offset:10240
++ds_read_b128 v[236:239], v11 offset:10240
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++buffer_load_dwordx4 v[88:91], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[92:95], v1, s[60:63], 0 offen offset:3072 nt
+ s_mov_b32 m0, 25088
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:512 lds
+@@ -2596,18 +2620,44 @@
+ s_mov_b32 m0, 27008
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:640 lds
++s_waitcnt lgkmcnt(2) // PLR group 4 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[224:231], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[240:243], v9 offset:12288
++ds_read_b128 v[244:247], v11 offset:12288
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[96:99], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[100:103], v1, s[60:63], 0 offen offset:1024 nt
+ s_mov_b32 m0, 27904
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:768 lds
+ s_mov_b32 m0, 28928
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:768 lds
++s_waitcnt lgkmcnt(2) // PLR group 5 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[104:111], v[232:239], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[248:251], v9 offset:14336
++ds_read_b128 v[252:255], v11 offset:14336
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++buffer_load_dwordx4 v[104:107], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[108:111], v1, s[60:63], 0 offen offset:3072 nt
+ s_mov_b32 m0, 29824
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:896 lds
+ s_mov_b32 m0, 30848
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:896 lds
++s_waitcnt lgkmcnt(2) // PLR group 6 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[240:247], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[112:115], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[116:119], v1, s[60:63], 0 offen offset:1024 nt
+ s_add_u32 s64, s64, 1024
+ s_addc_u32 s65, s65, 0
+ s_mov_b32 m0, 32768
+@@ -2620,58 +2670,19 @@
+ buffer_load_dwordx4 v17, s[72:75], 0 offen lds
+ s_add_u32 s72, s72, 1024
+ s_addc_u32 s73, s73, 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[64:71], v[192:199], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[72:79], v[200:207], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[80:87], v[208:215], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[88:95], v[216:223], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[224:231], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[104:111], v[232:239], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[240:247], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_waitcnt lgkmcnt(0) // PLR group 7 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[248:255], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-// W2 preshuffled -> v[64:127]
+-buffer_load_dwordx4 v[64:67], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[68:71], v1, s[60:63], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[72:75], v1, s[60:63], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[76:79], v1, s[60:63], 0 offen offset:3072 nt
+-s_add_u32 s60, s60, 4096
+-s_addc_u32 s61, s61, 0
+-buffer_load_dwordx4 v[80:83], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[84:87], v1, s[60:63], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[88:91], v1, s[60:63], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[92:95], v1, s[60:63], 0 offen offset:3072 nt
+-s_add_u32 s60, s60, 4096
+-s_addc_u32 s61, s61, 0
+-buffer_load_dwordx4 v[96:99], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[100:103], v1, s[60:63], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[104:107], v1, s[60:63], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[108:111], v1, s[60:63], 0 offen offset:3072 nt
+-s_add_u32 s60, s60, 4096
+-s_addc_u32 s61, s61, 0
+-buffer_load_dwordx4 v[112:115], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[116:119], v1, s[60:63], 0 offen offset:1024 nt
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
+ buffer_load_dwordx4 v[120:123], v1, s[60:63], 0 offen offset:2048 nt
+ buffer_load_dwordx4 v[124:127], v1, s[60:63], 0 offen offset:3072 nt
+ s_add_u32 s60, s60, 4096
+ s_addc_u32 s61, s61, 0
++s_nop 7
++s_nop 7 // source WAR before next local reads
+ // consume K tile 1
+ s_waitcnt vmcnt(34) // exact completion for tile 1, later refills remain live
+ s_barrier
+-ds_read_b128 v[192:195], v9 offset:34816
+-ds_read_b128 v[196:199], v11 offset:34816
+-ds_read_b128 v[200:203], v9 offset:36864
+-ds_read_b128 v[204:207], v11 offset:36864
+-ds_read_b128 v[208:211], v9 offset:38912
+-ds_read_b128 v[212:215], v11 offset:38912
+-ds_read_b128 v[216:219], v9 offset:40960
+-ds_read_b128 v[220:223], v11 offset:40960
+-ds_read_b128 v[224:227], v9 offset:43008
+-ds_read_b128 v[228:231], v11 offset:43008
+-ds_read_b128 v[232:235], v9 offset:45056
+-ds_read_b128 v[236:239], v11 offset:45056
+-ds_read_b128 v[240:243], v9 offset:47104
+-ds_read_b128 v[244:247], v11 offset:47104
+-ds_read_b128 v[248:251], v9 offset:49152
+-ds_read_b128 v[252:255], v11 offset:49152
+ ds_read_b32 v24, v15 offset:34816
+ ds_read_b32 v28, v19 offset:34816
+ ds_read_b32 v25, v15 offset:35072
+@@ -2689,6 +2700,11 @@
+ v_perm_b32 v30, v30, v30, v18
+ v_perm_b32 v27, v27, v27, v14
+ v_perm_b32 v31, v31, v31, v18
++/* PLSKEEP PLR: separate K128 operand banks, one group ahead */
++ds_read_b128 v[192:195], v9 offset:34816
++ds_read_b128 v[196:199], v11 offset:34816
++ds_read_b128 v[200:203], v9 offset:36864
++ds_read_b128 v[204:207], v11 offset:36864
+ // B3 -> LDS stage 1
+ s_mov_b32 m0, 51200
+ s_nop 0 // mt16chain minimum hazard padding
+@@ -2699,24 +2715,59 @@
+ s_mov_b32 m0, 53120
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:128 lds
++s_waitcnt lgkmcnt(2) // PLR group 0 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[192:199], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[208:211], v9 offset:38912
++ds_read_b128 v[212:215], v11 offset:38912
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++// W3 preshuffled -> v[128:191]
++buffer_load_dwordx4 v[128:131], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[132:135], v1, s[60:63], 0 offen offset:1024 nt
+ s_mov_b32 m0, 54144
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:128 lds
+ s_mov_b32 m0, 55040
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:256 lds
++s_waitcnt lgkmcnt(2) // PLR group 1 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[200:207], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[216:219], v9 offset:40960
++ds_read_b128 v[220:223], v11 offset:40960
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++buffer_load_dwordx4 v[136:139], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[140:143], v1, s[60:63], 0 offen offset:3072 nt
+ s_mov_b32 m0, 56064
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:256 lds
+ s_mov_b32 m0, 56960
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:384 lds
++s_waitcnt lgkmcnt(2) // PLR group 2 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[208:215], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[224:227], v9 offset:43008
++ds_read_b128 v[228:231], v11 offset:43008
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[144:147], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[148:151], v1, s[60:63], 0 offen offset:1024 nt
+ s_mov_b32 m0, 57984
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:384 lds
+ s_mov_b32 m0, 58880
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:512 lds
++s_waitcnt lgkmcnt(2) // PLR group 3 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[216:223], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[232:235], v9 offset:45056
++ds_read_b128 v[236:239], v11 offset:45056
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++buffer_load_dwordx4 v[152:155], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[156:159], v1, s[60:63], 0 offen offset:3072 nt
+ s_mov_b32 m0, 59904
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:512 lds
+@@ -2726,18 +2777,44 @@
+ s_mov_b32 m0, 61824
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:640 lds
++s_waitcnt lgkmcnt(2) // PLR group 4 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[224:231], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[240:243], v9 offset:47104
++ds_read_b128 v[244:247], v11 offset:47104
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[160:163], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[164:167], v1, s[60:63], 0 offen offset:1024 nt
+ s_mov_b32 m0, 62720
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:768 lds
+ s_mov_b32 m0, 63744
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:768 lds
++s_waitcnt lgkmcnt(2) // PLR group 5 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[232:239], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[248:251], v9 offset:49152
++ds_read_b128 v[252:255], v11 offset:49152
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++buffer_load_dwordx4 v[168:171], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[172:175], v1, s[60:63], 0 offen offset:3072 nt
+ s_mov_b32 m0, 64640
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:896 lds
+ s_mov_b32 m0, 65664
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:896 lds
++s_waitcnt lgkmcnt(2) // PLR group 6 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[240:247], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[176:179], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[180:183], v1, s[60:63], 0 offen offset:1024 nt
+ s_add_u32 s64, s64, 1024
+ s_addc_u32 s65, s65, 0
+ s_mov_b32 m0, 67584
+@@ -2750,58 +2827,19 @@
+ buffer_load_dwordx4 v17, s[72:75], 0 offen lds
+ s_add_u32 s72, s72, 1024
+ s_addc_u32 s73, s73, 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[192:199], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[200:207], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[208:215], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[216:223], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[224:231], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[232:239], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[240:247], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_waitcnt lgkmcnt(0) // PLR group 7 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[184:191], v[248:255], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-// W3 preshuffled -> v[128:191]
+-buffer_load_dwordx4 v[128:131], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[132:135], v1, s[60:63], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[136:139], v1, s[60:63], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[140:143], v1, s[60:63], 0 offen offset:3072 nt
+-s_add_u32 s60, s60, 4096
+-s_addc_u32 s61, s61, 0
+-buffer_load_dwordx4 v[144:147], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[148:151], v1, s[60:63], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[152:155], v1, s[60:63], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[156:159], v1, s[60:63], 0 offen offset:3072 nt
+-s_add_u32 s60, s60, 4096
+-s_addc_u32 s61, s61, 0
+-buffer_load_dwordx4 v[160:163], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[164:167], v1, s[60:63], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[168:171], v1, s[60:63], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[172:175], v1, s[60:63], 0 offen offset:3072 nt
+-s_add_u32 s60, s60, 4096
+-s_addc_u32 s61, s61, 0
+-buffer_load_dwordx4 v[176:179], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[180:183], v1, s[60:63], 0 offen offset:1024 nt
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
+ buffer_load_dwordx4 v[184:187], v1, s[60:63], 0 offen offset:2048 nt
+ buffer_load_dwordx4 v[188:191], v1, s[60:63], 0 offen offset:3072 nt
+ s_add_u32 s60, s60, 4096
+ s_addc_u32 s61, s61, 0
++s_nop 7
++s_nop 7 // source WAR before next local reads
+ // consume K tile 2
+ s_waitcnt vmcnt(34) // exact completion for tile 2, later refills remain live
+ s_barrier
+-ds_read_b128 v[192:195], v9 offset:0
+-ds_read_b128 v[196:199], v11 offset:0
+-ds_read_b128 v[200:203], v9 offset:2048
+-ds_read_b128 v[204:207], v11 offset:2048
+-ds_read_b128 v[208:211], v9 offset:4096
+-ds_read_b128 v[212:215], v11 offset:4096
+-ds_read_b128 v[216:219], v9 offset:6144
+-ds_read_b128 v[220:223], v11 offset:6144
+-ds_read_b128 v[224:227], v9 offset:8192
+-ds_read_b128 v[228:231], v11 offset:8192
+-ds_read_b128 v[232:235], v9 offset:10240
+-ds_read_b128 v[236:239], v11 offset:10240
+-ds_read_b128 v[240:243], v9 offset:12288
+-ds_read_b128 v[244:247], v11 offset:12288
+-ds_read_b128 v[248:251], v9 offset:14336
+-ds_read_b128 v[252:255], v11 offset:14336
+ ds_read_b32 v24, v15 offset:0
+ ds_read_b32 v28, v19 offset:0
+ ds_read_b32 v25, v15 offset:256
+@@ -2819,6 +2857,11 @@
+ v_perm_b32 v30, v30, v30, v18
+ v_perm_b32 v27, v27, v27, v14
+ v_perm_b32 v31, v31, v31, v18
++/* PLSKEEP PLR: separate K128 operand banks, one group ahead */
++ds_read_b128 v[192:195], v9 offset:0
++ds_read_b128 v[196:199], v11 offset:0
++ds_read_b128 v[200:203], v9 offset:2048
++ds_read_b128 v[204:207], v11 offset:2048
+ // B4 -> LDS stage 0
+ s_mov_b32 m0, 16384
+ s_nop 0 // mt16chain minimum hazard padding
+@@ -2829,24 +2872,59 @@
+ s_mov_b32 m0, 18304
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:128 lds
++s_waitcnt lgkmcnt(2) // PLR group 0 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[64:71], v[192:199], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[208:211], v9 offset:4096
++ds_read_b128 v[212:215], v11 offset:4096
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++// W4 preshuffled -> v[64:127]
++buffer_load_dwordx4 v[64:67], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[68:71], v1, s[60:63], 0 offen offset:1024 nt
+ s_mov_b32 m0, 19328
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:128 lds
+ s_mov_b32 m0, 20224
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:256 lds
++s_waitcnt lgkmcnt(2) // PLR group 1 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[72:79], v[200:207], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[216:219], v9 offset:6144
++ds_read_b128 v[220:223], v11 offset:6144
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++buffer_load_dwordx4 v[72:75], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[76:79], v1, s[60:63], 0 offen offset:3072 nt
+ s_mov_b32 m0, 21248
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:256 lds
+ s_mov_b32 m0, 22144
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:384 lds
++s_waitcnt lgkmcnt(2) // PLR group 2 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[80:87], v[208:215], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[224:227], v9 offset:8192
++ds_read_b128 v[228:231], v11 offset:8192
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[80:83], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[84:87], v1, s[60:63], 0 offen offset:1024 nt
+ s_mov_b32 m0, 23168
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:384 lds
+ s_mov_b32 m0, 24064
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:512 lds
++s_waitcnt lgkmcnt(2) // PLR group 3 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[88:95], v[216:223], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[232:235], v9 offset:10240
++ds_read_b128 v[236:239], v11 offset:10240
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++buffer_load_dwordx4 v[88:91], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[92:95], v1, s[60:63], 0 offen offset:3072 nt
+ s_mov_b32 m0, 25088
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:512 lds
+@@ -2856,18 +2934,44 @@
+ s_mov_b32 m0, 27008
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:640 lds
++s_waitcnt lgkmcnt(2) // PLR group 4 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[224:231], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[240:243], v9 offset:12288
++ds_read_b128 v[244:247], v11 offset:12288
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[96:99], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[100:103], v1, s[60:63], 0 offen offset:1024 nt
+ s_mov_b32 m0, 27904
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:768 lds
+ s_mov_b32 m0, 28928
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:768 lds
++s_waitcnt lgkmcnt(2) // PLR group 5 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[104:111], v[232:239], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[248:251], v9 offset:14336
++ds_read_b128 v[252:255], v11 offset:14336
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++buffer_load_dwordx4 v[104:107], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[108:111], v1, s[60:63], 0 offen offset:3072 nt
+ s_mov_b32 m0, 29824
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v7, s[64:67], 0 offen offset:896 lds
+ s_mov_b32 m0, 30848
+ s_nop 0 // mt16chain minimum hazard padding
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:896 lds
++s_waitcnt lgkmcnt(2) // PLR group 6 ready
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[240:247], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[112:115], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[116:119], v1, s[60:63], 0 offen offset:1024 nt
+ s_add_u32 s64, s64, 1024
+ s_addc_u32 s65, s65, 0
+ s_mov_b32 m0, 32768
+@@ -2880,58 +2984,19 @@
+ buffer_load_dwordx4 v17, s[72:75], 0 offen lds
+ s_add_u32 s72, s72, 1024
+ s_addc_u32 s73, s73, 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[64:71], v[192:199], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[72:79], v[200:207], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[80:87], v[208:215], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[88:95], v[216:223], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[224:231], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[104:111], v[232:239], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[240:247], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_waitcnt lgkmcnt(0) // PLR group 7 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[248:255], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-// W4 preshuffled -> v[64:127]
+-buffer_load_dwordx4 v[64:67], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[68:71], v1, s[60:63], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[72:75], v1, s[60:63], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[76:79], v1, s[60:63], 0 offen offset:3072 nt
+-s_add_u32 s60, s60, 4096
+-s_addc_u32 s61, s61, 0
+-buffer_load_dwordx4 v[80:83], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[84:87], v1, s[60:63], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[88:91], v1, s[60:63], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[92:95], v1, s[60:63], 0 offen offset:3072 nt
+-s_add_u32 s60, s60, 4096
+-s_addc_u32 s61, s61, 0
+-buffer_load_dwordx4 v[96:99], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[100:103], v1, s[60:63], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[104:107], v1, s[60:63], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[108:111], v1, s[60:63], 0 offen offset:3072 nt
+-s_add_u32 s60, s60, 4096
+-s_addc_u32 s61, s61, 0
+-buffer_load_dwordx4 v[112:115], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[116:119], v1, s[60:63], 0 offen offset:1024 nt
++s_nop 7
++s_nop 7 // source WAR before same-bank refill
+ buffer_load_dwordx4 v[120:123], v1, s[60:63], 0 offen offset:2048 nt
+ buffer_load_dwordx4 v[124:127], v1, s[60:63], 0 offen offset:3072 nt
+ s_add_u32 s60, s60, 4096
+ s_addc_u32 s61, s61, 0
++s_nop 7
++s_nop 7 // source WAR before next local reads
+ // consume K tile 3
+ s_waitcnt vmcnt(34) // exact completion for tile 3, later refills remain live
+ s_barrier
+-ds_read_b128 v[192:195], v9 offset:34816
+-ds_read_b128 v[196:199], v11 offset:34816
+-ds_read_b128 v[200:203], v9 offset:36864
+-ds_read_b128 v[204:207], v11 offset:36864
+-ds_read_b128 v[208:211], v9 offset:38912
+-ds_read_b128 v[212:215], v11 offset:38912
+-ds_read_b128 v[216:219], v9 offset:40960
+-ds_read_b128 v[220:223], v11 offset:40960
+-ds_read_b128 v[224:227], v9 offset:43008
+-ds_read_b128 v[228:231], v11 offset:43008
+-ds_read_b128 v[232:235], v9 offset:45056
+-ds_read_b128 v[236:239], v11 offset:45056
+-ds_read_b128 v[240:243], v9 offset:47104
+-ds_read_b128 v[244:247], v11 offset:47104
+-ds_read_b128 v[248:251], v9 offset:49152
+-ds_read_b128 v[252:255], v11 offset:49152
+ ds_read_b32 v24, v15 offset:34816
+ ds_read_b32 v28, v19 offset:34816
+ ds_read_b32 v25, v15 offset:35072
+@@ -2949,33 +3014,44 @@
+ v_perm_b32 v30, v30, v30, v18
+ v_perm_b32 v27, v27, v27, v14
+ v_perm_b32 v31, v31, v31, v18
++/* PLSKEEP PLR: separate K128 operand banks, one group ahead */
++ds_read_b128 v[192:195], v9 offset:34816
++ds_read_b128 v[196:199], v11 offset:34816
++ds_read_b128 v[200:203], v9 offset:36864
++ds_read_b128 v[204:207], v11 offset:36864
++s_waitcnt lgkmcnt(2) // PLR group 0 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[192:199], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[208:211], v9 offset:38912
++ds_read_b128 v[212:215], v11 offset:38912
++s_waitcnt lgkmcnt(2) // PLR group 1 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[200:207], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[216:219], v9 offset:40960
++ds_read_b128 v[220:223], v11 offset:40960
++s_waitcnt lgkmcnt(2) // PLR group 2 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[208:215], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[224:227], v9 offset:43008
++ds_read_b128 v[228:231], v11 offset:43008
++s_waitcnt lgkmcnt(2) // PLR group 3 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[216:223], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[232:235], v9 offset:45056
++ds_read_b128 v[236:239], v11 offset:45056
++s_waitcnt lgkmcnt(2) // PLR group 4 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[224:231], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[240:243], v9 offset:47104
++ds_read_b128 v[244:247], v11 offset:47104
++s_waitcnt lgkmcnt(2) // PLR group 5 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[232:239], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[248:251], v9 offset:49152
++ds_read_b128 v[252:255], v11 offset:49152
++s_waitcnt lgkmcnt(2) // PLR group 6 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[240:247], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_waitcnt lgkmcnt(0) // PLR group 7 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[184:191], v[248:255], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++s_nop 7
++s_nop 7 // source WAR before next local reads
+ // consume K tile 4
+ s_waitcnt vmcnt(0) // exact completion for tile 4, later refills remain live
+ s_barrier
+-ds_read_b128 v[192:195], v9 offset:0
+-ds_read_b128 v[196:199], v11 offset:0
+-ds_read_b128 v[200:203], v9 offset:2048
+-ds_read_b128 v[204:207], v11 offset:2048
+-ds_read_b128 v[208:211], v9 offset:4096
+-ds_read_b128 v[212:215], v11 offset:4096
+-ds_read_b128 v[216:219], v9 offset:6144
+-ds_read_b128 v[220:223], v11 offset:6144
+-ds_read_b128 v[224:227], v9 offset:8192
+-ds_read_b128 v[228:231], v11 offset:8192
+-ds_read_b128 v[232:235], v9 offset:10240
+-ds_read_b128 v[236:239], v11 offset:10240
+-ds_read_b128 v[240:243], v9 offset:12288
+-ds_read_b128 v[244:247], v11 offset:12288
+-ds_read_b128 v[248:251], v9 offset:14336
+-ds_read_b128 v[252:255], v11 offset:14336
+ ds_read_b32 v24, v15 offset:0
+ ds_read_b32 v28, v19 offset:0
+ ds_read_b32 v25, v15 offset:256
+@@ -2993,14 +3069,41 @@
+ v_perm_b32 v30, v30, v30, v18
+ v_perm_b32 v27, v27, v27, v14
+ v_perm_b32 v31, v31, v31, v18
++/* PLSKEEP PLR: separate K128 operand banks, one group ahead */
++ds_read_b128 v[192:195], v9 offset:0
++ds_read_b128 v[196:199], v11 offset:0
++ds_read_b128 v[200:203], v9 offset:2048
++ds_read_b128 v[204:207], v11 offset:2048
++s_waitcnt lgkmcnt(2) // PLR group 0 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[64:71], v[192:199], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[208:211], v9 offset:4096
++ds_read_b128 v[212:215], v11 offset:4096
++s_waitcnt lgkmcnt(2) // PLR group 1 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[72:79], v[200:207], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[216:219], v9 offset:6144
++ds_read_b128 v[220:223], v11 offset:6144
++s_waitcnt lgkmcnt(2) // PLR group 2 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[80:87], v[208:215], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[224:227], v9 offset:8192
++ds_read_b128 v[228:231], v11 offset:8192
++s_waitcnt lgkmcnt(2) // PLR group 3 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[88:95], v[216:223], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[232:235], v9 offset:10240
++ds_read_b128 v[236:239], v11 offset:10240
++s_waitcnt lgkmcnt(2) // PLR group 4 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[224:231], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[240:243], v9 offset:12288
++ds_read_b128 v[244:247], v11 offset:12288
++s_waitcnt lgkmcnt(2) // PLR group 5 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[104:111], v[232:239], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[248:251], v9 offset:14336
++ds_read_b128 v[252:255], v11 offset:14336
++s_waitcnt lgkmcnt(2) // PLR group 6 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[240:247], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++s_waitcnt lgkmcnt(0) // PLR group 7 ready
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[248:255], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++s_nop 7
++s_nop 7 // source WAR before next local reads
+ s_branch label_Summation_End_0
+ label_MT16_DTVUnsupported:
+ s_endpgm // preshuffled operand cannot enter plain generic fallback

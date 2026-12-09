@@ -1,0 +1,11 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
+"""Keep fused whole-line layout while using scalar-address global stores."""
+from pathlib import Path
+import json,re,hashlib
+W=Path(__file__).resolve().parents[1];rs=json.loads((W/'specs/manifest.json').read_text());r=next(r for r in rs if r['M']==25600);parent='specialized_guarded_epilogue';p=W/'kernels'/f'{r["shape"]}-{parent}.s';s=p.read_text();a=s.index('label_KEEP_SpecializedEligible:');b=s.index('label_KEEP_Generic_DTV:',a);q=s[a:b]
+first='buffer_store_dwordx4 v[24:27], v21, s[92:95], 0 offen nt';second='buffer_store_dwordx4 v[28:31], v21, s[92:95], s89 offen nt';assert q.count(first)==q.count(second)==1
+q=q.replace(first,'global_store_dwordx4 v21, v[24:27], s[92:93] nt').replace(second,'v_add_u32 v22, s89, v21 // same second-half byte offset\nglobal_store_dwordx4 v22, v[28:31], s[92:93] nt')
+q=q.replace('s_mov_b32 s94, BufferOOB\ns_mov_b32 s95, Srd127_96\n','');s=s[:a]+q+s[b:];out=W/'kernels'/f'{r["shape"]}-scalar_global_store.s';out.write_text(s)
+v=next(v for v in r['variants'] if v['label']==parent);new=dict(v,label='scalar_global_store',spec=v['spec'].replace(parent+'=','scalar_global_store=',1).replace(str(p).replace(str(W),'/workspace'),str(out).replace(str(W),'/workspace')),sha256=hashlib.sha256(s.encode()).hexdigest());r['variants']=[v for v in r['variants'] if v['label']!='probe_load_spread'];idx=next(i for i,v in enumerate(r['variants']) if v.get('diagnostic_only'));r['variants'].insert(idx,new)
+r['path_rows'].append(dict(label='scalar_global_store',description='direct-global-output-store: scalar base plus lane byte offsets for the two 16-byte BF16 stores; same whole-line layout, non-temporal policy and fused synchronization',produced_by='hand-patched assembly',kernel_path=str(out.relative_to(W))));r['final']='scalar_global_store';r['id']='plsinkeep2-globalstore-32_6144_25600';r['variants'].append(dict(new,label='probe_load_spread',spec=new['spec'].replace('scalar_global_store=','probe_load_spread=',1),diagnostic_only=True,kernel_path=str(out.relative_to(W)),compared_to='scalar_global_store'));(W/'specs/manifest.json').write_text(json.dumps(rs,indent=2)+'\n');print('GLOBAL_STORE_BUILT')

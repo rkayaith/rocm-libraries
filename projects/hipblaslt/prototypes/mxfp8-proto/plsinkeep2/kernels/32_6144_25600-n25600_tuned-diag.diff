@@ -1,0 +1,42 @@
+--- kernels/32_6144_25600-n25600_tuned.s
++++ kernels/32_6144_25600-n25600_tuned-diag.s
+@@ -2844,6 +2844,7 @@
+ v_add_u32 v94, s14, v94                            // coord 1 = (tid0%MI_m) + waveG1*MIB_n + MT1*SG1
+ s_branch label_NGLL_C1_PostInitNGLL                // PostLoopStoreInNll: PostLoopInitInNGLL done, skip plainNGLL
+ label_NGLL_C1_PlainNGLL:
++s_trap 2 // PLSKEEP_DIAGNOSTIC: forbidden generic store
+ /* NGLL_C1 start */
+ /* partition=0 subIterK=0 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+@@ -3313,6 +3314,7 @@
+ s_addc_u32 s57, s57, 0                             // add high and carry
+ s_setpc_b64 s[56:57]                               // branch to label_SkipPostLoopStore
+ label_NLL_C1_PlainNLL:
++s_trap 2 // PLSKEEP_DIAGNOSTIC: forbidden generic store
+ /* NLL_C1 start */
+ /* partition=0 subIterK=0 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+@@ -3459,6 +3461,7 @@
+ v_add_u32 v94, s14, v94                            // coord 1 = (tid0%MI_m) + waveG1*MIB_n + MT1*SG1
+ s_branch label_NGLL_C0_PostInitNGLL                // PostLoopStoreInNll: PostLoopInitInNGLL done, skip plainNGLL
+ label_NGLL_C0_PlainNGLL:
++s_trap 2 // PLSKEEP_DIAGNOSTIC: forbidden generic store
+ /* NGLL_C0 start */
+ /* partition=0 subIterK=0 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+@@ -3929,6 +3932,7 @@
+ s_addc_u32 s57, s57, 0                             // add high and carry
+ s_setpc_b64 s[56:57]                               // branch to label_SkipPostLoopStore
+ label_NLL_C0_PlainNLL:
++s_trap 2 // PLSKEEP_DIAGNOSTIC: forbidden generic store
+ /* NLL_C0 start */
+ /* partition=0 subIterK=0 */
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+@@ -4152,6 +4156,7 @@
+ /* FUSED NLL already stored D -> skip redundant post-loop store-init + store */
+ s_branch label_SkipPostLoopStore
+ label_DoPostLoopStore:
++s_trap 2 // PLSKEEP_DIAGNOSTIC: forbidden generic store
+ s_nop 1                                            // alpha >= numSgprPreload, wait for kern args before
+ s_and_b32 s8, s[sgprArgType], 0xff                 // mask ArgType domain (bits 8+ are internal flags)
+ s_cmp_eq_u32 s8, 3                                 // ArgType == 3 for General Batched GEMM
