@@ -79,7 +79,7 @@ def recountEarlyWaits(writer, module, accepted=False):
     for inst in module.flatitems():
         record = writer._mxfp8Requests.get(id(inst))
         request = record[1] if record else None
-        if request and not (request[0] == 'A' and request[1] < earlyCount(writer.states.kernel) or writer.states.kernel.get('Mxfp8GenScalePreload',False) and request[0] in ('SA','SB')):
+        if request and not (request[0] == 'A' and request[1] < earlyCount(writer.states.kernel) or writer.states.kernel.get('Mxfp8GenScalePreload',False) and request[0] in ('SA','SB') or writer.states.kernel.get('Mxfp8GenEntryFill',False) and request[0]=='B' and request[1]<2):
             writer._mxfp8Issued.append(request)
         record = writer._mxfp8WaitTargets.get(id(inst))
         target = record[1] if record else None

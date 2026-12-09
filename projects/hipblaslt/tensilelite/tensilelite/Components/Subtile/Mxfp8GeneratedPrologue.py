@@ -73,6 +73,8 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             fields = fields[-3:]
         if kernel.get('Mxfp8GenCompactScales',False):
             fields.append(('StridesMXSA',40))
+        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+            fields.append(('Alpha',0x3f800000))
         aliases = {'SizeI': ('SizesFree',0), 'SizeJ': ('SizesFree',1), 'SizeK': ('SizesFree',2),
                    'StrideA0I': ('StridesA',0), 'StrideB1J': ('StridesB',0), 'StrideD1J': ('StridesD',0)}
         for name, value in fields:
@@ -84,6 +86,31 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
         module.add(SCmpLtU32(src0=sgpr(rawWg), src1=groups))
         module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+        if kernel.get('Mxfp8GenEntryFill',False):
+            from .SubtileGREmit import _graTileAssignment_rowMajorSingle,_grComputeSubtileOffsets_legacy
+            from .Mxfp8ScalePanels import emitScalePanels
+            from rocisa.instruction import SLShiftRightB32,SMovB64
+            writer._mxfp8EntrySavedWg=writer.sgprs['WorkGroup0']
+            module.add(SMovB32(dst=sgpr(writer._mxfp8EntrySavedWg),src=sgpr(rawWg)))
+            module.add(SLShiftRightB32(dst=sgpr(bad),shiftHex=1,src=sgpr(writer._mxfp8EntrySavedWg)))
+            module.add(SMulI32(dst=sgpr(bad),src0=sgpr(bad),src1=40))
+            module.add(SAddU32(dst=sgpr(writer.sgprs['SrdMXSA']),src0=sgpr(writer.sgprs['AddressMXSA']),src1=sgpr(bad)))
+            module.add(SAddCU32(dst=sgpr(writer.sgprs['SrdMXSA']+1),src0=sgpr(writer.sgprs['AddressMXSA']+1),src1=0))
+            module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSA']+2),src=40))
+            module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSA']+3),src='Srd127_96'))
+            module.add(SMovB64(dst=sgpr(writer.sgprs['SrdMXSB'],2),src=sgpr(writer.sgprs['AddressMXSB'],2)))
+            module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+2),src=1280))
+            module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+3),src='Srd127_96'))
+            module.add(emitScalePanels(writer,kernel))
+            module.add(SMovB64(dst=sgpr(writer.sgprs['SrdB'],2),src=sgpr(writer.sgprs['AddressB'],2)))
+            module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+2),src=39936))
+            module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+3),src='Srd127_96'))
+            module.add(SMovB32(dst=sgpr('LocalWriteBaseAddrB'),src=writer.ldsStartOffsetB))
+            _graTileAssignment_rowMajorSingle(writer,kernel,module,writer.states.b.tileInfo)
+            _grComputeSubtileOffsets_legacy(writer,module,writer.states.b.tileInfo)
+            writer._mxfp8EntryBModule=Module('native early interleaved window requests')
+            module.add(writer._mxfp8EntryBModule)
+            module.add(SMovB32(dst=sgpr(rawWg),src=sgpr(writer._mxfp8EntrySavedWg)))
         def reg(name, offset=0):
             return sgpr(writer.sgprs[name]+offset)
         module.add(VMovB32(dst=vgpr('Serial'), src=vgpr(0)))
@@ -114,13 +141,18 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             module.add(SAddCU32(dst=reg('Srd'+tc,1), src0=reg('Address'+tc,1), src1=0))
             module.add(SMovB32(dst=reg('Srd'+tc,2), src=records))
             module.add(SMovB32(dst=reg('Srd'+tc,3), src='Srd127_96'))
-    if kernel.get("Mxfp8GenScalePreload",False):
+    if kernel.get("Mxfp8GenScalePreload",False) and not kernel.get("Mxfp8GenEntryFill",False):
         from .Mxfp8ScalePanels import emitScalePanels, emitPanelReadBases
         module.add(emitScalePanels(writer,kernel))
     for atom in atoms:
         module.add(atom)
+
     if kernel.get("Mxfp8GenScalePreload",False):
+        from .Mxfp8ScalePanels import emitPanelReadBases
         module.add(emitPanelReadBases(writer))
+    if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+        module.add(SMovB32(dst=sgpr('LoopCounterL'),src=5))
+        module.add(SMovB32(dst=sgpr('OrigLoopCounter'),src=5))
     module.add(SBranch(labelName=ready.getLabelName()))
     module.add(fallback)
     if kernel.get('Mxfp8GenKernargPreloadLoads',False):

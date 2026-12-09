@@ -31,7 +31,7 @@ def emitEarlyRegisters(writer,kernel,rawWg):
         module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
         v=writer._mxfp8WindowAddress
         address(writer,module,v)
-        for t in range(earlyCount(kernel)):
+        for t in range(2 if kernel.get("Mxfp8GenEntryFill",False) else earlyCount(kernel)):
             if t==2 and kernel.get("Mxfp8GenWeightWindow",False):
                 module.add(SWaitCnt(kmcnt=0,comment="two early weights; fill remaining window after args"))
             for i in range(4):
@@ -52,3 +52,22 @@ def emitRegisterRead(writer,kernel,placement,fixed):
     for i in range(2):
         module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+t*16+h*8+i*4,4),vaddr=vgpr(v),saddr=sgpr('SrdA',4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=h*2048+i*1024)))
     return list(module.flatitems())
+
+
+def emitRemainingEntryRegisters(writer,kernel,tile):
+    """Fill a native register tile between initial activation request groups."""
+    module=Module('native interleaved entry register weights')
+    with writer.allocTmpSgpr(5,alignment=4,tag='mxfp8RemainingEntryWeights') as st:
+        srd,tmp=st.idx,st.idx+4
+        assert not st.idx <= writer._mxfp8EntrySavedWg < st.idx+5
+        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(writer._mxfp8EntrySavedWg),src1=20480))
+        module.add(SAddU32(dst=sgpr(srd),src0=sgpr(writer.sgprs['AddressA']),src1=sgpr(tmp)))
+        module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
+        module.add(SAddU32(dst=sgpr(srd),src0=sgpr(srd),src1=tile*4096))
+        module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(srd+1),src1=0))
+        module.add(SMovB32(dst=sgpr(srd+2),src=20480))
+        module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
+        for i in range(4):
+            module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+tile*16+i*4,4),vaddr=vgpr(writer._mxfp8WindowAddress),saddr=sgpr(srd,4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024)))
+            writer._mxfp8PreloadedRequests.append(('A',tile,i//2))
+    return module

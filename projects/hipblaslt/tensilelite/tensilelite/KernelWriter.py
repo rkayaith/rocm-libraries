@@ -5816,9 +5816,12 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
       atoms = mxfp8GeneratedAtoms + [_lraModule, _lraSwapModule, _lraScaleModule]
       self._mxfp8GeneratedEntryModule.add(emitGeneratedPrologue(
           self, kernel, self._mxfp8GeneratedEntryArgs, atoms, ready))
-      module.add(ready)
+      if not kernel.get('Mxfp8GenKernargPreloadLoads',False):
+        module.add(ready)
 
     module.add(self.calculateLoopNumIter(kernel, tensorParametersA, tensorParametersB, self.states.unrollIdx))
+    if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+      module.add(ready)
 
     # Apply StreamK K-offset to TDM global addresses.
     # calculateLoopNumIter sets StreamKLocalStart; offset Address{A,B} so

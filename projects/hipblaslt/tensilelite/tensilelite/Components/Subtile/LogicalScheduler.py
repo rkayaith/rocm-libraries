@@ -6190,9 +6190,14 @@ class LogicalScheduler:
         else:
             fusedBranchTarget = doneLabel
             fusedBranchComment = "PostLoopStoreInNll: FUSED done, skip PLAIN NLL (long)"
-        with writer.allocTmpSgpr(3, tag="fusedNllDone_longBranch") as tmpSgprInfo:
-            module.add(SLongBranchPositive(fusedBranchTarget, tmpSgprInfo,
-                       comment=fusedBranchComment))
+        if (kernel.get('Mxfp8GenSpecializedEpilogue',False)
+                and getattr(writer,'_mxfp8FixedStoreOwner',False)):
+            from rocisa.instruction import SEndpgm
+            module.add(SEndpgm(comment="native fixed owner exhausted after fused store"))
+        else:
+            with writer.allocTmpSgpr(3, tag="fusedNllDone_longBranch") as tmpSgprInfo:
+                module.add(SLongBranchPositive(fusedBranchTarget, tmpSgprInfo,
+                           comment=fusedBranchComment))
         module.add(plainLabel)
         module.add(plain)
         module.add(doneLabel)
@@ -7610,10 +7615,6 @@ class LogicalScheduler:
             exact=copy.deepcopy(self._mxfp8AcceptedPreloop)
             from .Mxfp8EarlyWeights import copyRequestMetadata
             copyRequestMetadata(writer,self._mxfp8AcceptedPreloop,exact)
-            fl=exact[0][0]
-            idx=next((i for i,e in enumerate(fl) if e.opType=='wait_gr'),len(fl))
-            fl.insert(idx,EmittedModule(moduleId=max(e.moduleId for e in fl)+1,
-                                       instructions=list(_lraDeferred or [])))
             accepted.add(self._emitLoop(writer,kernel,'MXFP8_ACCEPTED_PRELOOP',exact,schedule=False))
             accepted.add(SBranch(labelName=done.getLabelName()))
             accepted.add(ordinary)
@@ -8322,14 +8323,42 @@ class LogicalScheduler:
         self.build_nll()
         self.build_tailloop_pgr0()
 
+        writer._mxfp8NativeEntryB={}
         emitter._mxfp8Preloop = True
         if kernel.get('Mxfp8GenKernargPreloadLoads',False):
             self._mxfp8AcceptedPreloop=copy.deepcopy(self._preloop_emitted)
             emitter._mxfp8AcceptedPreloop=True
             emitter.populate(self._mxfp8AcceptedPreloop,unroll_iter=0)
             emitter._mxfp8AcceptedPreloop=False
+        writer._mxfp8NativeEntryB={}
         emitter.populate(self._preloop_emitted, unroll_iter=0)
         emitter._mxfp8Preloop = False
+        if kernel.get('Mxfp8GenEntryFill',False):
+            from rocisa.instruction import SAddU32,SAddCU32,SSubU32,SSubBU32,BufferLoadB128
+            from rocisa.container import sgpr
+            savedRequests=list(writer._mxfp8PreloadedRequests)
+            prefix=8+3
+            writer._mxfp8PreloadedRequests=savedRequests[:prefix]
+            m=writer._mxfp8EntryBModule
+            from rocisa.code import RegSet
+            m.add(RegSet('s','sgprSrdB',writer.sgprs['SrdB']))
+            for tile in range(2):
+                if tile:
+                    m.add(SAddU32(dst=sgpr('SrdB'),src0=sgpr('SrdB'),src1=256))
+                    m.add(SAddCU32(dst=sgpr('SrdB+1'),src0=sgpr('SrdB+1'),src1=0))
+                    m.add(SAddU32(dst=sgpr('LocalWriteBaseAddrB'),src0=sgpr('LocalWriteBaseAddrB'),src1=writer.ldsTotalSize))
+                for inst in writer._mxfp8NativeEntryB[tile]:
+                    m.add(inst)
+                    if isinstance(inst,BufferLoadB128):
+                        writer._mxfp8PreloadedRequests.append(writer._mxfp8Requests[id(inst)][1])
+                if kernel.get('Mxfp8GenWeightWindow',False):
+                    from .Mxfp8RegisterWeights import emitRemainingEntryRegisters
+                    for t in ([2] if tile==0 else [3,4]):
+                        m.add(emitRemainingEntryRegisters(writer,kernel,t))
+            writer._mxfp8PreloadedRequests.extend(savedRequests[prefix:])
+            m.add(SSubU32(dst=sgpr('SrdB'),src0=sgpr('SrdB'),src1=256))
+            m.add(SSubBU32(dst=sgpr('SrdB+1'),src0=sgpr('SrdB+1'),src1=0))
+            m.add(SSubU32(dst=sgpr('LocalWriteBaseAddrB'),src0=sgpr('LocalWriteBaseAddrB'),src1=writer.ldsTotalSize))
 
         self._emitted_per_unroll = []
         self._ngll_per_unroll = []

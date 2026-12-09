@@ -1049,8 +1049,12 @@ class InstructionEmitter:
                             for inst in em.instructions:
                                 if isinstance(inst,BufferLoadB128):
                                     self.writer._mxfp8Requests[id(inst)] = (inst,(role,tile,half))
+                            if preloop and role=='B' and self.kernel.get('Mxfp8GenEntryFill',False):
+                                self.writer._mxfp8NativeEntryB.setdefault(tile,[]).extend(em.instructions)
                             from .Mxfp8RegisterWeights import earlyCount
-                            if role == 'A' and tile < earlyCount(self.kernel) or self.kernel.get('Mxfp8GenScalePreload',False) and role in ('SA','SB'):
+                            if (role == 'A' and tile < earlyCount(self.kernel)
+                                or self.kernel.get('Mxfp8GenScalePreload',False) and role in ('SA','SB')
+                                or self.kernel.get('Mxfp8GenEntryFill',False) and role=='B' and preloop and tile<2):
                                 if fixed is not None or acceptedPreloop:
                                     # The fixed owner is admitted only after the
                                     # specialized entry's early-A predicate.
