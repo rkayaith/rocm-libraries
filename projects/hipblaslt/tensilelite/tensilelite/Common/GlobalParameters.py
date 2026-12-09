@@ -755,36 +755,7 @@ defaultBenchmarkCommonParameters = [
 # dictionary of defaults comprised of default option for each parameter
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 defaultBenchmarkCommonParameters.append({"Mxfp8GenLdsRing": [False]})
-
-
-
-
-
-
-
-
-
 
 
 defaultBenchmarkCommonParameters.append({"Mxfp8GenFullUnroll": [False]})
@@ -1169,6 +1140,5 @@ def setupRestoreClocks():
     atexit.register(restoreClocks)
 
 setupRestoreClocks()
-
 
 
