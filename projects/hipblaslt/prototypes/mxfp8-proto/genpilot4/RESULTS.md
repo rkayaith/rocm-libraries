@@ -81,6 +81,6 @@ Every specialization-on generated kernel and every READY2 reference scans clean.
 
 The inherited PLSIN1 tuned/MIArchVgpr baselines ignore non-null scalar A/B scales; PLSIN0 is correct. Flagged rows include A/B pointers in native fused eligibility and pass both scalar probes. Fixing the inherited baseline would violate the required all-off byte identity and is outside these default-off changes.
 
-The captured default uses the complete develop CI hipBLASLt build, while generated rows use the subtile generator branch. Exact mapped default code-object/disassembly hashes, CI file manifests and the clean AITER 78f416704fa989cc9db3765bcdccc10f89e8afb8 snapshot are archived. A single unified library baseline remains separate work.
+The captured default uses the complete develop CI hipBLASLt build at e20e1a01de21200e6f926f13deddd8243dcd2d6c, while generated rows use the subtile generator branch. Exact mapped default code-object/disassembly hashes, CI file manifests and the clean AITER 78f416704fa989cc9db3765bcdccc10f89e8afb8 snapshot are archived. A single unified library baseline remains separate work.
 
 The task-owned GPU4 container was stopped after artifact retrieval; shutdown and root free-space evidence are in [stop-audit.json](results/stop-audit.json).
