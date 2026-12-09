@@ -1252,7 +1252,7 @@ def _selectF8F6F4InstType(kernel):
 # Given RegisterTileInfo inputs for A,B,C,D operands
 # emit corresponding mfma instruction
 #
-def emitMfmaInstruction(writer, kernel, vgprTileA, vgprTileB, vgprTileC, vgprTileD, scaleAVgpr=-1, scaleBVgpr=-1, scaleAsel=-1, scaleBsel=-1, comment = ""):
+def emitMfmaInstruction(writer, kernel, vgprTileA, vgprTileB, vgprTileC, vgprTileD, scaleAVgpr=-1, scaleBVgpr=-1, scaleAsel=-1, scaleBsel=-1, comment = "", accZero=False):
   module = Module()
 
   vgprAStart = vgprTileA.regList.indices[0]
@@ -1286,7 +1286,7 @@ def emitMfmaInstruction(writer, kernel, vgprTileA, vgprTileB, vgprTileC, vgprTil
                                    acc=dAccAlias(vgprDStart,opDSize), \
                                    a=aOperand, \
                                    b=bOperand, \
-                                   acc2=cAccAlias(vgprCStart,opCSize), \
+                                   **({"acc2_imm":0} if accZero else {"acc2":cAccAlias(vgprCStart,opCSize)}), \
                                    mxsa=vgpr(scaleAVgpr), mxsb=vgpr(scaleBVgpr), \
                                    vop3=VOP3PModifiers(op_sel=[scaleAsel%2, scaleBsel%2], op_sel_hi=[(scaleAsel>>1)%2, (scaleBsel>>1)%2]), \
                                    comment=comment))
@@ -1301,7 +1301,7 @@ def emitMfmaInstruction(writer, kernel, vgprTileA, vgprTileB, vgprTileC, vgprTil
                                    acc=dAccAlias(vgprDStart,opDSize), \
                                    a=aOperand, \
                                    b=bOperand, \
-                                   acc2=cAccAlias(vgprCStart,opCSize), \
+                                   **({"acc2_imm":0} if accZero else {"acc2":cAccAlias(vgprCStart,opCSize)}), \
                                    mxsa=vgpr(unitScaleVgpr), mxsb=vgpr(unitScaleVgpr), \
                                    comment=comment))
   else:
@@ -1310,7 +1310,7 @@ def emitMfmaInstruction(writer, kernel, vgprTileA, vgprTileB, vgprTileC, vgprTil
                                acc=dAccAlias(vgprDStart,opDSize), \
                                a=aOperand, \
                                b=bOperand, \
-                               acc2=cAccAlias(vgprCStart,opCSize), \
+                               **({"acc2_imm":0} if accZero else {"acc2":cAccAlias(vgprCStart,opCSize)}), \
                                comment=comment))
 
   return module

@@ -244,6 +244,7 @@ class InstructionEmitter:
                 self.writer, self.kernel, aTile, bTile, dTile, dTile,
                 scaleAVgpr=scaleAVgpr, scaleBVgpr=scaleBVgpr,
                 scaleAsel=sAsel, scaleBsel=sBsel,
+                accZero=self.kernel.get("Mxfp8GenEpilogueTrim",False) and getattr(self,"_mxfp8FixedTile",None)==0 and subIterK==0,
                 comment=f"MFMA C[{a},{b}] += A[{a},K={scalePhase}] * B[{b},K={scalePhase}]"))
         return list(module.flatitems())
 

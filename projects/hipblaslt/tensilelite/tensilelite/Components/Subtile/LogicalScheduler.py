@@ -5011,8 +5011,11 @@ class LogicalScheduler:
         """
         def _build_initC(emitter):
             from .Kernel import initVgprTilesToZero
-            return initVgprTilesToZero(emitter.writer, emitter.kernel,
-                                       emitter.dtileInfo)
+            normal=initVgprTilesToZero(emitter.writer, emitter.kernel, emitter.dtileInfo)
+            if emitter.kernel.get("Mxfp8GenEpilogueTrim",False):
+                from .Mxfp8SpecializedEpilogue import guarded
+                return guarded(emitter.writer,normal,Module("Mxfp8 first fixed MFMA initializes C"))
+            return normal
         return InlineModuleOp(build=_build_initC, label="initC_overlap")
 
     def _interleave_preloop_filler(self, em_list, writer) -> bool:

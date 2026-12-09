@@ -2832,6 +2832,9 @@ class Solution(collections.abc.Mapping):
     if state.get("Mxfp8GenWeightWindow",False) and not state.get("Mxfp8GenEntryFill",False):
       reject(state,printRejectionReason,"Mxfp8GenWeightWindow requires Mxfp8GenEntryFill")
       return
+    if state.get("Mxfp8GenEpilogueTrim",False) and not state.get("Mxfp8GenWeightWindow",False):
+      reject(state,printRejectionReason,"Mxfp8GenEpilogueTrim requires Mxfp8GenWeightWindow")
+      return
     if state.get("Mxfp8GenSpecializedEpilogue",False) and not (state.get("Mxfp8GenAlignedScaleHoist",False) and state["ProblemType"]["ActivationType"]=="none"):
       reject(state,printRejectionReason,"Mxfp8GenSpecializedEpilogue requires native aligned-scale one-wave chain and activation none")
       return
