@@ -1,0 +1,414 @@
+--- previous
++++ 128_1280_4096-unroll.s
+@@ -734,9 +734,6 @@
+ v_accvgpr_write acc13, 0
+ v_accvgpr_write acc14, 0
+ v_accvgpr_write acc15, 0
+-s_mov_b32 s92, 5
+-label_UNB_KLoop:
+-s_barrier // before reusing the operand stage
+ /* weights K tile 0 -> LDS, generated row-major DTL */
+ v_lshrrev_b32 v5, 6, v0
+ s_nop 1
+@@ -835,9 +832,398 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[80:87], acc[4:7], v168, v172 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[184:191], v[88:95], acc[8:11], v168, v173 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[96:103], acc[12:15], v168, v173 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-s_sub_u32 s92, s92, 1
+-s_cmp_gt_u32 s92, 0
+-s_cbranch_scc1 label_UNB_KLoop
++/* weights K tile 1 -> LDS, generated row-major DTL */
++v_lshrrev_b32 v5, 6, v0
++s_nop 1
++v_readfirstlane_b32 s94, v5
++s_lshl_b32 s94, s94, 11
++s_add_u32 m0, s94, 106496
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v9, s[88:91], 0 offen offset:0 nt lds
++s_add_u32 m0, s94, 107520
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v20, s[88:91], 0 offen offset:0 nt lds
++s_add_u32 m0, s94, 110464
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v9, s[88:91], 0 offen offset:128 nt lds
++s_add_u32 m0, s94, 111488
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
++s_add_u32 s88, s88, 256
++s_addc_u32 s89, s89, 0
++/* activations K tile 1 -> stage 1 */
++s_add_u32 m0, s93, 32768
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
++s_add_u32 m0, s93, 40832
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
++s_add_u32 m0, s93, 34816
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
++s_add_u32 m0, s93, 42880
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
++s_add_u32 m0, s93, 36864
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s57 offen offset:0 lds
++s_add_u32 m0, s93, 44928
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s57 offen offset:128 lds
++s_add_u32 m0, s93, 38912
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s58 offen offset:0 lds
++s_add_u32 m0, s93, 46976
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s58 offen offset:128 lds
++s_mov_b32 m0, 8192
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v14, s[80:83], 0 offen offset:0 lds // MXSA (expanded)
++s_add_u32 s80, s80, 256
++s_addc_u32 s81, s81, 0
++s_sub_u32 s82, s82, 256 // fastpath-bound: follows scale base
++s_cselect_b32 s82, 0, s82 // fastpath-bound: saturate at row end
++s_mov_b32 m0, 9216
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v15, s[84:87], 0 offen offset:0 lds // MXSB
++s_add_u32 s84, s84, 256
++s_addc_u32 s85, s85, 0
++s_sub_u32 s86, s86, 256 // fastpath-bound: follows scale base
++s_cselect_b32 s86, 0, s86 // fastpath-bound: saturate at row end
++s_add_u32 s76, s76, 256
++s_addc_u32 s77, s77, 0
++s_waitcnt vmcnt(0) // weights + activations/scales of K tile 1
++s_barrier // all waves' LDS-DMA loads of K tile 1
++v_add_u32 v5, 106496, v17
++v_add_u32 v6, 106496, v23
++ds_read_b128 v[192:195], v5 offset:0 // regw: generated A LR tile 1
++ds_read_b128 v[196:199], v6 offset:0 // regw: generated A LR tile 1
++ds_read_b128 v[200:203], v5 offset:4096 // regw: generated A LR tile 1
++ds_read_b128 v[204:207], v6 offset:4096 // regw: generated A LR tile 1
++v_add_u32 v1, 16384, v8
++v_add_u32 v2, 16384, v10
++ds_read_b128 v[104:107], v1 offset:16384
++ds_read_b128 v[108:111], v2 offset:16384
++ds_read_b128 v[112:115], v1 offset:18432
++ds_read_b128 v[116:119], v2 offset:18432
++ds_read_b128 v[120:123], v1 offset:20480
++ds_read_b128 v[124:127], v2 offset:20480
++ds_read_b128 v[128:131], v1 offset:22528
++ds_read_b128 v[132:135], v2 offset:22528
++ds_read_b128 v[136:139], v1 offset:24576
++ds_read_b128 v[140:143], v2 offset:24576
++ds_read_b128 v[144:147], v1 offset:26624
++ds_read_b128 v[148:151], v2 offset:26624
++ds_read_b128 v[152:155], v1 offset:28672
++ds_read_b128 v[156:159], v2 offset:28672
++ds_read_b128 v[160:163], v1 offset:30720
++ds_read_b128 v[164:167], v2 offset:30720
++ds_read_b32 v170, v13 offset:8192 // MXSA (expanded): bytes 0/2 = K halves of row-half r
++ds_read_b32 v174, v16 offset:9216 // MXSB, wave group 0
++ds_read_b32 v175, v16 offset:9472 // MXSB, wave group 1
++s_waitcnt lgkmcnt(0) // LDS reads of K tile 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[104:111], acc[0:3], v170, v174 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[192:199], v[112:119], acc[4:7], v170, v174 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[120:127], acc[8:11], v170, v175 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[192:199], v[128:135], acc[12:15], v170, v175 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[200:207], v[136:143], acc[0:3], v170, v174 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[144:151], acc[4:7], v170, v174 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[200:207], v[152:159], acc[8:11], v170, v175 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[160:167], acc[12:15], v170, v175 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* weights K tile 2 -> LDS, generated row-major DTL */
++v_lshrrev_b32 v5, 6, v0
++s_nop 1
++v_readfirstlane_b32 s94, v5
++s_lshl_b32 s94, s94, 11
++s_add_u32 m0, s94, 114688
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v9, s[88:91], 0 offen offset:0 nt lds
++s_add_u32 m0, s94, 115712
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v20, s[88:91], 0 offen offset:0 nt lds
++s_add_u32 m0, s94, 118656
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v9, s[88:91], 0 offen offset:128 nt lds
++s_add_u32 m0, s94, 119680
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
++s_add_u32 s88, s88, 256
++s_addc_u32 s89, s89, 0
++/* activations K tile 2 -> stage 2 */
++s_add_u32 m0, s93, 49152
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
++s_add_u32 m0, s93, 57216
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
++s_add_u32 m0, s93, 51200
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
++s_add_u32 m0, s93, 59264
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
++s_add_u32 m0, s93, 53248
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s57 offen offset:0 lds
++s_add_u32 m0, s93, 61312
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s57 offen offset:128 lds
++s_add_u32 m0, s93, 55296
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s58 offen offset:0 lds
++s_add_u32 m0, s93, 63360
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s58 offen offset:128 lds
++s_mov_b32 m0, 10240
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v14, s[80:83], 0 offen offset:0 lds // MXSA (expanded)
++s_add_u32 s80, s80, 256
++s_addc_u32 s81, s81, 0
++s_sub_u32 s82, s82, 256 // fastpath-bound: follows scale base
++s_cselect_b32 s82, 0, s82 // fastpath-bound: saturate at row end
++s_mov_b32 m0, 11264
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v15, s[84:87], 0 offen offset:0 lds // MXSB
++s_add_u32 s84, s84, 256
++s_addc_u32 s85, s85, 0
++s_sub_u32 s86, s86, 256 // fastpath-bound: follows scale base
++s_cselect_b32 s86, 0, s86 // fastpath-bound: saturate at row end
++s_add_u32 s76, s76, 256
++s_addc_u32 s77, s77, 0
++s_waitcnt vmcnt(0) // weights + activations/scales of K tile 2
++s_barrier // all waves' LDS-DMA loads of K tile 2
++v_add_u32 v5, 114688, v17
++v_add_u32 v6, 114688, v23
++ds_read_b128 v[208:211], v5 offset:0 // regw: generated A LR tile 2
++ds_read_b128 v[212:215], v6 offset:0 // regw: generated A LR tile 2
++ds_read_b128 v[216:219], v5 offset:4096 // regw: generated A LR tile 2
++ds_read_b128 v[220:223], v6 offset:4096 // regw: generated A LR tile 2
++v_add_u32 v1, 32768, v8
++v_add_u32 v2, 32768, v10
++ds_read_b128 v[40:43], v1 offset:16384
++ds_read_b128 v[44:47], v2 offset:16384
++ds_read_b128 v[48:51], v1 offset:18432
++ds_read_b128 v[52:55], v2 offset:18432
++ds_read_b128 v[56:59], v1 offset:20480
++ds_read_b128 v[60:63], v2 offset:20480
++ds_read_b128 v[64:67], v1 offset:22528
++ds_read_b128 v[68:71], v2 offset:22528
++ds_read_b128 v[72:75], v1 offset:24576
++ds_read_b128 v[76:79], v2 offset:24576
++ds_read_b128 v[80:83], v1 offset:26624
++ds_read_b128 v[84:87], v2 offset:26624
++ds_read_b128 v[88:91], v1 offset:28672
++ds_read_b128 v[92:95], v2 offset:28672
++ds_read_b128 v[96:99], v1 offset:30720
++ds_read_b128 v[100:103], v2 offset:30720
++ds_read_b32 v168, v13 offset:10240 // MXSA (expanded): bytes 0/2 = K halves of row-half r
++ds_read_b32 v172, v16 offset:11264 // MXSB, wave group 0
++ds_read_b32 v173, v16 offset:11520 // MXSB, wave group 1
++s_waitcnt lgkmcnt(0) // LDS reads of K tile 2
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[40:47], acc[0:3], v168, v172 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[208:215], v[48:55], acc[4:7], v168, v172 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[56:63], acc[8:11], v168, v173 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[208:215], v[64:71], acc[12:15], v168, v173 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[216:223], v[72:79], acc[0:3], v168, v172 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[80:87], acc[4:7], v168, v172 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[216:223], v[88:95], acc[8:11], v168, v173 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[96:103], acc[12:15], v168, v173 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* weights K tile 3 -> LDS, generated row-major DTL */
++v_lshrrev_b32 v5, 6, v0
++s_nop 1
++v_readfirstlane_b32 s94, v5
++s_lshl_b32 s94, s94, 11
++s_add_u32 m0, s94, 122880
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v9, s[88:91], 0 offen offset:0 nt lds
++s_add_u32 m0, s94, 123904
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v20, s[88:91], 0 offen offset:0 nt lds
++s_add_u32 m0, s94, 126848
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v9, s[88:91], 0 offen offset:128 nt lds
++s_add_u32 m0, s94, 127872
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
++s_add_u32 s88, s88, 256
++s_addc_u32 s89, s89, 0
++/* activations K tile 3 -> stage 3 */
++s_add_u32 m0, s93, 65536
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
++s_add_u32 m0, s93, 73600
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
++s_add_u32 m0, s93, 67584
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
++s_add_u32 m0, s93, 75648
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
++s_add_u32 m0, s93, 69632
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s57 offen offset:0 lds
++s_add_u32 m0, s93, 77696
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s57 offen offset:128 lds
++s_add_u32 m0, s93, 71680
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s58 offen offset:0 lds
++s_add_u32 m0, s93, 79744
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s58 offen offset:128 lds
++s_mov_b32 m0, 12288
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v14, s[80:83], 0 offen offset:0 lds // MXSA (expanded)
++s_add_u32 s80, s80, 256
++s_addc_u32 s81, s81, 0
++s_sub_u32 s82, s82, 256 // fastpath-bound: follows scale base
++s_cselect_b32 s82, 0, s82 // fastpath-bound: saturate at row end
++s_mov_b32 m0, 13312
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v15, s[84:87], 0 offen offset:0 lds // MXSB
++s_add_u32 s84, s84, 256
++s_addc_u32 s85, s85, 0
++s_sub_u32 s86, s86, 256 // fastpath-bound: follows scale base
++s_cselect_b32 s86, 0, s86 // fastpath-bound: saturate at row end
++s_add_u32 s76, s76, 256
++s_addc_u32 s77, s77, 0
++s_waitcnt vmcnt(0) // weights + activations/scales of K tile 3
++s_barrier // all waves' LDS-DMA loads of K tile 3
++v_add_u32 v5, 122880, v17
++v_add_u32 v6, 122880, v23
++ds_read_b128 v[224:227], v5 offset:0 // regw: generated A LR tile 3
++ds_read_b128 v[228:231], v6 offset:0 // regw: generated A LR tile 3
++ds_read_b128 v[232:235], v5 offset:4096 // regw: generated A LR tile 3
++ds_read_b128 v[236:239], v6 offset:4096 // regw: generated A LR tile 3
++v_add_u32 v1, 49152, v8
++v_add_u32 v2, 49152, v10
++ds_read_b128 v[104:107], v1 offset:16384
++ds_read_b128 v[108:111], v2 offset:16384
++ds_read_b128 v[112:115], v1 offset:18432
++ds_read_b128 v[116:119], v2 offset:18432
++ds_read_b128 v[120:123], v1 offset:20480
++ds_read_b128 v[124:127], v2 offset:20480
++ds_read_b128 v[128:131], v1 offset:22528
++ds_read_b128 v[132:135], v2 offset:22528
++ds_read_b128 v[136:139], v1 offset:24576
++ds_read_b128 v[140:143], v2 offset:24576
++ds_read_b128 v[144:147], v1 offset:26624
++ds_read_b128 v[148:151], v2 offset:26624
++ds_read_b128 v[152:155], v1 offset:28672
++ds_read_b128 v[156:159], v2 offset:28672
++ds_read_b128 v[160:163], v1 offset:30720
++ds_read_b128 v[164:167], v2 offset:30720
++ds_read_b32 v170, v13 offset:12288 // MXSA (expanded): bytes 0/2 = K halves of row-half r
++ds_read_b32 v174, v16 offset:13312 // MXSB, wave group 0
++ds_read_b32 v175, v16 offset:13568 // MXSB, wave group 1
++s_waitcnt lgkmcnt(0) // LDS reads of K tile 3
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[224:231], v[104:111], acc[0:3], v170, v174 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[224:231], v[112:119], acc[4:7], v170, v174 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[224:231], v[120:127], acc[8:11], v170, v175 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[224:231], v[128:135], acc[12:15], v170, v175 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[232:239], v[136:143], acc[0:3], v170, v174 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[232:239], v[144:151], acc[4:7], v170, v174 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[232:239], v[152:159], acc[8:11], v170, v175 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[232:239], v[160:167], acc[12:15], v170, v175 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* weights K tile 4 -> LDS, generated row-major DTL */
++v_lshrrev_b32 v5, 6, v0
++s_nop 1
++v_readfirstlane_b32 s94, v5
++s_lshl_b32 s94, s94, 11
++s_add_u32 m0, s94, 131072
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v9, s[88:91], 0 offen offset:0 nt lds
++s_add_u32 m0, s94, 132096
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v20, s[88:91], 0 offen offset:0 nt lds
++s_add_u32 m0, s94, 135040
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v9, s[88:91], 0 offen offset:128 nt lds
++s_add_u32 m0, s94, 136064
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
++s_add_u32 s88, s88, 256
++s_addc_u32 s89, s89, 0
++/* activations K tile 4 -> stage 4 */
++s_add_u32 m0, s93, 81920
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
++s_add_u32 m0, s93, 89984
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
++s_add_u32 m0, s93, 83968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
++s_add_u32 m0, s93, 92032
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
++s_add_u32 m0, s93, 86016
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s57 offen offset:0 lds
++s_add_u32 m0, s93, 94080
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s57 offen offset:128 lds
++s_add_u32 m0, s93, 88064
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s58 offen offset:0 lds
++s_add_u32 m0, s93, 96128
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[76:79], s58 offen offset:128 lds
++s_mov_b32 m0, 14336
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v14, s[80:83], 0 offen offset:0 lds // MXSA (expanded)
++s_add_u32 s80, s80, 256
++s_addc_u32 s81, s81, 0
++s_sub_u32 s82, s82, 256 // fastpath-bound: follows scale base
++s_cselect_b32 s82, 0, s82 // fastpath-bound: saturate at row end
++s_mov_b32 m0, 15360
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v15, s[84:87], 0 offen offset:0 lds // MXSB
++s_add_u32 s84, s84, 256
++s_addc_u32 s85, s85, 0
++s_sub_u32 s86, s86, 256 // fastpath-bound: follows scale base
++s_cselect_b32 s86, 0, s86 // fastpath-bound: saturate at row end
++s_add_u32 s76, s76, 256
++s_addc_u32 s77, s77, 0
++s_waitcnt vmcnt(0) // weights + activations/scales of K tile 4
++s_barrier // all waves' LDS-DMA loads of K tile 4
++v_add_u32 v5, 131072, v17
++v_add_u32 v6, 131072, v23
++ds_read_b128 v[240:243], v5 offset:0 // regw: generated A LR tile 4
++ds_read_b128 v[244:247], v6 offset:0 // regw: generated A LR tile 4
++ds_read_b128 v[248:251], v5 offset:4096 // regw: generated A LR tile 4
++ds_read_b128 v[252:255], v6 offset:4096 // regw: generated A LR tile 4
++v_add_u32 v1, 65536, v8
++v_add_u32 v2, 65536, v10
++ds_read_b128 v[40:43], v1 offset:16384
++ds_read_b128 v[44:47], v2 offset:16384
++ds_read_b128 v[48:51], v1 offset:18432
++ds_read_b128 v[52:55], v2 offset:18432
++ds_read_b128 v[56:59], v1 offset:20480
++ds_read_b128 v[60:63], v2 offset:20480
++ds_read_b128 v[64:67], v1 offset:22528
++ds_read_b128 v[68:71], v2 offset:22528
++ds_read_b128 v[72:75], v1 offset:24576
++ds_read_b128 v[76:79], v2 offset:24576
++ds_read_b128 v[80:83], v1 offset:26624
++ds_read_b128 v[84:87], v2 offset:26624
++ds_read_b128 v[88:91], v1 offset:28672
++ds_read_b128 v[92:95], v2 offset:28672
++ds_read_b128 v[96:99], v1 offset:30720
++ds_read_b128 v[100:103], v2 offset:30720
++ds_read_b32 v168, v13 offset:14336 // MXSA (expanded): bytes 0/2 = K halves of row-half r
++ds_read_b32 v172, v16 offset:15360 // MXSB, wave group 0
++ds_read_b32 v173, v16 offset:15616 // MXSB, wave group 1
++s_waitcnt lgkmcnt(0) // LDS reads of K tile 4
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[240:247], v[40:47], acc[0:3], v168, v172 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[240:247], v[48:55], acc[4:7], v168, v172 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[240:247], v[56:63], acc[8:11], v168, v173 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[240:247], v[64:71], acc[12:15], v168, v173 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[248:255], v[72:79], acc[0:3], v168, v172 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[248:255], v[80:87], acc[4:7], v168, v172 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[248:255], v[88:95], acc[8:11], v168, v173 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[248:255], v[96:103], acc[12:15], v168, v173 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_nop 7
+ s_nop 7
+ s_nop 3 // preserve final MFMA dependency wait

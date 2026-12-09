@@ -1,0 +1,24 @@
+--- kernels/32_1280_8192-scales.s
++++ kernels/32_1280_8192-stores.s
+@@ -522,7 +522,7 @@
+ s_nop 0
+ s_nop 0
+ label_Preload_Offset_Start:
+-/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=0 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */
++/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=0 vacc=0 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */
+ s_mov_b32 s92, 0
+ s_xor_b32 s94, s2, 1
+ s_or_b32 s92, s92, s94
+@@ -927,10 +927,10 @@
+ v_cvt_pk_bf16_f32 v33, v26, v27
+ v_cvt_pk_bf16_f32 v34, v28, v29
+ v_cvt_pk_bf16_f32 v35, v30, v31
+-buffer_store_dwordx2 v[32:33], v21, s[60:63], 0 offen offset:0 nt // tokens 0-15
++buffer_store_dwordx2 v[32:33], v21, s[60:63], 0 offen offset:0 // tokens 0-15
+ s_add_u32 s60, s60, 262144 // + 16 tokens * M * 2 B
+ s_addc_u32 s61, s61, 0
+-buffer_store_dwordx2 v[34:35], v21, s[60:63], 0 offen offset:0 nt // tokens 16-31
++buffer_store_dwordx2 v[34:35], v21, s[60:63], 0 offen offset:0 // tokens 16-31
+ s_endpgm
+ label_FP_Fallback:
+ s_trap 2 // fast path not taken (strict build, 1-wave launch or compact scales: no generic path)

@@ -1,0 +1,134 @@
+[
+  {
+    "id": "plsin2-128_1280_4096",
+    "shape": "128_1280_4096",
+    "M": 4096,
+    "N": 128,
+    "K": 1280,
+    "slots": 78,
+    "variants": [
+      {
+        "label": "smoke_lds",
+        "spec": "smoke_lds=c:/workspace/kernels/128_1280_4096-smoke_lds.s:256:0x40010001:block=128,info0=0,sk=4096/128/1280/32/64/256/0"
+      }
+    ],
+    "path_rows": [
+      {
+        "label": "prod",
+        "description": "hipBLASLt default (`hipb_mm`, MT64x64x256, selected-kernel replay)",
+        "produced_by": "shipped library",
+        "kernel_path": "kernels/128_1280_4096-prod.disasm"
+      },
+      {
+        "label": "m4096n128_gb2d256n4",
+        "description": "`tuned-kernels`: MT32x64x256, 2 waves along tokens (`MIWaveTile` [2,2], `MIWaveGroup` [1,2]), PGR2, NTA4, grid 256 (best of a 32-kernel sweep)",
+        "produced_by": "generated (TensileLite)",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_gb2d256n4.s"
+      },
+      {
+        "label": "m4096n128_ga2d256n4",
+        "description": "Chain base: FlyDSL's 2-wave register-weight tile: MT32x64x256, `MIWaveTile` [1,4], `MIWaveGroup` [2,1], each wave 16 weight rows \u00d7 64 tokens, NTA4, grid 256",
+        "produced_by": "generated (TensileLite)",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_ga2d256n4.s"
+      },
+      {
+        "label": "raw_rolled_generic",
+        "description": "weights-to-registers prerequisite: raw row-major gathers, rolled whole-K loop; generated prologue and stock epilogue retained",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-raw_rolled_generic.s"
+      },
+      {
+        "label": "raw_rolled_specialized",
+        "description": "specialized-prologue: skip generated dispatch/tile setup; same rolled loop and stock epilogue",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-raw_rolled_specialized.s"
+      },
+      {
+        "label": "raw_unrolled_specialized",
+        "description": "whole-K-loop-unroll: one straight-line body per 256-K tile, distinct operand stages/buffers; one-tile-at-a-time loads",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-raw_unrolled_specialized.s"
+      },
+      {
+        "label": "preshuffle_lookahead1",
+        "description": "preshuffle-to-registers: coalesced COL16_4R16 loads replace raw row-major gathers; one-tile lookahead",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-preshuffle_lookahead1.s"
+      },
+      {
+        "label": "preshuffle_serial_stock",
+        "description": "weight-prefetch-lookahead: three 256-K tiles ahead instead of one; activations/scales remain serial",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-preshuffle_serial_stock.s"
+      },
+      {
+        "label": "preshuffle_ring_stock",
+        "description": "lds-ring: fill all activation/scale K tiles in distinct LDS stages in the prologue; stock epilogue",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-preshuffle_ring_stock.s"
+      },
+      {
+        "label": "preshuffle_ring_lean",
+        "description": "lean-epilogue: direct non-temporal BF16 stores replace the generated epilogue; exact original bundled child",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-preshuffle_ring_lean.s"
+      },
+      {
+        "label": "m4096n128_c4_kpl",
+        "description": "+ `kernarg-preload-loads` (beyond FlyDSL): weight K tiles 0\u20132 issued before the kernel-argument wait",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c4_kpl.s"
+      },
+      {
+        "label": "m4096n128_c5_cs",
+        "description": "+ `AIHPBLAS-5999-compact-scales`: weight scales from the compact 32\u00d732 tensor FlyDSL reads, one 40-byte LDS panel per wave",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c5_cs.s"
+      },
+      {
+        "label": "m4096n128_c6_sp",
+        "description": "+ `scale-preload`: whole-K token-scale panels (2 \u00d7 1280 B) in LDS",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c6_sp.s"
+      },
+      {
+        "label": "m4096n128_c7_st",
+        "description": "+ `output-store-hint`: plain BF16 output stores (the generated kernel stores non-temporal; FlyDSL's are plain)",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c7_st.s"
+      },
+      {
+        "label": "m4096n128_c8_ep",
+        "description": "+ `epilogue-trim`: alpha = 1 launch guard, accumulators in VGPRs, fewer wait states",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c8_ep.s"
+      },
+      {
+        "label": "m4096n128_c9_lg",
+        "description": "+ `mfma-lds-interleave`: each MFMA waits only for its own LDS operands, scales read first",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c9_lg.s"
+      },
+      {
+        "label": "m4096n128_c10_xm",
+        "description": "+ `weight-sharing-xcd-map`: both 64-token tiles of a 32-row weight block on one XCD (FlyDSL's tuned `_xcd` map does the same; its best config does not)",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c10_xm.s"
+      },
+      {
+        "label": "m4096n128_c11_ws",
+        "description": "+ `wide-output-store`: lanes l and l ^ 16 swap halves (`v_permlane16_swap_b32`), 2 \u00d7 16-byte stores per lane instead of 4 \u00d7 8-byte",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c11_ws.s"
+      },
+      {
+        "label": "m4096n128_c12_fin",
+        "description": "+ `lds-read-interleave` (FlyDSL's form of `lds-read-prefetch`): K tile t+1's LDS reads spread over tile t's MFMAs, one group after each",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c12_fin.s"
+      }
+    ],
+    "tuned_label": "m4096n128_gb2d256n4",
+    "final": "m4096n128_c12_fin"
+  }
+]
