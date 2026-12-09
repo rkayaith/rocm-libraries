@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: MIT
 """Record and disassemble the exact native default code object selected in capture."""
 from pathlib import Path
-import json,struct,subprocess as sp,hashlib
+import json,struct,subprocess as sp,hashlib,sys
 import lab
 W=Path(__file__).resolve().parents[1];out=[]
-for r in json.loads((W/'specs/manifest.json').read_text()):
+for r in json.loads((W/(sys.argv[1] if len(sys.argv)>1 else 'specs/manifest.json')).read_text()):
  d=W/'results/cap'/('hipbmm-'+r['shape']);roles=json.loads((d/'roles.json').read_text());y=roles['Y']['ptr'];found=None
  for p in sorted((d/'caps').glob('*'),key=lambda p:int(p.name)):
   ka=(p/'kernarg.bin').read_bytes()

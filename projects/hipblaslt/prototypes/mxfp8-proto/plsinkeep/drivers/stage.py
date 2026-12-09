@@ -21,7 +21,7 @@ for p in ['METHOD.md','STATUS.md','RESOURCES.md','RESULTS.md','results.json']:
 filtered('input-audit.json',[q for q in json.loads((W/'input-audit.json').read_text()) if q['shape'] in shapes])
 for p in (W/'drivers').glob('*'):
  if p.is_file() and p.name not in ['debug_probe.py']:copy(p.relative_to(W))
-for p in ['empty.json','generator-source-audit.json','generator-source.diff','decisions.json','rebuild-decisions.json']:
+for p in ['empty.json','generator-source-audit.json','generator-source.diff','parent-generation-source-audit.json','parent-generation-source.diff','decisions.json','rebuild-decisions.json']:
  if (W/'specs'/p).exists():copy('specs/'+p)
 for p in ['manifest.json','final-manifest.json','frozen-manifest.json']:
  data=rows if p!='frozen-manifest.json' else [r for r in json.loads((W/'specs'/p).read_text()) if r['shape'] in shapes]
@@ -69,3 +69,27 @@ if '32_1280_4096' in shapes:
   if audit.exists():
    for q in json.loads(audit.read_text()):copy(q['archive_source'])
 print('STAGED',len(rows),'chains',D)
+
+# Retain exact preimages and small interaction experiments for completed chains.
+for sh in shapes:
+ for p in (W/'specs').glob('*'+sh+'*.json'):
+  if p.name.startswith(('completed-','ready2-','selected-','other-v','archive-')):copy(p.relative_to(W))
+ for d in (W/'kernels/experiment-archive').glob('*'+sh):
+  for p in d.glob('*.s'):copy(p.relative_to(W))
+ if sh in ['32_1280_8192','32_2048_5120']:
+  for name in (['8192-barrier-manifest.json','8192-orphan-manifest.json'] if sh=='32_1280_8192' else ['5120-orphan-manifest.json','5120-align-confirm.json']):
+   if (W/'specs'/name).exists():
+    copy('specs/'+name)
+    for rr in json.loads((W/'specs'/name).read_text()):
+     for v in rr['variants']:
+      if v['label']!='prod':copy(v['spec'].split(':')[1].removeprefix('/workspace/'))
+
+if '128_1280_4096' in shapes:
+ for name in ['n128-refine.json','n128-tail.json','n128-combinations.json']:
+  copy('specs/'+name)
+  for rr in json.loads((W/'specs'/name).read_text()):
+   for v in rr['variants']:
+    if v['label']!='prod':copy(v['spec'].split(':')[1].removeprefix('/workspace/'))
+
+if '128_1280_4096' in shapes:
+ for p in ['kernels/native-xcc-original.s.inc','results/native-xcc-original.json','specs/xcc-generator-source.diff','specs/xcc-generator-fix.json','generator/projects/hipblaslt/tensilelite/tensilelite/Components/WorkGroupMappingAlgos.py']:copy(p)

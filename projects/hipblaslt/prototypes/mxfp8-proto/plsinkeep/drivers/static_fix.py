@@ -1,9 +1,9 @@
 # Copyright Advanced Micro Devices, Inc., or its affiliates.
 # SPDX-License-Identifier: MIT
 from pathlib import Path
-import json,hashlib
+import json,hashlib,sys
 import hazscan
-W=Path(__file__).resolve().parents[1];rows=json.loads((W/'specs/manifest.json').read_text());out=[];cached={q['sha256']:q for q in json.loads((W/'results/static.json').read_text())} if (W/'results/static.json').exists() else {}
+W=Path(__file__).resolve().parents[1];mp=W/(sys.argv[1] if len(sys.argv)>1 else 'specs/manifest.json');rows=json.loads(mp.read_text());out=[];cached={q['sha256']:q for q in json.loads((W/'results/static.json').read_text())} if (W/'results/static.json').exists() else {}
 for r in rows:
  for v in r['variants']:
   if v['label']=='prod':continue
@@ -18,4 +18,4 @@ for r in rows:
    q=W/'results/hazard-inputs'/p.name;q.parent.mkdir(exist_ok=True);q.write_bytes(p.read_bytes());fixed=hazscan.fix(q,p);a=hazscan.scan(p)
   assert not a['sites'] and not a['pk_f32_invalid_opsel'],(r['shape'],v['label'],a['sites'])
   v['sha256']=hashlib.sha256(p.read_bytes()).hexdigest();out.append(dict(shape=r['shape'],label=v['label'],before_sha256=old,sha256=v['sha256'],fixed=fixed,sites=0))
-(W/'specs/manifest.json').write_text(json.dumps(rows,indent=2)+'\n');(W/'results/static.json').write_text(json.dumps(out,indent=2)+'\n');print('STATIC_PASS',len(out))
+mp.write_text(json.dumps(rows,indent=2)+'\n');(W/('results/static-'+mp.stem+'.json' if len(sys.argv)>1 else 'results/static.json')).write_text(json.dumps(out,indent=2)+'\n');print('STATIC_PASS',len(out))

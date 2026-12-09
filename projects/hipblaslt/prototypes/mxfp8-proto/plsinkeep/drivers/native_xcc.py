@@ -1,6 +1,6 @@
 # Copyright Advanced Micro Devices, Inc., or its affiliates.
 # SPDX-License-Identifier: MIT
-"""Emit the generator's unmodified chiplet_transform into an owned fragment."""
+"""Emit existing chiplet_transform with the separately recorded constant-divisor overlay."""
 from pathlib import Path
 import sys,json,hashlib
 W=Path('/workspace');sys.path.insert(0,'/opt/rocm/share/hipblaslt/tensilelite');sys.path.insert(0,str(W/'generator/projects/hipblaslt/tensilelite'))

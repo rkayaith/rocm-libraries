@@ -111,6 +111,7 @@ def ring(s,restore_source=None,template=None):
   extra+='s_nop 7\ns_nop 3\n'
   extra+='\n'.join(f'v_cvt_pk_bf16_f32 v{104+j}, v{24+2*j}, v{25+2*j}' for j in range(8))+'\n'
   extra+='v_permlane16_swap_b32 v104, v106\nv_permlane16_swap_b32 v105, v107\ns_nop 0\nbuffer_store_dwordx4 v[104:107], v22, s[60:63], 0 offen offset:0\nv_permlane16_swap_b32 v108, v110\nv_permlane16_swap_b32 v109, v111\ns_add_u32 s60, s60, 262144\ns_addc_u32 s61, s61, 0\ns_nop 0\nbuffer_store_dwordx4 v[108:111], v22, s[60:63], 0 offen offset:0\n'
+  if opts.get('wst')=='nt':extra=re.sub(r'(buffer_store_dwordx4[^\n]*)(\n)',r'\1 nt\2',extra)
   mark='s_waitcnt lgkmcnt(0)                               // drain bias/SAV LDS reads'
   assert mark in g;g=g.replace(mark,extra+mark,1)
  block='/* PLSKEEP generated fused NLL: original scalar setup interleaved with substituted final-tile MFMAs */\ns_cmp_eq_u32 s92, 0\ns_cbranch_scc0 label_PLSKEEP_GenericFinal\n'+aliases((template or s)[:(template or s).index('/* NLL_C1_FUSED start */')])+snapshot_wide+r1+g

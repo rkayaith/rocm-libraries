@@ -1,0 +1,17 @@
+--- generator/projects/hipblaslt/tensilelite/tensilelite/Components/WorkGroupMappingAlgos.py
++++ generator/projects/hipblaslt/tensilelite/tensilelite/Components/WorkGroupMappingAlgos.py
+@@ -692,8 +692,12 @@
+     #
+     # MinPerXCC = TotalNumTiles // NumXCC
+     # ExtraWG = TotalNumTiles % NumXCC
+-    module.add(scalarUInt24DivideAndRemainderPair(qReg=[sgprPOSINXCC,sgprMinPerXCC], dReg=[sgprIndex,sgprTmp], \
+-                                                  divReg=[sgprNumXCC,sgprNumXCC], rReg=[sgprXCC,sgprExtraWG], tmpVgprRes=tmpVgprRes, wavewidth=kernel["WavefrontSize"]))
++    # NumXCC is the compile-time constant eight. Preserve the native remap
++    # arithmetic while avoiding dynamic f64 reciprocal/division setup.
++    module.add(SLShiftRightB32(dst=sgpr(sgprPOSINXCC), shiftHex=3, src=sgpr(sgprIndex), comment="native XCC constant divisor"))
++    module.add(SAndB32(dst=sgpr(sgprXCC), src0=sgpr(sgprIndex), src1=7, comment="native XCC remainder"))
++    module.add(SLShiftRightB32(dst=sgpr(sgprMinPerXCC), shiftHex=3, src=sgpr(sgprTmp), comment="native XCC constant divisor"))
++    module.add(SAndB32(dst=sgpr(sgprExtraWG), src0=sgpr(sgprTmp), src1=7, comment="native XCC remainder"))
+ 
+     module.add(SMulI32(dst=sgpr(sgprIndex), src0=sgpr(sgprXCC), src1=sgpr(sgprMinPerXCC), comment=""))
+     module.add(SCmpLtU32(sgpr(sgprXCC), sgpr(sgprExtraWG), comment=""))

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Full-CI paired replay with per-slot activations/scales/weights, strict FP32 checks, deterministic repeats, stress and guard probes.
 
-PyTorch Y[N,M] = X[N,K] @ W[M,K].T; the reported hipBLASLt descriptor dimensions are M=output features, N=tokens, K=input features. Fresh captures come from the complete CI ROCm prefix. Generated and hand-patched assembly uses metadata-name argument bridging, with source-specific launch settings. The comparator is the plain AITER FlyDSL call with its shipped vLLM config table. Physical GPU 5, PCI 0000:98:00.0, is exposed as logical GPU 0.
+PyTorch Y[N,M] = X[N,K] @ W[M,K].T; the reported hipBLASLt descriptor dimensions are M=output features, N=tokens, K=input features. Fresh captures come from the complete CI ROCm prefix. Generated and hand-patched assembly uses metadata-name argument bridging, with source-specific launch settings. The comparator is the plain AITER FlyDSL call with its shipped vLLM config table. Physical GPU 5, PCI 0000:95:00.0, is exposed as logical GPU 0.
 """
 import os, sys, json, time, threading, argparse
 from pathlib import Path

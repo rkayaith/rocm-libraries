@@ -14,7 +14,7 @@ def regs(s):
   out.update(range(int(a),int(b)+1) if a else [int(c)])
  return out
 
-def native(s):
+def native(s,hand_scales=False):
  start=re.search(r'/\* ===== (?:s5120|m4096n128) fast path: (.*?) =====',s)
  if not start:return s
  a=start.start();b=s.index('label_FP_Fallback:',a);f=s[a:b]
@@ -49,7 +49,9 @@ def native(s):
    dest=regs(l.split(',',1)[0]);target=r0 if dest&use0 else r1
    assert dest&(use0|use1),(t,l)
    # MXSA compact: the two aligned dwords contain four scale bytes each.
-   if 'compact MXSA' in l:
+   if hand_scales and ('MXSA' in l):
+    target.append(l)
+   elif 'compact MXSA' in l:
     q=re.match(r'ds_read_b64 v\[(\d+):(\d+)\], (v\d+) offset:(\d+)',l);assert q,l
     v=int(q[1]);addr=q[3];off=int(q[4])
     target.extend([f'v_and_b32 v3, 0xfffffffc, {addr} // native aligned scale group\n',f'ds_read_b32 v{v}, v3 offset:{off} // MXSA aligned K-half0 group\n',f'ds_read_b32 v{v+1}, v3 offset:{off+4} // MXSA aligned K-half1 group\n'])
@@ -71,8 +73,10 @@ def native(s):
   for l in segment.splitlines():
    if l.startswith('ds_read') and ('MXSA' in l or 'MXSB' in l):scale_ids.update(regs(l.split(',',1)[0]))
  assert len(scale_ids)<=16,scale_ids
- altbase=256 if n128 else (112 if nt>5 else 208)
- alt={v:altbase+j for j,v in enumerate(sorted(scale_ids))}
+ altbase=112 if nt>5 else 208
+ # The native N128 input already uses disjoint even/odd scale banks
+ # (168/169/172/173 versus 170/171/174/175). Keep that allocation.
+ alt={} if n128 else {v:altbase+j for j,v in enumerate(sorted(scale_ids))}
  def scale_remap(line):
   line=re.sub(r'v\[(\d+):(\d+)\]',lambda m:f'v[{alt.get(int(m[1]),int(m[1]))}:{alt.get(int(m[2]),int(m[2]))}]',line)
   return re.sub(r'\bv(\d+)\b',lambda m:'v'+str(alt.get(int(m[1]),int(m[1]))),line)
@@ -130,6 +134,14 @@ def native(s):
  for key,g in due.get(-1,[]):issue(key,g)
  wait(0);read(0,0)
  for t in range(nt):
+  next_reads=[]
+  if opts.get('fil')=='6' and t+1<nt:
+   setup,r0,r1,_=local[t+1];pending=''.join(setup)
+   for line in r0+r1:
+    pending+=line
+    if line.startswith('ds_read'):
+     next_reads.append(pending);pending=''
+   assert not pending
   complete(t,0)
   # The native scheduler emits half1 reads in the first MFMA interval.
   spread=[]
@@ -158,15 +170,17 @@ def native(s):
    # DTL atoms carry their M0 setup and don't reuse operand destinations.
    for k,(key,g) in enumerate(spread):
     if j==min(n-2,k*(n-1)//len(spread)):issue(key,g)
-   if j==int(opts.get('xp',half if cross else n-2)) and t+1<nt:
+   if next_reads:
+    if j==0:wait(t+1)
+    for k,chunk in enumerate(next_reads):
+     if j==min(n-1,k*n//len(next_reads)):
+      body.append(chunk)
+      for line in chunk.splitlines():
+       if line.startswith('ds_read'):ldsqueue.append(regs(line.split(',',1)[0]))
+   if not next_reads and j==int(opts.get('xp',half if cross else n-2)) and t+1<nt:
     wait(t+1);read(t+1,0)
     if cross:read(t+1,1)
  # Existing partial-lgkmcnt rows can be measured separately after baseline;
  # this control intentionally uses the generator's full local-read waits.
  out=s[:a]+prefix+''.join(body)+tail+s[b:]
- if n128:
-  # Reserve an independent scale bank; weight tiles occupy v176..255.
-  for key in ['amdhsa_next_free_vgpr','amdhsa_accum_offset']:
-   out=re.sub(r'(\.'+key+r' )\d+',lambda m:m[1]+'272',out)
-  out=re.sub(r'(\.vgpr_count:\s+)\d+',lambda m:m[1]+'272',out)
  return out
