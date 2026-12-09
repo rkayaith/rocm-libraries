@@ -1043,7 +1043,11 @@ class InstructionEmitter:
                                     em.instructions = [SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1),
                                         SCBranchSCC1(labelName=skip.getLabelName()),*em.instructions,skip]
                         if em.opType == 'wait_gr' and (preloop or fixed is not None):
-                            target = (0,0) if preloop else (fixed+1,0 if ki==0 else 1)
+                            # PLR1 slot0 consumes current-high; slot1 consumes
+                            # next-low, or next-high with cross-half prefetch.
+                            target = ((0,0) if preloop else
+                                      (fixed,1) if ki==0 else
+                                      (fixed+1,1 if self.kernel.get('Mxfp8GenCrossTilePrefetch',False) else 0))
                             for inst in em.instructions:
                                 if isinstance(inst,SWaitCnt):
                                     self.writer._mxfp8WaitTargets[id(inst)] = (inst,target)
