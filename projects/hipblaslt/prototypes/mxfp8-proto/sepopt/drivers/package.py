@@ -33,6 +33,6 @@ if accepted is not None:
 for p in (W/'results/validation').glob('*.json'):copy(p)
 for p in (W/'results').glob('gpu*/**/*.json'):
  if '/cap/' not in str(p) and not p.name.startswith('sepopt-') and 'validation' not in p.parts:copy(p)
-for name in ['static.json','regeneration.json','contract-audit.json','wide-regeneration.diff']:
+for name in ['static.json','regeneration.json','contract-audit.json','wide-regeneration.diff','remote-source-verification.json']:
  if (W/'results'/name).exists():copy(W/'results'/name)
 print('PACKAGED',D)
