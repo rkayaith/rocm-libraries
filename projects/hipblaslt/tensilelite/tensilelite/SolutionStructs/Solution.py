@@ -255,7 +255,7 @@ def _validateMXBlock128Arch(state, asmCaps, printRejectionReason):
     # A when every wave's M tile is exactly one 32-row scale group.
     if tc == "A" and mxBlock == 32 and state["ProblemType"]["MXBlockFreeA"] == 32 \
         and state.get("UseSubtileImpl") and state["ISA"][:2] == (9, 5) \
-        and state["MacroTile0"] // state["MIWaveGroup"][0] == 32:
+        and (state["MacroTile0"] // state["MIWaveGroup"][0] == 32 or state.get("Mxfp8GenCompactScales",False)):
       continue
     if mxBlock == 128 or (mxBlock and state["ProblemType"][f"MXBlockFree{tc}"] > 1):
       reject(state, printRejectionReason,
@@ -2826,6 +2826,12 @@ class Solution(collections.abc.Mapping):
     if state.get("Mxfp8GenPreloadEntry", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
       reject(state, printRejectionReason, "Mxfp8GenPreloadEntry requires Mxfp8GenPreshuffleRegisters exact-config schedule")
       return
+    if state.get("Mxfp8GenCompactScales",False) and not (state.get("Mxfp8GenPreloadEntry",False) and state.get("Mxfp8GenKernargPreloadLoads",False) and state.get("Mxfp8GenLdsReadPrefetch",False)):
+      reject(state, printRejectionReason, "Mxfp8GenCompactScales requires direct preload entry, kernarg loads and alternating LR")
+      return
+    if state.get("Mxfp8GenCompactScales", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
+      reject(state, printRejectionReason, "Mxfp8GenCompactScales requires Mxfp8GenPreshuffleRegisters exact-config schedule")
+      return
     if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
       pt = state["ProblemType"]
       matches = (
@@ -2842,6 +2848,8 @@ class Solution(collections.abc.Mapping):
         and pt["ComputeDataType"].isSingle()
         and pt["TransposeA"] and not pt["TransposeB"]
         and pt["MXBlockA"] == 32 and pt["MXBlockB"] == 32
+        and pt["MXBlockFreeA"] == (32 if state.get("Mxfp8GenCompactScales",False) else 1)
+        and pt["MXBlockFreeB"] == 1
         and state["NonTemporalD"] == 4 and state["StoreVectorWidth"] == 4
         and state["StoreRemapVectorWidth"] == 0
         and pt["UseScaleAB"] == "Scalar" and pt["UseScaleAlphaVec"] == 1
