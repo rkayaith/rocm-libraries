@@ -152,7 +152,10 @@ def _mxScaleGroupStride(tileInfo, kernel: dict) -> int:
   the loads that fill it.
   """
   numWaves = kernel["MIWaveGroup"][0] * kernel["MIWaveGroup"][1]
-  return tileInfo.loadWidthGR * kernel["WavefrontSize"] * numWaves
+  size = tileInfo.loadWidthGR * kernel["WavefrontSize"] * numWaves
+  if kernel.get("Mxfp8GenScalePreload",False) and tileInfo.tc == "MXSB":
+    size=max(size,2048)
+  return size
 
 
 def _mxScaleRegionSize(tileInfo, kernel: dict) -> int:

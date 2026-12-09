@@ -2810,7 +2810,8 @@ class Solution(collections.abc.Mapping):
       if not (tuple(state["ISA"]) == (9, 5, 0) and state["UseSubtileImpl"]
               and state["KernelLanguage"] == "Assembly"
               and state["MatrixInstruction"] == [16, 16, 128, 1]
-              and state["MIWaveTile"] == [1, 2] and state["MIWaveGroup"] in ([2, 1],[1, 1])
+              and state["MIWaveTile"] == [1, 2]
+              and (state["MIWaveGroup"] == [2,1] or state["MIWaveGroup"]==[1,1] and state.get("Mxfp8GenCompactScales",False))
               and state["DepthU"] == 256 and state["PrefetchGlobalRead"] == 2
               and state["LocalSplitU"] == 1 and state["GlobalSplitU"] == 0
               and state["WavefrontSize"] == 64 and state["PrefetchLocalRead"] == 1

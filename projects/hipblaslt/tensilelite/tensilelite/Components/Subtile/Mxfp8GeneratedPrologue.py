@@ -81,7 +81,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         module.add(SAddU32(dst=reg('PersistentIterationEnd'), src0=reg('PersistentIterationEnd'), src1=5))
         module.add(SMovB32(dst=reg('PersistentIteration'), src=reg('PersistentIterationEnd')))
         for tc, mult, records in [('A',mt0*1280,(mt0-1)*1280+256),('MXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280,40 if kernel.get('Mxfp8GenCompactScales',False) else 256),('B',0,39936),('MXSB',0,256)]:
-            if tc=='MXSA' and kernel.get('Mxfp8GenCompactScales',False) and mt0==16:
+            if tc=='MXSA' and mt0==16:
                 from rocisa.instruction import SLShiftRightB32
                 module.add(SLShiftRightB32(dst=sgpr(off),shiftHex=1,src=reg('WorkGroup0')))
                 module.add(SMulI32(dst=sgpr(off),src0=sgpr(off),src1=mult))
