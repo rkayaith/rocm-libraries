@@ -1,0 +1,42 @@
+--- kernels/32_6144_25600-add_loadspread.s
++++ kernels/32_6144_25600-term_global_entry.s
+@@ -712,9 +712,6 @@
+ s_mov_b64 s[84:85], s[sgprAddressMXSB:sgprAddressMXSB+1]
+ s_mov_b32 s86, 256
+ s_mov_b32 s87, Srd127_96 // SrdMXSB
+-s_mov_b32 s68, 24 // original epilogue guard state
+-s_mov_b32 s69, 0
+-s_mov_b32 s5, 0 // ArgType
+ // rb1b: specialized prologue constructs original SRDs, hand loop uses branch SRD aliases
+ s_mov_b64 s[72:73], s[76:77]
+ s_mov_b64 s[74:75], s[78:79]
+@@ -3939,8 +3936,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 23 */
+-s_load_dwordx8 s[88:95], s[sgprKernArgAddress:sgprKernArgAddress+1], 160 // lean: scaleA/B, scaleAlphaVec, bias
+-s_load_dword s98, s[sgprKernArgAddress:sgprKernArgAddress+1], 208 // lean: activation type
+ s_waitcnt vmcnt(20) // tile 23 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 40960, v8
+@@ -4062,8 +4057,6 @@
+ s_lshl_b32 s89, s89, 1
+ s_add_u32 s92, s[sgprAddressD], s89
+ s_addc_u32 s93, s[sgprAddressD+1], 0
+-s_mov_b32 s94, BufferOOB
+-s_mov_b32 s95, Srd127_96
+ /* lane offset: ((wave%4)*32 + (lane/16)*4 + (lane%16)*StrideD1J) * 2 */
+ v_lshrrev_b32 v86, 6, v[vgprSerial]
+ v_and_b32 v86, 3, v86
+@@ -4133,8 +4126,9 @@
+ v_lshlrev_b32 v21, 1, v21
+ v_lshl_add_u32 v21, v95, 4, v21
+ s_waitcnt lgkmcnt(0)
+-buffer_store_dwordx4 v[24:27], v21, s[92:95], 0 offen
+-buffer_store_dwordx4 v[28:31], v21, s[92:95], s89 offen
++global_store_dwordx4 v21, v[24:27], s[92:93]
++v_add_u32 v22, s89, v21
++global_store_dwordx4 v22, v[28:31], s[92:93]
+ s_endpgm
+ 
+ .set sgprSrdD, UNDEF

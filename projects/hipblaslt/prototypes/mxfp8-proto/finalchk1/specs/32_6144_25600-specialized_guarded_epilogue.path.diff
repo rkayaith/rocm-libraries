@@ -1,0 +1,152 @@
+--- kernels/32_6144_25600-n25600_wide.s
++++ kernels/32_6144_25600-specialized_guarded_epilogue.s
+@@ -573,6 +573,9 @@
+ s_mov_b32 s[sgprArgType], s57
+ s_mov_b32 m0, 0x18000                              // LDS clamp at 98304 bytes
+ v_mov_b32 v[vgprSerial], v0                        // thread serial id
++/* PLSKEEP prefetch exact eligibility pointer/activation fields while early weights issue */
++s_load_dwordx8 s[76:83], s[sgprKernArgAddress:sgprKernArgAddress+1], 160
++s_load_dword s84, s[sgprKernArgAddress:sgprKernArgAddress+1], 208
+ /* s25600b early weights: W(0..P-1) at kernel entry; tile = wg/2 + (wg%2)*100 (WGMXCC 2, 200 WGs) */
+ s_lshr_b32 s97, s[sgprWorkGroup0], 1
+ s_and_b32 s98, s[sgprWorkGroup0], 1
+@@ -623,7 +626,111 @@
+ buffer_load_dwordx4 v[188:191], v232, s[96:99], s94 offen offset:3072 nt // W // PLSKEEP_GR W 2
+ s_add_u32 s96, s96, 4096
+ s_addc_u32 s97, s97, 0
+-
++/* PLSKEEP exact specialized-entry guard; original setup on ineligible args */
++s_waitcnt lgkmcnt(0) // retire preloaded-path scalar arguments before guard
++v_mov_b32 v240, 0
++s_cmp_eq_u32 s[sgprArgType], 0
++s_cbranch_scc0 label_KEEP_SpecializedGeneric
++s_cmp_eq_u32 s[sgprSizeI], 25600
++s_cbranch_scc0 label_KEEP_SpecializedGeneric
++s_cmp_eq_u32 s[sgprSizeJ], 32
++s_cbranch_scc0 label_KEEP_SpecializedGeneric
++s_cmp_eq_u32 s[sgprSizesFree+2], 1
++s_cbranch_scc0 label_KEEP_SpecializedGeneric
++s_cmp_eq_u32 s[sgprSizesSum], 6144
++s_cbranch_scc0 label_KEEP_SpecializedGeneric
++s_cmp_eq_u32 s[sgprAlpha], 0x3f800000
++s_cbranch_scc0 label_KEEP_SpecializedGeneric
++s_cmp_eq_u32 s[sgprBeta], 0
++s_cbranch_scc0 label_KEEP_SpecializedGeneric
++s_cmp_eq_u32 s38, 24
++s_cbranch_scc0 label_KEEP_SpecializedGeneric
++s_cmp_eq_u32 s41, 24
++s_cbranch_scc0 label_KEEP_SpecializedGeneric
++s_cmp_eq_u32 s42, 200
++s_cbranch_scc0 label_KEEP_SpecializedGeneric
++s_cmp_eq_u32 s43, 200
++s_cbranch_scc0 label_KEEP_SpecializedGeneric
++s_cmp_eq_u32 s59, 200
++s_cbranch_scc0 label_KEEP_SpecializedGeneric
++s_or_b32 s76, s76, s77
++s_or_b32 s76, s76, s78
++s_or_b32 s76, s76, s79
++s_or_b32 s76, s76, s80
++s_or_b32 s76, s76, s81
++s_or_b32 s76, s76, s82
++s_or_b32 s76, s76, s83
++s_or_b32 s76, s76, s84
++s_cmp_eq_u32 s76, 0
++s_cbranch_scc0 label_KEEP_SpecializedGeneric
++v_mov_b32 v240, 1 // immutable launch eligibility survives original setup and the hand loop
++/* s25600b specialized prologue: launch-specific (M=25600 N=32 K=6144, 200 WGs, tile map WGMXCC 2, ArgType 0, GEMM only) */
++s_lshr_b32 s2, s13, 1
++s_and_b32 s3, s13, 1
++s_mul_i32 s3, s3, 100
++s_add_u32 s2, s2, s3 // WorkGroup0 = tile
++s_mov_b32 s3, 0 // WorkGroup1
++v_readfirstlane_b32 s73, v0
++s_lshr_b32 s73, s73, 6 // wave
++s_lshl_b32 s66, s73, 10
++s_add_u32 s66, s66, 0x8000 // LocalWriteBaseAddrB
++v_and_b32 v234, 15, v0
++v_bfe_u32 v235, v234, 1, 1
++v_lshlrev_b32 v235, 2, v235
++v_bfe_u32 v236, v234, 3, 1
++v_lshl_add_u32 v235, v236, 1, v235
++v_bfe_u32 v236, v0, 4, 2
++v_xor_b32 v235, v236, v235
++v_lshlrev_b32 v234, 7, v234
++v_lshl_add_u32 v8, v235, 4, v234
++v_xor_b32 v236, 4, v235
++v_lshl_add_u32 v10, v236, 4, v234
++v_add_u32 v8, 0x8000, v8
++v_add_u32 v10, 0x8000, v10 // B LDS read offsets
++s_waitcnt lgkmcnt(0) // kernel arguments
++v_and_b32 v234, 63, v0
++v_bfe_u32 v235, v234, 4, 1
++v_lshlrev_b32 v235, 2, v235
++v_and_b32 v236, 7, v234
++v_xor_b32 v235, v236, v235 // c
++s_and_b32 s74, s73, 1
++s_lshl_b32 s74, s74, 1
++v_add_u32 v236, s74, v235
++v_and_b32 v236, 3, v236
++v_and_b32 v235, 4, v235
++v_or_b32 v235, v235, v236 // swizzled 16-B column
++v_lshrrev_b32 v234, 3, v234
++s_lshl_b32 s74, s73, 3
++v_add_u32 v234, s74, v234 // token row
++v_mul_lo_u32 v234, s[sgprStrideB1J], v234
++v_lshl_add_u32 v7, v235, 4, v234 // B global read offset
++s_mov_b64 s[76:77], s[sgprAddressB:sgprAddressB+1]
++s_sub_u32 s78, s[sgprSizeJ], 1
++s_mul_i32 s78, s78, s[sgprStrideB1J]
++s_add_u32 s78, s78, 256
++s_mov_b32 s79, Srd127_96 // SrdB
++s_mov_b64 s[84:85], s[sgprAddressMXSB:sgprAddressMXSB+1]
++s_mov_b32 s86, 256
++s_mov_b32 s87, Srd127_96 // SrdMXSB
++s_mov_b32 s68, 24 // original epilogue guard state
++s_mov_b32 s69, 0
++s_mov_b32 s5, 0 // ArgType
++// rb1b: specialized prologue constructs original SRDs, hand loop uses branch SRD aliases
++s_mov_b64 s[72:73], s[76:77]
++s_mov_b64 s[74:75], s[78:79]
++s_mov_b64 s[80:81], s[84:85]
++s_mov_b64 s[82:83], s[86:87]
++v_mov_b32 v233, s38 // rb1b: specialized prologue initializes persistent guard cache
++v_mov_b32 v234, s39 // rb1b: specialized prologue initializes persistent guard cache
++v_mov_b32 v235, s40 // rb1b: specialized prologue initializes persistent guard cache
++v_mov_b32 v236, s41 // rb1b: specialized prologue initializes persistent guard cache
++v_mov_b32 v237, s42 // rb1b: specialized prologue initializes persistent guard cache
++v_mov_b32 v238, s43 // rb1b: specialized prologue initializes persistent guard cache
++v_mov_b32 v239, s2 // rb1b: specialized mapped tile
++s_mov_b32 s10, 0 // rb1b: no generated fused NLL store on direct hand path
++s_branch label_FlyEntry
++
++label_KEEP_SpecializedGeneric:
+ /* remap workgroup to XCCs */
+ s_lshr_b32 s76, s[sgprWGM], 0x10                   // Get WGMXCC
+ s_ff1_i32_b32 s76, s76                             // Get log(WGMXCC)
+@@ -2414,7 +2521,7 @@
+ v_lshlrev_b32 v94, 12, v93
+ v_add_u32 v3, v92, v94 // A LR: wave*4096 + lane*16
+ v_add_u32 v5, 1024, v3
+-/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5 ord=fly pro=fly) ===== */
++/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5 ord=fly pro=fly spro) ===== */
+ s_cmp_eq_u32 s[sgprLoopCounterL], 24
+ s_cbranch_scc0 label_DTV_Fallback
+ label_FlyEntry:
+@@ -4036,6 +4143,9 @@
+ v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b]
+ s_nop 1 // hazscan: valu-mfma-src
+ s_waitcnt lgkmcnt(0)
++v_readfirstlane_b32 s100, v240
++s_cmp_eq_u32 s100, 1
++s_cbranch_scc1 label_KEEP_SpecializedEligible
+ /* PLSKEEP: whole-tile, whole-K owner, regular args, fused-store eligibility */
+ s_cmp_eq_u32 s[sgprArgType], 0
+ s_cbranch_scc0 label_KEEP_Generic_DTV
+@@ -4079,6 +4189,7 @@
+ s_cbranch_scc0 label_KEEP_Generic_DTV
+ s_cmp_eq_u32 s96, 200
+ s_cbranch_scc0 label_KEEP_Generic_DTV
++label_KEEP_SpecializedEligible:
+ s_mov_b32 s[sgprPostLoopFusedStore], 1
+ /* NLL_C1_FUSED start */
+ /* partition=0 subIterK=0 */

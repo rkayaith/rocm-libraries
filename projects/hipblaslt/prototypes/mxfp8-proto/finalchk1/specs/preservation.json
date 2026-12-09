@@ -1,0 +1,40 @@
+{
+  "32_5120_1792": {
+    "generated_flag": false,
+    "state_evidence": "specs/1792-mt16-state.json",
+    "reason": "MultipleBuffer excludes pairedStoreAvailable; the generated MT16 parent has no fused NLL store",
+    "notes": [
+      "The generated MT16x16 DP parent resolves PostLoopStoreInNll=false. No fused store exists to bypass. Lean epilogue remains an independent generic-store simplification.",
+      "AIHPBLAS-5998-preshuffle and preshuffle-to-registers remain separate built rows. Aligned scale reads and exact byte selectors remain in every row.",
+      "The final copy-issue-order row explicitly replaces native PLR/global-read SPREAD. Separate final-level controls show an interaction: batching local reads alone loses, but the complete-LR/early-activation/late-weight schedule wins against both the preserved final and PLR with late weights.",
+      "All final scheduling controls are fully validated in the same complete three-order run. The exact previous final is frozen and diagnostic only."
+    ],
+    "validation_scope": "Current full paired sets only; no inherited generic-path trap, alpha2 or ReLU diagnostic is claimed."
+  },
+  "32_5120_1152": {
+    "generated_flag": false,
+    "state_evidence": "specs/1152-mt16-state.json",
+    "reason": "MultipleBuffer excludes pairedStoreAvailable; the generated MT16 parent has no fused NLL store",
+    "notes": [
+      "The generated MT16x16 DP parent resolves PostLoopStoreInNll=false. No fused store exists to bypass. Lean epilogue remains an independent generic-store simplification.",
+      "AIHPBLAS-5998-preshuffle and preshuffle-to-registers remain separate built rows. Aligned scale reads and exact byte selectors remain in every row.",
+      "The final copy-issue-order row explicitly replaces native PLR/global-read SPREAD. Separate final-level controls show an interaction: batching local reads alone loses, but the complete-LR/early-activation/late-weight schedule wins against both the preserved final and PLR with late weights.",
+      "All final scheduling controls are fully validated in the same complete three-order run. The exact previous final is frozen and diagnostic only."
+    ],
+    "validation_scope": "Current full paired sets only; no inherited generic-path trap, alpha2 or ReLU diagnostic is claimed."
+  },
+  "32_6144_25600": {
+    "generated_flag": true,
+    "state_evidence": "specs/25600-generator-state.json",
+    "reason": "Eligible generated fused NLL terminal retained through replacement K loops",
+    "notes": [
+      "Generated PostLoopStoreInNll fused NLL store remains on the replacement-loop path. Whole-line-output-store changes its layout in its own earlier built row. Native K-half PrefetchLocalRead and aligned scale dword reads remain.",
+      "copy-issue-order and load-spread are restored as separate built rows. They explicitly replace native eight-slot global-read SPREAD; preserving that placement was the large-shape regression.",
+      "epilogue-trim is retained after the restored schedule. Its current paired change is within spread. All removed additions and their terminal/cross-tile combinations are tested against this final, rather than against an earlier row.",
+      "specialized-prologue supplies exact launch eligibility and closed-form entry setup. The removed specialized-epilogue probe only removes dead terminal setup; it retains the generated store. It is the earlier direct-epilogue-entry technique under the user naming decision.",
+      "Legacy lean-epilogue means direct BF16 conversion/store. This capability is already subsumed at the final; all eight legacy additive aliases are byte-identical to their parents. Separate zero-bias/dead-address cleanup experiments are excluded.",
+      "One complete six-order current set contains every chain row, the exact previous final, all seven nonempty terminal subsets, and cross-tile and legacy-lean additions to every subset."
+    ],
+    "validation_scope": "Current full paired sets only; no inherited generic-path trap, alpha2 or ReLU diagnostic is claimed."
+  }
+}

@@ -1,0 +1,31 @@
+--- kernels/32_6144_25600-native_xcc8.s
++++ kernels/32_6144_25600-plain_output_store.s
+@@ -576,7 +576,7 @@
+ /* PLSKEEP prefetch exact eligibility pointer/activation fields while early weights issue */
+ s_load_dwordx8 s[76:83], s[sgprKernArgAddress:sgprKernArgAddress+1], 160
+ s_load_dword s84, s[sgprKernArgAddress:sgprKernArgAddress+1], 208
+-/* s25600b early weights: W(0..P-1) at kernel entry; tile = wg/8 + (wg%8)*25 (native WGMXCC 8, 200 WGs) */
++/* s25600b early weights: W(0..P-1) at kernel entry; tile = wg/2 + (wg%2)*100 (WGMXCC 2, 200 WGs) */
+ s_lshr_b32 s97, s[sgprWorkGroup0], 3
+ s_and_b32 s98, s[sgprWorkGroup0], 7
+ s_mul_i32 s98, s98, 25
+@@ -664,7 +664,7 @@
+ s_cmp_eq_u32 s76, 0
+ s_cbranch_scc0 label_KEEP_SpecializedGeneric
+ v_mov_b32 v240, 1 // immutable launch eligibility survives original setup and the hand loop
+-/* s25600b specialized prologue: launch-specific (M=25600 N=32 K=6144, 200 WGs, tile map native WGMXCC 8, ArgType 0, GEMM only) */
++/* s25600b specialized prologue: launch-specific (M=25600 N=32 K=6144, 200 WGs, tile map WGMXCC 2, ArgType 0, GEMM only) */
+ s_lshr_b32 s2, s13, 3
+ s_and_b32 s3, s13, 7
+ s_mul_i32 s3, s3, 25
+@@ -4309,8 +4309,8 @@
+ v_lshlrev_b32 v21, 1, v21
+ v_lshl_add_u32 v21, v95, 4, v21
+ s_waitcnt lgkmcnt(0)
+-buffer_store_dwordx4 v[24:27], v21, s[92:95], 0 offen nt
+-buffer_store_dwordx4 v[28:31], v21, s[92:95], s89 offen nt
++buffer_store_dwordx4 v[24:27], v21, s[92:95], 0 offen
++buffer_store_dwordx4 v[28:31], v21, s[92:95], s89 offen
+ s_endpgm
+ 
+ .set sgprSrdD, UNDEF

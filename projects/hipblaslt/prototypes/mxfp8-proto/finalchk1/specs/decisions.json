@@ -1,0 +1,150 @@
+{
+  "32_5120_1792": {
+    "incoming_final": "kernarg_preload_loads",
+    "baseline_commit": "698ff6006d9ee5d833fbcf1bcb07434e83ec38cd",
+    "removed": [],
+    "feature_findings": [
+      {
+        "candidate": "old_schedule",
+        "parent": "kernarg_preload_loads",
+        "description": "Prior complete-LR/early-activation/late-weight schedule replaces native PLR and global-read SPREAD"
+      },
+      {
+        "candidate": "batch_lr_native_global",
+        "parent": "kernarg_preload_loads",
+        "description": "Batched LDS reads alone with native global SPREAD"
+      },
+      {
+        "candidate": "precise_war",
+        "parent": "kernarg_preload_loads",
+        "description": "Native PLR and activation spread, weights issued after all eight MFMAs"
+      },
+      {
+        "candidate": "old_schedule",
+        "parent": "precise_war",
+        "description": "Final scheduling interaction: complete-LR/early-activation beats native PLR/activation spread with late weights"
+      }
+    ],
+    "notes": [
+      "The generated MT16x16 DP parent resolves PostLoopStoreInNll=false. No fused store exists to bypass. Lean epilogue remains an independent generic-store simplification.",
+      "AIHPBLAS-5998-preshuffle and preshuffle-to-registers remain separate built rows. Aligned scale reads and exact byte selectors remain in every row.",
+      "The final copy-issue-order row explicitly replaces native PLR/global-read SPREAD. Separate final-level controls show an interaction: batching local reads alone loses, but the complete-LR/early-activation/late-weight schedule wins against both the preserved final and PLR with late weights.",
+      "All final scheduling controls are fully validated in the same complete three-order run. The exact previous final is frozen and diagnostic only."
+    ]
+  },
+  "32_5120_1152": {
+    "incoming_final": "kernarg_preload_loads",
+    "baseline_commit": "698ff6006d9ee5d833fbcf1bcb07434e83ec38cd",
+    "removed": [],
+    "feature_findings": [
+      {
+        "candidate": "old_schedule",
+        "parent": "kernarg_preload_loads",
+        "description": "Prior complete-LR/early-activation/late-weight schedule replaces native PLR and global-read SPREAD"
+      },
+      {
+        "candidate": "batch_lr_native_global",
+        "parent": "kernarg_preload_loads",
+        "description": "Batched LDS reads alone with native global SPREAD"
+      },
+      {
+        "candidate": "precise_war",
+        "parent": "kernarg_preload_loads",
+        "description": "Native PLR and activation spread, weights issued after all eight MFMAs"
+      },
+      {
+        "candidate": "old_schedule",
+        "parent": "precise_war",
+        "description": "Final scheduling interaction: complete-LR/early-activation beats native PLR/activation spread with late weights"
+      }
+    ],
+    "notes": [
+      "The generated MT16x16 DP parent resolves PostLoopStoreInNll=false. No fused store exists to bypass. Lean epilogue remains an independent generic-store simplification.",
+      "AIHPBLAS-5998-preshuffle and preshuffle-to-registers remain separate built rows. Aligned scale reads and exact byte selectors remain in every row.",
+      "The final copy-issue-order row explicitly replaces native PLR/global-read SPREAD. Separate final-level controls show an interaction: batching local reads alone loses, but the complete-LR/early-activation/late-weight schedule wins against both the preserved final and PLR with late weights.",
+      "All final scheduling controls are fully validated in the same complete three-order run. The exact previous final is frozen and diagnostic only."
+    ]
+  },
+  "32_6144_25600": {
+    "incoming_final": "plain_output_store",
+    "baseline_commit": "b1a7ce7bdad13c55dc55f42b74a9445643817f4e",
+    "removed": [
+      {
+        "label": "direct-global-output-store",
+        "probe": "term_global_trim",
+        "reason": "Scalar-base addressing on the selected trimmed final gains less than paired spread; the BF16 layout and cache policy are unchanged."
+      },
+      {
+        "label": "specialized-epilogue",
+        "original_label": "direct-epilogue-entry",
+        "probe": "term_trim_entry",
+        "reason": "Launch-specific removal of dead generated epilogue setup gains no time on the selected final. The generated store is retained."
+      },
+      {
+        "label": "lean-epilogue",
+        "probe": "legacy_lean_trim",
+        "reason": "The old direct accumulator conversion/store is already subsumed by the preserved fused whole-line terminal. Its additive implementation is byte-identical to the selected final; both aliases were independently measured."
+      },
+      {
+        "label": "cross-tile-lds-prefetch",
+        "probe": "cross_trim",
+        "reason": "Cross-tile K0 local reads beyond native K-half PLR gain less than paired spread on the selected final."
+      },
+      {
+        "label": "terminal-addressing + specialized-epilogue interaction",
+        "probe": "term_global_trim_entry",
+        "reason": "Adding both removed setup/addressing techniques to the selected final has no gain beyond paired spread."
+      },
+      {
+        "label": "cross-tile + terminal-addressing interaction",
+        "probe": "cross_global_trim",
+        "reason": "The combination is also tested against the untrimmed schedule. Its addition to the selected trimmed final gains less than paired spread."
+      },
+      {
+        "label": "cross-tile + specialized-epilogue interaction",
+        "probe": "cross_trim_entry",
+        "reason": "Adding both techniques to the selected final has no gain beyond paired spread."
+      },
+      {
+        "label": "all removed nonidentity techniques",
+        "probe": "cross_global_trim_entry",
+        "reason": "The complete removed setup/addressing/cross-tile combination has no gain beyond paired spread on the selected final."
+      }
+    ],
+    "feature_findings": [
+      {
+        "candidate": "add_copy",
+        "parent": "plain_output_store",
+        "description": "copy-issue-order: all next weights before local reads, activation refill after local reads, replacing native eight-slot global-read SPREAD"
+      },
+      {
+        "candidate": "add_loadspread",
+        "parent": "add_copy",
+        "description": "load-spread: first half of next weights before local reads, second half before K1 MFMAs; activation refill stays after local reads"
+      },
+      {
+        "candidate": "add_loadspread",
+        "parent": "plain_output_store",
+        "description": "The two separately built scheduling rows replace native global-read SPREAD with a faster weight schedule"
+      },
+      {
+        "candidate": "term_trim",
+        "parent": "add_loadspread",
+        "description": "epilogue-trim retained as a useful common optimization; its small current paired increment is within spread"
+      },
+      {
+        "candidate": "cross_global_trim",
+        "parent": "add_loadspread",
+        "description": "Terminal interaction audit: combined trim/addressing/cross-tile tested against the untrimmed schedule and the selected trimmed final"
+      }
+    ],
+    "notes": [
+      "Generated PostLoopStoreInNll fused NLL store remains on the replacement-loop path. Whole-line-output-store changes its layout in its own earlier built row. Native K-half PrefetchLocalRead and aligned scale dword reads remain.",
+      "copy-issue-order and load-spread are restored as separate built rows. They explicitly replace native eight-slot global-read SPREAD; preserving that placement was the large-shape regression.",
+      "epilogue-trim is retained after the restored schedule. Its current paired change is within spread. All removed additions and their terminal/cross-tile combinations are tested against this final, rather than against an earlier row.",
+      "specialized-prologue supplies exact launch eligibility and closed-form entry setup. The removed specialized-epilogue probe only removes dead terminal setup; it retains the generated store. It is the earlier direct-epilogue-entry technique under the user naming decision.",
+      "Legacy lean-epilogue means direct BF16 conversion/store. This capability is already subsumed at the final; all eight legacy additive aliases are byte-identical to their parents. Separate zero-bias/dead-address cleanup experiments are excluded.",
+      "One complete six-order current set contains every chain row, the exact previous final, all seven nonempty terminal subsets, and cross-tile and legacy-lean additions to every subset."
+    ]
+  }
+}
