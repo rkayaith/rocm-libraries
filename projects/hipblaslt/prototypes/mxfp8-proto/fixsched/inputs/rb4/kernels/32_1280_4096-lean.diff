@@ -1,0 +1,120 @@
+--- kernels/32_1280_4096-dtv.s
++++ kernels/32_1280_4096-lean.s
+@@ -2301,7 +2301,7 @@
+ s_mov_b32 s[sgprOrigLoopCounter], s[sgprLoopCounterL] // copy loop counter
+ // Agprs used for D mma tile 0: [0, 1, 2, 3]
+ // Agprs used for D mma tile 1: [4, 5, 6, 7]
+-/* ===== s4096 FlyDSL-style schedule: d3 ===== */
++/* ===== s4096 FlyDSL-style schedule: d3l ===== */
+ s_mov_b32 s56, s13 // generated B soffset
+ s_cmp_eq_u32 s[sgprLoopCounterL], 5
+ s_cbranch_scc0 label_DV_Fallback
+@@ -3958,6 +3958,108 @@
+ /* NLL_C0 end */
+ label_NLL_C0_PostFusedNLL:
+ label_SkipToEnd:
++// ---- s4096 l: whole-tile lean epilogue (2-wave tile) ----
++s_and_b32 s73, 255, s[sgprSizesSum+0]
++s_cmp_eq_u32 s73, 0
++s_cbranch_scc0 label_LW_Skip
++s_cmp_eq_u32 s[sgprStreamKLocalStart], 0
++s_cbranch_scc0 label_LW_Skip
++s_cmp_eq_u32 s[sgprStreamKLocalEnd], 5
++s_cbranch_scc0 label_LW_Skip
++s_and_b32 s76, s[sgprArgType], 0xff
++s_cmp_eq_u32 s76, 0
++s_cbranch_scc0 label_LW_Skip
++s_load_dwordx8 s[60:67], s[sgprKernArgAddress:sgprKernArgAddress+1], 160
++s_mov_b32 s96, 0 // generated ABI has no activation argument
++s_waitcnt lgkmcnt(0)
++s_cmpk_eq_u32 s[sgprBeta], 0
++s_cbranch_scc0 label_LW_Skip
++s_cmp_eq_u32 s96, 0
++s_cbranch_scc0 label_LW_Skip
++s_cmp_eq_u64 s[64:65], 0
++s_cbranch_scc0 label_LW_Skip
++s_cmp_eq_u64 s[66:67], 0
++s_cbranch_scc0 label_LW_Skip
++s_and_b32 s73, 31, s[sgprSizeI]
++s_cmp_eq_u32 s73, 0
++s_cbranch_scc0 label_LW_Skip
++s_and_b32 s73, 31, s[sgprSizeJ]
++s_cmp_eq_u32 s73, 0
++s_cbranch_scc0 label_LW_Skip
++s_mov_b32 s74, 1.0
++s_cmp_eq_u64 s[60:61], 0
++s_cbranch_scc1 label_LW_KSA
++s_load_dword s74, s[60:61], 0
++label_LW_KSA:
++s_mov_b32 s75, 1.0
++s_cmp_eq_u64 s[62:63], 0
++s_cbranch_scc1 label_LW_KSB
++s_load_dword s75, s[62:63], 0
++label_LW_KSB:
++s_mov_b64 s[12:13], s[sgprAddressD:sgprAddressD+1]
++s_mov_b32 s14, BufferOOB
++s_mov_b32 s15, Srd127_96
++s_mul_i32 s58, MT1, s[sgprWorkGroup1]
++s_mul_hi_u32 s57, s58, s[sgprStrideD1J]
++s_mul_i32 s56, s58, s[sgprStrideD1J]
++s_lshl_b64 s[56:57], s[56:57], 1
++s_add_u32 s12, s12, s56
++s_addc_u32 s13, s13, s57
++s_mul_hi_u32 s57, s[sgprWorkGroup2], s[sgprStrideDK]
++s_mul_i32 s56, s[sgprWorkGroup2], s[sgprStrideDK]
++s_lshl_b64 s[56:57], s[56:57], 1
++s_add_u32 s12, s12, s56
++s_addc_u32 s13, s13, s57
++v_and_b32 v20, 15, v[vgprSerial]
++v_mul_lo_u32 v20, v20, s[sgprStrideD1J] // n * StrideD1J
++v_and_b32 v21, 63, v[vgprSerial]
++v_lshrrev_b32 v21, 4, v21
++v_lshlrev_b32 v21, 2, v21 // 4*(lane/16)
++v_lshrrev_b32 v22, 6, v[vgprSerial]
++v_lshl_add_u32 v21, v22, 4, v21 // + 16*wave
++s_lshl_b32 s56, s[sgprWorkGroup0], 5
++v_add_u32 v21, s56, v21 // + 32*wg0
++v_add_lshl_u32 v20, v20, v21, 1 // byte offset of (m, n)
++v_accvgpr_read_b32 v24, acc0
++v_accvgpr_read_b32 v25, acc1
++v_accvgpr_read_b32 v26, acc2
++v_accvgpr_read_b32 v27, acc3
++v_accvgpr_read_b32 v28, acc4
++v_accvgpr_read_b32 v29, acc5
++v_accvgpr_read_b32 v30, acc6
++v_accvgpr_read_b32 v31, acc7
++s_waitcnt lgkmcnt(0)
++v_mov_b32 v22, s[sgprAlpha]
++v_mul_f32 v22, v22, s74
++v_mul_f32 v22, v22, s75
++s_nop 0
++v_readfirstlane_b32 s74, v22
++s_mov_b32 s75, 0
++s_nop 0 // hazscan: valu-sgpr-valu
++v_pk_mul_f32 v[24:25], s[74:75], v[24:25] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[26:27], s[74:75], v[26:27] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[28:29], s[74:75], v[28:29] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[30:31], s[74:75], v[30:31] op_sel_hi:[0,1,1] // *= alpha
++v_add_f32 v24, 0, v24 // + 0.0 (as the stock bias add)
++v_add_f32 v25, 0, v25 // + 0.0 (as the stock bias add)
++v_add_f32 v26, 0, v26 // + 0.0 (as the stock bias add)
++v_add_f32 v27, 0, v27 // + 0.0 (as the stock bias add)
++v_add_f32 v28, 0, v28 // + 0.0 (as the stock bias add)
++v_add_f32 v29, 0, v29 // + 0.0 (as the stock bias add)
++v_add_f32 v30, 0, v30 // + 0.0 (as the stock bias add)
++v_add_f32 v31, 0, v31 // + 0.0 (as the stock bias add)
++v_cvt_pk_bf16_f32 v32, v24, v25
++v_cvt_pk_bf16_f32 v33, v26, v27
++v_cvt_pk_bf16_f32 v34, v28, v29
++v_cvt_pk_bf16_f32 v35, v30, v31
++buffer_store_dwordx2 v[32:33], v20, s[12:15], 0 offen offset:0 nt // tokens 0-15
++s_lshl_b32 s76, s[sgprStrideD1J], 5 // 16 tokens * 2 B
++s_add_u32 s12, s12, s76
++s_addc_u32 s13, s13, 0
++buffer_store_dwordx2 v[34:35], v20, s[12:15], 0 offen offset:0 nt // tokens 16-31
++s_mov_b32 s62, s[sgprAlpha]
++s_branch label_GW_End_1
++label_LW_Skip:
+ 
+ // numIterL = LOCAL_SPLITU * min(sizeL % LOCAL_DEPTHU, DEPTHU / LOCAL_SPLITU)
+ s_and_b32 s[sgprLoopCounterL], 255, s[sgprSizesSum+0] // s[sgprLoopCounterL] = s[sgprSizesSum+0] % 256

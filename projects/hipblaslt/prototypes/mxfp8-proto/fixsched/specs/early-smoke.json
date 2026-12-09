@@ -1,0 +1,194 @@
+[
+  {
+    "id": "regw-128_1280_4096",
+    "shape": "128_1280_4096",
+    "M": 4096,
+    "N": 128,
+    "K": 1280,
+    "slots": 78,
+    "tuned_label": "tuned",
+    "variants": [
+      {
+        "label": "fixed_rolled",
+        "spec": "fixed_rolled=plain:/workspace/kernels/128_1280_4096-fixed_rolled.s:256:0x40010001:block=128,info0=0,sk=4096/128/1280/32/64/256/0",
+        "sha256": "ed0eaa57fa4574a4afa95149fb076a0635a2ae4cd898b3298d7f8f4cb51a5265"
+      },
+      {
+        "label": "specialized",
+        "spec": "specialized=plain:/workspace/kernels/128_1280_4096-specialized.s:256:0x40010001:block=128,info0=0,sk=4096/128/1280/32/64/256/0",
+        "sha256": "d46c33f557cc6b671148e13f324323847b0bb262f14b4a284d9ffb3ee52c80e7"
+      },
+      {
+        "label": "unroll",
+        "spec": "unroll=plain:/workspace/kernels/128_1280_4096-unroll.s:256:0x40010001:block=128,info0=0,sk=4096/128/1280/32/64/256/0",
+        "sha256": "f5fe81189ba06bc2d1806ab920789f39ea3117848b85295770976ecabcce7eb0"
+      },
+      {
+        "label": "ring",
+        "spec": "ring=plain:/workspace/kernels/128_1280_4096-ring.s:256:0x40010001:block=128,info0=0,sk=4096/128/1280/32/64/256/0",
+        "sha256": "0c324b95c9bf4611d2f360107004c17e4826b4cbfc698cb5b5325dbf2be5e97e"
+      },
+      {
+        "label": "lean",
+        "spec": "lean=plain:/workspace/kernels/128_1280_4096-lean.s:256:0x40010001:block=128,info0=0,sk=4096/128/1280/32/64/256/0",
+        "sha256": "1d9b8174c19478870cb4fa77a976bfb565dedda110f06e36f75e595d1937b7ac"
+      }
+    ],
+    "path_rows": [
+      {
+        "label": "prod",
+        "description": "hipBLASLt default (`hipb_mm`, MT64x64x256, selected-kernel replay)",
+        "produced_by": "shipped library",
+        "kernel_path": "kernels/128_1280_4096-prod.disasm"
+      },
+      {
+        "label": "tuned",
+        "description": "`tuned-kernels`: MT32x64x256, 2 waves along tokens (`MIWaveTile` [2,2], `MIWaveGroup` [1,2]), PGR2, NTA4, grid 256 (best of a 32-kernel sweep)",
+        "produced_by": "generated (TensileLite)",
+        "kernel_path": "kernels/128_1280_4096-tuned.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "base",
+        "description": "Chain base: FlyDSL's 2-wave register-weight tile: MT32x64x256, `MIWaveTile` [1,4], `MIWaveGroup` [2,1], each wave 16 weight rows \u00d7 64 tokens, NTA4, grid 256",
+        "produced_by": "generated (TensileLite)",
+        "kernel_path": "kernels/128_1280_4096-base.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "fixed_rolled",
+        "description": "fixed-whole-K-schedule: rolled 256-K body, generated LDS weights; generated prologue and stock epilogue retained",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-fixed_rolled.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "specialized",
+        "description": "specialized-prologue: skip generated dispatch/tile setup; generated LDS weights and rolled stock-epilogue body retained",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-specialized.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "unroll",
+        "description": "whole-K-loop-unroll: distinct operand stages and one straight-line body per 256-K tile, generated LDS weights",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-unroll.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "ring",
+        "description": "lds-ring: fill all K tiles of BOTH operands and scales in distinct LDS stages before MFMAs",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-ring.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "lean",
+        "description": "lean-epilogue: direct non-temporal BF16 stores replace the generated epilogue",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-lean.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "m4096n128_c5_cs",
+        "description": "+ `AIHPBLAS-5999-compact-scales`: weight scales from the compact 32\u00d732 tensor FlyDSL reads, one 40-byte LDS panel per wave",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c5_cs.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "m4096n128_c6_sp",
+        "description": "+ `scale-preload`: whole-K token-scale panels (2 \u00d7 1280 B) in LDS",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c6_sp.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "m4096n128_c7_st",
+        "description": "+ `output-store-hint`: plain BF16 output stores (the generated kernel stores non-temporal; FlyDSL's are plain)",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c7_st.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "m4096n128_c8_ep",
+        "description": "+ `epilogue-trim`: alpha = 1 launch guard, accumulators in VGPRs, fewer wait states",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c8_ep.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "m4096n128_c9_lg",
+        "description": "+ `mfma-lds-interleave`: each MFMA waits only for its own LDS operands, scales read first",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c9_lg.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "m4096n128_c10_xm",
+        "description": "+ `weight-sharing-xcd-map`: both 64-token tiles of a 32-row weight block on one XCD (FlyDSL's tuned `_xcd` map does the same; its best config does not)",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c10_xm.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "m4096n128_c11_ws",
+        "description": "+ `wide-output-store`: lanes l and l ^ 16 swap halves (`v_permlane16_swap_b32`), 2 \u00d7 16-byte stores per lane instead of 4 \u00d7 8-byte",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c11_ws.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "m4096n128_c12_fin",
+        "description": "+ `lds-read-interleave` (FlyDSL's form of `lds-read-prefetch`): K tile t+1's LDS reads spread over tile t's MFMAs, one group after each",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-m4096n128_c12_fin.s",
+        "requires_register_weights": false,
+        "reason": "Operates on launch, LDS, or output state; supports generated LDS weights."
+      },
+      {
+        "label": "register_weights",
+        "description": "preshuffle-to-registers: one folded change from generated row-major LDS weights to coalesced COL16_4R16 register loads; one weight tile ahead",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-register_weights.s",
+        "requires_register_weights": false,
+        "reason": "Switches the weight delivery path; all preceding launch/LDS/output optimizations already work with LDS weights."
+      },
+      {
+        "label": "weight_lookahead",
+        "description": "weight-prefetch-lookahead: three 256-K tiles ahead instead of one",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-weight_lookahead.s",
+        "requires_register_weights": true,
+        "reason": "This row specifically schedules VGPR weight buffers; an LDS-prefetch analogue is included in the removal check."
+      },
+      {
+        "label": "final",
+        "description": "kernarg-preload-loads: issue 3 coalesced weight K tiles before the kernel-argument wait",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_1280_4096-final.s",
+        "requires_register_weights": false,
+        "reason": "Early weights can also target fixed LDS stages; the same early issue placement is used by the removal kernel."
+      }
+    ],
+    "final": "final",
+    "register_step": "register_weights",
+    "removal": "removal",
+    "current_final": "current_final"
+  }
+]
