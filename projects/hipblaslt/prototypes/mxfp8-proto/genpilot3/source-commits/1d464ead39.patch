@@ -1,0 +1,118 @@
+commit 1d464ead392106f6b264caf1f78224b914a81488
+Author:     Rahul <rkayaith@gmail.com>
+AuthorDate: Tue Dec 8 17:51:53 2026 -0600
+Commit:     Rahul <rkayaith@gmail.com>
+CommitDate: Tue Dec 8 18:35:54 2026 -0600
+
+    mxfp8 gen: lds-ring
+
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+index a2d46fb531..be1a84590b 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+@@ -780,6 +780,8 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenKernargPreloadLoads": [False]}
+ 
+ defaultBenchmarkCommonParameters.append({"Mxfp8GenPreshuffleRegisters": [False]})
+ 
++defaultBenchmarkCommonParameters.append({"Mxfp8GenLdsRing": [False]})
++
+ defaultSolution = {}
+ for paramDict in defaultBenchmarkCommonParameters:
+     for key, value in paramDict.items():
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+index 25fab57211..ebc3640900 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+@@ -295,6 +295,7 @@ def makeValidMatrixInstructions():
+ 
+ 
+ validParameters = { # we need to make sure this matches develop
++    "Mxfp8GenLdsRing": [False, True],
+     "Mxfp8GenPreshuffleRegisters": [False, True],
+     "Mxfp8GenKernargPreloadLoads": [False, True],
+     "Mxfp8GenLeanEpilogue": [False, True],
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
+index 8897ece667..b8e8f1fde5 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
+@@ -31,6 +31,7 @@ def emitCaseSchedule(writer, kernel, end):
+     tiSA, tiSB = writer.states.mxsa.tileInfo, writer.states.mxsb.tileInfo
+     dtiles = writer.states.d.tileInfo.vgprTiles
+     stageBytes = kernel["_Mxfp8GenStageBytes"]
++    ring = kernel.get("Mxfp8GenLdsRing", False)
+     # All live operand/register leases come from the writer's pools. No
+     # assumption about the baseline allocator's numerical assignment.
+     weights = writer.vgprPool.checkOutAligned(80, 4, tag="mxfp8CaseWeights")
+@@ -90,7 +91,7 @@ def emitCaseSchedule(writer, kernel, end):
+ 
+         def compute(tile):
+             module.addComment0("tile %u" % tile)
+-            module.add(SWaitCnt(vlcnt=0))
++            module.add(SWaitCnt(vlcnt=[28,26,20,4,0][tile] if ring else 0))
+             module.add(SBarrier())
+             module.add(SMovB32(dst=sgpr(stage),src=stageBytes*tile))
+             original=[*tiB.sharedVgprLROffset,tiSA.sharedVgprLROffset[0],tiSB.sharedVgprLROffset[0]]
+@@ -122,13 +123,27 @@ def emitCaseSchedule(writer, kernel, end):
+             module.add(SNop(waitState=7))
+             module.add(SNop(waitState=7,comment="MFMA source WAR before reuse"))
+ 
+-        for tile in range(4):
+-            weightLoad(tile)
+-        for tile in range(5):
+-            activationLoad(tile)
+-            compute(tile)
+-            if tile==0:
+-                weightLoad(4)
++        if ring:
++            # Three tiles of weight lookahead, all activation/scale stages
++            # filled before the first MFMA. Wait counts reflect load issue
++            # order: each activation stage is four B + two scale loads.
++            for tile in range(3):
++                weightLoad(tile)
++            for tile in range(5):
++                activationLoad(tile)
++            weightLoad(3)
++            for tile in range(5):
++                compute(tile)
++                if tile == 0:
++                    weightLoad(4)
++        else:
++            for tile in range(4):
++                weightLoad(tile)
++            for tile in range(5):
++                activationLoad(tile)
++                compute(tile)
++                if tile == 0:
++                    weightLoad(4)
+         if writer.states.postLoopStoreInNll:
+             module.add(SMovB32(dst=sgpr("PostLoopFusedStore"),src=0,
+                 comment="shared post-loop epilogue owns the store"))
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+index 53b576cb49..ca01efd13e 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+@@ -231,6 +231,10 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
+         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
+ 
+     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
++    if not state.get("Mxfp8GenLdsRing", False):
++      requiredParametersTemp.discard("Mxfp8GenLdsRing")
++    else:
++      requiredParametersTemp.add("Mxfp8GenLdsRing")
+     if not state.get("Mxfp8GenPreshuffleRegisters", False):
+       requiredParametersTemp.discard("Mxfp8GenPreshuffleRegisters")
+     else:
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+index 46ff94a28f..24b7227bc8 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+@@ -2805,6 +2805,9 @@ class Solution(collections.abc.Mapping):
+     dcpAutoSkip=None
+   ):
+     """Derive, stepping auto's pair ranking past a pair the LDS check refuses."""
++    if state.get("Mxfp8GenLdsRing", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
++      reject(state, printRejectionReason, "Mxfp8GenLdsRing requires Mxfp8GenPreshuffleRegisters exact-config schedule")
++      return
+     if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
+       pt = state["ProblemType"]
+       matches = (

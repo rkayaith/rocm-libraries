@@ -1,0 +1,136 @@
+commit 533788640b90d39f8e402e5521b7c1916ed11478
+Author:     Rahul <rkayaith@gmail.com>
+AuthorDate: Tue Dec 8 18:29:03 2026 -0600
+Commit:     Rahul <rkayaith@gmail.com>
+CommitDate: Tue Dec 8 18:45:07 2026 -0600
+
+    mxfp8 gen: cross-tile-lds-prefetch
+
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+index b6992ccb64..52fb7f09a0 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+@@ -796,6 +796,8 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenScalePreload": [False]})
+ 
+ defaultBenchmarkCommonParameters.append({"Mxfp8GenEntryFill": [False]})
+ 
++defaultBenchmarkCommonParameters.append({"Mxfp8GenCrossTileLdsPrefetch": [False]})
++
+ defaultSolution = {}
+ for paramDict in defaultBenchmarkCommonParameters:
+     for key, value in paramDict.items():
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+index 6ea0e891d0..b6d066d17e 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+@@ -295,6 +295,7 @@ def makeValidMatrixInstructions():
+ 
+ 
+ validParameters = { # we need to make sure this matches develop
++    "Mxfp8GenCrossTileLdsPrefetch": [False, True],
+     "Mxfp8GenEntryFill": [False, True],
+     "Mxfp8GenScalePreload": [False, True],
+     "Mxfp8GenCompactScales": [False, True],
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
+index c15ecdb6c5..9c7990d8f2 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
+@@ -32,6 +32,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
+     tiSA, tiSB = writer.states.mxsa.tileInfo, writer.states.mxsb.tileInfo
+     dtiles = writer.states.d.tileInfo.vgprTiles
+     stageBytes = kernel["_Mxfp8GenStageBytes"]
++    crossPrefetch = kernel.get("Mxfp8GenCrossTileLdsPrefetch",False)
+     entryFill = kernel.get("Mxfp8GenEntryFill",False)
+     epilogueTrim = kernel.get("Mxfp8GenEpilogueTrim",False)
+     scalePreload = kernel.get("Mxfp8GenScalePreload",False)
+@@ -305,7 +306,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
+             for tc in (["B"] if scalePreload else (["B","MXSB"] if compact else ["B","MXSA","MXSB"])):
+                 advance(tc,256)
+ 
+-        def compute(tile):
++        def readTile(tile):
+             b = alt if lrPrefetch and tile % 2 else operands
+             if compact:
+                 sa, sb = (alt+32,alt+34) if lrPrefetch and tile % 2 else (cRegs+2,scaleB)
+@@ -327,7 +328,13 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
+             else:
+                 module.add(DSLoadB32(dst=vgpr(sa),src=vgpr(bases[2]),ds=DSModifiers(offset=0)))
+             module.add(DSLoadB32(dst=vgpr(sb),src=vgpr(sbPanel+1 if scalePreload else bases[3]),ds=DSModifiers(offset=256*tile if scalePreload else 0)))
+-            module.add(SWaitCnt(dscnt=0, kmcnt=0))
++        def mmaTile(tile, outstanding=0):
++            b = alt if lrPrefetch and tile % 2 else operands
++            if compact:
++                sa, sb = (alt+32,alt+34) if lrPrefetch and tile % 2 else (cRegs+2,scaleB)
++            else:
++                sa, sb = (alt+32,alt+33) if lrPrefetch and tile % 2 else (scaleA,scaleB)
++            module.add(SWaitCnt(dscnt=outstanding, kmcnt=0))
+             # The branch's odd-M tile scale fetch is an aligned pair read.
+             # Each wave's selector rotates its own group's scale bytes.
+             for ti, reg in [(tiSA, sa), (tiSB, sb)]:
+@@ -348,6 +355,10 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
+                 module.add(SNop(waitState=7))
+                 module.add(SNop(waitState=7,comment="MFMA source WAR before reuse"))
+ 
++        def compute(tile):
++            readTile(tile)
++            mmaTile(tile)
++
+         if ring:
+             # Three tiles of weight lookahead, all activation/scale stages
+             # filled before the first MFMA. Wait counts reflect load issue
+@@ -364,10 +375,19 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
+                 for tile in range(5):
+                     activationLoad(tile)
+                 weightLoad(3)
+-            for tile in range(5):
+-                compute(tile)
+-                if tile == 0 and not entryFill:
+-                    weightLoad(4)
++            if crossPrefetch:
++                # Ten LDS operations per tile. One next tile may remain
++                # outstanding while the current tile's four MFMAs execute.
++                readTile(0)
++                for tile in range(5):
++                    if tile < 4:
++                        readTile(tile+1)
++                    mmaTile(tile,outstanding=10 if tile < 4 else 0)
++            else:
++                for tile in range(5):
++                    compute(tile)
++                    if tile == 0 and not entryFill:
++                        weightLoad(4)
+         else:
+             for tile in range(4):
+                 weightLoad(tile)
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+index 9a19bf740a..6abec580fb 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+@@ -231,6 +231,10 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
+         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
+ 
+     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
++    if not state.get("Mxfp8GenCrossTileLdsPrefetch", False):
++      requiredParametersTemp.discard("Mxfp8GenCrossTileLdsPrefetch")
++    else:
++      requiredParametersTemp.add("Mxfp8GenCrossTileLdsPrefetch")
+     if not state.get("Mxfp8GenEntryFill", False):
+       requiredParametersTemp.discard("Mxfp8GenEntryFill")
+     else:
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+index 0232c6fcfd..0ca940c714 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+@@ -2844,6 +2844,12 @@ class Solution(collections.abc.Mapping):
+     if state.get("Mxfp8GenEntryFill", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
+       reject(state, printRejectionReason, "Mxfp8GenEntryFill requires Mxfp8GenPreshuffleRegisters exact-config schedule")
+       return
++    if state.get("Mxfp8GenCrossTileLdsPrefetch",False) and not state.get("Mxfp8GenEntryFill",False):
++      reject(state, printRejectionReason, "Mxfp8GenCrossTileLdsPrefetch requires entry-fill's compact panel schedule")
++      return
++    if state.get("Mxfp8GenCrossTileLdsPrefetch", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
++      reject(state, printRejectionReason, "Mxfp8GenCrossTileLdsPrefetch requires Mxfp8GenPreshuffleRegisters exact-config schedule")
++      return
+     if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
+       pt = state["ProblemType"]
+       matches = (

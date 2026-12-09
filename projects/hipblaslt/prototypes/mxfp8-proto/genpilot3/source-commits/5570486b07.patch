@@ -1,0 +1,156 @@
+commit 5570486b07fd7c87086cd1f7089c8b24f0ec6fc0
+Author:     Rahul <rkayaith@gmail.com>
+AuthorDate: Tue Dec 8 18:18:47 2026 -0600
+Commit:     Rahul <rkayaith@gmail.com>
+CommitDate: Tue Dec 8 18:44:47 2026 -0600
+
+    mxfp8 gen: preload-entry specialization
+
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+index 337b93aa0d..13612284a3 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+@@ -788,6 +788,8 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenLdsReadPrefetch": [False]})
+ 
+ defaultBenchmarkCommonParameters.append({"Mxfp8GenPrologueTrim": [False]})
+ 
++defaultBenchmarkCommonParameters.append({"Mxfp8GenPreloadEntry": [False]})
++
+ defaultSolution = {}
+ for paramDict in defaultBenchmarkCommonParameters:
+     for key, value in paramDict.items():
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+index 39d3af794c..5a49aeba02 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+@@ -295,6 +295,7 @@ def makeValidMatrixInstructions():
+ 
+ 
+ validParameters = { # we need to make sure this matches develop
++    "Mxfp8GenPreloadEntry": [False, True],
+     "Mxfp8GenPrologueTrim": [False, True],
+     "Mxfp8GenLdsReadPrefetch": [False, True],
+     "Mxfp8GenSpecializedPrologue": [False, True],
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
+index dc3d260e13..0d176e6e47 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
+@@ -81,6 +81,20 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
+                     mubuf=MUBUFModifiers(offen=True, offset12=1024*i, nt=True)))
+             advance("A", 4096)
+ 
++        rawFallback = None
++        if entry and entry.get("direct", False):
++            rawFallback = Label(writer.labels.getNameInc("Mxfp8PreloadFallback"), "")
++            pre = entry["preload"]
++            for reg, value in [(pre,1),(pre+4,4096),(pre+5,32),(pre+6,1),(pre+7,1280),(pre+2,0x40010001),(pre+3,128)]:
++                module.add(SMovB32(dst=sgpr(stage), src=value))
++                module.add(SCmpEQU32(src0=sgpr(reg), src1=sgpr(stage)))
++                module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
++            module.add(SAddU32(dst=sgpr("KernArgAddress"), src0=sgpr("KernArgAddress"), src1=entry["commonBytes"]))
++            module.add(SAddCU32(dst=sgpr("KernArgAddress+1"), src0=sgpr("KernArgAddress+1"), src1=0))
++            module.add(entry["loads"])
++            module.add(entry["moves"])
++            module.add(SMovB32(dst=sgpr(entry["argType"]), src=0))
++            module.add(SMovB32(dst=sgpr(entry["gemms"]), src=1))
+         if entry:
+             module.add(VMovB32(dst=vgpr("Serial"), src=vgpr(0)))
+             bgr, sgr, blr0, blr1, slrA, slrB, sel, wave = [scratch+9+i for i in range(8)]
+@@ -287,4 +301,9 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
+     for reg in ([weights,scratch] if lrPrefetch else [weights,operands,scratch]):
+         writer.vgprPool.checkIn(reg)
+     module.add(fallback)
++    if rawFallback is not None:
++        # Direct entry already converted the argument pointer. Its deferred
++        # guard failure rejoins after the ordinary preload conversion.
++        module.add(SBranch(labelName=entry["ready"].getLabelName()))
++        module.add(rawFallback)
+     return module
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+index 44be838741..b8d12c8c39 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+@@ -4128,6 +4128,10 @@ class KernelWriterAssembly(KernelWriter):
+           for i in range(64 - total_inst_dwords):
+             moduleArgs.add(SNop(waitState=0, comment=""))
+         moduleArgs.add(Label("Preload_Offset_Start", ""))
++        if kernel.get("Mxfp8GenPreloadEntry", False):
++          self._mxfp8PreloadEntryModule = Module("Mxfp8 direct preload entry")
++          moduleArgs.add(self._mxfp8PreloadEntryModule)
++
+         if kernel.get("Mxfp8GenKernargPreloadLoads", False):
+           moduleArgs.add(SMovB32(dst=sgpr("Mxfp8EarlyA"), src=0))
+         # Common args preload
+@@ -4160,17 +4164,21 @@ class KernelWriterAssembly(KernelWriter):
+         moduleArgs.add(SAddU32(dst=sgpr("KernArgAddress"), src0=sgpr("KernArgAddress"), src1=hex(self.states.userArgsInfo.commonArgsSize), comment="Shift common args"))
+         moduleArgs.add(SAddCU32(dst=sgpr("KernArgAddress+1"), src0=sgpr("KernArgAddress+1"), src1=0))
+         self.argLoader.resetOffset()
+-        moduleArgs.addModuleAsFlatItems(self.getKernelArgLoadModule(kernel, sgprStart, load, self.states.numSgprPreload - self.states.userArgsInfo.commonArgsNum))
++        preloadLoads = self.getKernelArgLoadModule(kernel, sgprStart, load, self.states.numSgprPreload - self.states.userArgsInfo.commonArgsNum)
++        moduleArgs.addModuleAsFlatItems(preloadLoads)
++        preloadMoves = Module("preloaded argument copies")
++
+         i = self.states.userArgsInfo.commonArgsNum
+         while i < self.states.numSgprPreload:
+           dstIndex = sgprStart+i-self.states.userArgsInfo.commonArgsNum
+           srcIndex = preloadSgprStartIdx+i
+           if (i + 1 < self.states.numSgprPreload) and (dstIndex % 2 == 0) and (srcIndex % 2 == 0):
+-            moduleArgs.add(SMovB64(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum, 2), src=sgpr(preloadSgprStartIdx+i, 2), comment="move preload data to correct sgpr"))
++            preloadMoves.add(SMovB64(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum, 2), src=sgpr(preloadSgprStartIdx+i, 2), comment="move preload data to correct sgpr"))
+             i += 2
+           else:
+-            moduleArgs.add(SMovB32(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum), src=sgpr(preloadSgprStartIdx+i), comment="move preload data to correct sgpr"))
++            preloadMoves.add(SMovB32(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum), src=sgpr(preloadSgprStartIdx+i), comment="move preload data to correct sgpr"))
+             i += 1
++        moduleArgs.add(preloadMoves)
+         if kernel.get("Mxfp8GenKernargPreloadLoads", False):
+           moduleArgs.add(self.emitMxfp8KernargPreloadLoads(kernel, preloadSgprStartIdx, sgprArgType, sgprPackedArgs, sgprNumsOfGemm))
+         if kernel.get("Mxfp8GenSpecializedPrologue", False):
+@@ -4180,7 +4188,14 @@ class KernelWriterAssembly(KernelWriter):
+           self._mxfp8EntryArgs = dict(preload=preloadSgprStartIdx,
+               argType=sgprArgType, gemms=sgprNumsOfGemm,
+               sk={n: self.sgprs[n] for n in ["ItersPerTile", "SKItersPerWG", "skGrid"]})
+-          moduleArgs.add(self._mxfp8EntryModule)
++          if kernel.get("Mxfp8GenPreloadEntry", False):
++            self._mxfp8EntryArgs.update(direct=True, loads=deepcopy(preloadLoads),
++                moves=deepcopy(preloadMoves), ready=perloadLabelLoadEnd,
++                commonBytes=self.states.userArgsInfo.commonArgsSize)
++            self._mxfp8EntryModule = self._mxfp8PreloadEntryModule
++          else:
++            moduleArgs.add(self._mxfp8EntryModule)
++
+ 
+         moduleArgs.add(SBranch(labelName=perloadLabelLoadEnd.getLabelName()))
+         moduleArgs.add(preloadLabelHBM)
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+index d76e79acaa..b668c7c261 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+@@ -231,6 +231,10 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
+         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
+ 
+     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
++    if not state.get("Mxfp8GenPreloadEntry", False):
++      requiredParametersTemp.discard("Mxfp8GenPreloadEntry")
++    else:
++      requiredParametersTemp.add("Mxfp8GenPreloadEntry")
+     if not state.get("Mxfp8GenPrologueTrim", False):
+       requiredParametersTemp.discard("Mxfp8GenPrologueTrim")
+     else:
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+index 9b7156fa9b..a01b79a395 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+@@ -2820,6 +2820,12 @@ class Solution(collections.abc.Mapping):
+     if state.get("Mxfp8GenPrologueTrim", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
+       reject(state, printRejectionReason, "Mxfp8GenPrologueTrim requires Mxfp8GenPreshuffleRegisters exact-config schedule")
+       return
++    if state.get("Mxfp8GenPreloadEntry", False) and not (state.get("Mxfp8GenSpecializedPrologue", False) and state.get("Mxfp8GenPrologueTrim", False)):
++      reject(state, printRejectionReason, "Mxfp8GenPreloadEntry requires specialized-prologue and prologue-trim")
++      return
++    if state.get("Mxfp8GenPreloadEntry", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
++      reject(state, printRejectionReason, "Mxfp8GenPreloadEntry requires Mxfp8GenPreshuffleRegisters exact-config schedule")
++      return
+     if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
+       pt = state["ProblemType"]
+       matches = (

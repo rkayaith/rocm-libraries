@@ -1,0 +1,116 @@
+commit 684b1403e59c0117842dead0fe0b130e03d1abfd
+Author:     Rahul <rkayaith@gmail.com>
+AuthorDate: Tue Dec 8 18:30:35 2026 -0600
+Commit:     Rahul <rkayaith@gmail.com>
+CommitDate: Tue Dec 8 18:45:08 2026 -0600
+
+    mxfp8 gen: entry-fill re-tune
+
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+index fe48a63c42..68bc66ba68 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+@@ -800,6 +800,8 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenCrossTileLdsPrefetch": [False]
+ 
+ defaultBenchmarkCommonParameters.append({"Mxfp8GenActivationLookahead": [False]})
+ 
++defaultBenchmarkCommonParameters.append({"Mxfp8GenEntryRetune": [False]})
++
+ defaultSolution = {}
+ for paramDict in defaultBenchmarkCommonParameters:
+     for key, value in paramDict.items():
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+index 57c6fd7100..d0f24fce15 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+@@ -295,6 +295,7 @@ def makeValidMatrixInstructions():
+ 
+ 
+ validParameters = { # we need to make sure this matches develop
++    "Mxfp8GenEntryRetune": [False, True],
+     "Mxfp8GenActivationLookahead": [False, True],
+     "Mxfp8GenCrossTileLdsPrefetch": [False, True],
+     "Mxfp8GenEntryFill": [False, True],
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
+index 6e155c7af4..8e26553e48 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
+@@ -32,6 +32,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
+     tiSA, tiSB = writer.states.mxsa.tileInfo, writer.states.mxsb.tileInfo
+     dtiles = writer.states.d.tileInfo.vgprTiles
+     stageBytes = kernel["_Mxfp8GenStageBytes"]
++    retune = kernel.get("Mxfp8GenEntryRetune",False)
+     activationLookahead = kernel.get("Mxfp8GenActivationLookahead",False)
+     crossPrefetch = kernel.get("Mxfp8GenCrossTileLdsPrefetch",False)
+     entryFill = kernel.get("Mxfp8GenEntryFill",False)
+@@ -196,7 +197,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
+                 module.add(SMovB32(dst=srd("A",2),src=40960))
+                 module.add(SMovB32(dst=srd("A",3),src="Srd127_96"))
+                 module.add(SNop(waitState=4,comment="early preshuffled A SRD"))
+-                for tile in range(3):
++                for tile in range(2 if retune else 3):
+                     weightLoad(tile)
+                 module.add(laneSetup)
+             module.add(SWaitCnt(kmcnt=0))
+@@ -314,7 +315,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
+             else:
+                 sa, sb = (alt+32,alt+33) if lrPrefetch and tile % 2 else (scaleA,scaleB)
+             module.addComment0("tile %u" % tile)
+-            module.add(SWaitCnt(vlcnt=([16,12,8,4,0] if activationLookahead else ([24,16,8,4,0] if entryFill else ([20,20,16,4,0] if scalePreload else ([24,23,18,4,0] if compact else [28,26,20,4,0]))))[tile] if ring else 0))
++            module.add(SWaitCnt(vlcnt=([20,20,12,4,0] if retune else ([16,12,8,4,0] if activationLookahead else ([24,16,8,4,0] if entryFill else ([20,20,16,4,0] if scalePreload else ([24,23,18,4,0] if compact else [28,26,20,4,0])))))[tile] if ring else 0))
+             module.add(SBarrier())
+             if activationLookahead and tile < 2:
+                 activationLoad(tile+3)
+@@ -367,12 +368,18 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
+             # filled before the first MFMA. Wait counts reflect load issue
+             # order: each activation stage is four B + two scale loads.
+             if not (entry and trim):
+-                for tile in range(3):
++                for tile in range(2 if retune else 3):
+                     weightLoad(tile)
+             if entryFill:
+                 for tile in range(3 if activationLookahead else 5):
+                     activationLoad(tile)
+-                    if tile < 2:
++                    if retune:
++                        if tile == 1:
++                            weightLoad(2)
++                            weightLoad(3)
++                        if tile == 2:
++                            weightLoad(4)
++                    elif tile < 2:
+                         weightLoad(tile+3)
+             else:
+                 for tile in range(5):
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+index 10fc097d62..10623f4af4 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+@@ -231,6 +231,10 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
+         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
+ 
+     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
++    if not state.get("Mxfp8GenEntryRetune", False):
++      requiredParametersTemp.discard("Mxfp8GenEntryRetune")
++    else:
++      requiredParametersTemp.add("Mxfp8GenEntryRetune")
+     if not state.get("Mxfp8GenActivationLookahead", False):
+       requiredParametersTemp.discard("Mxfp8GenActivationLookahead")
+     else:
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+index abf6a63fce..b2975edd3c 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+@@ -2856,6 +2856,12 @@ class Solution(collections.abc.Mapping):
+     if state.get("Mxfp8GenActivationLookahead", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
+       reject(state, printRejectionReason, "Mxfp8GenActivationLookahead requires Mxfp8GenPreshuffleRegisters exact-config schedule")
+       return
++    if state.get("Mxfp8GenEntryRetune",False) and not state.get("Mxfp8GenActivationLookahead",False):
++      reject(state, printRejectionReason, "Mxfp8GenEntryRetune requires activation-lookahead")
++      return
++    if state.get("Mxfp8GenEntryRetune", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
++      reject(state, printRejectionReason, "Mxfp8GenEntryRetune requires Mxfp8GenPreshuffleRegisters exact-config schedule")
++      return
+     if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
+       pt = state["ProblemType"]
+       matches = (

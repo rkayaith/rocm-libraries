@@ -1,0 +1,83 @@
+commit bff23f57a854ca25a8b1b82f0a2cb9fbd6b3386d
+Author:     Rahul <rkayaith@gmail.com>
+AuthorDate: Tue Dec 8 18:06:58 2026 -0600
+Commit:     Rahul <rkayaith@gmail.com>
+CommitDate: Tue Dec 8 18:35:54 2026 -0600
+
+    mxfp8 gen: lean-epilogue
+
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
+index b8e8f1fde5..176b816909 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
+@@ -144,6 +144,11 @@ def emitCaseSchedule(writer, kernel, end):
+                 compute(tile)
+                 if tile == 0:
+                     weightLoad(4)
++        if kernel.get("Mxfp8GenLeanEpilogue", False):
++            # The fixed five-tile arm stores before the generic tail/store
++            # setup, with its own pooled pointer/SRD leases. Runtime guards
++            # preserve the shared post-loop fallback for other epilogues.
++            module.add(writer.emitMxfp8LeanEpilogue(kernel, early=True))
+         if writer.states.postLoopStoreInNll:
+             module.add(SMovB32(dst=sgpr("PostLoopFusedStore"),src=0,
+                 comment="shared post-loop epilogue owns the store"))
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+index 1207b8d069..3edb703d1d 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+@@ -18708,7 +18708,7 @@ class KernelWriterAssembly(KernelWriter):
+     module.add(done)
+     return module
+ 
+-  def emitMxfp8LeanEpilogue(self, kernel, guarded=True):
++  def emitMxfp8LeanEpilogue(self, kernel, guarded=True, early=False):
+     """Whole 32x32 tile store from the generator's D tiles and pooled resources.
+ 
+     PyTorch output is [tokens, features]; descriptor dimension 0 is features.
+@@ -18728,14 +18728,14 @@ class KernelWriterAssembly(KernelWriter):
+     argOffset = self.argLoader.getOffset()
+     assert names[:4] == ["AddressScaleA", "AddressScaleB", "AddressScaleAlphaVec", "AddressBias"]
+     assert sizes[:4] == [2, 2, 2, 2]
+-    with (contextlib.nullcontext() if guarded else self.allocTmpSgpr(4, alignment=2, tag="mxfp8LeanPointers")) as st, \
+-         (contextlib.nullcontext() if guarded else self.allocTmpSgpr(4, alignment=4, tag="mxfp8LeanSrd")) as sr, \
++    with (contextlib.nullcontext() if guarded and not early else self.allocTmpSgpr(8 if early else 4, alignment=2, tag="mxfp8LeanPointers")) as st, \
++         (contextlib.nullcontext() if guarded and not early else self.allocTmpSgpr(4, alignment=4, tag="mxfp8LeanSrd")) as sr, \
+          self.allocTmpSgpr(2, alignment=2, tag="mxfp8LeanScratch") as scratch:
+-      ptrA = self.sgprs["AddressScaleA"] if guarded else st.idx
+-      ptrB = self.sgprs["AddressScaleB"] if guarded else st.idx+2
+-      sav = self.sgprs["AddressScaleAlphaVec"] if guarded else sr.idx
+-      bias = self.sgprs["AddressBias"] if guarded else sr.idx+2
+-      srd = self.sgprs["SrdD"] if guarded else sr.idx
++      ptrA = self.sgprs["AddressScaleA"] if guarded and not early else st.idx
++      ptrB = self.sgprs["AddressScaleB"] if guarded and not early else st.idx+2
++      sav = st.idx+4 if early else (self.sgprs["AddressScaleAlphaVec"] if guarded else sr.idx)
++      bias = st.idx+6 if early else (self.sgprs["AddressBias"] if guarded else sr.idx+2)
++      srd = self.sgprs["SrdD"] if guarded and not early else sr.idx
+       off, scale = scratch.idx, scratch.idx
+       v = self.vgprPool.checkOutAligned(16, 4, tag="mxfp8LeanEpilogue")
+       vals, pack, addr, tmp, alpha = v, v+8, v+12, v+13, v+15
+@@ -18767,7 +18767,9 @@ class KernelWriterAssembly(KernelWriter):
+       module.add(SCmpEQU32(src0=sgpr(off), src1=0))
+       if guarded:
+         module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+-      if not guarded:
++      if early:
++        module.add(self.argLoader.loadKernArg(ptrA, "KernArgAddress", sgprOffset=hex(argOffset), dword=8))
++      elif not guarded:
+         module.add(self.argLoader.loadKernArg(ptrA, "KernArgAddress", sgprOffset=hex(argOffset), dword=2))
+         module.add(self.argLoader.loadKernArg(ptrB, "KernArgAddress", sgprOffset=hex(argOffset+8), dword=2))
+       module.add(SWaitCnt(kmcnt=0, comment="lean epilogue pointers"))
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+index ca01efd13e..a6b0156653 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+@@ -243,6 +243,8 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
+       requiredParametersTemp.discard("Mxfp8GenKernargPreloadLoads")
+     if not state.get("Mxfp8GenLeanEpilogue", False):
+       requiredParametersTemp.discard("Mxfp8GenLeanEpilogue")
++    else:
++      requiredParametersTemp.add("Mxfp8GenLeanEpilogue")
+     if not state.get("Mxfp8GenEpilogueTrim", False):
+       requiredParametersTemp.discard("Mxfp8GenEpilogueTrim")
+     if not state.get("Mxfp8GenOutputStoreHint", False):

@@ -1,0 +1,317 @@
+commit 5e7b15038adda1a06c4891869e53a5debe452b14
+Author:     Rahul <rkayaith@gmail.com>
+AuthorDate: Tue Dec 8 17:51:06 2026 -0600
+Commit:     Rahul <rkayaith@gmail.com>
+CommitDate: Tue Dec 8 18:35:54 2026 -0600
+
+    mxfp8 gen: preshuffle-to-registers
+
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+index 78c31f6724..a2d46fb531 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+@@ -778,6 +778,8 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenLeanEpilogue": [False]})
+ 
+ defaultBenchmarkCommonParameters.append({"Mxfp8GenKernargPreloadLoads": [False]})
+ 
++defaultBenchmarkCommonParameters.append({"Mxfp8GenPreshuffleRegisters": [False]})
++
+ defaultSolution = {}
+ for paramDict in defaultBenchmarkCommonParameters:
+     for key, value in paramDict.items():
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+index f2c398a36b..25fab57211 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+@@ -295,6 +295,7 @@ def makeValidMatrixInstructions():
+ 
+ 
+ validParameters = { # we need to make sure this matches develop
++    "Mxfp8GenPreshuffleRegisters": [False, True],
+     "Mxfp8GenKernargPreloadLoads": [False, True],
+     "Mxfp8GenLeanEpilogue": [False, True],
+     "Mxfp8GenEpilogueTrim": [False, True],
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Kernel.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Kernel.py
+index f8ba6ac19e..f9a274c4a6 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Kernel.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Kernel.py
+@@ -1772,6 +1772,11 @@ def mainLoop(writer, kernel):
+                                comment="enable expert scheduling mode"))
+     module.add(SNop(waitState=0, comment="nop after SSetReg"))
+ 
++  mxfp8ScheduleEnd = None
++  if kernel.get("Mxfp8GenPreshuffleRegisters", False):
++    from .Mxfp8CaseSchedule import emitCaseSchedule
++    mxfp8ScheduleEnd = Label(writer.labels.getNameInc("Mxfp8CaseScheduleEnd"), "")
++    module.add(emitCaseSchedule(writer, kernel, mxfp8ScheduleEnd))
+   module.add(scheduler.emitMainAndExitLoops(writer, kernel, tensorParametersA, tensorParametersB))
+ 
+   # gfx1250: disable expert scheduling mode after NLL.
+@@ -1838,6 +1843,8 @@ def mainLoop(writer, kernel):
+         kernel, tensorParametersA, tensorParametersB,
+         -1, None, emitEndLabelOnly=True))
+ 
++  if mxfp8ScheduleEnd is not None:
++    module.add(mxfp8ScheduleEnd)
+   scheduler.deallocVgprTiles(writer)
+ 
+   if unitScaleVgpr >= 0:
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
+new file mode 100644
+index 0000000000..8897ece667
+--- /dev/null
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSchedule.py
+@@ -0,0 +1,139 @@
++# Copyright Advanced Micro Devices, Inc., or its affiliates.
++# SPDX-License-Identifier: MIT
++"""Exact gfx950 descriptor 4096x32x1280 emission experiment.
++
++The caller and Solution gate own the ABI. A uses the host COL16_4R16
++weight layout; B and both scales retain the normal swizzled-LDS contract.
++This emits instruction objects before the ordinary scheduler's fallback.
++"""
++from rocisa.code import Module, Label
++from rocisa.container import vgpr, sgpr, accvgpr, mgpr, MUBUFModifiers, DSModifiers, VOP3PModifiers
++from rocisa.enum import InstType
++from rocisa.instruction import (
++    BufferLoadB128, DSLoadB128, DSLoadB32, MXMFMAInstruction,
++    SAddU32, SAddCU32, SMovB32, SLShiftLeftB32, SCmpEQU32,
++    SCBranchSCC0, SBranch, SWaitCnt, SBarrier, SNop,
++    VAndB32, VLShiftRightB32, VLShiftLeftB32, VMulLOU32,
++    VAddU32, VMovB32, VAccvgprWrite, VPermB32,
++)
++
++
++def emitCaseSchedule(writer, kernel, end):
++    module = Module("MXFP8 preshuffle-to-registers five-tile schedule")
++    fallback = Label(writer.labels.getNameInc("Mxfp8CaseFallback"), "")
++    # This experiment serves one full tile per workgroup. The dispatch
++    # predicates also pin dimensions/strides; the normal path retains its
++    # original instructions for other StreamK work assignments.
++    for field, value in [("LoopCounterL", 5), ("StreamKLocalStart", 0), ("StreamKLocalEnd", 5)]:
++        module.add(SCmpEQU32(src0=sgpr(field), src1=value))
++        module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
++    tiB = writer.states.b.tileInfo
++    tiSA, tiSB = writer.states.mxsa.tileInfo, writer.states.mxsb.tileInfo
++    dtiles = writer.states.d.tileInfo.vgprTiles
++    stageBytes = kernel["_Mxfp8GenStageBytes"]
++    # All live operand/register leases come from the writer's pools. No
++    # assumption about the baseline allocator's numerical assignment.
++    weights = writer.vgprPool.checkOutAligned(80, 4, tag="mxfp8CaseWeights")
++    operands = writer.vgprPool.checkOutAligned(32, 4, tag="mxfp8CaseActivations")
++    scratch = writer.vgprPool.checkOut(9, tag="mxfp8CaseAddresses")
++    aAddr, lane, tmp = scratch, scratch+1, scratch+2
++    bases = [scratch+3+i for i in range(4)]
++    scaleA, scaleB = scratch+7, scratch+8
++    with writer.allocTmpSgpr(2, tag="mxfp8CaseStage") as st:
++        stage, base = st.idx, st.idx+1
++        for tile in dtiles:
++            for reg in tile.regList.indices:
++                module.add((VMovB32 if tile.regList.is_vgpr else VAccvgprWrite)(
++                    dst=(vgpr if tile.regList.is_vgpr else accvgpr)(reg), src=0))
++        module.add(SMovB32(dst=sgpr("SrdA+2"), src=hex(0x10000000)))
++        module.add(VLShiftRightB32(dst=vgpr(aAddr), shiftHex=6, src=vgpr("Serial")))
++        module.add(SLShiftLeftB32(dst=sgpr(stage), shiftHex=4, src=sgpr("StrideA0I")))
++        module.add(VMulLOU32(dst=vgpr(aAddr), src0=sgpr(stage), src1=vgpr(aAddr)))
++        module.add(VAndB32(dst=vgpr(lane), src0=63, src1=vgpr("Serial")))
++        module.add(VLShiftRightB32(dst=vgpr(tmp), shiftHex=4, src=vgpr(lane)))
++        module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=8, src=vgpr(tmp)))
++        module.add(VAndB32(dst=vgpr(lane), src0=15, src1=vgpr(lane)))
++        module.add(VLShiftLeftB32(dst=vgpr(lane), shiftHex=4, src=vgpr(lane)))
++        module.add(VAddU32(dst=vgpr(aAddr), src0=vgpr(aAddr), src1=vgpr(lane)))
++        module.add(VAddU32(dst=vgpr(aAddr), src0=vgpr(aAddr), src1=vgpr(tmp)))
++
++        def advance(tc, amount):
++            module.add(SAddU32(dst=sgpr("Srd"+tc), src0=sgpr("Srd"+tc), src1=amount))
++            module.add(SAddCU32(dst=sgpr("Srd"+tc+"+1"), src0=sgpr("Srd"+tc+"+1"), src1=0))
++
++        def weightLoad(tile):
++            module.addComment0("COL16_4R16 weight tile %u" % tile)
++            for i in range(4):
++                module.add(BufferLoadB128(dst=vgpr(weights+16*tile+4*i, 4),
++                    vaddr=vgpr(aAddr), saddr=sgpr("SrdA", 4), soffset=0,
++                    mubuf=MUBUFModifiers(offen=True, offset12=1024*i, nt=True)))
++            advance("A", 4096)
++
++        def activationLoad(tile):
++            module.addComment0("activation and scales tile %u, independent LDS stage" % tile)
++            module.add(SMovB32(dst=sgpr(stage), src=stageBytes*tile))
++            module.add(SAddU32(dst=sgpr(base), src0=sgpr("LocalWriteBaseAddrB"), src1=sgpr(stage)))
++            voff = tiB.sharedVgprGROffset[0]
++            soff = tiB.localSubtilesRegister[1].ref(0)
++            for offset, imm, so in [(0,0,0),(3968,128,0),(2048,0,soff),(6016,128,soff)]:
++                module.add(SAddU32(dst=mgpr(0), src0=sgpr(base), src1=offset))
++                module.add(SNop(waitState=0, comment="M0 -> LDS DMA spacing"))
++                module.add(BufferLoadB128(dst=None, vaddr=vgpr(voff), saddr=sgpr("SrdB",4), soffset=so,
++                    mubuf=MUBUFModifiers(offen=True, offset12=imm, lds=True)))
++            for tc, ti in [("MXSA",tiSA),("MXSB",tiSB)]:
++                module.add(SAddU32(dst=mgpr(0), src0=sgpr("LocalWriteBaseAddr"+tc), src1=sgpr(stage)))
++                module.add(SNop(waitState=0, comment="M0 -> scale LDS DMA spacing"))
++                module.add(BufferLoadB128(dst=None,vaddr=vgpr(ti.sharedVgprGROffset[0]),
++                    saddr=sgpr("Srd"+tc,4),soffset=0,mubuf=MUBUFModifiers(offen=True,lds=True)))
++            for tc in ["B","MXSA","MXSB"]:
++                advance(tc,256)
++
++        def compute(tile):
++            module.addComment0("tile %u" % tile)
++            module.add(SWaitCnt(vlcnt=0))
++            module.add(SBarrier())
++            module.add(SMovB32(dst=sgpr(stage),src=stageBytes*tile))
++            original=[*tiB.sharedVgprLROffset,tiSA.sharedVgprLROffset[0],tiSB.sharedVgprLROffset[0]]
++            assert len(original)==4
++            for dst, src in zip(bases, original):
++                module.add(VAddU32(dst=vgpr(dst),src0=sgpr(stage),src1=vgpr(src)))
++            for i in range(8):
++                module.add(DSLoadB128(dst=vgpr(operands+4*i,4),src=vgpr(bases[i%2]),
++                    ds=DSModifiers(offset=2048*(i//2))))
++            module.add(DSLoadB32(dst=vgpr(scaleA),src=vgpr(bases[2]),ds=DSModifiers(offset=0)))
++            module.add(DSLoadB32(dst=vgpr(scaleB),src=vgpr(bases[3]),ds=DSModifiers(offset=0)))
++            module.add(SWaitCnt(dscnt=0, kmcnt=0))
++            # The branch's odd-M tile scale fetch is an aligned pair read.
++            # Each wave's selector rotates its own group's scale bytes.
++            for ti, reg in [(tiSA, scaleA), (tiSB, scaleB)]:
++                selector = getattr(ti, "_scalePermSelVgpr", None)
++                if selector is not None and ti.scaleMode == "perm":
++                    module.add(VPermB32(dst=vgpr(reg), src0=vgpr(reg),
++                        src1=vgpr(reg), src2=vgpr(selector)))
++            module.add(SNop(waitState=1, comment="scale permutation -> MFMA spacing"))
++            for k in range(2):
++                for n in range(2):
++                    dt=dtiles[n];alias=vgpr if dt.regList.is_vgpr else accvgpr
++                    module.add(MXMFMAInstruction(instType=InstType.INST_F8,accType=InstType.INST_F32,
++                        variant=[16,16,128,1],acc=alias(dt.regList.indices[0],4),
++                        a=vgpr(weights+16*tile+8*k,8),b=vgpr(operands+16*k+8*n,8),
++                        acc2=alias(dt.regList.indices[0],4),mxsa=vgpr(scaleA),mxsb=vgpr(scaleB),
++                        vop3=VOP3PModifiers(op_sel=[0,n],op_sel_hi=[k,k])))
++            module.add(SNop(waitState=7))
++            module.add(SNop(waitState=7,comment="MFMA source WAR before reuse"))
++
++        for tile in range(4):
++            weightLoad(tile)
++        for tile in range(5):
++            activationLoad(tile)
++            compute(tile)
++            if tile==0:
++                weightLoad(4)
++        if writer.states.postLoopStoreInNll:
++            module.add(SMovB32(dst=sgpr("PostLoopFusedStore"),src=0,
++                comment="shared post-loop epilogue owns the store"))
++        module.add(SBranch(labelName=end.getLabelName()))
++    for reg in [weights,operands,scratch]:
++        writer.vgprPool.checkIn(reg)
++    module.add(fallback)
++    return module
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSpacing.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSpacing.py
+new file mode 100644
+index 0000000000..a04bb6a1c6
+--- /dev/null
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8CaseSpacing.py
+@@ -0,0 +1,31 @@
++# Copyright Advanced Micro Devices, Inc., or its affiliates.
++# SPDX-License-Identifier: MIT
++"""Conservative gfx950 issue spacing for the exact case's generic fallback.
++
++The case arms schedule their own waits. Their inherited ordinary prologue,
++loops and fallback still need gfx950 VALU/SGPR/EXEC and M0 issue spacing.
++This runs on instruction objects at the existing instruction-pass emission
++point, before assembly serialization; it does not inspect assembly text.
++"""
++from rocisa.code import Module
++from rocisa.instruction import Instruction, SNop
++
++
++def spaceCaseFallback(module):
++    if module.name.startswith(("Mxfp8", "MXFP8")):
++        return
++    items = []
++    for item in module.items():
++        if isinstance(item, Module):
++            spaceCaseFallback(item)
++        items.append(item)
++        if isinstance(item, Instruction):
++            if type(item).__name__.startswith("V"):
++                # Five cycles cover EXEC -> lane ops (4), VALU SGPR ->
++                # VMEM (5), VALU -> MFMA/permlane (2) and VGPR -> lane (1).
++                items.append(SNop(waitState=4,comment="gfx950 case fallback VALU issue spacing"))
++            else:
++                dst = getattr(item,"dst",None)
++                if getattr(dst,"regType",None) == "m":
++                    items.append(SNop(waitState=0,comment="gfx950 case fallback M0 -> LDS DMA"))
++    module.setItems(items)
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/SubtileLdsLayout.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/SubtileLdsLayout.py
+index 85b5de32ee..e8a7325435 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/SubtileLdsLayout.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/SubtileLdsLayout.py
+@@ -263,6 +263,12 @@ def applyLdsLayout(writer, kernel: dict) -> SubtileLdsLayout:
+   # into the LdsNumBytes this line overwrites.
+   kernel["LdsNumBytes"] = max(1, int(layout.totalSize * kernel["NumLdsBlk"]),
+                               lsuReductionBytes(kernel))
++  if kernel.get("Mxfp8GenPreshuffleRegisters", False):
++    # The actual subtile layout supersedes Solution's provisional LDS size.
++    # Publish this finalized stride to the fixed schedule, and reserve every
++    # activation/scale stage before resource metadata is emitted.
++    kernel["_Mxfp8GenStageBytes"] = int(layout.totalSize)
++    kernel["LdsNumBytes"] = max(kernel["LdsNumBytes"], 5 * int(layout.totalSize))
+   if kernel["LdsNumBytes"] > writer.states.archCaps["DeviceLDS"]:
+     writer.states.overflowedResources = _LDS_OVERFLOW_RESOURCE_CODE
+   return layout
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/KernelWriter.py b/projects/hipblaslt/tensilelite/tensilelite/KernelWriter.py
+index 5d556fdb4b..bf4a0ad516 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/KernelWriter.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/KernelWriter.py
+@@ -6093,6 +6093,9 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
+     module.add(Label("ASM_End", "The end of the kernel"))
+ 
+     moduleKernelBody.addBody(module)
++    if kernel.get("Mxfp8GenPreshuffleRegisters",False):
++      from .Components.Subtile.Mxfp8CaseSpacing import spaceCaseFallback
++      spaceCaseFallback(moduleKernelBody.body)
+     self.checkResources(kernel, moduleKernelBody) # check resource available or not
+     self.applyOverflowVerdict(kernel, moduleKernelBody)
+ 
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+index 30f9ecfbf8..53b576cb49 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Naming.py
+@@ -231,6 +231,10 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
+         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
+ 
+     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
++    if not state.get("Mxfp8GenPreshuffleRegisters", False):
++      requiredParametersTemp.discard("Mxfp8GenPreshuffleRegisters")
++    else:
++      requiredParametersTemp.add("Mxfp8GenPreshuffleRegisters")
+     if not state.get("Mxfp8GenKernargPreloadLoads", False):
+       requiredParametersTemp.discard("Mxfp8GenKernargPreloadLoads")
+     if not state.get("Mxfp8GenLeanEpilogue", False):
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+index 3d2083ab40..46ff94a28f 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+@@ -2805,7 +2805,7 @@ class Solution(collections.abc.Mapping):
+     dcpAutoSkip=None
+   ):
+     """Derive, stepping auto's pair ranking past a pair the LDS check refuses."""
+-    if state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
++    if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
+       pt = state["ProblemType"]
+       matches = (
+         tuple(state["ISA"]) == (9, 5, 0)
+@@ -2837,6 +2837,17 @@ class Solution(collections.abc.Mapping):
+         # Dispatch predicates pin the pilot's contiguous plain-A operand ABI.
+         state["AssertStrideAEqual"] = {0: 1, 1: 1280}
+         state["AssertSizeEqual"] = {0: 4096, 1: 32, 2: 1, 3: 1280}
++      if state.get("Mxfp8GenPreshuffleRegisters", False):
++        matches = matches and (state["DirectToLdsA"] and state["DirectToLdsB"]
++                               and not state["DirectToVgprA"] and not state["DirectToVgprB"]
++                               and not state["SourceSwap"] and state["GlobalReadVectorWidthA"] == 16
++                               and state["GlobalReadVectorWidthB"] == 16 and state["StaggerU"] == 0
++                               and state["WorkGroupMapping"] == 1 and state["NonTemporalA"] == 4
++                               and state["NonTemporalB"] == 0
++                               and state["MXScaleFormat"] in ("Auto", "HostPreSwizzle"))
++        state["AssertSizeEqual"] = {0: 4096, 1: 32, 2: 1, 3: 1280}
++        state["AssertStrideAEqual"] = {0: 1, 1: 1280}
++        state["AssertStrideBEqual"] = {0: 1, 1: 1280}
+       if not matches:
+         reject(state, printRejectionReason,
+                "MXFP8 generator pilot flags require gfx950 MXFP8 TN MT32x32x256, "
