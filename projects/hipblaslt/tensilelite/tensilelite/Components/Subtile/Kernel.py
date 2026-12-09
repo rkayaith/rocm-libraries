@@ -1777,6 +1777,9 @@ def mainLoop(writer, kernel):
     from .Mxfp8CaseSchedule import emitCaseSchedule
     mxfp8ScheduleEnd = Label(writer.labels.getNameInc("Mxfp8CaseScheduleEnd"), "")
     module.add(emitCaseSchedule(writer, kernel, mxfp8ScheduleEnd))
+    if kernel.get("Mxfp8GenSpecializedPrologue", False):
+      writer._mxfp8EntryModule.add(emitCaseSchedule(writer, kernel, mxfp8ScheduleEnd, entry=writer._mxfp8EntryArgs))
+
   module.add(scheduler.emitMainAndExitLoops(writer, kernel, tensorParametersA, tensorParametersB))
 
   # gfx1250: disable expert scheduling mode after NLL.

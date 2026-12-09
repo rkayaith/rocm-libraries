@@ -2808,6 +2808,12 @@ class Solution(collections.abc.Mapping):
     if state.get("Mxfp8GenLdsRing", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
       reject(state, printRejectionReason, "Mxfp8GenLdsRing requires Mxfp8GenPreshuffleRegisters exact-config schedule")
       return
+    if state.get("Mxfp8GenSpecializedPrologue", False) and not (state.get("Mxfp8GenLdsRing", False) and state.get("Mxfp8GenLeanEpilogue", False)):
+      reject(state, printRejectionReason, "Mxfp8GenSpecializedPrologue requires lds-ring and lean-epilogue")
+      return
+    if state.get("Mxfp8GenSpecializedPrologue", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
+      reject(state, printRejectionReason, "Mxfp8GenSpecializedPrologue requires Mxfp8GenPreshuffleRegisters exact-config schedule")
+      return
     if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
       pt = state["ProblemType"]
       matches = (
@@ -2831,6 +2837,8 @@ class Solution(collections.abc.Mapping):
       )
       if state.get("Mxfp8GenLeanEpilogue", False):
         matches = matches and str(pt["ActivationType"]).lower() == "none"
+      if state.get("Mxfp8GenSpecializedPrologue", False):
+        matches = matches and state["PreloadKernArgs"]
       if state.get("Mxfp8GenKernargPreloadLoads", False):
         matches = matches and (state["PreloadKernArgs"] and state["DirectToLdsA"]
                                and not state["DirectToVgprA"] and not state["SourceSwap"]

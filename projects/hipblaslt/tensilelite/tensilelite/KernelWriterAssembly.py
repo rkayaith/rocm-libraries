@@ -4173,6 +4173,15 @@ class KernelWriterAssembly(KernelWriter):
             i += 1
         if kernel.get("Mxfp8GenKernargPreloadLoads", False):
           moduleArgs.add(self.emitMxfp8KernargPreloadLoads(kernel, preloadSgprStartIdx, sgprArgType, sgprPackedArgs, sgprNumsOfGemm))
+        if kernel.get("Mxfp8GenSpecializedPrologue", False):
+          # A Module placeholder is populated once the normal subtile pools
+          # and D tile assignment exist. No finished assembly is rewritten.
+          self._mxfp8EntryModule = Module("Mxfp8 specialized preload prologue")
+          self._mxfp8EntryArgs = dict(preload=preloadSgprStartIdx,
+              argType=sgprArgType, gemms=sgprNumsOfGemm,
+              sk={n: self.sgprs[n] for n in ["ItersPerTile", "SKItersPerWG", "skGrid"]})
+          moduleArgs.add(self._mxfp8EntryModule)
+
         moduleArgs.add(SBranch(labelName=perloadLabelLoadEnd.getLabelName()))
         moduleArgs.add(preloadLabelHBM)
         moduleArgs.add(SMovB64(dst=sgpr("KernArgAddress", 2), src=sgpr(preloadSgprStartIdx+4, 2), comment="Load address of kernel arguments"))

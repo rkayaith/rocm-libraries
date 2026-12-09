@@ -14,39 +14,132 @@ from rocisa.instruction import (
     SAddU32, SAddCU32, SMovB32, SLShiftLeftB32, SCmpEQU32,
     SCBranchSCC0, SBranch, SWaitCnt, SBarrier, SNop,
     VAndB32, VLShiftRightB32, VLShiftLeftB32, VMulLOU32,
-    VAddU32, VMovB32, VAccvgprWrite, VPermB32,
+    VAddU32, VMovB32, VAccvgprWrite, VPermB32, VXorB32, VReadfirstlaneB32,
+    SMovB64, SMulI32, SCmpLtU32, SCmpEQU64,
 )
 
 
-def emitCaseSchedule(writer, kernel, end):
+def emitCaseSchedule(writer, kernel, end, entry=None):
     module = Module("MXFP8 preshuffle-to-registers five-tile schedule")
     fallback = Label(writer.labels.getNameInc("Mxfp8CaseFallback"), "")
     # This experiment serves one full tile per workgroup. The dispatch
     # predicates also pin dimensions/strides; the normal path retains its
     # original instructions for other StreamK work assignments.
-    for field, value in [("LoopCounterL", 5), ("StreamKLocalStart", 0), ("StreamKLocalEnd", 5)]:
+    for field, value in ([] if entry else [("LoopCounterL", 5), ("StreamKLocalStart", 0), ("StreamKLocalEnd", 5)]):
         module.add(SCmpEQU32(src0=sgpr(field), src1=value))
         module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
     tiB = writer.states.b.tileInfo
     tiSA, tiSB = writer.states.mxsa.tileInfo, writer.states.mxsb.tileInfo
     dtiles = writer.states.d.tileInfo.vgprTiles
     stageBytes = kernel["_Mxfp8GenStageBytes"]
+    def srd(tc, offset=0, size=1):
+        # SRD aliases are declared by the ordinary preloop after the early
+        # entry. Resolve through the generator's allocation, not forward .set.
+        name = "Srd"+tc
+        return sgpr(writer.sgprs[name]+offset, size) if entry else sgpr(name+("+%u"%offset if offset else ""),size)
+
     ring = kernel.get("Mxfp8GenLdsRing", False)
     # All live operand/register leases come from the writer's pools. No
     # assumption about the baseline allocator's numerical assignment.
     weights = writer.vgprPool.checkOutAligned(80, 4, tag="mxfp8CaseWeights")
     operands = writer.vgprPool.checkOutAligned(32, 4, tag="mxfp8CaseActivations")
-    scratch = writer.vgprPool.checkOut(9, tag="mxfp8CaseAddresses")
+    scratch = writer.vgprPool.checkOut(17 if entry else 9, tag="mxfp8CaseAddresses")
     aAddr, lane, tmp = scratch, scratch+1, scratch+2
     bases = [scratch+3+i for i in range(4)]
     scaleA, scaleB = scratch+7, scratch+8
     with writer.allocTmpSgpr(2, tag="mxfp8CaseStage") as st:
         stage, base = st.idx, st.idx+1
+        if entry:
+            module.add(VMovB32(dst=vgpr("Serial"), src=vgpr(0)))
+            # Per-lane work is independent of deferred SMEM argument loads.
+            bgr, sgr, blr0, blr1, slrA, slrB, sel, wave = [scratch+9+i for i in range(8)]
+            module.add(VLShiftRightB32(dst=vgpr(wave), shiftHex=6, src=vgpr("Serial")))
+            module.add(VAndB32(dst=vgpr(lane), src0=63, src1=vgpr("Serial")))
+            module.add(VLShiftRightB32(dst=vgpr(tmp), shiftHex=3, src=vgpr(lane)))
+            module.add(VLShiftLeftB32(dst=vgpr(bgr), shiftHex=3, src=vgpr(wave)))
+            module.add(VAddU32(dst=vgpr(bgr), src0=vgpr(bgr), src1=vgpr(tmp)))
+            module.add(SMovB32(dst=sgpr(stage), src=1280))
+            module.add(VMulLOU32(dst=vgpr(bgr), src0=sgpr(stage), src1=vgpr(bgr)))
+            module.add(VAndB32(dst=vgpr(aAddr), src0=7, src1=vgpr(lane)))
+            module.add(VLShiftRightB32(dst=vgpr(tmp), shiftHex=4, src=vgpr(lane)))
+            module.add(VAndB32(dst=vgpr(tmp), src0=1, src1=vgpr(tmp)))
+            module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=2, src=vgpr(tmp)))
+            module.add(VXorB32(dst=vgpr(aAddr), src0=vgpr(aAddr), src1=vgpr(tmp)))
+            module.add(VAndB32(dst=vgpr(tmp), src0=3, src1=vgpr(aAddr)))
+            module.add(VLShiftLeftB32(dst=vgpr(baseS := bases[0]), shiftHex=1, src=vgpr(wave)))
+            module.add(VAddU32(dst=vgpr(tmp), src0=vgpr(tmp), src1=vgpr(baseS)))
+            module.add(VAndB32(dst=vgpr(tmp), src0=3, src1=vgpr(tmp)))
+            module.add(VAndB32(dst=vgpr(aAddr), src0=4, src1=vgpr(aAddr)))
+            module.add(VAddU32(dst=vgpr(aAddr), src0=vgpr(aAddr), src1=vgpr(tmp)))
+            module.add(VLShiftLeftB32(dst=vgpr(aAddr), shiftHex=4, src=vgpr(aAddr)))
+            module.add(VAddU32(dst=vgpr(bgr), src0=vgpr(bgr), src1=vgpr(aAddr)))
+            module.add(VLShiftRightB32(dst=vgpr(sgr), shiftHex=4, src=vgpr("Serial")))
+            module.add(VMulLOU32(dst=vgpr(sgr), src0=sgpr(stage), src1=vgpr(sgr)))
+            module.add(VAndB32(dst=vgpr(tmp), src0=15, src1=vgpr("Serial")))
+            module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=4, src=vgpr(tmp)))
+            module.add(VAddU32(dst=vgpr(sgr), src0=vgpr(sgr), src1=vgpr(tmp)))
+            module.add(VAndB32(dst=vgpr(lane), src0=15, src1=vgpr("Serial")))
+            module.add(VLShiftLeftB32(dst=vgpr(blr0), shiftHex=7, src=vgpr(lane)))
+            module.add(VLShiftRightB32(dst=vgpr(tmp), shiftHex=3, src=vgpr(lane)))
+            module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=1, src=vgpr(tmp)))
+            module.add(VAndB32(dst=vgpr(aAddr), src0=63, src1=vgpr("Serial")))
+            module.add(VLShiftRightB32(dst=vgpr(aAddr), shiftHex=4, src=vgpr(aAddr)))
+            module.add(VAddU32(dst=vgpr(tmp), src0=vgpr(tmp), src1=vgpr(aAddr)))
+            module.add(VAndB32(dst=vgpr(tmp), src0=3, src1=vgpr(tmp)))
+            module.add(VLShiftRightB32(dst=vgpr(lane), shiftHex=1, src=vgpr(lane)))
+            module.add(VAndB32(dst=vgpr(lane), src0=1, src1=vgpr(lane)))
+            module.add(VLShiftLeftB32(dst=vgpr(lane), shiftHex=2, src=vgpr(lane)))
+            module.add(VAddU32(dst=vgpr(tmp), src0=vgpr(tmp), src1=vgpr(lane)))
+            module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=4, src=vgpr(tmp)))
+            module.add(VAddU32(dst=vgpr(blr0), src0=vgpr(blr0), src1=vgpr(tmp)))
+            module.add(SMovB32(dst=sgpr(stage), src=writer.ldsStartOffsetB))
+            module.add(VAddU32(dst=vgpr(blr0), src0=sgpr(stage), src1=vgpr(blr0)))
+            module.add(VXorB32(dst=vgpr(blr1), src0=64, src1=vgpr(blr0)))
+            module.add(VAndB32(dst=vgpr(tmp), src0=63, src1=vgpr("Serial")))
+            module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=2, src=vgpr(tmp)))
+            for dst, offset in [(slrA,writer.ldsStartOffsetMXSA),(slrB,writer.ldsStartOffsetMXSB)]:
+                module.add(SMovB32(dst=sgpr(stage), src=offset))
+                module.add(VAddU32(dst=vgpr(dst), src0=sgpr(stage), src1=vgpr(tmp)))
+            module.add(SMovB32(dst=sgpr(stage), src=0x3010301))
+            module.add(VMulLOU32(dst=vgpr(sel), src0=sgpr(stage), src1=vgpr(wave)))
+            module.add(SMovB32(dst=sgpr(stage), src=0x3020100))
+            module.add(VAddU32(dst=vgpr(sel), src0=sgpr(stage), src1=vgpr(sel)))
+            module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=10, src=vgpr(wave)))
+            module.add(SNop(waitState=1))
+            module.add(VReadfirstlaneB32(dst=sgpr(base), src=vgpr(tmp)))
+            for tc, offset in [("B",writer.ldsStartOffsetB),("MXSA",writer.ldsStartOffsetMXSA),("MXSB",writer.ldsStartOffsetMXSB)]:
+                module.add(SAddU32(dst=sgpr("LocalWriteBaseAddr"+tc), src0=sgpr(base), src1=offset))
+            module.add(SWaitCnt(kmcnt=0))
+            pre = entry["preload"]
+            rawWg = pre + writer.states.numSgprPreload
+            for reg, value in [(entry["argType"],0),(entry["gemms"],1),(pre+2,0x40010001),(pre+3,128),(rawWg+1,0),(rawWg+2,0),
+                    *[(n,v) for n,v in [("SizeI",4096),("SizeJ",32),("SizesSum",1280),("StrideA0I",1280),("StrideB1J",1280),("StrideD1J",4096),("Beta",0),("Alpha",0x3f800000)]],
+                    *[(entry["sk"][n],v) for n,v in [("ItersPerTile",5),("SKItersPerWG",5),("skGrid",128)]]]:
+                module.add(SMovB32(dst=sgpr(stage), src=value))
+                module.add(SCmpEQU32(src0=sgpr(reg), src1=sgpr(stage)))
+                module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+            module.add(SCmpLtU32(src0=sgpr(rawWg), src1=128))
+            module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+            with writer.allocTmpSgpr(8, alignment=2, tag="mxfp8EntryEpilogueArgs") as ptr:
+                module.add(writer.argLoader.loadKernArg(ptr.idx, "KernArgAddress", sgprOffset=hex(writer.argLoader.getOffset()), dword=8))
+                module.add(SWaitCnt(kmcnt=0))
+                for i in range(4):
+                    module.add(SCmpEQU64(src0=sgpr(ptr.idx+2*i,2), src1=0))
+                    module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+            module.add(SMovB32(dst=sgpr("WorkGroup0"), src=sgpr(rawWg)))
+            for n,v in [("WorkGroup1",0),("WorkGroup2",0),("ArgType",0),("StreamKLocalStart",0),("StreamKLocalEnd",5),("LoopCounterL",5)]:
+                module.add(SMovB32(dst=sgpr(n), src=v))
+            for tc, mult, records in [("A",40960,0x10000000),("B",0,39936),("MXSA",1280,256),("MXSB",0,256)]:
+                module.add(SMulI32(dst=sgpr(stage), src0=sgpr("WorkGroup0"), src1=mult))
+                module.add(SAddU32(dst=srd(tc), src0=sgpr("Address"+tc), src1=sgpr(stage)))
+                module.add(SAddCU32(dst=srd(tc,1), src0=sgpr("Address"+tc+"+1"), src1=0))
+                module.add(SMovB32(dst=srd(tc,2), src=records))
+                module.add(SMovB32(dst=srd(tc,3), src="Srd127_96"))
         for tile in dtiles:
             for reg in tile.regList.indices:
                 module.add((VMovB32 if tile.regList.is_vgpr else VAccvgprWrite)(
                     dst=(vgpr if tile.regList.is_vgpr else accvgpr)(reg), src=0))
-        module.add(SMovB32(dst=sgpr("SrdA+2"), src=hex(0x10000000)))
+        module.add(SMovB32(dst=srd("A",2), src=hex(0x10000000)))
         module.add(VLShiftRightB32(dst=vgpr(aAddr), shiftHex=6, src=vgpr("Serial")))
         module.add(SLShiftLeftB32(dst=sgpr(stage), shiftHex=4, src=sgpr("StrideA0I")))
         module.add(VMulLOU32(dst=vgpr(aAddr), src0=sgpr(stage), src1=vgpr(aAddr)))
@@ -59,14 +152,14 @@ def emitCaseSchedule(writer, kernel, end):
         module.add(VAddU32(dst=vgpr(aAddr), src0=vgpr(aAddr), src1=vgpr(tmp)))
 
         def advance(tc, amount):
-            module.add(SAddU32(dst=sgpr("Srd"+tc), src0=sgpr("Srd"+tc), src1=amount))
-            module.add(SAddCU32(dst=sgpr("Srd"+tc+"+1"), src0=sgpr("Srd"+tc+"+1"), src1=0))
+            module.add(SAddU32(dst=srd(tc), src0=srd(tc), src1=amount))
+            module.add(SAddCU32(dst=srd(tc,1), src0=srd(tc,1), src1=0))
 
         def weightLoad(tile):
             module.addComment0("COL16_4R16 weight tile %u" % tile)
             for i in range(4):
                 module.add(BufferLoadB128(dst=vgpr(weights+16*tile+4*i, 4),
-                    vaddr=vgpr(aAddr), saddr=sgpr("SrdA", 4), soffset=0,
+                    vaddr=vgpr(aAddr), saddr=srd("A",size=4), soffset=0,
                     mubuf=MUBUFModifiers(offen=True, offset12=1024*i, nt=True)))
             advance("A", 4096)
 
@@ -74,18 +167,23 @@ def emitCaseSchedule(writer, kernel, end):
             module.addComment0("activation and scales tile %u, independent LDS stage" % tile)
             module.add(SMovB32(dst=sgpr(stage), src=stageBytes*tile))
             module.add(SAddU32(dst=sgpr(base), src0=sgpr("LocalWriteBaseAddrB"), src1=sgpr(stage)))
-            voff = tiB.sharedVgprGROffset[0]
-            soff = tiB.localSubtilesRegister[1].ref(0)
+            voff = bgr if entry else tiB.sharedVgprGROffset[0]
+            soff = 20480 if entry else tiB.localSubtilesRegister[1].ref(0)
+            if entry:
+                module.add(SMovB32(dst=sgpr(stage), src=20480))
+                soff = sgpr(stage)
             for offset, imm, so in [(0,0,0),(3968,128,0),(2048,0,soff),(6016,128,soff)]:
                 module.add(SAddU32(dst=mgpr(0), src0=sgpr(base), src1=offset))
                 module.add(SNop(waitState=0, comment="M0 -> LDS DMA spacing"))
-                module.add(BufferLoadB128(dst=None, vaddr=vgpr(voff), saddr=sgpr("SrdB",4), soffset=so,
+                module.add(BufferLoadB128(dst=None, vaddr=vgpr(voff), saddr=srd("B",size=4), soffset=so,
                     mubuf=MUBUFModifiers(offen=True, offset12=imm, lds=True)))
+            if entry:
+                module.add(SMovB32(dst=sgpr(stage), src=stageBytes*tile))
             for tc, ti in [("MXSA",tiSA),("MXSB",tiSB)]:
                 module.add(SAddU32(dst=mgpr(0), src0=sgpr("LocalWriteBaseAddr"+tc), src1=sgpr(stage)))
                 module.add(SNop(waitState=0, comment="M0 -> scale LDS DMA spacing"))
-                module.add(BufferLoadB128(dst=None,vaddr=vgpr(ti.sharedVgprGROffset[0]),
-                    saddr=sgpr("Srd"+tc,4),soffset=0,mubuf=MUBUFModifiers(offen=True,lds=True)))
+                module.add(BufferLoadB128(dst=None,vaddr=vgpr(sgr if entry else ti.sharedVgprGROffset[0]),
+                    saddr=srd(tc,size=4),soffset=0,mubuf=MUBUFModifiers(offen=True,lds=True)))
             for tc in ["B","MXSA","MXSB"]:
                 advance(tc,256)
 
@@ -94,7 +192,7 @@ def emitCaseSchedule(writer, kernel, end):
             module.add(SWaitCnt(vlcnt=[28,26,20,4,0][tile] if ring else 0))
             module.add(SBarrier())
             module.add(SMovB32(dst=sgpr(stage),src=stageBytes*tile))
-            original=[*tiB.sharedVgprLROffset,tiSA.sharedVgprLROffset[0],tiSB.sharedVgprLROffset[0]]
+            original=[blr0,blr1,slrA,slrB] if entry else [*tiB.sharedVgprLROffset,tiSA.sharedVgprLROffset[0],tiSB.sharedVgprLROffset[0]]
             assert len(original)==4
             for dst, src in zip(bases, original):
                 module.add(VAddU32(dst=vgpr(dst),src0=sgpr(stage),src1=vgpr(src)))
@@ -107,7 +205,7 @@ def emitCaseSchedule(writer, kernel, end):
             # The branch's odd-M tile scale fetch is an aligned pair read.
             # Each wave's selector rotates its own group's scale bytes.
             for ti, reg in [(tiSA, scaleA), (tiSB, scaleB)]:
-                selector = getattr(ti, "_scalePermSelVgpr", None)
+                selector = (sel if ti is tiSA else None) if entry else getattr(ti, "_scalePermSelVgpr", None)
                 if selector is not None and ti.scaleMode == "perm":
                     module.add(VPermB32(dst=vgpr(reg), src0=vgpr(reg),
                         src1=vgpr(reg), src2=vgpr(selector)))
