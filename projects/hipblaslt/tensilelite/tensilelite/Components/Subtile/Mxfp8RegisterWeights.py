@@ -3,7 +3,7 @@
 """COL16_4R16 direct operand tiles, preserving native fixed-body GR spreading."""
 from rocisa.code import Module
 from rocisa.container import sgpr,vgpr,MUBUFModifiers
-from rocisa.instruction import SMovB32,SMulI32,SAddU32,SAddCU32,VAndB32,VLShiftLeftB32,VLShiftRightB32,VAddU32,BufferLoadB128
+from rocisa.instruction import SMovB32,SMulI32,SAddU32,SAddCU32,VAndB32,VLShiftLeftB32,VLShiftRightB32,VAddU32,BufferLoadB128,SWaitCnt
 
 
 def address(writer,module,v):
@@ -16,7 +16,7 @@ def address(writer,module,v):
 
 
 def earlyCount(kernel):
-    return 2 if kernel.get("Mxfp8GenEntryFill",False) else 3
+    return 5 if kernel.get("Mxfp8GenWeightWindow",False) else (2 if kernel.get("Mxfp8GenEntryFill",False) else 3)
 
 
 def emitEarlyRegisters(writer,kernel,rawWg):
@@ -32,6 +32,8 @@ def emitEarlyRegisters(writer,kernel,rawWg):
         v=writer.vgprPool.checkOut(2,tag='mxfp8RegisterAddress')
         address(writer,module,v)
         for t in range(earlyCount(kernel)):
+            if t==2 and kernel.get("Mxfp8GenWeightWindow",False):
+                module.add(SWaitCnt(kmcnt=0,comment="two early weights; fill remaining window after args"))
             for i in range(4):
                 module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+t*16+i*4,4),vaddr=vgpr(v),saddr=sgpr(srd,4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024)))
                 writer._mxfp8PreloadedRequests.append(('A',t,i//2))

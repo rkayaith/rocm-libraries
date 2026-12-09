@@ -801,6 +801,7 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenCrossTilePrefetch": [False]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenAlignedScaleHoist": [False]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenSpecializedEpilogue": [False]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenEntryFill": [False]})
+defaultBenchmarkCommonParameters.append({"Mxfp8GenWeightWindow": [False]})
 
 defaultSolution = {}
 for paramDict in defaultBenchmarkCommonParameters:
