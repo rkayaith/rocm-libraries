@@ -2838,6 +2838,12 @@ class Solution(collections.abc.Mapping):
     if state.get("Mxfp8GenScalePreload", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
       reject(state, printRejectionReason, "Mxfp8GenScalePreload requires Mxfp8GenPreshuffleRegisters exact-config schedule")
       return
+    if state.get("Mxfp8GenEntryFill",False) and not (state.get("Mxfp8GenScalePreload",False) and state.get("Mxfp8GenEpilogueTrim",False)):
+      reject(state, printRejectionReason, "Mxfp8GenEntryFill requires scale-preload and epilogue-trim")
+      return
+    if state.get("Mxfp8GenEntryFill", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
+      reject(state, printRejectionReason, "Mxfp8GenEntryFill requires Mxfp8GenPreshuffleRegisters exact-config schedule")
+      return
     if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
       pt = state["ProblemType"]
       matches = (

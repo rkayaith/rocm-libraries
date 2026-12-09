@@ -794,6 +794,8 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenCompactScales": [False]})
 
 defaultBenchmarkCommonParameters.append({"Mxfp8GenScalePreload": [False]})
 
+defaultBenchmarkCommonParameters.append({"Mxfp8GenEntryFill": [False]})
+
 defaultSolution = {}
 for paramDict in defaultBenchmarkCommonParameters:
     for key, value in paramDict.items():

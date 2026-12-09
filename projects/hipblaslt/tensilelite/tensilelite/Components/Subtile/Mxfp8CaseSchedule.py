@@ -32,6 +32,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
     tiSA, tiSB = writer.states.mxsa.tileInfo, writer.states.mxsb.tileInfo
     dtiles = writer.states.d.tileInfo.vgprTiles
     stageBytes = kernel["_Mxfp8GenStageBytes"]
+    entryFill = kernel.get("Mxfp8GenEntryFill",False)
     epilogueTrim = kernel.get("Mxfp8GenEpilogueTrim",False)
     scalePreload = kernel.get("Mxfp8GenScalePreload",False)
     compact = kernel.get("Mxfp8GenCompactScales",False)
@@ -311,7 +312,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             else:
                 sa, sb = (alt+32,alt+33) if lrPrefetch and tile % 2 else (scaleA,scaleB)
             module.addComment0("tile %u" % tile)
-            module.add(SWaitCnt(vlcnt=([20,20,16,4,0] if scalePreload else ([24,23,18,4,0] if compact else [28,26,20,4,0]))[tile] if ring else 0))
+            module.add(SWaitCnt(vlcnt=([24,16,8,4,0] if entryFill else ([20,20,16,4,0] if scalePreload else ([24,23,18,4,0] if compact else [28,26,20,4,0])))[tile] if ring else 0))
             module.add(SBarrier())
             module.add(SMovB32(dst=sgpr(stage),src=stageBytes*tile))
             original=[blr0,blr1,slrA,slrB] if entry else [*tiB.sharedVgprLROffset,tiSA.sharedVgprLROffset[0],tiSB.sharedVgprLROffset[0]]
@@ -354,12 +355,18 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             if not (entry and trim):
                 for tile in range(3):
                     weightLoad(tile)
-            for tile in range(5):
-                activationLoad(tile)
-            weightLoad(3)
+            if entryFill:
+                for tile in range(5):
+                    activationLoad(tile)
+                    if tile < 2:
+                        weightLoad(tile+3)
+            else:
+                for tile in range(5):
+                    activationLoad(tile)
+                weightLoad(3)
             for tile in range(5):
                 compute(tile)
-                if tile == 0:
+                if tile == 0 and not entryFill:
                     weightLoad(4)
         else:
             for tile in range(4):
