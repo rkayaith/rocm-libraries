@@ -110,11 +110,11 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
 
 
 def foldOptionalPointers(writer,kernel,module,bad,extSav,extBias):
-    """Issue native SAV/bias eligibility reads together; keep generic ABI routing."""
+    """Issue native SAV/bias/scalar-scale eligibility reads together; keep generic ABI routing."""
     from rocisa.instruction import SCBranchSCC1
-    fields=('AddressScaleAlphaVec','AddressBias')
+    fields=('AddressScaleAlphaVec','AddressBias','AddressScaleA','AddressScaleB')
     names,sizes=writer.states.numStoreSgprNames,writer.states.numStoreSgprNameSizes
-    with writer.allocTmpSgpr(4,alignment=2,tag='mxfp8OptionalPointerFold') as st:
+    with writer.allocTmpSgpr(8,alignment=2,tag='mxfp8OptionalPointerFold') as st:
         external=Label(writer.labels.getNameInc('Mxfp8ExternalOptionalPointers'),'')
         done=Label(writer.labels.getNameInc('Mxfp8OptionalPointersLoaded'),'')
         writer.cmpNamedArgTypeEq(module,2,'native external epilogue pointers')
@@ -124,9 +124,9 @@ def foldOptionalPointers(writer,kernel,module,bad,extSav,extBias):
             module.add(writer.argLoader.loadKernArg(st.idx+2*i,'KernArgAddress',sgprOffset=hex(offset),dword=2))
         module.add(SBranch(labelName=done.getLabelName()))
         module.add(external)
-        for i,offset in enumerate((extSav,extBias)):
+        for i,offset in enumerate((extSav,extBias,writer.externalArgLoader.getOffset(),writer.externalArgLoader.getOffset()+writer.states.userArgsInfo.scaleASize)):
             module.add(writer.argLoader.loadKernArg(st.idx+2*i,'KernArgAddress',sgprOffset=hex(offset),dword=2))
         module.add(done)
         module.add(SWaitCnt(kmcnt=0,comment='native optional-pointer eligibility group'))
-        for i in range(4):
+        for i in range(8):
             module.add(SOrB32(dst=sgpr(bad),src0=sgpr(st.idx+i),src1=sgpr(bad)))
