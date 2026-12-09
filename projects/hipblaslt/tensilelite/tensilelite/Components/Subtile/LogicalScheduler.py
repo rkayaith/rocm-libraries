@@ -5656,10 +5656,10 @@ class LogicalScheduler:
                                "%s: %s" % (writer.states.kernelName, label))
         if kernel.get('Mxfp8GenKernargPreloadLoads',False):
             from .Mxfp8EarlyWeights import recountEarlyWaits
-            if label == 'PRELOOP':
+            if label in ('PRELOOP','MXFP8_ACCEPTED_PRELOOP'):
                 writer._mxfp8Issued = list(writer._mxfp8PreloadedRequests)
-            if label == 'PRELOOP' or label.startswith('MXFP8_FIXED'):
-                module = recountEarlyWaits(writer,module,accepted=label.startswith("MXFP8_FIXED"))
+            if label in ('PRELOOP','MXFP8_ACCEPTED_PRELOOP') or label.startswith('MXFP8_FIXED'):
+                module = recountEarlyWaits(writer,module,accepted=label.startswith("MXFP8_"))
         return module
 
     def _emit_pgr2_tail_lw_align(self, kernel):
@@ -7596,8 +7596,33 @@ class LogicalScheduler:
                 instructions=[writer.a2aPrefetchSegment(kernel, writer.tPA, writer.tPB, 1,
                                                         Label("SkipToNLL", ""))]))
 
+        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+            # The specialized entry proves the exact owner. Emit its native
+            # preloop atoms without per-request early-A tests or short-K exits.
+            ordinary=Label(writer.labels.getNameInc('Mxfp8OrdinaryPreloop'),'')
+            done=Label(writer.labels.getNameInc('Mxfp8PreloopReady'),'')
+            accepted=Module('native accepted preloop')
+            from rocisa.instruction import SCBranchSCC0
+            accepted.add(SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1))
+            accepted.add(SCBranchSCC0(labelName=ordinary.getLabelName()))
+            accepted.add(SCmpEQU32(src0=sgpr('LoopCounterL'),src1=5))
+            accepted.add(SCBranchSCC0(labelName=ordinary.getLabelName()))
+            exact=copy.deepcopy(self._mxfp8AcceptedPreloop)
+            from .Mxfp8EarlyWeights import copyRequestMetadata
+            copyRequestMetadata(writer,self._mxfp8AcceptedPreloop,exact)
+            fl=exact[0][0]
+            idx=next((i for i,e in enumerate(fl) if e.opType=='wait_gr'),len(fl))
+            fl.insert(idx,EmittedModule(moduleId=max(e.moduleId for e in fl)+1,
+                                       instructions=list(_lraDeferred or [])))
+            accepted.add(self._emitLoop(writer,kernel,'MXFP8_ACCEPTED_PRELOOP',exact,schedule=False))
+            accepted.add(SBranch(labelName=done.getLabelName()))
+            accepted.add(ordinary)
+            accepted.add(module)
+            module=accepted
         module.add(self._emitLoop(writer, kernel, "PRELOOP",
                                   preloop_emitted, schedule=False))
+        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+            module.add(done)
         return module
 
     def _emitMainloopPhase(self, writer, kernel, plsin, isGfx1250, exitLabels):
@@ -8296,6 +8321,11 @@ class LogicalScheduler:
         self.build_tailloop_pgr0()
 
         emitter._mxfp8Preloop = True
+        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+            self._mxfp8AcceptedPreloop=copy.deepcopy(self._preloop_emitted)
+            emitter._mxfp8AcceptedPreloop=True
+            emitter.populate(self._mxfp8AcceptedPreloop,unroll_iter=0)
+            emitter._mxfp8AcceptedPreloop=False
         emitter.populate(self._preloop_emitted, unroll_iter=0)
         emitter._mxfp8Preloop = False
 

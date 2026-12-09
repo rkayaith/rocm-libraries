@@ -1025,7 +1025,13 @@ class InstructionEmitter:
                         t=self._mxfp8FixedTile
                         self.writer._mxfp8CrossHalfReads.setdefault(t,[]).extend(em.instructions)
                         if t>0:em.instructions=[]
+                    acceptedPreloop=getattr(self,'_mxfp8AcceptedPreloop',False)
+                    if acceptedPreloop and em.opType=='skip':
+                        em.instructions=[]
                     if self.kernel.get('Mxfp8GenRegisterWeights',False) and getattr(self,'_mxfp8Preloop',False) and em.opType=='lr' and em.source.tensor=='A':
+                        if acceptedPreloop:
+                            em.instructions=[]
+                            continue
                         skip=Label(self.writer.labels.getNameInc('Mxfp8RegisterAReady'),'')
                         em.instructions=[SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1),SCBranchSCC1(labelName=skip.getLabelName()),*em.instructions,skip]
                     if self.kernel.get('Mxfp8GenKernargPreloadLoads',False):
@@ -1045,7 +1051,7 @@ class InstructionEmitter:
                                     self.writer._mxfp8Requests[id(inst)] = (inst,(role,tile,half))
                             from .Mxfp8RegisterWeights import earlyCount
                             if role == 'A' and tile < earlyCount(self.kernel) or self.kernel.get('Mxfp8GenScalePreload',False) and role in ('SA','SB'):
-                                if fixed is not None:
+                                if fixed is not None or acceptedPreloop:
                                     # The fixed owner is admitted only after the
                                     # specialized entry's early-A predicate.
                                     em.instructions = []
