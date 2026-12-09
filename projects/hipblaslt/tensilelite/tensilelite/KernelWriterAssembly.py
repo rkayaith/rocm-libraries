@@ -18732,6 +18732,47 @@ class KernelWriterAssembly(KernelWriter):
     module.add(done)
     return module
 
+  def emitMxfp8UnitEpilogue(self, kernel):
+    """The direct entry proved alpha=1, beta=0, no scalar scales/SAV/bias.
+
+    Its accumulators live in allocated VGPRs; pack there without an AGPR
+    transfer window. PyTorch output is [32 tokens, 4096 features].
+    """
+    module = Module("Mxfp8 unit-alpha VGPR epilogue")
+    dtiles = self.states.d.tileInfo.vgprTiles
+    assert len(dtiles) == 2 and all(t.regList.is_vgpr for t in dtiles)
+    v = self.vgprPool.checkOutAligned(8,4,tag="mxfp8UnitStore")
+    pack, addr, tmp, wave = v,v+4,v+5,v+6
+    with self.allocTmpSgpr(4,alignment=4,tag="mxfp8UnitSrd") as sr, self.allocTmpSgpr(1,tag="mxfp8UnitOffset") as sc:
+      srd,off=sr.idx,sc.idx
+      module.add(SMovB64(dst=sgpr(srd,2),src=sgpr("AddressD",2)))
+      module.add(SMovB32(dst=sgpr(srd+2),src="BufferOOB"))
+      module.add(SMovB32(dst=sgpr(srd+3),src="Srd127_96"))
+      module.add(VAndB32(dst=vgpr(addr),src0=15,src1=vgpr("Serial")))
+      module.add(VLShiftLeftB32(dst=vgpr(addr),shiftHex=12,src=vgpr(addr)))
+      module.add(VAndB32(dst=vgpr(tmp),src0=63,src1=vgpr("Serial")))
+      module.add(VLShiftRightB32(dst=vgpr(tmp),shiftHex=4,src=vgpr(tmp)))
+      module.add(VLShiftLeftB32(dst=vgpr(tmp),shiftHex=2,src=vgpr(tmp)))
+      module.add(VLShiftRightB32(dst=vgpr(wave),shiftHex=6,src=vgpr("Serial")))
+      module.add(VLShiftLeftB32(dst=vgpr(wave),shiftHex=4,src=vgpr(wave)))
+      module.add(VAddU32(dst=vgpr(tmp),src0=vgpr(tmp),src1=vgpr(wave)))
+      module.add(SLShiftLeftB32(dst=sgpr(off),shiftHex=5,src=sgpr("WorkGroup0")))
+      module.add(VAddU32(dst=vgpr(tmp),src0=sgpr(off),src1=vgpr(tmp)))
+      module.add(VAddLShiftLeftU32(dst=vgpr(addr),src0=vgpr(addr),src1=vgpr(tmp),shiftHex=1))
+      for ti,t in enumerate(dtiles):
+        for j in range(2):
+          r=t.regList.indices
+          module.add(VCvtPkF32toBF16(dst=vgpr(pack+2*ti+j),src0=vgpr(r[2*j]),src1=vgpr(r[2*j+1])))
+      nt=bool(self.outputStoreNonTemporal(kernel)&4)
+      for ti in range(2):
+        module.add(BufferStoreB64(src=vgpr(pack+2*ti,2),vaddr=vgpr(addr),saddr=sgpr(srd,4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=nt)))
+        if ti == 0:
+          module.add(SAddU32(dst=sgpr(srd),src0=sgpr(srd),src1=131072))
+          module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(srd+1),src1=0))
+      module.add(SEndpgm())
+    self.vgprPool.checkIn(v)
+    return module
+
   def emitMxfp8LeanEpilogue(self, kernel, guarded=True, early=False):
     """Whole 32x32 tile store from the generator's D tiles and pooled resources.
 

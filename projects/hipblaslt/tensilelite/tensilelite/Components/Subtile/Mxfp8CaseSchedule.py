@@ -32,6 +32,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
     tiSA, tiSB = writer.states.mxsa.tileInfo, writer.states.mxsb.tileInfo
     dtiles = writer.states.d.tileInfo.vgprTiles
     stageBytes = kernel["_Mxfp8GenStageBytes"]
+    epilogueTrim = kernel.get("Mxfp8GenEpilogueTrim",False)
     scalePreload = kernel.get("Mxfp8GenScalePreload",False)
     compact = kernel.get("Mxfp8GenCompactScales",False)
     kernargEarly = bool(entry and entry.get("direct",False) and kernel.get("Mxfp8GenKernargPreloadLoads",False))
@@ -233,10 +234,11 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
                         weightLoad(tile)
                     module.add(laneSetup)
 
-        for tile in dtiles:
-            for reg in tile.regList.indices:
-                module.add((VMovB32 if tile.regList.is_vgpr else VAccvgprWrite)(
-                    dst=(vgpr if tile.regList.is_vgpr else accvgpr)(reg), src=0))
+        if not epilogueTrim:
+            for tile in dtiles:
+                for reg in tile.regList.indices:
+                    module.add((VMovB32 if tile.regList.is_vgpr else VAccvgprWrite)(
+                        dst=(vgpr if tile.regList.is_vgpr else accvgpr)(reg), src=0))
         if not kernargEarly:
             module.add(SMovB32(dst=srd("A",2), src=hex(0x10000000)))
         if not (entry and trim):
@@ -339,9 +341,9 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
                     module.add(MXMFMAInstruction(instType=InstType.INST_F8,accType=InstType.INST_F32,
                         variant=[16,16,128,1],acc=alias(dt.regList.indices[0],4),
                         a=vgpr(weights+16*tile+8*k,8),b=vgpr(b+16*k+8*n,8),
-                        acc2=alias(dt.regList.indices[0],4),mxsa=vgpr(sa+k if compact else sa),mxsb=vgpr(sb),
+                        **({"acc2_imm":0} if epilogueTrim and tile == 0 and k == 0 else {"acc2":alias(dt.regList.indices[0],4)}),mxsa=vgpr(sa+k if compact else sa),mxsb=vgpr(sb),
                         vop3=VOP3PModifiers(op_sel=[0,n],op_sel_hi=[0 if compact else k,k])))
-            if not lrPrefetch or tile == 4:
+            if (not lrPrefetch or tile == 4) and not (entry and epilogueTrim and tile == 4):
                 module.add(SNop(waitState=7))
                 module.add(SNop(waitState=7,comment="MFMA source WAR before reuse"))
 
@@ -376,7 +378,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             # The fixed five-tile arm stores before the generic tail/store
             # setup, with its own pooled pointer/SRD leases. Runtime guards
             # preserve the shared post-loop fallback for other epilogues.
-            module.add(writer.emitMxfp8LeanEpilogue(kernel, early=True))
+            module.add(writer.emitMxfp8UnitEpilogue(kernel) if entry and epilogueTrim else writer.emitMxfp8LeanEpilogue(kernel, early=True))
         if writer.states.postLoopStoreInNll:
             module.add(SMovB32(dst=sgpr("PostLoopFusedStore"),src=0,
                 comment="shared post-loop epilogue owns the store"))
