@@ -32,6 +32,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
     tiSA, tiSB = writer.states.mxsa.tileInfo, writer.states.mxsb.tileInfo
     dtiles = writer.states.d.tileInfo.vgprTiles
     stageBytes = kernel["_Mxfp8GenStageBytes"]
+    retune = kernel.get("Mxfp8GenEntryRetune",False)
     activationLookahead = kernel.get("Mxfp8GenActivationLookahead",False)
     crossPrefetch = kernel.get("Mxfp8GenCrossTileLdsPrefetch",False)
     entryFill = kernel.get("Mxfp8GenEntryFill",False)
@@ -196,7 +197,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
                 module.add(SMovB32(dst=srd("A",2),src=40960))
                 module.add(SMovB32(dst=srd("A",3),src="Srd127_96"))
                 module.add(SNop(waitState=4,comment="early preshuffled A SRD"))
-                for tile in range(3):
+                for tile in range(2 if retune else 3):
                     weightLoad(tile)
                 module.add(laneSetup)
             module.add(SWaitCnt(kmcnt=0))
@@ -314,7 +315,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             else:
                 sa, sb = (alt+32,alt+33) if lrPrefetch and tile % 2 else (scaleA,scaleB)
             module.addComment0("tile %u" % tile)
-            module.add(SWaitCnt(vlcnt=([16,12,8,4,0] if activationLookahead else ([24,16,8,4,0] if entryFill else ([20,20,16,4,0] if scalePreload else ([24,23,18,4,0] if compact else [28,26,20,4,0]))))[tile] if ring else 0))
+            module.add(SWaitCnt(vlcnt=([20,20,12,4,0] if retune else ([16,12,8,4,0] if activationLookahead else ([24,16,8,4,0] if entryFill else ([20,20,16,4,0] if scalePreload else ([24,23,18,4,0] if compact else [28,26,20,4,0])))))[tile] if ring else 0))
             module.add(SBarrier())
             if activationLookahead and tile < 2:
                 activationLoad(tile+3)
@@ -367,12 +368,18 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             # filled before the first MFMA. Wait counts reflect load issue
             # order: each activation stage is four B + two scale loads.
             if not (entry and trim):
-                for tile in range(3):
+                for tile in range(2 if retune else 3):
                     weightLoad(tile)
             if entryFill:
                 for tile in range(3 if activationLookahead else 5):
                     activationLoad(tile)
-                    if tile < 2:
+                    if retune:
+                        if tile == 1:
+                            weightLoad(2)
+                            weightLoad(3)
+                        if tile == 2:
+                            weightLoad(4)
+                    elif tile < 2:
                         weightLoad(tile+3)
             else:
                 for tile in range(5):

@@ -295,6 +295,7 @@ def makeValidMatrixInstructions():
 
 
 validParameters = { # we need to make sure this matches develop
+    "Mxfp8GenEntryRetune": [False, True],
     "Mxfp8GenActivationLookahead": [False, True],
     "Mxfp8GenCrossTileLdsPrefetch": [False, True],
     "Mxfp8GenEntryFill": [False, True],
