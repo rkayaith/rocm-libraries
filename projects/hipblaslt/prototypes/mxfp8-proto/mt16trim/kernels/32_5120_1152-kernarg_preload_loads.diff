@@ -1,0 +1,101 @@
+--- 32_5120_1152-output_store_hint.s
++++ 32_5120_1152-kernarg_preload_loads.s
+@@ -410,6 +410,7 @@
+ /* Allocate Resources                     */
+ /******************************************/
+ 
++v_mov_b32 v60, 0 // non-preloaded entry initializes preload state
+ /* Load num of Gemms */
+ s_load_dword s57, s[sgprKernArgAddress:sgprKernArgAddress+1], 0
+ 
+@@ -447,8 +448,7 @@
+ label_LoadArgsEnd:
+ s_branch label_common_kernel_entry
+ 
+-/* pad 33 snops to satisfy 0x100 code size for Preload Backward Compatibility Prologue */
+-s_nop 0
++/* pad 32 snops to satisfy 0x100 code size for Preload Backward Compatibility Prologue */
+ s_nop 0
+ s_nop 0
+ s_nop 0
+@@ -482,6 +482,58 @@
+ s_nop 0
+ s_nop 0
+ label_Preload_Offset_Start:
++v_mov_b32 v60, 0 // kernarg-preload-loads: entry state
++s_cmp_eq_u32 s2, 1
++s_cbranch_scc0 label_MT16_EntryGeneric
++s_cmp_eq_u32 s3, 1
++s_cbranch_scc0 label_MT16_EntryGeneric
++s_cmp_eq_u32 s4, 1073807361
++s_cbranch_scc0 label_MT16_EntryGeneric
++s_cmp_eq_u32 s5, 144
++s_cbranch_scc0 label_MT16_EntryGeneric
++s_cmp_eq_u32 s6, 1152
++s_cbranch_scc0 label_MT16_EntryGeneric
++s_cmp_eq_u32 s7, 32
++s_cbranch_scc0 label_MT16_EntryGeneric
++s_cmp_eq_u32 s8, 1
++s_cbranch_scc0 label_MT16_EntryGeneric
++s_cmp_eq_u32 s9, 5120
++s_cbranch_scc0 label_MT16_EntryGeneric
++s_cmp_ge_u32 s13, 72
++s_cselect_b32 s78, 72, 0
++s_sub_u32 s77, s13, s78
++s_mul_i32 s77, s77, 81920
++s_add_u32 s60, s10, s77
++s_addc_u32 s61, s11, 0
++s_mov_b32 s62, 16384
++s_mov_b32 s63, 0x20000
++v_lshlrev_b32 v1, 4, v0
++buffer_load_dwordx4 v[64:67], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[68:71], v1, s[60:63], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[72:75], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[76:79], v1, s[60:63], 0 offen offset:3072 nt
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[80:83], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[84:87], v1, s[60:63], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[88:91], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[92:95], v1, s[60:63], 0 offen offset:3072 nt
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[96:99], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[100:103], v1, s[60:63], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[104:107], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[108:111], v1, s[60:63], 0 offen offset:3072 nt
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[112:115], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[116:119], v1, s[60:63], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[120:123], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[124:127], v1, s[60:63], 0 offen offset:3072 nt
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++v_mov_b32 v60, 1
++label_MT16_EntryGeneric:
+ s_and_b32 s57, 0x3fffffff, s2                      // Get nums of gemm
+ s_lshr_b32 s58, s2, 0x1e                           // Get arg type
+ s_mov_b32 s59, s3                                  // Preload internal args
+@@ -2351,6 +2403,13 @@
+ v_accvgpr_write acc1, 0
+ v_accvgpr_write acc2, 0
+ v_accvgpr_write acc3, 0
++v_readfirstlane_b32 s78, v60
++s_cmp_eq_u32 s78, 1
++s_cbranch_scc0 label_MT16_LoadW0
++s_add_u32 s60, s60, 16384
++s_addc_u32 s61, s61, 0
++s_branch label_MT16_W0Ready
++label_MT16_LoadW0:
+ // W0 preshuffled -> v[64:127]
+ buffer_load_dwordx4 v[64:67], v1, s[60:63], 0 offen offset:0 nt
+ buffer_load_dwordx4 v[68:71], v1, s[60:63], 0 offen offset:1024 nt
+@@ -2376,6 +2435,7 @@
+ buffer_load_dwordx4 v[124:127], v1, s[60:63], 0 offen offset:3072 nt
+ s_add_u32 s60, s60, 4096
+ s_addc_u32 s61, s61, 0
++label_MT16_W0Ready:
+ // B0 -> LDS stage 0
+ s_mov_b32 m0, 16384
+ s_nop 0 // mt16chain minimum hazard padding
