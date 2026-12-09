@@ -770,7 +770,6 @@ defaultBenchmarkCommonParameters = [
 
 
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenOutputStoreHint": [False]})
 
 
 

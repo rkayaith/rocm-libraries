@@ -23445,8 +23445,6 @@ class KernelWriterAssembly(KernelWriter):
 
   def outputStoreNonTemporal(self, kernel):
     """Select the D instruction modifier at emission, preserving workspace hints."""
-    if kernel.get("Mxfp8GenOutputStoreHint", False):
-      return 0
     return int(kernel["NonTemporalD"])
 
   def addStore(self, kernel, ss, tc: str, addrCalc, sumIdx, tmpS01, edge, elementIdx=None, batchIdx=None,
