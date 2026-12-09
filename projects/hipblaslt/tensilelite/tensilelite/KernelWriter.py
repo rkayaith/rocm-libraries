@@ -5609,6 +5609,8 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
     module.add(self.scalarPrefetchEnable(kernel))
     module.add(self.defineAndResources(kernel, tensorParametersA, tensorParametersB, tPM))
 
+    mxfp8GeneratedAtoms = []
+
     # Initialize stream-k loop
     module.add(Component.PersistentLoop.find(self).initialize(self, kernel))
     if self.isPrefetchAcrossPersistentEnabled(kernel):
@@ -5697,11 +5699,15 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
     #
 
     if not (kernel["enableTDMA"] and kernel["enableTDMB"]):
-      module.add(globalReadDTLInitCommonSgpr(self, kernel))
+      atom = globalReadDTLInitCommonSgpr(self, kernel)
+      module.add(atom)
+      mxfp8GeneratedAtoms.append(atom)
 
     if mxsatileInfo != None and mxsbtileInfo != None:
       if not (kernel["enableTDMA"] and kernel["enableTDMB"]):
-        module.add(globalReadScaleSwizzledDTLInitCommonSgpr(self, kernel))
+        atom = globalReadScaleSwizzledDTLInitCommonSgpr(self, kernel)
+        module.add(atom)
+        mxfp8GeneratedAtoms.append(atom)
 
     # TODOBS: globalWriteWorkGroupInit can be emitted here or later on, check..
     if self.states.doShadowInit:
@@ -5763,7 +5769,9 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
       module.add(tdmGlobalOffsetSubtile(self, kernel, tensorParametersB))
       module.add(initTDMDescriptorSubtile(self, kernel, tensorParametersB))
     if not hasTDM:
-      module.add(graTileAssignment(self, kernel))
+      atom = graTileAssignment(self, kernel)
+      module.add(atom)
+      mxfp8GeneratedAtoms.append(atom)
       module.add(emitLsuGroupKOffset(self, kernel))
 
     # Pre-loop scheduling (Change A): the A/B and scale LDS read-address setup
@@ -5793,12 +5801,22 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
       module.add(_lraSwapModule)
 
     if not hasTDM:
-      module.add(graTileAssignmentScaleSwizzled(self, kernel))
+      atom = graTileAssignmentScaleSwizzled(self, kernel)
+      module.add(atom)
+      mxfp8GeneratedAtoms.append(atom)
     _lraScaleModule = lraTileAssignmentScaleSwizzled(self, kernel)
     if _deferLra:
       self._deferredPreloopLraModules = [_lraModule, _lraSwapModule, _lraScaleModule]
     else:
       module.add(_lraScaleModule)
+
+    if kernel.get("Mxfp8GenSpecializedGenerated", False):
+      from .Components.Subtile.Mxfp8GeneratedPrologue import emitGeneratedPrologue
+      ready = Label(self.labels.getNameInc("Mxfp8GeneratedLoopSetup"), "")
+      atoms = mxfp8GeneratedAtoms + [_lraModule, _lraSwapModule, _lraScaleModule]
+      self._mxfp8GeneratedEntryModule.add(emitGeneratedPrologue(
+          self, kernel, self._mxfp8GeneratedEntryArgs, atoms, ready))
+      module.add(ready)
 
     module.add(self.calculateLoopNumIter(kernel, tensorParametersA, tensorParametersB, self.states.unrollIdx))
 

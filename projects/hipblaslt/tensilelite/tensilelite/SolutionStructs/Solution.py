@@ -2805,7 +2805,7 @@ class Solution(collections.abc.Mapping):
     dcpAutoSkip=None
   ):
     """Derive, stepping auto's pair ranking past a pair the LDS check refuses."""
-    if state.get("Mxfp8GenFullUnroll", False):
+    if state.get("Mxfp8GenFullUnroll", False) or state.get("Mxfp8GenSpecializedGenerated", False):
       pt = state["ProblemType"]
       if not (tuple(state["ISA"]) == (9, 5, 0) and state["UseSubtileImpl"]
               and state["KernelLanguage"] == "Assembly"

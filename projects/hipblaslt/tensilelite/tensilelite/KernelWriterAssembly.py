@@ -4179,6 +4179,12 @@ class KernelWriterAssembly(KernelWriter):
             preloadMoves.add(SMovB32(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum), src=sgpr(preloadSgprStartIdx+i), comment="move preload data to correct sgpr"))
             i += 1
         moduleArgs.add(preloadMoves)
+        if kernel.get("Mxfp8GenSpecializedGenerated", False):
+          self._mxfp8GeneratedEntryModule = Module("Mxfp8 generated entry placeholder")
+          self._mxfp8GeneratedEntryArgs = dict(preload=preloadSgprStartIdx,
+              argType=sgprArgType, gemms=sgprNumsOfGemm, ready=perloadLabelLoadEnd,
+              consts={n:self.sgprs[n] for n in self.persistentConstVgprNames(kernel) if n in self.sgprs})
+          moduleArgs.add(self._mxfp8GeneratedEntryModule)
         if kernel.get("Mxfp8GenKernargPreloadLoads", False) and not kernel.get("Mxfp8GenSpecializedPrologue", False):
           moduleArgs.add(self.emitMxfp8KernargPreloadLoads(kernel, preloadSgprStartIdx, sgprArgType, sgprPackedArgs, sgprNumsOfGemm))
         if kernel.get("Mxfp8GenSpecializedPrologue", False):
