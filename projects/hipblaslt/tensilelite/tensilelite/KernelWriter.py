@@ -5825,7 +5825,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
         self._mxfp8FixedFallbackLabel = Label(self.labels.getNameInc('Mxfp8FixedFiveFallback'),'')
         ready = self._mxfp8ExactPreloopLabel
       atoms = mxfp8GeneratedAtoms + [_lraModule, _lraSwapModule, _lraScaleModule]
-      if kernel.get('Mxfp8GenLdsRing',False) and not kernel.get('Mxfp8GenKernargPreloadLoads',False):
+      if kernel.get('Mxfp8GenLdsRing',False):
         from .Components.Subtile.Mxfp8ExactGeometry import globalAddresses, localAddresses, scaleGlobalAddresses, localWriteAddresses, scaleLocalAddresses
         assert len(mxfp8GeneratedAtoms)==4
         atoms = [localWriteAddresses(self,kernel),globalAddresses(self,kernel),scaleGlobalAddresses(self,kernel),localAddresses(self,kernel),scaleLocalAddresses(self,kernel)]

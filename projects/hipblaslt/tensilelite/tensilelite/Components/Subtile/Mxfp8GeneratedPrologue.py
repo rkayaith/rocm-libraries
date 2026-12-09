@@ -21,7 +21,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
     prefetchEligibility = (direct and kernel.get('Mxfp8GenLdsRing',False)
                            and writer._plsinFusedFlagEligible(kernel))
-    overlapGeometry = kernel.get('Mxfp8GenLdsRing',False) and not kernel.get('Mxfp8GenKernargPreloadLoads',False)
+    overlapGeometry = kernel.get('Mxfp8GenLdsRing',False)
     count = 8 if prefetchEligibility else 5
     with writer.allocTmpSgpr(count, alignment=2, tag='mxfp8GeneratedEntry') as tmp:
         available = [v for v in range(tmp.idx, tmp.idx+count) if v not in range(rawWg, rawWg+3)]
@@ -50,6 +50,10 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
                            for name in ('AddressScaleAlphaVec','AddressBias','AddressScaleA','AddressScaleB'))
             assert offsets==list(range(offsets[0],offsets[0]+32,8)), 'native optional pointers must form one 32-byte argument group'
             module.add(writer.argLoader.loadKernArg(tmp.idx,'KernArgAddress',sgprOffset=hex(offsets[0]),dword=8))
+        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+            from .Mxfp8EarlyWeights import emitEarlyWeights
+            module.add(VMovB32(dst=vgpr('Serial'),src=vgpr(0)))
+            module.add(emitEarlyWeights(writer,kernel,rawWg))
         if overlapGeometry:
             module.add(SMovB32(dst=sgpr('PersistentIterationEnd'),src=sgpr(rawWg)))
             module.add(SMovB32(dst=sgpr('PersistentIteration'),src=sgpr(entry['argType'])))
@@ -59,10 +63,6 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             module.add(SMovB32(dst=sgpr(rawWg),src=sgpr('PersistentIterationEnd')))
             module.add(SMovB32(dst=sgpr(entry['argType']),src=sgpr('PersistentIteration')))
             module.add(SMovB32(dst=sgpr(entry['gemms']),src=sgpr('StreamKLocalStart')))
-        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
-            from .Mxfp8EarlyWeights import emitEarlyWeights
-            module.add(VMovB32(dst=vgpr('Serial'),src=vgpr(0)))
-            module.add(emitEarlyWeights(writer,kernel,rawWg))
         module.add(SWaitCnt(kmcnt=0))
         if prefetchEligibility:
             flag='PostLoopFusedStore'

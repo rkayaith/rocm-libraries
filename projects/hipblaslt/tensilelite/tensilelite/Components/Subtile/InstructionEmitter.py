@@ -1029,7 +1029,7 @@ class InstructionEmitter:
                         if t>0:em.instructions=[]
                     if (self.kernel.get('Mxfp8GenLdsRing',False) and getattr(self,'_mxfp8WholeK',False)
                             and not getattr(self,'_mxfp8Preloop',False)
-                            and not self.kernel.get('Mxfp8GenKernargPreloadLoads',False) and em.opType=='sync'):
+                            and em.opType=='sync'):
                         prior=byId.get(em.before)
                         if prior is None or prior.opType!='wait_gr':
                             # Each whole-K stage is disjoint: a read-before-overwrite
@@ -1058,6 +1058,9 @@ class InstructionEmitter:
                             for inst in em.instructions:
                                 if isinstance(inst,SWaitCnt):
                                     self.writer._mxfp8WaitTargets[id(inst)]=(inst,target)
+                    if self.kernel.get('Mxfp8GenKernargPreloadLoads',False) and getattr(self,'_mxfp8FixedTile',None) is not None and ki==0:
+                        if em.opType=='wait_gr' or em.opType=='sync' and byId.get(em.before) is not None and byId[em.before].opType=='wait_gr':
+                            em.instructions=[]
                     acceptedPreloop=getattr(self,'_mxfp8AcceptedPreloop',False)
                     if acceptedPreloop and em.opType=='skip':
                         em.instructions=[]
@@ -1100,9 +1103,9 @@ class InstructionEmitter:
                             # Native PLR1 reads the current tile's high half in slot 0,
                             # then the next tile's low half in slot 1. Cross-half
                             # prefetch also consumes the next tile's high half.
-                            target = ((0,0) if preloop else
+                            target = ((0,1) if preloop else
                                       (fixed,1) if ki==0 else
-                                      (fixed+1,1 if self.kernel.get('Mxfp8GenCrossTilePrefetch',False) else 0))
+                                      (fixed+1,1))
                             for inst in em.instructions:
                                 if isinstance(inst,SWaitCnt):
                                     self.writer._mxfp8WaitTargets[id(inst)] = (inst,target)

@@ -5,7 +5,7 @@ from rocisa.code import Module
 from rocisa.container import vgpr, sgpr
 from rocisa.instruction import (VAndB32, VBfeU32, VLShiftRightB32,
     VLShiftLeftB32, VLShiftLeftAddU32, VLShiftLeftOrB32, VXorB32,
-    VAddU32, VMulU32U24, SMovB32)
+    VAddU32, VMulU32U24, SMovB32, VMovB32)
 
 
 def globalAddresses(writer, kernel, bOnly=False):
@@ -44,6 +44,14 @@ def globalAddresses(writer, kernel, bOnly=False):
     m.add(VLShiftLeftAddU32(dst=vgpr(base),src0=vgpr(wave),shiftHex=3,src1=vgpr(row)))
     m.add(VMulU32U24(dst=vgpr(base),src0=1280,src1=vgpr(base)))
     m.add(VLShiftLeftAddU32(dst=vgpr(ti.sharedVgprGROffset[0]),src0=vgpr(col),shiftHex=4,src1=vgpr(base)))
+    if len(ti.sharedVgprGROffset)>1:
+        m.add(VAndB32(dst=vgpr(bit),src0=4,src1=vgpr(col)))
+        m.add(VAndB32(dst=vgpr(rot),src0=3,src1=vgpr(col)))
+        m.add(VAddU32(dst=vgpr(rot),src0=2,src1=vgpr(rot)))
+        m.add(VAndB32(dst=vgpr(rot),src0=3,src1=vgpr(rot)))
+        m.add(VAddU32(dst=vgpr(rot),src0=vgpr(rot),src1=vgpr(bit)))
+        m.add(VAddU32(dst=vgpr(base),src0=10240,src1=vgpr(base)))
+        m.add(VLShiftLeftAddU32(dst=vgpr(ti.sharedVgprGROffset[1]),src0=vgpr(rot),shiftHex=4,src1=vgpr(base)))
     for i,rl in enumerate(ti.localSubtilesRegister):
         assert rl.is_sgpr
         for reg in rl:m.add(SMovB32(dst=sgpr(reg),src=i*20480))
@@ -112,15 +120,24 @@ def scaleLocalAddresses(writer, kernel):
     m=Module('native exact five-tile scale LR geometry')
     v=writer.vgprPool.checkOut(2,tag='mxfp8ExactScaleLR')
     m.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
-    m.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=2,src=vgpr(v)))
-    for ti,start in [(writer.states.mxsa.tileInfo,writer.ldsStartOffsetMXSA),(writer.states.mxsb.tileInfo,writer.ldsStartOffsetMXSB)]:
-        m.add(VAddU32(dst=vgpr(ti.sharedVgprLROffset[0]),src0=start,src1=vgpr(v)))
+    m.add(VLShiftLeftB32(dst=vgpr(v+1),shiftHex=2,src=vgpr(v)))
+    ti=writer.states.mxsb.tileInfo
+    m.add(VAddU32(dst=vgpr(ti.sharedVgprLROffset[0]),src0=writer.ldsStartOffsetMXSB,src1=vgpr(v+1)))
     ti=writer.states.mxsa.tileInfo
-    m.add(VLShiftRightB32(dst=vgpr(ti.scalePermSelVgpr),shiftHex=6,src=vgpr('Serial')))
-    from rocisa.instruction import VMovB32, VMulLOU32
-    from .SubtileScaleEmit import SCALE_PERM_SEL_DELTA,SCALE_PERM_SEL_IDENTITY
-    m.add(VMovB32(dst=vgpr(v+1),src=hex(SCALE_PERM_SEL_DELTA)))
-    m.add(VMulLOU32(dst=vgpr(ti.scalePermSelVgpr),src0=vgpr(v+1),src1=vgpr(ti.scalePermSelVgpr)))
-    m.add(VAddU32(dst=vgpr(ti.scalePermSelVgpr),src0=hex(SCALE_PERM_SEL_IDENTITY),src1=vgpr(ti.scalePermSelVgpr)))
+    if kernel.get('Mxfp8GenCompactScales',False):
+        m.add(VLShiftRightB32(dst=vgpr(v),shiftHex=4,src=vgpr(v)))
+    else:
+        m.add(VMovB32(dst=vgpr(v),src=vgpr(v+1)))
+    m.add(VAddU32(dst=vgpr(ti.sharedVgprLROffset[0]),src0=writer.ldsStartOffsetMXSA,src1=vgpr(v)))
+    if ti.scalePermSelVgpr is not None:
+        if kernel['MacroTile0']==16 and kernel['NumThreads']==64:
+            m.add(VAndB32(dst=vgpr(ti.scalePermSelVgpr),src0=1,src1=sgpr('PersistentIterationEnd')))
+        else:
+            m.add(VLShiftRightB32(dst=vgpr(ti.scalePermSelVgpr),shiftHex=6,src=vgpr('Serial')))
+        from rocisa.instruction import VMulLOU32
+        from .SubtileScaleEmit import SCALE_PERM_SEL_DELTA,SCALE_PERM_SEL_IDENTITY
+        m.add(VMovB32(dst=vgpr(v+1),src=hex(SCALE_PERM_SEL_DELTA)))
+        m.add(VMulLOU32(dst=vgpr(ti.scalePermSelVgpr),src0=vgpr(v+1),src1=vgpr(ti.scalePermSelVgpr)))
+        m.add(VAddU32(dst=vgpr(ti.scalePermSelVgpr),src0=hex(SCALE_PERM_SEL_IDENTITY),src1=vgpr(ti.scalePermSelVgpr)))
     writer.vgprPool.checkIn(v)
     return m

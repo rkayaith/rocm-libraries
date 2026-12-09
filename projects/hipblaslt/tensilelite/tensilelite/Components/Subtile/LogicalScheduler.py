@@ -5553,7 +5553,7 @@ class LogicalScheduler:
                         em_list,
                         multiDU=self._is_multi_du(),
                         minGapDsReadToWait=minGapDsReadToWait)
-                    if (kernel.get('Mxfp8GenLdsRing',False) and not kernel.get('Mxfp8GenKernargPreloadLoads',False)
+                    if (kernel.get('Mxfp8GenLdsRing',False)
                             and label.startswith('MXFP8_FIXED_MAIN') and k==1):
                         from .Mxfp8EarlyWeights import deferWholeKFrontier
                         scheduled=deferWholeKFrontier(scheduled,em_list)
@@ -8378,10 +8378,12 @@ class LogicalScheduler:
         if kernel.get('Mxfp8GenKernargPreloadLoads',False):
             self._mxfp8AcceptedPreloop=copy.deepcopy(self._preloop_emitted)
             emitter._mxfp8AcceptedPreloop=True
+            emitter._mxfp8WholeK=True
             writer._mxfp8FixedStoreOwner=True
             emitter.populate(self._mxfp8AcceptedPreloop,unroll_iter=0)
             writer._mxfp8FixedStoreOwner=False
             emitter._mxfp8AcceptedPreloop=False
+            emitter._mxfp8WholeK=False
         writer._mxfp8NativeEntryB={}
         emitter.populate(self._preloop_emitted, unroll_iter=0)
         emitter._mxfp8Preloop = False
