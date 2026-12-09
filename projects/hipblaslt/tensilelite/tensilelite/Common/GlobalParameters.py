@@ -802,6 +802,8 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenActivationLookahead": [False]}
 
 defaultBenchmarkCommonParameters.append({"Mxfp8GenEntryRetune": [False]})
 
+defaultBenchmarkCommonParameters.append({"Mxfp8GenAllCuTile": [False]})
+
 defaultSolution = {}
 for paramDict in defaultBenchmarkCommonParameters:
     for key, value in paramDict.items():

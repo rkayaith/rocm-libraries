@@ -2862,6 +2862,12 @@ class Solution(collections.abc.Mapping):
     if state.get("Mxfp8GenEntryRetune", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
       reject(state, printRejectionReason, "Mxfp8GenEntryRetune requires Mxfp8GenPreshuffleRegisters exact-config schedule")
       return
+    if state.get("Mxfp8GenAllCuTile",False) and not state.get("Mxfp8GenEntryRetune",False):
+      reject(state, printRejectionReason, "Mxfp8GenAllCuTile requires retuned compact-panel direct entry; launch 256 workgroups of 64 threads")
+      return
+    if state.get("Mxfp8GenAllCuTile", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
+      reject(state, printRejectionReason, "Mxfp8GenAllCuTile requires Mxfp8GenPreshuffleRegisters exact-config schedule")
+      return
     if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
       pt = state["ProblemType"]
       matches = (

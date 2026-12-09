@@ -239,7 +239,7 @@ class SignatureDefault(Signature):
                                     groupSegmentSize=group_segment_size,
                                     sgprWorkGroup=(1, 1, sgprWgZ),
                                     vgprWorkItem=0,
-                                    flatWorkGroupSize=(kernel["NumThreads"]),
+                                    flatWorkGroupSize=(64 if kernel.get("Mxfp8GenAllCuTile",False) else kernel["NumThreads"]),
                                     numSgprPreload=writer.states.numSgprPreload)
 
        # General Argument info

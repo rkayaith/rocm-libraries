@@ -18756,7 +18756,7 @@ class KernelWriterAssembly(KernelWriter):
       module.add(VLShiftRightB32(dst=vgpr(wave),shiftHex=6,src=vgpr("Serial")))
       module.add(VLShiftLeftB32(dst=vgpr(wave),shiftHex=4,src=vgpr(wave)))
       module.add(VAddU32(dst=vgpr(tmp),src0=vgpr(tmp),src1=vgpr(wave)))
-      module.add(SLShiftLeftB32(dst=sgpr(off),shiftHex=5,src=sgpr("WorkGroup0")))
+      module.add(SLShiftLeftB32(dst=sgpr(off),shiftHex=4 if kernel.get("Mxfp8GenAllCuTile",False) else 5,src=sgpr("WorkGroup0")))
       module.add(VAddU32(dst=vgpr(tmp),src0=sgpr(off),src1=vgpr(tmp)))
       module.add(VAddLShiftLeftU32(dst=vgpr(addr),src0=vgpr(addr),src1=vgpr(tmp),shiftHex=1))
       for ti,t in enumerate(dtiles):

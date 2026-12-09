@@ -11,7 +11,7 @@ from rocisa.container import vgpr, sgpr, accvgpr, mgpr, MUBUFModifiers, DSModifi
 from rocisa.enum import InstType
 from rocisa.instruction import (
     BufferLoadB128, BufferLoadB32, DSLoadB128, DSLoadB64, DSLoadB32, MXMFMAInstruction,
-    SAddU32, SAddCU32, SMovB32, SLShiftLeftB32, SCmpEQU32,
+    SAddU32, SAddCU32, SMovB32, SLShiftLeftB32, SLShiftRightB32, SCmpEQU32, SEndpgm,
     SCBranchSCC0, SBranch, SWaitCnt, SBarrier, SNop,
     VAndB32, VLShiftRightB32, VLShiftLeftB32, VMulLOU32,
     VAddU32, VMovB32, VAccvgprWrite, VPermB32, VXorB32, VReadfirstlaneB32,
@@ -32,6 +32,9 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
     tiSA, tiSB = writer.states.mxsa.tileInfo, writer.states.mxsb.tileInfo
     dtiles = writer.states.d.tileInfo.vgprTiles
     stageBytes = kernel["_Mxfp8GenStageBytes"]
+    allCu = kernel.get("Mxfp8GenAllCuTile",False)
+    gridTiles = 256 if allCu else 128
+    rowsPerWg = 16 if allCu else 32
     retune = kernel.get("Mxfp8GenEntryRetune",False)
     activationLookahead = kernel.get("Mxfp8GenActivationLookahead",False)
     crossPrefetch = kernel.get("Mxfp8GenCrossTileLdsPrefetch",False)
@@ -62,6 +65,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
     operands = writer._mxfp8CaseBBase if lrPrefetch else writer.vgprPool.checkOutAligned(32, 4, tag="mxfp8CaseActivations")
     alt = writer.vgprPool.checkOutAligned(35 if compact else 34, 4, tag="mxfp8CaseAlternateLR") if lrPrefetch else None
     cRegs = writer.vgprPool.checkOutAligned(4,2,tag="mxfp8CompactPanel") if compact else None
+    bRole1 = writer.vgprPool.checkOut(1,tag="mxfp8AllCuBRole1") if allCu else None
     scratch = writer.vgprPool.checkOut(17 if entry else 9, tag="mxfp8CaseAddresses")
     aAddr, lane, tmp = scratch, scratch+1, scratch+2
     bases = [scratch+3+i for i in range(4)]
@@ -105,13 +109,13 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             for reg in [rawWg+1,rawWg+2]:
                 module.add(SCmpEQU32(src0=sgpr(reg),src1=0))
                 module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
-            for reg, value in [(pre,1),(pre+4,4096),(pre+5,32),(pre+6,1),(pre+7,1280),(pre+2,0x40010001),(pre+3,128)]:
+            for reg, value in [(pre,1),(pre+4,4096),(pre+5,32),(pre+6,1),(pre+7,1280),(pre+2,0x40010001),(pre+3,gridTiles)]:
                 module.add(SMovB32(dst=sgpr(stage), src=value))
                 module.add(SCmpEQU32(src0=sgpr(reg), src1=sgpr(stage)))
                 module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
             if kernargEarly:
                 rawWg = pre + writer.states.numSgprPreload
-                module.add(SCmpLtU32(src0=sgpr(rawWg),src1=128))
+                module.add(SCmpLtU32(src0=sgpr(rawWg),src1=gridTiles))
                 module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
             module.add(SAddU32(dst=sgpr("KernArgAddress"), src0=sgpr("KernArgAddress"), src1=entry["commonBytes"]))
             module.add(SAddCU32(dst=sgpr("KernArgAddress+1"), src0=sgpr("KernArgAddress+1"), src1=0))
@@ -191,10 +195,10 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             if kernargEarly:
                 rawWg = entry["preload"] + writer.states.numSgprPreload
                 module.add(SMovB32(dst=sgpr("WorkGroup0"),src=sgpr(rawWg)))
-                module.add(SMulI32(dst=sgpr(stage),src0=sgpr(rawWg),src1=40960))
+                module.add(SMulI32(dst=sgpr(stage),src0=sgpr(rawWg),src1=rowsPerWg*1280))
                 module.add(SAddU32(dst=srd("A"),src0=sgpr("AddressA"),src1=sgpr(stage)))
                 module.add(SAddCU32(dst=srd("A",1),src0=sgpr("AddressA+1"),src1=0))
-                module.add(SMovB32(dst=srd("A",2),src=40960))
+                module.add(SMovB32(dst=srd("A",2),src=rowsPerWg*1280))
                 module.add(SMovB32(dst=srd("A",3),src="Srd127_96"))
                 module.add(SNop(waitState=4,comment="early preshuffled A SRD"))
                 for tile in range(2 if retune else 3):
@@ -203,13 +207,13 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             module.add(SWaitCnt(kmcnt=0))
             pre = entry["preload"]
             rawWg = pre + writer.states.numSgprPreload
-            for reg, value in [*([] if kernargEarly else [(entry["argType"],0),(entry["gemms"],1)]),(pre+2,0x40010001),(pre+3,128),
+            for reg, value in [*([] if kernargEarly else [(entry["argType"],0),(entry["gemms"],1)]),(pre+2,0x40010001),(pre+3,gridTiles),
                     *[(n,v) for n,v in [("SizeI",4096),("SizeJ",32),("SizesSum",1280),("StrideA0I",1280),("StrideB1J",1280),("StrideD1J",4096),("Beta",0),("Alpha",0x3f800000)]],
-                    *[(entry["sk"][n],v) for n,v in [("ItersPerTile",5),("SKItersPerWG",5),("skGrid",128)]]]:
+                    *[(entry["sk"][n],v) for n,v in [("ItersPerTile",5),("SKItersPerWG",5),("skGrid",gridTiles)]]]:
                 module.add(SMovB32(dst=sgpr(stage), src=value))
                 module.add(SCmpEQU32(src0=sgpr(reg), src1=sgpr(stage)))
                 module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
-            module.add(SCmpLtU32(src0=sgpr(rawWg), src1=128))
+            module.add(SCmpLtU32(src0=sgpr(rawWg), src1=gridTiles))
             module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
             with writer.allocTmpSgpr(8, alignment=2, tag="mxfp8EntryEpilogueArgs") as ptr:
                 module.add(writer.argLoader.loadKernArg(ptr.idx, "KernArgAddress", sgprOffset=hex(writer.argLoader.getOffset()), dword=8))
@@ -220,14 +224,18 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             module.add(SMovB32(dst=sgpr("WorkGroup0"), src=sgpr(rawWg)))
             for n,v in [("WorkGroup1",0),("WorkGroup2",0),("ArgType",0),("StreamKLocalStart",0),("StreamKLocalEnd",5),("LoopCounterL",5)]:
                 module.add(SMovB32(dst=sgpr(n), src=v))
-            for tc, mult, records in [("A",40960,0x10000000),("B",0,39936),("MXSA",1280,256),("MXSB",0,256)]:
+            for tc, mult, records in [("A",rowsPerWg*1280,0x10000000),("B",0,39936),("MXSA",1280,256),("MXSB",0,256)]:
                 if tc == "A" and kernargEarly:
                     continue
                 if tc == "MXSA" and compact:
                     mult, records = 40, 40
                 if tc == "MXSB" and scalePreload:
                     records = 1280
-                module.add(SMulI32(dst=sgpr(stage), src0=sgpr("WorkGroup0"), src1=mult))
+                if tc == "MXSA" and allCu:
+                    module.add(SLShiftRightB32(dst=sgpr(stage),src=sgpr("WorkGroup0"),shiftHex=1))
+                    module.add(SMulI32(dst=sgpr(stage),src0=sgpr(stage),src1=mult))
+                else:
+                    module.add(SMulI32(dst=sgpr(stage), src0=sgpr("WorkGroup0"), src1=mult))
                 module.add(SAddU32(dst=srd(tc), src0=sgpr("Address"+tc), src1=sgpr(stage)))
                 module.add(SAddCU32(dst=srd(tc,1), src0=sgpr("Address"+tc+"+1"), src1=0))
                 module.add(SMovB32(dst=srd(tc,2), src=records))
@@ -248,6 +256,10 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
         if not (entry and trim):
             setupWeights()
 
+        if allCu and entry:
+            # One physical wave cooperatively loads both former wave roles.
+            # Rotating K-group bits by two is XOR 32 in the byte address.
+            module.add(VXorB32(dst=vgpr(bRole1),src0=32,src1=vgpr(bgr)))
         if compact:
             # One 40-byte compact SA panel per 32 descriptor feature rows;
             # DMA replicates it in each wave's unused A-LDS region.
@@ -293,11 +305,19 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             if entry:
                 module.add(SMovB32(dst=sgpr(stage), src=20480))
                 soff = sgpr(stage)
-            for offset, imm, so in [(0,0,0),(3968,128,0),(2048,0,soff),(6016,128,soff)]:
-                module.add(SAddU32(dst=mgpr(0), src0=sgpr(base), src1=offset))
-                module.add(SNop(waitState=0, comment="M0 -> LDS DMA spacing"))
-                module.add(BufferLoadB128(dst=None, vaddr=vgpr(voff), saddr=srd("B",size=4), soffset=so,
-                    mubuf=MUBUFModifiers(offen=True, offset12=imm, lds=True)))
+            if allCu and entry:
+                for role in range(2):
+                    for offset, imm, row in [(0,0,0),(3968,128,0),(2048,0,16),(6016,128,16)]:
+                        module.add(SMovB32(dst=sgpr(stage),src=(row+8*role)*1280))
+                        module.add(SAddU32(dst=mgpr(0),src0=sgpr(base),src1=offset+1024*role))
+                        module.add(SNop(waitState=0))
+                        module.add(BufferLoadB128(dst=None,vaddr=vgpr(bRole1 if role else bgr),saddr=srd("B",size=4),soffset=sgpr(stage),mubuf=MUBUFModifiers(offen=True,offset12=imm,lds=True)))
+            else:
+                for offset, imm, so in [(0,0,0),(3968,128,0),(2048,0,soff),(6016,128,soff)]:
+                    module.add(SAddU32(dst=mgpr(0), src0=sgpr(base), src1=offset))
+                    module.add(SNop(waitState=0, comment="M0 -> LDS DMA spacing"))
+                    module.add(BufferLoadB128(dst=None, vaddr=vgpr(voff), saddr=srd("B",size=4), soffset=so,
+                        mubuf=MUBUFModifiers(offen=True, offset12=imm, lds=True)))
             if entry:
                 module.add(SMovB32(dst=sgpr(stage), src=stageBytes*tile))
             for tc, ti in ([] if scalePreload else ([("MXSB",tiSB)] if compact else [("MXSA",tiSA),("MXSB",tiSB)])):
@@ -315,7 +335,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             else:
                 sa, sb = (alt+32,alt+33) if lrPrefetch and tile % 2 else (scaleA,scaleB)
             module.addComment0("tile %u" % tile)
-            module.add(SWaitCnt(vlcnt=([20,20,12,4,0] if retune else ([16,12,8,4,0] if activationLookahead else ([24,16,8,4,0] if entryFill else ([20,20,16,4,0] if scalePreload else ([24,23,18,4,0] if compact else [28,26,20,4,0])))))[tile] if ring else 0))
+            module.add(SWaitCnt(vlcnt=([28,28,20,8,0] if allCu else ([20,20,12,4,0] if retune else ([16,12,8,4,0] if activationLookahead else ([24,16,8,4,0] if entryFill else ([20,20,16,4,0] if scalePreload else ([24,23,18,4,0] if compact else [28,26,20,4,0]))))))[tile] if ring else 0))
             module.add(SBarrier())
             if activationLookahead and tile < 2:
                 activationLoad(tile+3)
@@ -420,6 +440,8 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             module.add(SMovB32(dst=sgpr("PostLoopFusedStore"),src=0,
                 comment="shared post-loop epilogue owns the store"))
         module.add(SBranch(labelName=end.getLabelName()))
+    if bRole1 is not None:
+        writer.vgprPool.checkIn(bRole1)
     if sbPanel is not None:
         writer.vgprPool.checkIn(sbPanel)
     if cRegs is not None:
@@ -429,6 +451,8 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
     for reg in ([weights,scratch] if lrPrefetch else [weights,operands,scratch]):
         writer.vgprPool.checkIn(reg)
     module.add(fallback)
+    if allCu:
+        module.add(SEndpgm(comment="one-wave direct launch contract rejected"))
     if earlyA is not None:
         writer.sgprPool.checkIn(earlyA)
     if rawFallback is not None:
@@ -437,4 +461,6 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
         # guard failure rejoins after the ordinary preload conversion.
         module.add(SBranch(labelName=entry["ready"].getLabelName()))
         module.add(rawFallback)
+        if allCu:
+            module.add(SEndpgm(comment="one-wave preloaded contract rejected"))
     return module
