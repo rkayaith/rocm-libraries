@@ -32,6 +32,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
     tiSA, tiSB = writer.states.mxsa.tileInfo, writer.states.mxsb.tileInfo
     dtiles = writer.states.d.tileInfo.vgprTiles
     stageBytes = kernel["_Mxfp8GenStageBytes"]
+    activationLookahead = kernel.get("Mxfp8GenActivationLookahead",False)
     crossPrefetch = kernel.get("Mxfp8GenCrossTileLdsPrefetch",False)
     entryFill = kernel.get("Mxfp8GenEntryFill",False)
     epilogueTrim = kernel.get("Mxfp8GenEpilogueTrim",False)
@@ -313,8 +314,10 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             else:
                 sa, sb = (alt+32,alt+33) if lrPrefetch and tile % 2 else (scaleA,scaleB)
             module.addComment0("tile %u" % tile)
-            module.add(SWaitCnt(vlcnt=([24,16,8,4,0] if entryFill else ([20,20,16,4,0] if scalePreload else ([24,23,18,4,0] if compact else [28,26,20,4,0])))[tile] if ring else 0))
+            module.add(SWaitCnt(vlcnt=([16,12,8,4,0] if activationLookahead else ([24,16,8,4,0] if entryFill else ([20,20,16,4,0] if scalePreload else ([24,23,18,4,0] if compact else [28,26,20,4,0]))))[tile] if ring else 0))
             module.add(SBarrier())
+            if activationLookahead and tile < 2:
+                activationLoad(tile+3)
             module.add(SMovB32(dst=sgpr(stage),src=stageBytes*tile))
             original=[blr0,blr1,slrA,slrB] if entry else [*tiB.sharedVgprLROffset,tiSA.sharedVgprLROffset[0],tiSB.sharedVgprLROffset[0]]
             assert len(original)==4
@@ -367,7 +370,7 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
                 for tile in range(3):
                     weightLoad(tile)
             if entryFill:
-                for tile in range(5):
+                for tile in range(3 if activationLookahead else 5):
                     activationLoad(tile)
                     if tile < 2:
                         weightLoad(tile+3)

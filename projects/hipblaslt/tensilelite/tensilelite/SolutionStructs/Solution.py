@@ -2850,6 +2850,12 @@ class Solution(collections.abc.Mapping):
     if state.get("Mxfp8GenCrossTileLdsPrefetch", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
       reject(state, printRejectionReason, "Mxfp8GenCrossTileLdsPrefetch requires Mxfp8GenPreshuffleRegisters exact-config schedule")
       return
+    if state.get("Mxfp8GenActivationLookahead",False) and not state.get("Mxfp8GenCrossTileLdsPrefetch",False):
+      reject(state, printRejectionReason, "Mxfp8GenActivationLookahead requires cross-tile LDS prefetch")
+      return
+    if state.get("Mxfp8GenActivationLookahead", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
+      reject(state, printRejectionReason, "Mxfp8GenActivationLookahead requires Mxfp8GenPreshuffleRegisters exact-config schedule")
+      return
     if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
       pt = state["ProblemType"]
       matches = (
