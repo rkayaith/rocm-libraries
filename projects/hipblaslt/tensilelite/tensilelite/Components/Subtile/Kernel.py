@@ -1775,6 +1775,7 @@ def mainLoop(writer, kernel):
     writer.vgprPool.checkIn(writer._mxfp8CrossBRegs)
   if kernel.get("Mxfp8GenRegisterWeights",False):
     writer.vgprPool.checkIn(writer._mxfp8WeightRegs)
+    writer.vgprPool.checkIn(writer._mxfp8WindowAddress)
 
   # gfx1250: disable expert scheduling mode after NLL.
   if writer.states.archCaps.get("HasWmmaArbStallBit", False):

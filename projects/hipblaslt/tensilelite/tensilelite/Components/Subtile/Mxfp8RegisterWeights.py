@@ -29,7 +29,7 @@ def emitEarlyRegisters(writer,kernel,rawWg):
         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
         module.add(SMovB32(dst=sgpr(srd+2),src=20480))
         module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
-        v=writer.vgprPool.checkOut(2,tag='mxfp8RegisterAddress')
+        v=writer._mxfp8WindowAddress
         address(writer,module,v)
         for t in range(earlyCount(kernel)):
             if t==2 and kernel.get("Mxfp8GenWeightWindow",False):
@@ -39,7 +39,6 @@ def emitEarlyRegisters(writer,kernel,rawWg):
                 writer._mxfp8PreloadedRequests.append(('A',t,i//2))
             module.add(SAddU32(dst=sgpr(srd),src0=sgpr(srd),src1=4096))
             module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(srd+1),src1=0))
-        writer.vgprPool.checkIn(v)
     module.add(SMovB32(dst=sgpr('Mxfp8EarlyA'),src=1))
     return module
 
@@ -48,10 +47,8 @@ def emitRegisterRead(writer,kernel,placement,fixed):
     t=fixed+placement.mtIteration
     if t<earlyCount(kernel) or t>=5:return []
     module=Module('Mxfp8 native spread register weight read')
-    v=writer.vgprPool.checkOut(2,tag='mxfp8RegisterAddress')
-    address(writer,module,v)
+    v=writer._mxfp8WindowAddress
     h=placement.tiles.subIterK_start
     for i in range(2):
         module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+t*16+h*8+i*4,4),vaddr=vgpr(v),saddr=sgpr('SrdA',4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=h*2048+i*1024)))
-    writer.vgprPool.checkIn(v)
     return list(module.flatitems())

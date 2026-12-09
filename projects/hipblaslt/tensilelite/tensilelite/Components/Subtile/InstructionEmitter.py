@@ -548,6 +548,8 @@ class InstructionEmitter:
     def emit_lr_inc(self, source, unroll_iter=0):
         """Emit localReadLDSBufferSwap for a single tensor."""
         tensor = source.tensor
+        if tensor=='A' and self.kernel.get('Mxfp8GenRegisterWeights',False) and getattr(self,'_mxfp8FixedTile',None) is not None:
+            return []
         tc = {'A': 'A', 'B': 'B', 'SA': 'MXSA', 'SB': 'MXSB'}.get(tensor, tensor)
         module = Module()
         # Dual-period MXFP8: the scale LDS double-buffer is driven on the 256-K
@@ -588,6 +590,8 @@ class InstructionEmitter:
     def emit_gr_inc(self, source, unroll_iter=0):
         """Emit globalReadPtrUpdates + globalReadLDSBufferSwap for a single tensor."""
         tensor = source.tensor
+        if tensor=='A' and self.kernel.get('Mxfp8GenWeightWindow',False) and getattr(self,'_mxfp8FixedTile',None) is not None:
+            return []
         tc = {'A': 'A', 'B': 'B', 'SA': 'MXSA', 'SB': 'MXSB'}.get(tensor, tensor)
         if self.kernel.get('Mxfp8GenScalePreload',False) and tensor in ('SA','SB') and getattr(self,'_mxfp8WholeK',False):
             return []
@@ -605,10 +609,11 @@ class InstructionEmitter:
             module.add(globalReadPtrUpdates(tc, self.writer, self.kernel, hold,
                                             getattr(source, 'tightenLimit', False)))
         if getattr(self, '_mxfp8WholeK', False):
-            module.add(SAddU32(dst=sgpr('LocalWriteBaseAddr'+tc),
-                              src0=sgpr('LocalWriteBaseAddr'+tc),
-                              src1=self.writer.ldsTotalSize,
-                              comment='whole-K native GR stage advance'))
+            if not (tensor=='A' and self.kernel.get('Mxfp8GenRegisterWeights',False) and getattr(self,'_mxfp8FixedTile',None) is not None):
+                module.add(SAddU32(dst=sgpr('LocalWriteBaseAddr'+tc),
+                                  src0=sgpr('LocalWriteBaseAddr'+tc),
+                                  src1=self.writer.ldsTotalSize,
+                                  comment='whole-K native GR stage advance'))
         else:
             module.add(globalReadLDSBufferSwap(tc, self.writer, self.kernel))
         return list(module.flatitems())
@@ -1049,8 +1054,9 @@ class InstructionEmitter:
                                     em.instructions = [SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1),
                                         SCBranchSCC1(labelName=skip.getLabelName()),*em.instructions,skip]
                         if em.opType == 'wait_gr' and (preloop or fixed is not None):
-                            # PLR1 slot0 consumes current-high; slot1 consumes
-                            # next-low, or next-high with cross-half prefetch.
+                            # Native PLR1 reads the current tile's high half in slot 0,
+                            # then the next tile's low half in slot 1. Cross-half
+                            # prefetch also consumes the next tile's high half.
                             target = ((0,0) if preloop else
                                       (fixed,1) if ki==0 else
                                       (fixed+1,1 if self.kernel.get('Mxfp8GenCrossTilePrefetch',False) else 0))
