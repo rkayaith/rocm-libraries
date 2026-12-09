@@ -82,8 +82,13 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             module.add(SAddCU32(dst=reg('Srd'+tc,1), src0=reg('Address'+tc,1), src1=0))
             module.add(SMovB32(dst=reg('Srd'+tc,2), src=records))
             module.add(SMovB32(dst=reg('Srd'+tc,3), src='Srd127_96'))
+    if kernel.get("Mxfp8GenScalePreload",False):
+        from .Mxfp8ScalePanels import emitScalePanels, emitPanelReadBases
+        module.add(emitScalePanels(writer,kernel))
     for atom in atoms:
         module.add(atom)
+    if kernel.get("Mxfp8GenScalePreload",False):
+        module.add(emitPanelReadBases(writer))
     module.add(SBranch(labelName=ready.getLabelName()))
     module.add(fallback)
     if kernel.get('Mxfp8GenKernargPreloadLoads',False):

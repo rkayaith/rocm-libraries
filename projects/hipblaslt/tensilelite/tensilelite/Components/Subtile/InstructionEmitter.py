@@ -524,6 +524,24 @@ class InstructionEmitter:
         if tensor in ('SA', 'SB') and getattr(self.config, 'dualPeriodScale', False) \
                 and unroll_iter > 0:
             return []
+        if self.kernel.get('Mxfp8GenScalePreload',False) and tensor in ('SA','SB'):
+            ti = self.tileInfoMap[tensor]
+            advance = 8 if tensor == 'SA' else 256
+            if getattr(self,'_mxfp8WholeK',False):
+                return [VAddU32(dst=vgpr(v),src0=advance,src1=vgpr(v),comment='native scale panel LR advance') for v in ti.sharedVgprLROffset]
+            if getattr(self,'_mxfp8Preloop',False):
+                ordinary=Label(self.writer.labels.getNameInc('Mxfp8ScaleOrdinaryLR'),'')
+                done=Label(self.writer.labels.getNameInc('Mxfp8ScalePanelLRDone'),'')
+                module.add(SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1))
+                module.add(SCBranchSCC0(labelName=ordinary.getLabelName()))
+                for v in ti.sharedVgprLROffset:
+                    module.add(VAddU32(dst=vgpr(v),src0=advance,src1=vgpr(v)))
+                from rocisa.instruction import SBranch
+                module.add(SBranch(labelName=done.getLabelName()))
+                module.add(ordinary)
+                module.add(localReadLDSBufferSwap(tc,self.writer,self.kernel))
+                module.add(done)
+                return list(module.flatitems())
         if getattr(self, '_mxfp8WholeK', False):
             ti = self.tileInfoMap[tensor]
             for v in ti.sharedVgprLROffset:
@@ -537,6 +555,8 @@ class InstructionEmitter:
         """Emit globalReadPtrUpdates + globalReadLDSBufferSwap for a single tensor."""
         tensor = source.tensor
         tc = {'A': 'A', 'B': 'B', 'SA': 'MXSA', 'SB': 'MXSB'}.get(tensor, tensor)
+        if self.kernel.get('Mxfp8GenScalePreload',False) and tensor in ('SA','SB') and getattr(self,'_mxfp8WholeK',False):
+            return []
         hold = getattr(source, 'holdOnLastIter', False)
         module = Module()
         if tensor in ('SA', 'SB'):
@@ -973,7 +993,7 @@ class InstructionEmitter:
                             for inst in em.instructions:
                                 if isinstance(inst,BufferLoadB128):
                                     self.writer._mxfp8Requests[id(inst)] = (inst,(role,tile,half))
-                            if role == 'A' and tile < 3:
+                            if role == 'A' and tile < 3 or self.kernel.get('Mxfp8GenScalePreload',False) and role in ('SA','SB'):
                                 skip = Label(self.writer.labels.getNameInc('Mxfp8EarlyAConsumed'), '')
                                 em.instructions = [SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1),
                                     SCBranchSCC1(labelName=skip.getLabelName()),*em.instructions,skip]

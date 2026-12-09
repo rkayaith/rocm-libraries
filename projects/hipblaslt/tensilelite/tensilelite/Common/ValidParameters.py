@@ -299,6 +299,7 @@ validParameters = { # we need to make sure this matches develop
     "Mxfp8GenPreloadEntry": [False, True],
     "Mxfp8GenKernargPreloadLoads": [False, True],
     "Mxfp8GenCompactScales": [False, True],
+    "Mxfp8GenScalePreload": [False, True],
     "Mxfp8GenFullUnroll": [False, True],
     "Mxfp8GenLdsRing": [False, True],
     "Mxfp8GenOutputStoreHint": [False, True],
