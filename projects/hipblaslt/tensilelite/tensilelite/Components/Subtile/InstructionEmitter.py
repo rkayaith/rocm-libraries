@@ -530,6 +530,12 @@ class InstructionEmitter:
                          comment="Wait for LR to complete")]
 
     def emit_sync(self):
+        if (self.kernel.get('Mxfp8GenFullUnroll',False)
+                and self.kernel['NumThreads']==self.kernel['WavefrontSize']
+                and getattr(self,'_mxfp8FixedTile',None) is not None):
+            # The exact fixed owner has one wave. Native request waits still
+            # order its DTL/DS consumers; there is no second wave to rendezvous.
+            return []
         return [SBarrier(comment="Barrier")]
 
     def emit_inline(self, source):
