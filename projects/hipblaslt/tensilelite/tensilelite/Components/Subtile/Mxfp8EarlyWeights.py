@@ -11,6 +11,7 @@ from rocisa.instruction import (SMovB32, SMulI32, SAddU32, SAddCU32, SNop,
 def emitEarlyWeights(writer, kernel, rawWg):
     module = Module('Mxfp8 native early A')
     writer._mxfp8PreloadedRequests = []
+    shuffled=kernel.get('Mxfp8GenPreshuffle',False)
     with writer.allocTmpSgpr(6, alignment=4, tag='mxfp8EarlyAResource') as st:
         srd, stride, wave, tmp = st.idx, st.idx+4, st.idx+5, st.idx+5
         v = writer.vgprPool.checkOut(4, tag='mxfp8EarlyARowMajor')
@@ -18,9 +19,9 @@ def emitEarlyWeights(writer, kernel, rawWg):
         module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(rawWg),src1=kernel["MacroTile0"]*1280))
         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(writer.sgprs['AddressA']),src1=sgpr(tmp)))
         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
-        module.add(SMovB32(dst=sgpr(srd+2),src=(kernel["MacroTile0"]-1)*1280+256))
+        module.add(SMovB32(dst=sgpr(srd+2),src=kernel["MacroTile0"]*1280 if shuffled else (kernel["MacroTile0"]-1)*1280+256))
         module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
-        module.add(SMovB32(dst=sgpr(stride),src=1280))
+        module.add(SMovB32(dst=sgpr(stride),src=16 if shuffled else 1280))
         module.add(VLShiftRightB32(dst=vgpr(fix),shiftHex=6,src=vgpr('Serial')))
         module.add(SNop(waitState=0))
         module.add(VReadfirstlaneB32(dst=sgpr(wave),src=vgpr(fix)))
@@ -33,35 +34,38 @@ def emitEarlyWeights(writer, kernel, rawWg):
         module.add(VAndB32(dst=vgpr(fix),src0=1,src1=vgpr(fix)))
         module.add(VLShiftLeftB32(dst=vgpr(fix),shiftHex=2,src=vgpr(fix)))
         from rocisa.instruction import VXorB32, SLShiftLeftB32
-        module.add(VXorB32(dst=vgpr(col),src0=vgpr(col),src1=vgpr(fix)))
+        if True:
+            module.add(VXorB32(dst=vgpr(col),src0=vgpr(col),src1=vgpr(fix)))
         module.add(SLShiftLeftB32(dst=sgpr(wave),shiftHex=11,src=sgpr(wave)))
         for tile in range(3):
             for read in range(2):
                 if read:
                     module.add(VAddU32(dst=vgpr(row),src0=8,src1=vgpr(row)))
-                    module.add(VAndB32(dst=vgpr(fix),src0=3,src1=vgpr(col)))
-                    module.add(VAddU32(dst=vgpr(fix),src0=2,src1=vgpr(fix)))
-                    module.add(VAndB32(dst=vgpr(fix),src0=3,src1=vgpr(fix)))
-                    module.add(VAndB32(dst=vgpr(col),src0=4,src1=vgpr(col)))
-                    module.add(VAddU32(dst=vgpr(col),src0=vgpr(col),src1=vgpr(fix)))
+                    if True:
+                        module.add(VAndB32(dst=vgpr(fix),src0=3,src1=vgpr(col)))
+                        module.add(VAddU32(dst=vgpr(fix),src0=2,src1=vgpr(fix)))
+                        module.add(VAndB32(dst=vgpr(fix),src0=3,src1=vgpr(fix)))
+                        module.add(VAndB32(dst=vgpr(col),src0=4,src1=vgpr(col)))
+                        module.add(VAddU32(dst=vgpr(col),src0=vgpr(col),src1=vgpr(fix)))
                 module.add(VMulLOU32(dst=vgpr(addr),src0=sgpr(stride),src1=vgpr(row)))
-                module.add(VLShiftLeftB32(dst=vgpr(fix),shiftHex=4,src=vgpr(col)))
+                module.add(VLShiftLeftB32(dst=vgpr(fix),shiftHex=8 if shuffled else 4,src=vgpr(col)))
                 module.add(VAddU32(dst=vgpr(addr),src0=vgpr(addr),src1=vgpr(fix)))
                 for half in range(2):
-                    module.add(SAddU32(dst=mgpr(0),src0=sgpr(wave),src1=tile*writer.ldsTotalSize+read*1024+half*(kernel["MacroTile0"]*128-128)))
+                    module.add(SAddU32(dst=mgpr(0),src0=sgpr(wave),src1=tile*writer.ldsTotalSize+read*1024+half*(kernel["MacroTile0"]*128-(2048 if shuffled else 128))))
                     module.add(SNop(waitState=0))
                     module.add(BufferLoadB128(dst=None,vaddr=vgpr(addr),saddr=sgpr(srd,4),soffset=0,
-                        mubuf=MUBUFModifiers(offen=True,lds=True,nt=True,offset12=half*128)))
+                        mubuf=MUBUFModifiers(offen=True,lds=True,nt=True,offset12=half*(2048 if shuffled else 128))))
                     writer._mxfp8PreloadedRequests.append(('A',tile,half))
             # Reset the second cooperative row and its rotation for the next tile.
             from rocisa.instruction import VSubU32
             module.add(VSubU32(dst=vgpr(row),src0=vgpr(row),src1=8))
-            module.add(VAndB32(dst=vgpr(fix),src0=3,src1=vgpr(col)))
-            module.add(VAddU32(dst=vgpr(fix),src0=2,src1=vgpr(fix)))
-            module.add(VAndB32(dst=vgpr(fix),src0=3,src1=vgpr(fix)))
-            module.add(VAndB32(dst=vgpr(col),src0=4,src1=vgpr(col)))
-            module.add(VAddU32(dst=vgpr(col),src0=vgpr(col),src1=vgpr(fix)))
-            module.add(SAddU32(dst=sgpr(srd),src0=sgpr(srd),src1=256))
+            if True:
+                module.add(VAndB32(dst=vgpr(fix),src0=3,src1=vgpr(col)))
+                module.add(VAddU32(dst=vgpr(fix),src0=2,src1=vgpr(fix)))
+                module.add(VAndB32(dst=vgpr(fix),src0=3,src1=vgpr(fix)))
+                module.add(VAndB32(dst=vgpr(col),src0=4,src1=vgpr(col)))
+                module.add(VAddU32(dst=vgpr(col),src0=vgpr(col),src1=vgpr(fix)))
+            module.add(SAddU32(dst=sgpr(srd),src0=sgpr(srd),src1=4096 if shuffled else 256))
             module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(srd+1),src1=0))
         writer.vgprPool.checkIn(v)
     module.add(SMovB32(dst=sgpr('Mxfp8EarlyA'),src=1))
