@@ -193,6 +193,11 @@ class InstructionEmitter:
                 for r in range(8):
                     aTile.append(self.writer._mxfp8WeightRegs+self._mxfp8FixedTile*16+subIterK*8+r)
             bTile = self.vgprTilesB[tile_maps['B'][groupB]]
+            if self.kernel.get('Mxfp8GenCrossTilePrefetch',False) and getattr(self,'_mxfp8FixedTile',None) is not None and subIterK==1:
+                from .Kernel import RegisterTileInfo
+                bTile=RegisterTileInfo(self.writer.vgprPool)
+                for r in range(8):
+                    bTile.append(self.writer._mxfp8CrossBRegs+(self._mxfp8FixedTile%2)*16+b*8+r)
             dTile = self.dtileInfo.vgprTiles[a + b * self.dtileInfo.localMMATileGrid[0]]
 
             if self.hasScale:
@@ -274,6 +279,11 @@ class InstructionEmitter:
                     subtileK = local_k // subtileShapeK
                     subIterK_within = local_k % subtileShapeK
                     dstTile = vgprTiles[tile_map[tileId]]
+                    if tensor=='B' and self.kernel.get('Mxfp8GenCrossTilePrefetch',False) and getattr(self,'_mxfp8FixedTile',None) is not None and placement.tiles.subIterK_start==1:
+                        from .Kernel import RegisterTileInfo
+                        dstTile=RegisterTileInfo(self.writer.vgprPool)
+                        for r in range(8):
+                            dstTile.append(self.writer._mxfp8CrossBRegs+(self._mxfp8FixedTile%2)*16+tileId*8+r)
                     swizzled = self.writer.states.subtileLdsSwizzle
                     module.add(emitSingleDsRead(
                         ti, tileId, subtileK, subIterK_within, dstTile, swizzled=swizzled))
@@ -992,6 +1002,10 @@ class InstructionEmitter:
                     handler = self._dispatch.get(em.opType)
                     if handler:
                         em.instructions = handler(em, unroll_iter)
+                    if self.kernel.get('Mxfp8GenCrossTilePrefetch',False) and getattr(self,'_mxfp8FixedTile',None) is not None and em.opType=='lr' and em.source.tensor=='B' and em.source.tiles.subIterK_start==1:
+                        t=self._mxfp8FixedTile
+                        self.writer._mxfp8CrossHalfReads.setdefault(t,[]).extend(em.instructions)
+                        if t>0:em.instructions=[]
                     if self.kernel.get('Mxfp8GenRegisterWeights',False) and getattr(self,'_mxfp8Preloop',False) and em.opType=='lr' and em.source.tensor=='A':
                         skip=Label(self.writer.labels.getNameInc('Mxfp8RegisterAReady'),'')
                         em.instructions=[SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1),SCBranchSCC1(labelName=skip.getLabelName()),*em.instructions,skip]

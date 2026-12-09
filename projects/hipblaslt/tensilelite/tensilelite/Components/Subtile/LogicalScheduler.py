@@ -7696,13 +7696,21 @@ class LogicalScheduler:
         # native GR advance selects stage 2, then 3, then 4.
         for tile in range(3):
             ui = tile % self.unroll_factor
-            module.add(self._emitLoop(writer, kernel, "MXFP8_FIXED_MAIN_%u" % tile,
-                                      self._mxfp8EarlyMain[tile] if kernel.get("Mxfp8GenKernargPreloadLoads",False) else main[ui]))
+            body=self._emitLoop(writer, kernel, "MXFP8_FIXED_MAIN_%u" % tile,
+                                      self._mxfp8EarlyMain[tile] if kernel.get("Mxfp8GenKernargPreloadLoads",False) else main[ui])
+            if kernel.get("Mxfp8GenCrossTilePrefetch",False):
+                from .Mxfp8LocalPipeline import prefetchHalf
+                body=prefetchHalf(body,writer._mxfp8CrossHalfReads[tile+1])
+            module.add(body)
             module.add(SSubU32(dst=sgpr("LoopCounterL"), src0=sgpr("LoopCounterL"), src1=1))
         ngll_ui = 3 % self.unroll_factor
         nll_ui = 4 % self.unroll_factor
-        module.add(self._emitNgllMaybeFused(writer, kernel, "MXFP8_FIXED_NGLL",
-                                           ngll[ngll_ui]))
+        body=self._emitNgllMaybeFused(writer, kernel, "MXFP8_FIXED_NGLL",ngll[ngll_ui])
+        if kernel.get("Mxfp8GenCrossTilePrefetch",False):
+            from .Mxfp8LocalPipeline import prefetchHalf
+            for inst in writer._mxfp8CrossHalfReads[4]:
+                body.add(inst)
+        module.add(body)
         module.add(self._emitNllMaybeFused(writer, kernel, "MXFP8_FIXED_NLL",
                                           nll[nll_ui],
                                           fusedExitLabel=fusedExitLabel,

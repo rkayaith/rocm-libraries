@@ -4010,6 +4010,9 @@ class KernelWriterAssembly(KernelWriter):
     module.addComment2("Allocate Resources")
     moduleArgs = Module("load arguments")
     moduleRegInit = Module("Init regs")
+    if kernel.get('Mxfp8GenCrossTilePrefetch',False):
+      self._mxfp8CrossBRegs=self.vgprPool.checkOutAligned(32,4,tag='mxfp8CrossHalfB')
+      self._mxfp8CrossHalfReads={}
     if kernel.get('Mxfp8GenRegisterWeights',False):
       self._mxfp8WeightRegs=self.vgprPool.checkOutAligned(80,4,tag='mxfp8WholeKWeightTiles')
     if kernel.get('Mxfp8GenKernargPreloadLoads', False):

@@ -231,6 +231,10 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
 
     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
+    if not state.get("Mxfp8GenCrossTilePrefetch",False):
+      requiredParametersTemp.discard("Mxfp8GenCrossTilePrefetch")
+    else:
+      requiredParametersTemp.add("Mxfp8GenCrossTilePrefetch")
     if not state.get("Mxfp8GenMfmaInterleave",False):
       requiredParametersTemp.discard("Mxfp8GenMfmaInterleave")
     else:

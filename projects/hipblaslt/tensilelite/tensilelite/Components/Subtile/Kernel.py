@@ -1769,6 +1769,8 @@ def mainLoop(writer, kernel):
     module.add(SNop(waitState=0, comment="nop after SSetReg"))
 
   module.add(scheduler.emitMainAndExitLoops(writer, kernel, tensorParametersA, tensorParametersB))
+  if kernel.get("Mxfp8GenCrossTilePrefetch",False):
+    writer.vgprPool.checkIn(writer._mxfp8CrossBRegs)
   if kernel.get("Mxfp8GenRegisterWeights",False):
     writer.vgprPool.checkIn(writer._mxfp8WeightRegs)
 

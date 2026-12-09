@@ -37,3 +37,11 @@ def partialWaits(module):
         out.append(inst)
     module.setItems(out);return module
 
+
+def prefetchHalf(module,reads):
+    """Place the next half's native mapped atoms after its LR base advances."""
+    from rocisa.instruction import MFMAInstruction,MXMFMAInstruction
+    items=list(module.flatitems())
+    last=max(i for i,x in enumerate(items) if isinstance(x,(MFMAInstruction,MXMFMAInstruction)))
+    items[last:last]=reads
+    module.setItems(items);return module
