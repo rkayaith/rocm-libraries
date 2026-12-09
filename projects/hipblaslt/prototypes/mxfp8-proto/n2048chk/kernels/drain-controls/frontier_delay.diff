@@ -1,0 +1,225 @@
+--- kernels/rebuilt/epilogue_overlap.s
++++ kernels/drain-controls/frontier_delay.s
+@@ -980,7 +980,7 @@
+ v_accvgpr_write_b32 a45, 0
+ v_accvgpr_write_b32 a46, 0
+ v_accvgpr_write_b32 a47, 0
+-s_waitcnt vmcnt(18)
++s_waitcnt vmcnt(0)
+ s_barrier
+ ds_read_b32 v18, v198 offset:0   // SA(0) K half 0 (compact)
+ ds_read_b32 v220, v198 offset:4   // SA(0) K half 1 (compact)
+@@ -1015,7 +1015,8 @@
+ s_mov_b32 s97, 1
+ label_N8_Loop:
+ /* K tile 0 */
+-s_waitcnt vmcnt(12) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v18, v219, v18
+ v_lshrrev_b32 v220, v219, v220
+ s_barrier
+@@ -1104,7 +1105,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[44:51], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 1 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v19, v219, v19
+ v_lshrrev_b32 v221, v219, v221
+ s_barrier
+@@ -1193,7 +1195,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[184:191], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 2 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v18, v219, v18
+ v_lshrrev_b32 v220, v219, v220
+ s_barrier
+@@ -1282,7 +1285,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[248:255], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 3 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v19, v219, v19
+ v_lshrrev_b32 v221, v219, v221
+ s_barrier
+@@ -1371,7 +1375,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[44:51], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 4 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v18, v219, v18
+ v_lshrrev_b32 v220, v219, v220
+ s_barrier
+@@ -1460,7 +1465,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[184:191], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 5 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v19, v219, v19
+ v_lshrrev_b32 v221, v219, v221
+ s_barrier
+@@ -1549,7 +1555,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[248:255], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 6 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v18, v219, v18
+ v_lshrrev_b32 v220, v219, v220
+ s_barrier
+@@ -1638,7 +1645,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[44:51], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 7 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v19, v219, v19
+ v_lshrrev_b32 v221, v219, v221
+ s_barrier
+@@ -1727,7 +1735,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[184:191], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 8 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v18, v219, v18
+ v_lshrrev_b32 v220, v219, v220
+ s_barrier
+@@ -1816,7 +1825,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[248:255], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 9 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v19, v219, v19
+ v_lshrrev_b32 v221, v219, v221
+ s_barrier
+@@ -1905,7 +1915,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[44:51], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 10 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v18, v219, v18
+ v_lshrrev_b32 v220, v219, v220
+ s_barrier
+@@ -1994,7 +2005,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[184:191], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 11 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v19, v219, v19
+ v_lshrrev_b32 v221, v219, v221
+ s_barrier
+@@ -2086,7 +2098,8 @@
+ s_cmp_eq_u32 s97, 0
+ s_cbranch_scc0 label_N8_Loop
+ /* K tile 12 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v18, v219, v18
+ v_lshrrev_b32 v220, v219, v220
+ s_barrier
+@@ -2175,7 +2188,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[44:51], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 13 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v19, v219, v19
+ v_lshrrev_b32 v221, v219, v221
+ s_barrier
+@@ -2264,7 +2278,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[184:191], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 14 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v18, v219, v18
+ v_lshrrev_b32 v220, v219, v220
+ s_barrier
+@@ -2353,7 +2368,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[248:255], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 15 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v19, v219, v19
+ v_lshrrev_b32 v221, v219, v221
+ s_barrier
+@@ -2442,7 +2458,8 @@
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[44:51], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 16 */
+-s_waitcnt vmcnt(20) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v18, v219, v18
+ v_lshrrev_b32 v220, v219, v220
+ s_barrier
+@@ -2511,7 +2528,8 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[40:43], v[176:183], v[140:147], a[40:43], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[184:191], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ /* K tile 17 */
+-s_waitcnt vmcnt(14) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v19, v219, v19
+ v_lshrrev_b32 v221, v219, v221
+ s_barrier
+@@ -2586,7 +2604,8 @@
+ s_load_dwordx8 s[80:87], s[0:1], 176
+ s_load_dword s88, s[0:1], 224
+ /* K tile 18 */
+-s_waitcnt vmcnt(8) lgkmcnt(0)
++s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v18, v219, v18
+ v_lshrrev_b32 v220, v219, v220
+ s_barrier
+@@ -2683,6 +2702,7 @@
+ s_addc_u32 s1, s1, 0
+ /* K tile 19 */
+ s_waitcnt vmcnt(0) lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_lshrrev_b32 v19, v219, v19
+ v_lshrrev_b32 v221, v219, v221
+ /* Raw-ABI epilogue setup overlapped with K tile18. */
+@@ -2915,6 +2935,7 @@
+ v_cvt_pk_bf16_f32 v51, v98, v99
+ ds_write_b64 v194, v[50:51] offset:21792
+ s_waitcnt lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ s_barrier
+ ds_read_b128 v[168:171], v197 offset:0
+ ds_read_b128 v[172:175], v197 offset:4352
+@@ -2937,6 +2958,7 @@
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[184:187], v195, s[12:15], 0 offen offset:0 nt
+ s_waitcnt lgkmcnt(0)
++s_nop 31 // diagnostic frontier drain
+ v_add_u32 v195, s9, v195
+ buffer_store_dwordx4 v[188:191], v195, s[12:15], 0 offen offset:0 nt
+ s_endpgm

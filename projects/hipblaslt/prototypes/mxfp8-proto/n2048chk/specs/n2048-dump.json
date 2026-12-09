@@ -1,0 +1,158 @@
+[
+  {
+    "shape": "2048_5120_1152",
+    "M": 1152,
+    "N": 2048,
+    "K": 5120,
+    "id": "plsinkeep3-2048_5120_1152",
+    "slots": 26,
+    "sustained_required": false,
+    "variants": [
+      {
+        "label": "decoupled_barriers",
+        "spec": "decoupled_barriers=p:/workspace/kernels/2048_5120_1152-decoupled_barriers.s:198:0:asis=1,cap=/workspace/legacy-cap",
+        "sha256": "bb39941529ce4b4dabaaefca0c7b7ea9c1665bb94022f467de5cbd9d186cc269",
+        "kind": "hand-patched assembly",
+        "historical_label": "e2t",
+        "hazard_scan": {
+          "sites": 0,
+          "counts": {}
+        }
+      },
+      {
+        "label": "frozen",
+        "spec": "frozen=p:/workspace/inputs/original-kernels/2048_5120_1152-decoupled_barriers.s:198:0:asis=1,cap=/workspace/legacy-cap",
+        "sha256": "bb39941529ce4b4dabaaefca0c7b7ea9c1665bb94022f467de5cbd9d186cc269",
+        "kind": "hand-patched assembly",
+        "historical_label": "e2t",
+        "hazard_scan": {
+          "sites": 0,
+          "counts": {}
+        }
+      }
+    ],
+    "path_rows": [
+      {
+        "label": "prod",
+        "description": "hipBLASLt default (`hipb_mm`, fresh selected-kernel replay)",
+        "produced_by": "shipped develop library",
+        "kernel_path": "kernels/default/2048_5120_1152.disasm"
+      },
+      {
+        "label": "n2048b-original-chain_base",
+        "description": "`tuned-kernels`: FlyDSL's orientation, MT128x96x256, 4 waves (`MIWaveTile` [2,6], `MIWaveGroup` [4,1]), PGR2, grid 198",
+        "produced_by": "TensileLite on requested branch, recovered config, source defaults; hazard padding only",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_base.s"
+      },
+      {
+        "label": "preshuffle_lds",
+        "description": "AIHPBLAS-5998-preshuffle: COL16_4R16 weights delivered through LDS; original LDS lane map, reads and issue placement retained",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-preshuffle_lds.s"
+      },
+      {
+        "label": "n2048b-original-chain_Pdtv",
+        "description": "preshuffle-to-registers: move COL16_4R16 weights from LDS delivery to direct register loads, retaining the existing weight issue schedule",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Pdtv.s"
+      },
+      {
+        "label": "lean_epilogue",
+        "description": "lean-epilogue: direct BF16 accumulator conversion and two 8-byte stores per lane/subtile; retain original guarded fallback and fused NLL eligibility",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-lean_epilogue.s"
+      },
+      {
+        "label": "n2048b-original-chain_Px4",
+        "description": "wide-output-store: pair two 16-row subtiles with lane swaps, six 16-byte stores per lane; lean conversion already present",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Px4.s"
+      },
+      {
+        "label": "n2048b-final1_d",
+        "description": "+ `direct-epilogue-entry`: lean store entered straight from the last K iteration (no tail-loop, GSU or post-loop path selection, no epilogue kernel-argument loads or guards, alpha = 1 assumed), last token tile clipped by the output buffer bounds",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-final1_d.s"
+      },
+      {
+        "label": "n2048b-final1_ds",
+        "description": "+ `whole-line-output-store` (replaces the lane swap): tile staged in LDS, every store instruction writes 4 whole 256-byte token rows (FlyDSL's `store_tile`)",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-final1_ds.s"
+      },
+      {
+        "label": "decoupled_barriers",
+        "description": "decoupled-weight-waits: re-emitted two-stage loop with one barrier per K tile and one-tile/two-buffer weight lookahead; current-tile LDS reads, no read prefetch",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-decoupled_barriers.s"
+      },
+      {
+        "label": "lds_read_prefetch_only",
+        "description": "lds-read-prefetch: next-tile LDS reads during the current MFMAs, retaining one-tile/two-buffer weight lookahead",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-lds_read_prefetch_only.s"
+      },
+      {
+        "label": "n2048b-final1_e2t",
+        "description": "prefetch-lookahead: weights two K tiles ahead in three register buffers; same two-stage loop, one barrier per K tile and next-tile LDS reads",
+        "produced_by": "hand-written loop (assembly)",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2t.s"
+      },
+      {
+        "label": "load_spread_even2",
+        "description": "load-spread: final even placement of global loads across 24 MFMAs, applied once at first handwritten-loop emission",
+        "produced_by": "hand-written loop (assembly)",
+        "kernel_path": "kernels/2048_5120_1152-load_spread_even2.s"
+      },
+      {
+        "label": "n2048b-final1_e2d",
+        "description": "+ `scale-preload`: whole-K scale panels in LDS, per-tile scale loads removed",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2d.s"
+      },
+      {
+        "label": "n2048b-final1_e3ws",
+        "description": "+ `specialized-prologue`: generic prologue replaced by closed-form setup, first two weight K tiles issued first",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e3ws.s"
+      },
+      {
+        "label": "rotgap-timex1-chain-n2048_b2",
+        "description": "lds-ring: final 4-stage activation ring, relocated scale panels and output staging; applied once from 2 stages",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/2048_5120_1152-rotgap-timex1-chain-n2048_b2.s"
+      },
+      {
+        "label": "widerow-JN-fwd_w1",
+        "description": "+ `wide-row-activation-copies`: 6 copies per wave of 4 token rows \u00d7 the whole 256-byte K tile, instead of 8 rows \u00d7 the generated layout's 128-byte K halves",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/2048_5120_1152-widerow-JN-fwd_w1.s"
+      },
+      {
+        "label": "widerow-JN-fwd_w1f",
+        "description": "+ `copy-issue-order`: weight loads before the activation copies within the spread (FlyDSL's weights-first order)",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/2048_5120_1152-widerow-JN-fwd_w1f.s"
+      },
+      {
+        "label": "widerow-JN-fwd_w1fc",
+        "description": "+ `AIHPBLAS-5999-compact-scales`: weight scales from the compact 32\u00d732 tensor",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/2048_5120_1152-widerow-JN-fwd_w1fc.s"
+      },
+      {
+        "label": "nt2048-r1-2048_5120_1152_nt",
+        "description": "+ `output-store-hint`: non-temporal output stores",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/2048_5120_1152-nt2048-r1-2048_5120_1152_nt.s"
+      }
+    ],
+    "final": "nt2048-r1-2048_5120_1152_nt",
+    "tuned_label": "n2048b-original-chain_base",
+    "source_commit": "95f5643a7981717bf6516c73a8050afc10c242cc",
+    "physical_gpu": 7,
+    "bdf": "0000:f5:00.0",
+    "source_task": "split5998",
+    "orders": 3
+  }
+]

@@ -1,0 +1,17 @@
+--- kernels/rebuilt/epilogue_overlap.s
++++ kernels/safe-chain/epilogue_overlap.s
+@@ -839,7 +839,13 @@
+ v_add_u32 v198, 98304, v198   // SA read: PA + 256 w + l/16 (compact)
+ s_add_u32 m0, s99, 98304
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dword v208, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0 lds   // SA compact row
++buffer_load_dword v209, v208, s[sgprSrdMXSA:sgprSrdMXSA+3], 0 offen offset:0   // SA compact row
++s_waitcnt vmcnt(0) // ordinary compact-scale load complete
++v_and_b32 v210, 63, v0
++v_lshlrev_b32 v210, 2, v210
++v_add_u32 v210, v198, v210
++ds_write_b32 v210, v209
++s_waitcnt lgkmcnt(0) // explicit compact-scale LDS publication
+ s_add_u32 m0, s97, 118784
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v213, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds   // SB panel round 0
