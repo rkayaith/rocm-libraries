@@ -788,6 +788,8 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenLdsReadPrefetch": [False]})
 
 defaultBenchmarkCommonParameters.append({"Mxfp8GenPrologueTrim": [False]})
 
+defaultBenchmarkCommonParameters.append({"Mxfp8GenPreloadEntry": [False]})
+
 defaultSolution = {}
 for paramDict in defaultBenchmarkCommonParameters:
     for key, value in paramDict.items():

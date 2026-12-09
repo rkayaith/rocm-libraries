@@ -81,6 +81,20 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
                     mubuf=MUBUFModifiers(offen=True, offset12=1024*i, nt=True)))
             advance("A", 4096)
 
+        rawFallback = None
+        if entry and entry.get("direct", False):
+            rawFallback = Label(writer.labels.getNameInc("Mxfp8PreloadFallback"), "")
+            pre = entry["preload"]
+            for reg, value in [(pre,1),(pre+4,4096),(pre+5,32),(pre+6,1),(pre+7,1280),(pre+2,0x40010001),(pre+3,128)]:
+                module.add(SMovB32(dst=sgpr(stage), src=value))
+                module.add(SCmpEQU32(src0=sgpr(reg), src1=sgpr(stage)))
+                module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
+            module.add(SAddU32(dst=sgpr("KernArgAddress"), src0=sgpr("KernArgAddress"), src1=entry["commonBytes"]))
+            module.add(SAddCU32(dst=sgpr("KernArgAddress+1"), src0=sgpr("KernArgAddress+1"), src1=0))
+            module.add(entry["loads"])
+            module.add(entry["moves"])
+            module.add(SMovB32(dst=sgpr(entry["argType"]), src=0))
+            module.add(SMovB32(dst=sgpr(entry["gemms"]), src=1))
         if entry:
             module.add(VMovB32(dst=vgpr("Serial"), src=vgpr(0)))
             bgr, sgr, blr0, blr1, slrA, slrB, sel, wave = [scratch+9+i for i in range(8)]
@@ -287,4 +301,9 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
     for reg in ([weights,scratch] if lrPrefetch else [weights,operands,scratch]):
         writer.vgprPool.checkIn(reg)
     module.add(fallback)
+    if rawFallback is not None:
+        # Direct entry already converted the argument pointer. Its deferred
+        # guard failure rejoins after the ordinary preload conversion.
+        module.add(SBranch(labelName=entry["ready"].getLabelName()))
+        module.add(rawFallback)
     return module

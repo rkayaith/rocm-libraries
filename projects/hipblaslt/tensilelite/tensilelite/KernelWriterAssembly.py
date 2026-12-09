@@ -4128,6 +4128,10 @@ class KernelWriterAssembly(KernelWriter):
           for i in range(64 - total_inst_dwords):
             moduleArgs.add(SNop(waitState=0, comment=""))
         moduleArgs.add(Label("Preload_Offset_Start", ""))
+        if kernel.get("Mxfp8GenPreloadEntry", False):
+          self._mxfp8PreloadEntryModule = Module("Mxfp8 direct preload entry")
+          moduleArgs.add(self._mxfp8PreloadEntryModule)
+
         if kernel.get("Mxfp8GenKernargPreloadLoads", False):
           moduleArgs.add(SMovB32(dst=sgpr("Mxfp8EarlyA"), src=0))
         # Common args preload
@@ -4160,17 +4164,21 @@ class KernelWriterAssembly(KernelWriter):
         moduleArgs.add(SAddU32(dst=sgpr("KernArgAddress"), src0=sgpr("KernArgAddress"), src1=hex(self.states.userArgsInfo.commonArgsSize), comment="Shift common args"))
         moduleArgs.add(SAddCU32(dst=sgpr("KernArgAddress+1"), src0=sgpr("KernArgAddress+1"), src1=0))
         self.argLoader.resetOffset()
-        moduleArgs.addModuleAsFlatItems(self.getKernelArgLoadModule(kernel, sgprStart, load, self.states.numSgprPreload - self.states.userArgsInfo.commonArgsNum))
+        preloadLoads = self.getKernelArgLoadModule(kernel, sgprStart, load, self.states.numSgprPreload - self.states.userArgsInfo.commonArgsNum)
+        moduleArgs.addModuleAsFlatItems(preloadLoads)
+        preloadMoves = Module("preloaded argument copies")
+
         i = self.states.userArgsInfo.commonArgsNum
         while i < self.states.numSgprPreload:
           dstIndex = sgprStart+i-self.states.userArgsInfo.commonArgsNum
           srcIndex = preloadSgprStartIdx+i
           if (i + 1 < self.states.numSgprPreload) and (dstIndex % 2 == 0) and (srcIndex % 2 == 0):
-            moduleArgs.add(SMovB64(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum, 2), src=sgpr(preloadSgprStartIdx+i, 2), comment="move preload data to correct sgpr"))
+            preloadMoves.add(SMovB64(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum, 2), src=sgpr(preloadSgprStartIdx+i, 2), comment="move preload data to correct sgpr"))
             i += 2
           else:
-            moduleArgs.add(SMovB32(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum), src=sgpr(preloadSgprStartIdx+i), comment="move preload data to correct sgpr"))
+            preloadMoves.add(SMovB32(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum), src=sgpr(preloadSgprStartIdx+i), comment="move preload data to correct sgpr"))
             i += 1
+        moduleArgs.add(preloadMoves)
         if kernel.get("Mxfp8GenKernargPreloadLoads", False):
           moduleArgs.add(self.emitMxfp8KernargPreloadLoads(kernel, preloadSgprStartIdx, sgprArgType, sgprPackedArgs, sgprNumsOfGemm))
         if kernel.get("Mxfp8GenSpecializedPrologue", False):
@@ -4180,7 +4188,14 @@ class KernelWriterAssembly(KernelWriter):
           self._mxfp8EntryArgs = dict(preload=preloadSgprStartIdx,
               argType=sgprArgType, gemms=sgprNumsOfGemm,
               sk={n: self.sgprs[n] for n in ["ItersPerTile", "SKItersPerWG", "skGrid"]})
-          moduleArgs.add(self._mxfp8EntryModule)
+          if kernel.get("Mxfp8GenPreloadEntry", False):
+            self._mxfp8EntryArgs.update(direct=True, loads=deepcopy(preloadLoads),
+                moves=deepcopy(preloadMoves), ready=perloadLabelLoadEnd,
+                commonBytes=self.states.userArgsInfo.commonArgsSize)
+            self._mxfp8EntryModule = self._mxfp8PreloadEntryModule
+          else:
+            moduleArgs.add(self._mxfp8EntryModule)
+
 
         moduleArgs.add(SBranch(labelName=perloadLabelLoadEnd.getLabelName()))
         moduleArgs.add(preloadLabelHBM)

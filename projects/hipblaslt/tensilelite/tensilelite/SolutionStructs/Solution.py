@@ -2820,6 +2820,12 @@ class Solution(collections.abc.Mapping):
     if state.get("Mxfp8GenPrologueTrim", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
       reject(state, printRejectionReason, "Mxfp8GenPrologueTrim requires Mxfp8GenPreshuffleRegisters exact-config schedule")
       return
+    if state.get("Mxfp8GenPreloadEntry", False) and not (state.get("Mxfp8GenSpecializedPrologue", False) and state.get("Mxfp8GenPrologueTrim", False)):
+      reject(state, printRejectionReason, "Mxfp8GenPreloadEntry requires specialized-prologue and prologue-trim")
+      return
+    if state.get("Mxfp8GenPreloadEntry", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
+      reject(state, printRejectionReason, "Mxfp8GenPreloadEntry requires Mxfp8GenPreshuffleRegisters exact-config schedule")
+      return
     if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
       pt = state["ProblemType"]
       matches = (
