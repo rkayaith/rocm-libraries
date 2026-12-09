@@ -874,10 +874,6 @@ class TileInfo:
 
     isDTile = isinstance(self.geometry, CDTileGeometry)
     maxAgpr = writer.states.regCaps["PhysicalMaxVgpr"] - writer.states.regCaps["MaxVgpr"] if isDTile else 0
-    if kernel.get("Mxfp8GenEpilogueTrim", False):
-      # MIArchVgpr names the D registers as VGPRs; allocate them from that
-      # pool too, so they cannot alias Serial or the LDS address registers.
-      maxAgpr = 0
 
     for i in range(numMMATiles):
       if isDTile and not kernel["MIArchVgpr"] and writer.agprPool.size() < maxAgpr:
@@ -1479,7 +1475,7 @@ def mainLoop(writer, kernel):
   tensorParametersB = writer.tPB
 
   pgr = kernel["PrefetchGlobalRead"]
-  assert pgr in (0, 1, 2, 3), "SubtileBasedKernel only supports PGR=0..3, got PGR=%d" % pgr
+  assert pgr in (0, 1, 2), "SubtileBasedKernel only supports PGR=0, PGR=1, and PGR=2, got PGR=%d" % pgr
 
   tiA = writer.states.a.tileInfo
   tiB = writer.states.b.tileInfo
@@ -1772,18 +1768,6 @@ def mainLoop(writer, kernel):
                                comment="enable expert scheduling mode"))
     module.add(SNop(waitState=0, comment="nop after SSetReg"))
 
-  mxfp8ScheduleEnd = None
-  if kernel.get("Mxfp8GenPreshuffleRegisters", False):
-    from .Mxfp8CaseSchedule import emitCaseSchedule
-    mxfp8ScheduleEnd = Label(writer.labels.getNameInc("Mxfp8CaseScheduleEnd"), "")
-    if kernel.get("Mxfp8GenLdsReadPrefetch", False):
-      regs = sorted({r for t in scheduler.vgprTilesB for r in t.regList.indices})
-      assert len(regs) >= 32 and regs[:32] == list(range(regs[0], regs[0]+32))
-      writer._mxfp8CaseBBase = regs[0]
-    module.add(emitCaseSchedule(writer, kernel, mxfp8ScheduleEnd))
-    if kernel.get("Mxfp8GenSpecializedPrologue", False):
-      writer._mxfp8EntryModule.add(emitCaseSchedule(writer, kernel, mxfp8ScheduleEnd, entry=writer._mxfp8EntryArgs))
-
   module.add(scheduler.emitMainAndExitLoops(writer, kernel, tensorParametersA, tensorParametersB))
 
   # gfx1250: disable expert scheduling mode after NLL.
@@ -1850,8 +1834,6 @@ def mainLoop(writer, kernel):
         kernel, tensorParametersA, tensorParametersB,
         -1, None, emitEndLabelOnly=True))
 
-  if mxfp8ScheduleEnd is not None:
-    module.add(mxfp8ScheduleEnd)
   scheduler.deallocVgprTiles(writer)
 
   if unitScaleVgpr >= 0:

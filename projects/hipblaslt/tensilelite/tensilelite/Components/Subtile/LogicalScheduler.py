@@ -5714,7 +5714,7 @@ class LogicalScheduler:
         from rocisa.instruction import SBranch
 
         plain = self._emitLoop(writer, kernel, label, emitted_3d)
-        if not getattr(writer.states, "postLoopStoreInNll", False) or kernel.get("Mxfp8GenLeanEpilogue", False):
+        if not getattr(writer.states, "postLoopStoreInNll", False):
             # The pilot store computes its own compact lane address, so it has
             # no use for the paired-store NGLL write-index lease.
             return plain
@@ -7645,7 +7645,7 @@ class LogicalScheduler:
         """
         from rocisa.code import Module, Label
         from rocisa.container import sgpr
-        from rocisa.instruction import SCmpEQU32, SCBranchSCC0, SSubU32, SBranch
+        from rocisa.instruction import SCmpEQU32, SCBranchSCC0, SSubU32, SBranch, SAddU32
 
         module = Module("Mxfp8FixedFiveTiles")
         fallback = Label(writer.labels.getNameInc("Mxfp8FixedFiveFallback"), "")
@@ -7654,17 +7654,22 @@ class LogicalScheduler:
                             ("SizeJ", 32), ("SizesSum", 1280)]:
             module.add(SCmpEQU32(src0=sgpr(name), src1=value))
             module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+        ring = kernel.get('Mxfp8GenLdsRing', False)
+        main, ngll, nll = ((self._mxfp8RingMain, self._mxfp8RingNgll, self._mxfp8RingNll)
+                           if ring else (self._emitted_per_unroll, self._ngll_per_unroll, self._nll_per_unroll))
+        # Native preloop leaves GR bases at stage 1; each fixed body's
+        # native GR advance selects stage 2, then 3, then 4.
         for tile in range(3):
             ui = tile % self.unroll_factor
             module.add(self._emitLoop(writer, kernel, "MXFP8_FIXED_MAIN_%u" % tile,
-                                      self._emitted_per_unroll[ui]))
+                                      main[ui]))
             module.add(SSubU32(dst=sgpr("LoopCounterL"), src0=sgpr("LoopCounterL"), src1=1))
         ngll_ui = 3 % self.unroll_factor
         nll_ui = 4 % self.unroll_factor
         module.add(self._emitNgllMaybeFused(writer, kernel, "MXFP8_FIXED_NGLL",
-                                           self._ngll_per_unroll[ngll_ui]))
+                                           ngll[ngll_ui]))
         module.add(self._emitNllMaybeFused(writer, kernel, "MXFP8_FIXED_NLL",
-                                          self._nll_per_unroll[nll_ui],
+                                          nll[nll_ui],
                                           fusedExitLabel=fusedExitLabel,
                                           unroll_iter=nll_ui))
         module.add(SBranch(labelName=endLabel.getLabelName()))
@@ -8236,11 +8241,7 @@ class LogicalScheduler:
         self.build_nll()
         self.build_tailloop_pgr0()
 
-        emitter._mxfp8Preloop = kernel.get("Mxfp8GenKernargPreloadLoads", False) and not kernel.get("Mxfp8GenSpecializedPrologue",False)
         emitter.populate(self._preloop_emitted, unroll_iter=0)
-        if emitter._mxfp8Preloop:
-            writer.sgprPool.checkIn(writer.sgprs["Mxfp8EarlyA"])
-        emitter._mxfp8Preloop = False
 
         self._emitted_per_unroll = []
         self._ngll_per_unroll = []
@@ -8257,6 +8258,18 @@ class LogicalScheduler:
             nll_copy = copy.deepcopy(self._nll_emitted)
             emitter.populate(nll_copy, unroll_iter=ui)
             self._nll_per_unroll.append(nll_copy)
+
+        if kernel.get('Mxfp8GenLdsRing', False):
+            self._mxfp8RingMain, self._mxfp8RingNgll, self._mxfp8RingNll = [], [], []
+            emitter._mxfp8WholeK = True
+            for ui in range(self.unroll_factor):
+                for source, target in ((self._emitted, self._mxfp8RingMain),
+                                       (self._ngll_emitted, self._mxfp8RingNgll),
+                                       (self._nll_emitted, self._mxfp8RingNll)):
+                    em_copy = copy.deepcopy(source)
+                    emitter.populate(em_copy, unroll_iter=ui)
+                    target.append(em_copy)
+            emitter._mxfp8WholeK = False
 
         # The four-deep tail is built here rather than in build() so it sees the
         # same post-assign_vgpr_tiles state the other variants do. It has no

@@ -6020,17 +6020,6 @@ class GlobalWriteBatchWriter:
     if kernel["_GlobalAccumulation"] == 'MultipleBuffer':
       return module
 
-    # Alpha has already been folded with scalar ScaleAB by the normal store
-    # prelude. Only exact 1.0 skips multiplication; all other values keep the
-    # original instruction path. SCC is local to this conditional block.
-    trimAlphaEnd = None
-    if kernel.get("Mxfp8GenEpilogueTrim", False) and self.parentWriter.do["ApplyAlpha"]:
-      trimAlphaEnd = Label(self.parentWriter.labels.getNameInc("Mxfp8AlphaOne"), "")
-      with self.parentWriter.allocTmpSgpr(1, tag="mxfp8AlphaOne") as tmp:
-        module.add(SMovB32(dst=sgpr(tmp.idx), src=hex(0x3f800000)))
-        module.add(SCmpEQU32(src0=sgpr("Alpha"), src1=sgpr(tmp.idx), comment="epilogue-trim: alpha == 1"))
-      module.add(SCBranchSCC1(labelName=trimAlphaEnd.getLabelName()))
-
     if self.parentWriter.do["ApplyAlpha"]:
       for vi in range(0, gwvw):
         sumIdxV = elementSumIdx[elementIdx] + vi
@@ -6141,8 +6130,6 @@ class GlobalWriteBatchWriter:
             module.add(VFmaF64(dst=vgpr("ValuC+%u"%(newSumIdx2+2),2), src0=sgpr("Alpha+0",2), src1=vgpr("ValuC+%u"%(newSumIdx2+2),2), src2=vgpr(vtmp2,2)))
           self.parentWriter.vgprPool.checkIn(vtmp1)
           self.parentWriter.vgprPool.checkIn(vtmp2)
-    if trimAlphaEnd is not None:
-      module.add(trimAlphaEnd)
     return module
 
   def _addSumAlphaWithCBeta(self, kernel, ss, gwvw, elementIdx, vc0, tmpVgpr, cvtVgprStruct):

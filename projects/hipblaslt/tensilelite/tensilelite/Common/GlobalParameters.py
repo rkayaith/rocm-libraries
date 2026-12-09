@@ -772,37 +772,22 @@ defaultBenchmarkCommonParameters = [
 
 defaultBenchmarkCommonParameters.append({"Mxfp8GenOutputStoreHint": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenEpilogueTrim": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenLeanEpilogue": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenKernargPreloadLoads": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenPreshuffleRegisters": [False]})
 
 defaultBenchmarkCommonParameters.append({"Mxfp8GenLdsRing": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenSpecializedPrologue": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenLdsReadPrefetch": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenPrologueTrim": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenPreloadEntry": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenCompactScales": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenScalePreload": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenEntryFill": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenCrossTileLdsPrefetch": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenActivationLookahead": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenEntryRetune": [False]})
 
-defaultBenchmarkCommonParameters.append({"Mxfp8GenAllCuTile": [False]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenFullUnroll": [False]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenSpecializedGenerated": [False]})
 

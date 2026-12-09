@@ -10,14 +10,16 @@ from rocisa.instruction import (SCmpEQU32, SCmpLtU32, SCBranchSCC0, SBranch,
 
 def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
     module = Module("Mxfp8GeneratedPrologue")
-    fallback = entry['ready']
+    fallback = Label(writer.labels.getNameInc('Mxfp8GeneratedReject'), '')
+    rawFallback = entry['ready']
     rawWg = entry['preload'] + writer.states.numSgprPreload
     for reg in [rawWg+1, rawWg+2]:
         module.add(SCmpEQU32(src0=sgpr(reg), src1=0))
-        module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
-    module.add(SWaitCnt(kmcnt=0))
-    with writer.allocTmpSgpr(2, tag='mxfp8GeneratedEntry') as tmp:
-        bad, off = tmp.idx, tmp.idx+1
+        module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
+    with writer.allocTmpSgpr(5, tag='mxfp8GeneratedEntry') as tmp:
+        available = [v for v in range(tmp.idx, tmp.idx+5) if v not in range(rawWg, rawWg+3)]
+        bad, off = available[:2]
+        module.add(SWaitCnt(kmcnt=0))
         module.add(SMovB32(dst=sgpr(bad), src=0))
         fields = [(entry['argType'], 0), (entry['gemms'], 1),
                   (entry['preload']+2, 0x40010001), (entry['preload']+3, 128),
@@ -60,4 +62,6 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
     for atom in atoms:
         module.add(atom)
     module.add(SBranch(labelName=ready.getLabelName()))
+    module.add(fallback)
+    module.add(SBranch(labelName=entry['ready'].getLabelName()))
     return module

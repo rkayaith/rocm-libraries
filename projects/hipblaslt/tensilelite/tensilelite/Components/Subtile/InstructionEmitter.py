@@ -22,7 +22,7 @@ from .SubtileScaleEmit import (
 )
 from rocisa.code import Module
 from rocisa.instruction import (
-    SWaitCnt, SBarrier, DSLoadB32, DSLoadU8, SBitcmp1B32, SCmpEQU32, SCmpLeU32,
+    SWaitCnt, SBarrier, SAddU32, DSLoadB32, DSLoadU8, SBitcmp1B32, SCmpEQU32, SCmpLeU32,
     SCBranchSCC0, SCBranchSCC1, SMovB32, VAddU32, VAndB32, VCmpGEI32, VCmpGTI32, VCmpLeI32,
     VCmpLtI32, VCndMaskB32, VLShiftLeftB32, VLShiftRightB32, VMovB32, VPermB32, VSubI32,
 )
@@ -389,14 +389,6 @@ class InstructionEmitter:
         tensor = placement.tensor
         if tensor in ('A', 'B'):
             ti = self.tileInfoMap[tensor]
-            early = (self.kernel.get("Mxfp8GenKernargPreloadLoads", False)
-                     and getattr(self, "_mxfp8Preloop", False)
-                     and tensor == 'A' and placement.mtIteration == 0)
-            skip = None
-            if early:
-                skip = Label(self.writer.labels.getNameInc("Mxfp8ConsumeEarlyA"), "")
-                module.add(SCmpEQU32(src0=sgpr("Mxfp8EarlyA"), src1=1))
-                module.add(SCBranchSCC1(labelName=skip.getLabelName()))
             grGran = self.config.grA if tensor == 'A' else self.config.grB
             uid_k_base = placement.unrollId * grGran.k
             subtileShapeK = int(ti.subtileShape[1])
@@ -405,8 +397,6 @@ class InstructionEmitter:
                     subtileK = (k - uid_k_base) // subtileShapeK
                     module.add(emitSingleBufferLoad(ti, self.kernel, tileId, subtileK,
                                                     writer=self.writer))
-            if skip is not None:
-                module.add(skip)
         elif tensor in ('SA', 'SB'):
             # Dual-period MXFP8: one scale epoch (256 K) feeds scaleReuse data
             # iterations.  Prefetch the next epoch's scales (SRD advance + DTL
@@ -521,7 +511,13 @@ class InstructionEmitter:
         if tensor in ('SA', 'SB') and getattr(self.config, 'dualPeriodScale', False) \
                 and unroll_iter > 0:
             return []
-        module.add(localReadLDSBufferSwap(tc, self.writer, self.kernel))
+        if getattr(self, '_mxfp8WholeK', False):
+            ti = self.tileInfoMap[tensor]
+            for v in ti.sharedVgprLROffset:
+                module.add(VAddU32(dst=vgpr(v), src0=self.writer.ldsTotalSize,
+                                  src1=vgpr(v), comment='whole-K native LR stage advance'))
+        else:
+            module.add(localReadLDSBufferSwap(tc, self.writer, self.kernel))
         return list(module.flatitems())
 
     def emit_gr_inc(self, source, unroll_iter=0):
@@ -541,7 +537,13 @@ class InstructionEmitter:
         else:
             module.add(globalReadPtrUpdates(tc, self.writer, self.kernel, hold,
                                             getattr(source, 'tightenLimit', False)))
-        module.add(globalReadLDSBufferSwap(tc, self.writer, self.kernel))
+        if getattr(self, '_mxfp8WholeK', False):
+            module.add(SAddU32(dst=sgpr('LocalWriteBaseAddr'+tc),
+                              src0=sgpr('LocalWriteBaseAddr'+tc),
+                              src1=self.writer.ldsTotalSize,
+                              comment='whole-K native GR stage advance'))
+        else:
+            module.add(globalReadLDSBufferSwap(tc, self.writer, self.kernel))
         return list(module.flatitems())
 
     def emit_gl2_prefetch(self):

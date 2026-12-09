@@ -5990,9 +5990,6 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
         module.add(dedupBranch)
         module.add(doPostLoopStoreLabel)
 
-      if kernel.get("Mxfp8GenLeanEpilogue", False):
-        module.add(self.emitMxfp8LeanEpilogue(kernel))
-
       # Post-loop store-init (SrdC/SrdD address math). Emitted AFTER the dedup guard so
       # a fused owner skips it (see tail-reduction note above). For non-PostLoopStoreInNll
       # builds no guard was emitted, so this runs inline exactly as before.
@@ -6111,8 +6108,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
     module.add(Label("ASM_End", "The end of the kernel"))
 
     moduleKernelBody.addBody(module)
-    if (kernel.get("Mxfp8GenPreshuffleRegisters",False)
-        or kernel.get("Mxfp8GenFullUnroll",False)
+    if (kernel.get("Mxfp8GenFullUnroll",False)
         or kernel.get("Mxfp8GenSpecializedGenerated",False)):
       from .Components.Subtile.Mxfp8NativeSpacing import spaceNativeCase
       spaceNativeCase(self, moduleKernelBody.body)

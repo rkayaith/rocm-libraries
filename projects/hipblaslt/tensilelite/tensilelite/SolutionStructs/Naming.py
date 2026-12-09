@@ -231,6 +231,7 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
 
     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
+    requiredParametersTemp.add("Mxfp8GenPreloadEntry")
     if not state.get("Mxfp8GenSpecializedGenerated", False):
       requiredParametersTemp.discard("Mxfp8GenSpecializedGenerated")
     else:
@@ -239,70 +240,10 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
       requiredParametersTemp.discard("Mxfp8GenFullUnroll")
     else:
       requiredParametersTemp.add("Mxfp8GenFullUnroll")
-    if not state.get("Mxfp8GenAllCuTile", False):
-      requiredParametersTemp.discard("Mxfp8GenAllCuTile")
-    else:
-      requiredParametersTemp.add("Mxfp8GenAllCuTile")
-    if not state.get("Mxfp8GenEntryRetune", False):
-      requiredParametersTemp.discard("Mxfp8GenEntryRetune")
-    else:
-      requiredParametersTemp.add("Mxfp8GenEntryRetune")
-    if not state.get("Mxfp8GenActivationLookahead", False):
-      requiredParametersTemp.discard("Mxfp8GenActivationLookahead")
-    else:
-      requiredParametersTemp.add("Mxfp8GenActivationLookahead")
-    if not state.get("Mxfp8GenCrossTileLdsPrefetch", False):
-      requiredParametersTemp.discard("Mxfp8GenCrossTileLdsPrefetch")
-    else:
-      requiredParametersTemp.add("Mxfp8GenCrossTileLdsPrefetch")
-    if not state.get("Mxfp8GenEntryFill", False):
-      requiredParametersTemp.discard("Mxfp8GenEntryFill")
-    else:
-      requiredParametersTemp.add("Mxfp8GenEntryFill")
-    if not state.get("Mxfp8GenScalePreload", False):
-      requiredParametersTemp.discard("Mxfp8GenScalePreload")
-    else:
-      requiredParametersTemp.add("Mxfp8GenScalePreload")
-    if not state.get("Mxfp8GenCompactScales", False):
-      requiredParametersTemp.discard("Mxfp8GenCompactScales")
-    else:
-      requiredParametersTemp.add("Mxfp8GenCompactScales")
-    if not state.get("Mxfp8GenPreloadEntry", False):
-      requiredParametersTemp.discard("Mxfp8GenPreloadEntry")
-    else:
-      requiredParametersTemp.add("Mxfp8GenPreloadEntry")
-    if not state.get("Mxfp8GenPrologueTrim", False):
-      requiredParametersTemp.discard("Mxfp8GenPrologueTrim")
-    else:
-      requiredParametersTemp.add("Mxfp8GenPrologueTrim")
-    if not state.get("Mxfp8GenLdsReadPrefetch", False):
-      requiredParametersTemp.discard("Mxfp8GenLdsReadPrefetch")
-    else:
-      requiredParametersTemp.add("Mxfp8GenLdsReadPrefetch")
-    if not state.get("Mxfp8GenSpecializedPrologue", False):
-      requiredParametersTemp.discard("Mxfp8GenSpecializedPrologue")
-    else:
-      requiredParametersTemp.add("Mxfp8GenSpecializedPrologue")
     if not state.get("Mxfp8GenLdsRing", False):
       requiredParametersTemp.discard("Mxfp8GenLdsRing")
     else:
       requiredParametersTemp.add("Mxfp8GenLdsRing")
-    if not state.get("Mxfp8GenPreshuffleRegisters", False):
-      requiredParametersTemp.discard("Mxfp8GenPreshuffleRegisters")
-    else:
-      requiredParametersTemp.add("Mxfp8GenPreshuffleRegisters")
-    if not state.get("Mxfp8GenKernargPreloadLoads", False):
-      requiredParametersTemp.discard("Mxfp8GenKernargPreloadLoads")
-    else:
-      requiredParametersTemp.add("Mxfp8GenKernargPreloadLoads")
-    if not state.get("Mxfp8GenLeanEpilogue", False):
-      requiredParametersTemp.discard("Mxfp8GenLeanEpilogue")
-    else:
-      requiredParametersTemp.add("Mxfp8GenLeanEpilogue")
-    if not state.get("Mxfp8GenEpilogueTrim", False):
-      requiredParametersTemp.discard("Mxfp8GenEpilogueTrim")
-    else:
-      requiredParametersTemp.add("Mxfp8GenEpilogueTrim")
     if not state.get("Mxfp8GenOutputStoreHint", False):
       requiredParametersTemp.discard("Mxfp8GenOutputStoreHint")
     else:

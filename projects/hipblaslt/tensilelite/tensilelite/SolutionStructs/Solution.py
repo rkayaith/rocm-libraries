@@ -255,7 +255,7 @@ def _validateMXBlock128Arch(state, asmCaps, printRejectionReason):
     # A when every wave's M tile is exactly one 32-row scale group.
     if tc == "A" and mxBlock == 32 and state["ProblemType"]["MXBlockFreeA"] == 32 \
         and state.get("UseSubtileImpl") and state["ISA"][:2] == (9, 5) \
-        and (state["MacroTile0"] // state["MIWaveGroup"][0] == 32 or state.get("Mxfp8GenCompactScales",False)):
+        and (state["MacroTile0"] // state["MIWaveGroup"][0] == 32):
       continue
     if mxBlock == 128 or (mxBlock and state["ProblemType"][f"MXBlockFree{tc}"] > 1):
       reject(state, printRejectionReason,
@@ -2825,122 +2825,9 @@ class Solution(collections.abc.Mapping):
         reject(state, printRejectionReason,
                "Mxfp8GenFullUnroll requires gfx950 MXFP8 TN MT32x32x256 PGR2 StaticGrid LSU1")
         return
-    if state.get("Mxfp8GenLdsRing", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
-      reject(state, printRejectionReason, "Mxfp8GenLdsRing requires Mxfp8GenPreshuffleRegisters exact-config schedule")
+    if state.get("Mxfp8GenLdsRing", False) and not state.get("Mxfp8GenFullUnroll", False):
+      reject(state, printRejectionReason, "Mxfp8GenLdsRing requires native Mxfp8GenFullUnroll")
       return
-    if state.get("Mxfp8GenSpecializedPrologue", False) and not (state.get("Mxfp8GenLdsRing", False) and state.get("Mxfp8GenLeanEpilogue", False)):
-      reject(state, printRejectionReason, "Mxfp8GenSpecializedPrologue requires lds-ring and lean-epilogue")
-      return
-    if state.get("Mxfp8GenSpecializedPrologue", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
-      reject(state, printRejectionReason, "Mxfp8GenSpecializedPrologue requires Mxfp8GenPreshuffleRegisters exact-config schedule")
-      return
-    if state.get("Mxfp8GenLdsReadPrefetch", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
-      reject(state, printRejectionReason, "Mxfp8GenLdsReadPrefetch requires Mxfp8GenPreshuffleRegisters exact-config schedule")
-      return
-    if state.get("Mxfp8GenPrologueTrim", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
-      reject(state, printRejectionReason, "Mxfp8GenPrologueTrim requires Mxfp8GenPreshuffleRegisters exact-config schedule")
-      return
-    if state.get("Mxfp8GenPreloadEntry", False) and not (state.get("Mxfp8GenSpecializedPrologue", False) and state.get("Mxfp8GenPrologueTrim", False)):
-      reject(state, printRejectionReason, "Mxfp8GenPreloadEntry requires specialized-prologue and prologue-trim")
-      return
-    if state.get("Mxfp8GenPreloadEntry", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
-      reject(state, printRejectionReason, "Mxfp8GenPreloadEntry requires Mxfp8GenPreshuffleRegisters exact-config schedule")
-      return
-    if state.get("Mxfp8GenCompactScales",False) and not (state.get("Mxfp8GenPreloadEntry",False) and state.get("Mxfp8GenKernargPreloadLoads",False) and state.get("Mxfp8GenLdsReadPrefetch",False)):
-      reject(state, printRejectionReason, "Mxfp8GenCompactScales requires direct preload entry, kernarg loads and alternating LR")
-      return
-    if state.get("Mxfp8GenCompactScales", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
-      reject(state, printRejectionReason, "Mxfp8GenCompactScales requires Mxfp8GenPreshuffleRegisters exact-config schedule")
-      return
-    if state.get("Mxfp8GenScalePreload",False) and not state.get("Mxfp8GenCompactScales",False):
-      reject(state, printRejectionReason, "Mxfp8GenScalePreload requires compact weight scales")
-      return
-    if state.get("Mxfp8GenScalePreload", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
-      reject(state, printRejectionReason, "Mxfp8GenScalePreload requires Mxfp8GenPreshuffleRegisters exact-config schedule")
-      return
-    if state.get("Mxfp8GenEntryFill",False) and not (state.get("Mxfp8GenScalePreload",False) and state.get("Mxfp8GenEpilogueTrim",False)):
-      reject(state, printRejectionReason, "Mxfp8GenEntryFill requires scale-preload and epilogue-trim")
-      return
-    if state.get("Mxfp8GenEntryFill", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
-      reject(state, printRejectionReason, "Mxfp8GenEntryFill requires Mxfp8GenPreshuffleRegisters exact-config schedule")
-      return
-    if state.get("Mxfp8GenCrossTileLdsPrefetch",False) and not state.get("Mxfp8GenEntryFill",False):
-      reject(state, printRejectionReason, "Mxfp8GenCrossTileLdsPrefetch requires entry-fill's compact panel schedule")
-      return
-    if state.get("Mxfp8GenCrossTileLdsPrefetch", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
-      reject(state, printRejectionReason, "Mxfp8GenCrossTileLdsPrefetch requires Mxfp8GenPreshuffleRegisters exact-config schedule")
-      return
-    if state.get("Mxfp8GenActivationLookahead",False) and not state.get("Mxfp8GenCrossTileLdsPrefetch",False):
-      reject(state, printRejectionReason, "Mxfp8GenActivationLookahead requires cross-tile LDS prefetch")
-      return
-    if state.get("Mxfp8GenActivationLookahead", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
-      reject(state, printRejectionReason, "Mxfp8GenActivationLookahead requires Mxfp8GenPreshuffleRegisters exact-config schedule")
-      return
-    if state.get("Mxfp8GenEntryRetune",False) and not state.get("Mxfp8GenActivationLookahead",False):
-      reject(state, printRejectionReason, "Mxfp8GenEntryRetune requires activation-lookahead")
-      return
-    if state.get("Mxfp8GenEntryRetune", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
-      reject(state, printRejectionReason, "Mxfp8GenEntryRetune requires Mxfp8GenPreshuffleRegisters exact-config schedule")
-      return
-    if state.get("Mxfp8GenAllCuTile",False) and not state.get("Mxfp8GenEntryRetune",False):
-      reject(state, printRejectionReason, "Mxfp8GenAllCuTile requires retuned compact-panel direct entry; launch 256 workgroups of 64 threads")
-      return
-    if state.get("Mxfp8GenAllCuTile", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
-      reject(state, printRejectionReason, "Mxfp8GenAllCuTile requires Mxfp8GenPreshuffleRegisters exact-config schedule")
-      return
-    if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
-      pt = state["ProblemType"]
-      matches = (
-        tuple(state["ISA"]) == (9, 5, 0)
-        and state["KernelLanguage"] == "Assembly"
-        and state["UseSubtileImpl"]
-        and state["MatrixInstruction"] == [16, 16, 128, 1]
-        and state["MIWaveTile"] == [1, 2] and state["MIWaveGroup"] == [2, 1]
-        and state["DepthU"] == 256 and state["PrefetchGlobalRead"] == 2
-        and state["LocalSplitU"] == 1 and state["WavefrontSize"] == 64
-        and state["TileProcessingStrategy"] == "StreamK"
-        and state["WorkAssignment"] == "StaticGrid" and state["GlobalSplitU"] == 0
-        and pt["DataType"].isFloat8() and pt["DestDataType"].isBFloat16()
-        and pt["ComputeDataType"].isSingle()
-        and pt["TransposeA"] and not pt["TransposeB"]
-        and pt["MXBlockA"] == 32 and pt["MXBlockB"] == 32
-        and pt["MXBlockFreeA"] == (32 if state.get("Mxfp8GenCompactScales",False) else 1)
-        and pt["MXBlockFreeB"] == 1
-        and state["NonTemporalD"] == 4 and state["StoreVectorWidth"] == 4
-        and state["StoreRemapVectorWidth"] == 0
-        and pt["UseScaleAB"] == "Scalar" and pt["UseScaleAlphaVec"] == 1
-        and pt["UseBias"] == 1 and pt["UseBeta"] and pt["SupportUserArgs"]
-      )
-      if state.get("Mxfp8GenLeanEpilogue", False):
-        matches = matches and str(pt["ActivationType"]).lower() == "none"
-      if state.get("Mxfp8GenSpecializedPrologue", False):
-        matches = matches and state["PreloadKernArgs"]
-      if state.get("Mxfp8GenKernargPreloadLoads", False):
-        matches = matches and (state["PreloadKernArgs"] and state["DirectToLdsA"]
-                               and not state["DirectToVgprA"] and not state["SourceSwap"]
-                               and state["GlobalReadVectorWidthA"] == 16
-                               and state["NonTemporalA"] == 4 and state["StaggerU"] == 0
-                               and state["WorkGroupMapping"] == 1)
-        # Dispatch predicates pin the pilot's contiguous plain-A operand ABI.
-        state["AssertStrideAEqual"] = {0: 1, 1: 1280}
-        state["AssertSizeEqual"] = {0: 4096, 1: 32, 2: 1, 3: 1280}
-      if state.get("Mxfp8GenPreshuffleRegisters", False):
-        matches = matches and (state["DirectToLdsA"] and state["DirectToLdsB"]
-                               and not state["DirectToVgprA"] and not state["DirectToVgprB"]
-                               and not state["SourceSwap"] and state["GlobalReadVectorWidthA"] == 16
-                               and state["GlobalReadVectorWidthB"] == 16 and state["StaggerU"] == 0
-                               and state["WorkGroupMapping"] == 1 and state["NonTemporalA"] == 4
-                               and state["NonTemporalB"] == 0
-                               and state["MXScaleFormat"] in ("Auto", "HostPreSwizzle"))
-        state["AssertSizeEqual"] = {0: 4096, 1: 32, 2: 1, 3: 1280}
-        state["AssertStrideAEqual"] = {0: 1, 1: 1280}
-        state["AssertStrideBEqual"] = {0: 1, 1: 1280}
-      if not matches:
-        reject(state, printRejectionReason,
-               "MXFP8 generator pilot flags require gfx950 MXFP8 TN MT32x32x256, "
-               "two waves, PGR2, LSU1, StaticGrid StreamK, BF16 D and NonTemporalD=4")
-        return
-
 
     if state["ProblemType"].get("OutputPeerD", False):
       unmet = Solution.outputPeerDUnmet(state)
@@ -8404,11 +8291,6 @@ class Solution(collections.abc.Mapping):
              "InitCIterWmma=1 requires EnableMatrixInstruction/HasWMMA_AccImmZero, single summation index, and not LdsInitCVgprs/ForceUnrollSubIter/Complex/Sparse")
       return
 
-    # The exact MXFP8 pilot keeps accumulators in architectural VGPRs,
-    # avoiding the AGPR-to-VGPR epilogue copy on either store path.
-    if state.get("Mxfp8GenEpilogueTrim", False):
-      state["MIArchVgpr"] = True
-
     # force MIArchVgpr when using WMMA
     if state["EnableMatrixInstruction"] and isaInfoMap[isa].asmCaps["HasWMMA"]:
       state["MIArchVgpr"] = True
@@ -8692,6 +8574,8 @@ class Solution(collections.abc.Mapping):
         reject(state, printRejectionReason, "_WaveTileContiguousA: unsupported read/store layout or padding phase")
         return
 
+    if state.get("Mxfp8GenLdsRing", False):
+      ldsNumBytes = max(ldsNumBytes, 5 * state["LdsOffsetA_Blk"])
     state["LdsNumBytes"] = ldsNumBytes
     if state["_SeparateEpilogueLds"]:
       overlap = separateEpilogueLdsOverlap(state, epilogueSize)
