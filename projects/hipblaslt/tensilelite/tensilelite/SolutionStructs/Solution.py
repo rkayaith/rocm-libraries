@@ -2826,6 +2826,9 @@ class Solution(collections.abc.Mapping):
         reject(state, printRejectionReason,
                "Mxfp8GenFullUnroll requires gfx950 MXFP8 TN MT(16|32)x32x256 PGR2 StaticGrid LSU1")
         return
+    if state.get("Mxfp8GenRegisterWeights",False) and not state.get("Mxfp8GenPreshuffle",False):
+      reject(state,printRejectionReason,"Mxfp8GenRegisterWeights requires native COL16_4R16 one-wave chain")
+      return
     if state.get("Mxfp8GenPreshuffle",False) and not (state.get("Mxfp8GenActivationLookahead",False) and state["MIWaveGroup"]==[1,1] and not state["ProblemType"].get("SwizzleTensorA",False)):
       reject(state,printRejectionReason,"Mxfp8GenPreshuffle requires native one-wave activation-lookahead and COL16_4R16 host weights")
       return

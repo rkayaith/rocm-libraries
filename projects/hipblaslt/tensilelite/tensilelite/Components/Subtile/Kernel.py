@@ -1769,6 +1769,8 @@ def mainLoop(writer, kernel):
     module.add(SNop(waitState=0, comment="nop after SSetReg"))
 
   module.add(scheduler.emitMainAndExitLoops(writer, kernel, tensorParametersA, tensorParametersB))
+  if kernel.get("Mxfp8GenRegisterWeights",False):
+    writer.vgprPool.checkIn(writer._mxfp8WeightRegs)
 
   # gfx1250: disable expert scheduling mode after NLL.
   if writer.states.archCaps.get("HasWmmaArbStallBit", False):

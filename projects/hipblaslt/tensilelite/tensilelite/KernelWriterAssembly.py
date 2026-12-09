@@ -4010,6 +4010,8 @@ class KernelWriterAssembly(KernelWriter):
     module.addComment2("Allocate Resources")
     moduleArgs = Module("load arguments")
     moduleRegInit = Module("Init regs")
+    if kernel.get('Mxfp8GenRegisterWeights',False):
+      self._mxfp8WeightRegs=self.vgprPool.checkOutAligned(80,4,tag='mxfp8WholeKWeightTiles')
     if kernel.get('Mxfp8GenKernargPreloadLoads', False):
       module.add(self.defineSgpr('Mxfp8EarlyA', 1))
       self._mxfp8Requests, self._mxfp8WaitTargets = {}, {}

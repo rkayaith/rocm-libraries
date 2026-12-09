@@ -9,6 +9,9 @@ from rocisa.instruction import (SMovB32, SMulI32, SAddU32, SAddCU32, SNop,
 
 
 def emitEarlyWeights(writer, kernel, rawWg):
+    if kernel.get('Mxfp8GenRegisterWeights',False):
+        from .Mxfp8RegisterWeights import emitEarlyRegisters
+        return emitEarlyRegisters(writer,kernel,rawWg)
     module = Module('Mxfp8 native early A')
     writer._mxfp8PreloadedRequests = []
     shuffled=kernel.get('Mxfp8GenPreshuffle',False)

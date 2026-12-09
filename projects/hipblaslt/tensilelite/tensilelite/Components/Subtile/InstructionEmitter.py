@@ -187,6 +187,11 @@ class InstructionEmitter:
             groupA = (a // self.config.lrA.mn) * self.config.lrA.mn
             groupB = (b // self.config.lrB.mn) * self.config.lrB.mn
             aTile = self.vgprTilesA[tile_maps['A'][groupA]]
+            if self.kernel.get('Mxfp8GenRegisterWeights',False) and getattr(self,'_mxfp8FixedTile',None) is not None:
+                from .Kernel import RegisterTileInfo
+                aTile=RegisterTileInfo(self.writer.vgprPool)
+                for r in range(8):
+                    aTile.append(self.writer._mxfp8WeightRegs+self._mxfp8FixedTile*16+subIterK*8+r)
             bTile = self.vgprTilesB[tile_maps['B'][groupB]]
             dTile = self.dtileInfo.vgprTiles[a + b * self.dtileInfo.localMMATileGrid[0]]
 
@@ -241,6 +246,8 @@ class InstructionEmitter:
         """Emit LR (ds_read) instructions from LRPlacement."""
         module = Module()
         tensor = placement.tensor
+        if tensor=='A' and self.kernel.get('Mxfp8GenRegisterWeights',False) and getattr(self,'_mxfp8FixedTile',None) is not None:
+            return []
         tile_map = placement.vgpr_tile_map[unroll_iter] if placement.vgpr_tile_map else {}
 
         if tensor in ('A', 'B'):
@@ -400,6 +407,9 @@ class InstructionEmitter:
         """Emit GR (buffer_load) instructions from GRPlacement."""
         module = Module()
         tensor = placement.tensor
+        if tensor=='A' and self.kernel.get('Mxfp8GenRegisterWeights',False) and getattr(self,'_mxfp8FixedTile',None) is not None:
+            from .Mxfp8RegisterWeights import emitRegisterRead
+            return emitRegisterRead(self.writer,self.kernel,placement,self._mxfp8FixedTile)
         if tensor in ('A', 'B'):
             ti = self.tileInfoMap[tensor]
             grGran = self.config.grA if tensor == 'A' else self.config.grB
@@ -982,6 +992,9 @@ class InstructionEmitter:
                     handler = self._dispatch.get(em.opType)
                     if handler:
                         em.instructions = handler(em, unroll_iter)
+                    if self.kernel.get('Mxfp8GenRegisterWeights',False) and getattr(self,'_mxfp8Preloop',False) and em.opType=='lr' and em.source.tensor=='A':
+                        skip=Label(self.writer.labels.getNameInc('Mxfp8RegisterAReady'),'')
+                        em.instructions=[SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1),SCBranchSCC1(labelName=skip.getLabelName()),*em.instructions,skip]
                     if self.kernel.get('Mxfp8GenKernargPreloadLoads',False):
                         from rocisa.instruction import BufferLoadB128, SBranch
                         fixed = getattr(self,'_mxfp8FixedTile',None)

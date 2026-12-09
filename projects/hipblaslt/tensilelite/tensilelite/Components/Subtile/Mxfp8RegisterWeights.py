@@ -1,0 +1,51 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
+"""COL16_4R16 direct operand tiles, preserving native fixed-body GR spreading."""
+from rocisa.code import Module
+from rocisa.container import sgpr,vgpr,MUBUFModifiers
+from rocisa.instruction import SMovB32,SMulI32,SAddU32,SAddCU32,VAndB32,VLShiftLeftB32,VLShiftRightB32,VAddU32,BufferLoadB128
+
+
+def address(writer,module,v):
+    module.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
+    module.add(VLShiftRightB32(dst=vgpr(v+1),shiftHex=4,src=vgpr(v)))
+    module.add(VAndB32(dst=vgpr(v),src0=15,src1=vgpr(v)))
+    module.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=4,src=vgpr(v)))
+    module.add(VLShiftLeftB32(dst=vgpr(v+1),shiftHex=8,src=vgpr(v+1)))
+    module.add(VAddU32(dst=vgpr(v),src0=vgpr(v),src1=vgpr(v+1)))
+
+
+def emitEarlyRegisters(writer,kernel,rawWg):
+    module=Module('Mxfp8 early register weight tiles')
+    writer._mxfp8PreloadedRequests=[]
+    with writer.allocTmpSgpr(6,alignment=4,tag='mxfp8RegisterResource') as st:
+        srd,tmp=st.idx,st.idx+4
+        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(rawWg),src1=20480))
+        module.add(SAddU32(dst=sgpr(srd),src0=sgpr(writer.sgprs['AddressA']),src1=sgpr(tmp)))
+        module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
+        module.add(SMovB32(dst=sgpr(srd+2),src=20480))
+        module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
+        v=writer.vgprPool.checkOut(2,tag='mxfp8RegisterAddress')
+        address(writer,module,v)
+        for t in range(3):
+            for i in range(4):
+                module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+t*16+i*4,4),vaddr=vgpr(v),saddr=sgpr(srd,4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024)))
+                writer._mxfp8PreloadedRequests.append(('A',t,i//2))
+            module.add(SAddU32(dst=sgpr(srd),src0=sgpr(srd),src1=4096))
+            module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(srd+1),src1=0))
+        writer.vgprPool.checkIn(v)
+    module.add(SMovB32(dst=sgpr('Mxfp8EarlyA'),src=1))
+    return module
+
+
+def emitRegisterRead(writer,kernel,placement,fixed):
+    t=fixed+placement.mtIteration
+    if t<3 or t>=5:return []
+    module=Module('Mxfp8 native spread register weight read')
+    v=writer.vgprPool.checkOut(2,tag='mxfp8RegisterAddress')
+    address(writer,module,v)
+    h=placement.tiles.subIterK_start
+    for i in range(2):
+        module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+t*16+h*8+i*4,4),vaddr=vgpr(v),saddr=sgpr('SrdA',4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=h*2048+i*1024)))
+    writer.vgprPool.checkIn(v)
+    return list(module.flatitems())
