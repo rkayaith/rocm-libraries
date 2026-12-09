@@ -21,6 +21,23 @@ p.add_argument('--negative', action='store_true'); p.add_argument('--quick', act
 p.add_argument('--no-real', action='store_true'); p.add_argument('--iters', type=int, default=12)
 p.add_argument('--bus', default=os.environ.get('RT_BUS', 'e8'))
 a = p.parse_args()
+if a.quick:
+    # Quick ranking checks slot 0 twice; finalists retain the full per-slot acceptance path below.
+    _full_check_variant = replay.check_variant
+    _full_graph_timer = replay.graph_timer
+    def _screen_check(v, ref, golden, repeat):
+        original_slots = v.slots
+        try:
+            v.slots = original_slots[:1]
+            result = _full_check_variant(v, ref, golden, repeat)
+            result['checked_slots'] = 1
+            return result
+        finally:
+            v.slots = original_slots
+    def _screen_graph(functions, validators, num, passes):
+        return _full_graph_timer(functions, {name: (lambda out: None) for name in functions}, num, passes)
+    replay.check_variant = _screen_check
+    replay.graph_timer = _screen_graph
 if a.fly or a.flyk: raise ValueError('casefix measurements require the plain AITER FlyDSL call with its shipped vLLM config')
 
 
@@ -103,7 +120,7 @@ functions, validators = {}, {}
 # (hipBLASLt-side kernels that read FlyDSL's scale format) and of the FlyDSL calls (same tensors).
 fcalls, froles, fref, finfo = fixture.build('flydsl', 'probe', ns)
 compact = [froles(i)['SW'].contiguous().view(torch.uint8) for i in range(ns)]
-record = {'shape': [fixture.T, fixture.H2, fixture.H1], 'mode': a.mode, 'slots': ns, 'argv': sys.argv, 'check': {}, 'variants': {}}
+record = {'quick_screen_slot0_only': bool(a.quick), 'shape': [fixture.T, fixture.H2, fixture.H1], 'mode': a.mode, 'slots': ns, 'argv': sys.argv, 'check': {}, 'variants': {}}
 def assert_check(out, reference):
     res = fixture.strict_check(out, reference); assert res['ok'], res
 for spec in a.v:
