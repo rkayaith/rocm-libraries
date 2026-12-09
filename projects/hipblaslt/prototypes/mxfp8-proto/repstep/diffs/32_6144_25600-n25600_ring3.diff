@@ -1,0 +1,79 @@
+--- b0fea2c2/kernels/32_6144_25600-n25600_ring3.s
++++ kernels/32_6144_25600-n25600_ring3.s
+@@ -17,7 +17,7 @@
+   .amdhsa_accum_offset 256 // accvgpr offset
+   .amdhsa_next_free_vgpr 272 // vgprs
+   .amdhsa_next_free_sgpr 100 // sgprs
+-  .amdhsa_group_segment_fixed_size 147456 // lds bytes
++  .amdhsa_group_segment_fixed_size 196608 // lds bytes
+   .amdhsa_private_segment_fixed_size 0
+   .amdhsa_system_sgpr_workgroup_id_x 1
+   .amdhsa_system_sgpr_workgroup_id_y 1
+@@ -318,7 +318,7 @@
+         .offset:          252
+         .value_kind:      by_value
+         .value_type:      u64
+-    .group_segment_fixed_size:   147456
++    .group_segment_fixed_size:   196608
+     .kernarg_segment_align:      8
+     .kernarg_segment_size:       264
+     .max_flat_workgroup_size:    256
+@@ -2353,7 +2353,7 @@
+ v_mov_b32 v17, v48
+ v_mov_b32 v18, v49
+ v_mov_b32 v19, v50
+-/* ===== s25600 ring: N=3 P=2 ===== */
++/* ===== s25600 ring: N=4 P=2 ===== */
+ v_accvgpr_write acc0, 0                            // initD zero-src v0
+ v_accvgpr_write acc1, 0                            // initD zero-src v1
+ v_accvgpr_write acc2, 0                            // initD zero-src v2
+@@ -2423,7 +2423,7 @@
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ s_add_u32 s88, s88, 49152 // ring: next write stage
+-s_cmp_eq_u32 s88, 147456
++s_cmp_eq_u32 s88, 196608
+ s_cselect_b32 s88, 0, s88
+ s_cmp_le_u32 s[sgprLoopCounterL], 1
+ s_cbranch_scc1 label_R_PrologueDone
+@@ -2477,7 +2477,7 @@
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ s_add_u32 s88, s88, 49152 // ring: next write stage
+-s_cmp_eq_u32 s88, 147456
++s_cmp_eq_u32 s88, 196608
+ s_cselect_b32 s88, 0, s88
+ label_R_PrologueDone:
+ s_mov_b32 s89, 0
+@@ -2580,11 +2580,11 @@
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+ s_add_u32 s88, s88, 49152 // ring: next write stage
+-s_cmp_eq_u32 s88, 147456
++s_cmp_eq_u32 s88, 196608
+ s_cselect_b32 s88, 0, s88
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_add_u32 s89, s89, 49152 // ring: next read stage
+-s_cmp_eq_u32 s89, 147456
++s_cmp_eq_u32 s89, 196608
+ s_cselect_b32 s89, 0, s89
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next LR
+@@ -2630,7 +2630,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_add_u32 s89, s89, 49152 // ring: next read stage
+-s_cmp_eq_u32 s89, 147456
++s_cmp_eq_u32 s89, 196608
+ s_cselect_b32 s89, 0, s89
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next LR
+@@ -2983,7 +2983,7 @@
+ s_mov_b32 s[sgprPostLoopFusedStore], 0
+ s_branch label_SkipToEnd
+ s_add_u32 s89, s89, 49152 // ring: next read stage
+-s_cmp_eq_u32 s89, 147456
++s_cmp_eq_u32 s89, 196608
+ s_cselect_b32 s89, 0, s89
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next LR

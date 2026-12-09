@@ -1,0 +1,210 @@
+--- b0fea2c2/kernels/32_6144_25600-native_xcc8.s
++++ kernels/32_6144_25600-native_xcc8-dual.s
+@@ -17,7 +17,7 @@
+   .amdhsa_accum_offset 256 // accvgpr offset
+   .amdhsa_next_free_vgpr 272 // vgprs
+   .amdhsa_next_free_sgpr 100 // sgprs
+-  .amdhsa_group_segment_fixed_size 147456 // lds bytes
++  .amdhsa_group_segment_fixed_size 163840 // lds bytes
+   .amdhsa_private_segment_fixed_size 0
+   .amdhsa_system_sgpr_workgroup_id_x 1
+   .amdhsa_system_sgpr_workgroup_id_y 1
+@@ -318,7 +318,7 @@
+         .offset:          252
+         .value_kind:      by_value
+         .value_type:      u64
+-    .group_segment_fixed_size:   147456
++    .group_segment_fixed_size:   163840
+     .kernarg_segment_align:      8
+     .kernarg_segment_size:       264
+     .max_flat_workgroup_size:    256
+@@ -2510,7 +2510,7 @@
+ v_mov_b32 v17, v48
+ v_mov_b32 v18, v49
+ v_mov_b32 v19, v50
+-/* ===== s25600 ring: N=3 P=2 ===== */
++/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */
+ /* preshuffle: A GR/LR lane-linear */
+ v_and_b32 v92, 63, v[vgprSerial]
+ v_lshlrev_b32 v92, 4, v92 // lane*16
+@@ -4360,11 +4360,16 @@
+ s_cmp_eq_u32 s[sgprLoopCounterL], 0
+ s_cbranch_scc1 label_SkipToEnd
+ s_mov_b32 s88, 0
++s_mov_b32 s96, 98304 // four activation/scale stages follow three weight stages
++s_mov_b32 s97, 98304 // activation/scale read stage
+ /* prologue tile 0 */
+ s_add_u32 s90, s[sgprLocalWriteBaseAddrA], s88 // ring: stage bases
+-s_add_u32 s91, s[sgprLocalWriteBaseAddrB], s88
+-s_add_u32 s92, s[sgprLocalWriteBaseAddrMXSA], s88
+-s_add_u32 s93, s[sgprLocalWriteBaseAddrMXSB], s88
++s_add_u32 s91, s[sgprLocalWriteBaseAddrB], s96
++s_sub_u32 s91, s91, 32768 // relocate activation/scale segment
++s_add_u32 s92, s[sgprLocalWriteBaseAddrMXSA], s96
++s_sub_u32 s92, s92, 32768 // relocate activation/scale segment
++s_add_u32 s93, s[sgprLocalWriteBaseAddrMXSB], s96
++s_sub_u32 s93, s93, 32768 // relocate activation/scale segment
+ s_add_u32 m0, s90, 0 // preshuffle
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // preshuffle
+@@ -4409,16 +4414,22 @@
+ s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+-s_add_u32 s88, s88, 49152 // ring: next write stage
+-s_cmp_eq_u32 s88, 147456
++s_add_u32 s88, s88, 32768 // ring: next write stage
++s_cmp_eq_u32 s88, 98304
+ s_cselect_b32 s88, 0, s88
++s_add_u32 s96, s96, 16384
++s_cmp_eq_u32 s96, 163840
++s_cselect_b32 s96, 98304, s96
+ s_cmp_le_u32 s[sgprLoopCounterL], 1
+ s_cbranch_scc1 label_R_PrologueDone
+ /* prologue tile 1 */
+ s_add_u32 s90, s[sgprLocalWriteBaseAddrA], s88 // ring: stage bases
+-s_add_u32 s91, s[sgprLocalWriteBaseAddrB], s88
+-s_add_u32 s92, s[sgprLocalWriteBaseAddrMXSA], s88
+-s_add_u32 s93, s[sgprLocalWriteBaseAddrMXSB], s88
++s_add_u32 s91, s[sgprLocalWriteBaseAddrB], s96
++s_sub_u32 s91, s91, 32768 // relocate activation/scale segment
++s_add_u32 s92, s[sgprLocalWriteBaseAddrMXSA], s96
++s_sub_u32 s92, s92, 32768 // relocate activation/scale segment
++s_add_u32 s93, s[sgprLocalWriteBaseAddrMXSB], s96
++s_sub_u32 s93, s93, 32768 // relocate activation/scale segment
+ s_add_u32 m0, s90, 0 // preshuffle
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // preshuffle
+@@ -4463,9 +4474,12 @@
+ s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+-s_add_u32 s88, s88, 49152 // ring: next write stage
+-s_cmp_eq_u32 s88, 147456
++s_add_u32 s88, s88, 32768 // ring: next write stage
++s_cmp_eq_u32 s88, 98304
+ s_cselect_b32 s88, 0, s88
++s_add_u32 s96, s96, 16384
++s_cmp_eq_u32 s96, 163840
++s_cselect_b32 s96, 98304, s96
+ label_R_PrologueDone:
+ s_mov_b32 s89, 0
+ s_cmp_eq_u32 s[sgprLoopCounterL], 1
+@@ -4478,10 +4492,11 @@
+ s_barrier // all waves: tile i landed, tile i-1 consumed
+ v_add_u32 v86, s89, v3
+ v_add_u32 v87, s89, v5
+-v_add_u32 v88, s89, v8
+-v_add_u32 v89, s89, v10
+-v_add_u32 v90, s89, v13
+-v_add_u32 v91, s89, v16
++s_sub_u32 s98, s97, 32768 // activation/scale base relative to original lane map
++v_add_u32 v88, s98, v8
++v_add_u32 v89, s98, v10
++v_add_u32 v90, s98, v13
++v_add_u32 v91, s98, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[20:23], v86 offset:0
+@@ -4504,9 +4519,12 @@
+ /* PLSKEEP native SPREAD slot 0 */
+ /* refill the freed stage with tile i+P */
+ s_add_u32 s90, s[sgprLocalWriteBaseAddrA], s88 // ring: stage bases
+-s_add_u32 s91, s[sgprLocalWriteBaseAddrB], s88
+-s_add_u32 s92, s[sgprLocalWriteBaseAddrMXSA], s88
+-s_add_u32 s93, s[sgprLocalWriteBaseAddrMXSB], s88
++s_add_u32 s91, s[sgprLocalWriteBaseAddrB], s96
++s_sub_u32 s91, s91, 32768 // relocate activation/scale segment
++s_add_u32 s92, s[sgprLocalWriteBaseAddrMXSA], s96
++s_sub_u32 s92, s92, 32768 // relocate activation/scale segment
++s_add_u32 s93, s[sgprLocalWriteBaseAddrMXSB], s96
++s_sub_u32 s93, s93, 32768 // relocate activation/scale segment
+ s_add_u32 m0, s90, 0 // preshuffle
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v1, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt lds // preshuffle
+@@ -4566,13 +4584,19 @@
+ s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], 0   // MXSA: carry
+ s_add_u32 s[sgprSrdMXSB], s[sgprSrdMXSB], 256      // MXSB: advance SRD by 256 bytes
+ s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], 0   // MXSB: carry
+-s_add_u32 s88, s88, 49152 // ring: next write stage
+-s_cmp_eq_u32 s88, 147456
++s_add_u32 s88, s88, 32768 // ring: next write stage
++s_cmp_eq_u32 s88, 98304
+ s_cselect_b32 s88, 0, s88
++s_add_u32 s96, s96, 16384
++s_cmp_eq_u32 s96, 163840
++s_cselect_b32 s96, 98304, s96
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+-s_add_u32 s89, s89, 49152 // ring: next read stage
+-s_cmp_eq_u32 s89, 147456
++s_add_u32 s89, s89, 32768 // ring: next read stage
++s_cmp_eq_u32 s89, 98304
+ s_cselect_b32 s89, 0, s89
++s_add_u32 s97, s97, 16384
++s_cmp_eq_u32 s97, 163840
++s_cselect_b32 s97, 98304, s97
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next LR
+ s_sub_u32 s94, s94, 1
+@@ -4584,10 +4608,11 @@
+ s_barrier // all waves: tile i landed, tile i-1 consumed
+ v_add_u32 v86, s89, v3
+ v_add_u32 v87, s89, v5
+-v_add_u32 v88, s89, v8
+-v_add_u32 v89, s89, v10
+-v_add_u32 v90, s89, v13
+-v_add_u32 v91, s89, v16
++s_sub_u32 s98, s97, 32768 // activation/scale base relative to original lane map
++v_add_u32 v88, s98, v8
++v_add_u32 v89, s98, v10
++v_add_u32 v90, s98, v13
++v_add_u32 v91, s98, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[20:23], v86 offset:0
+@@ -4616,9 +4641,12 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[76:83], acc[8:11], v18, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v18, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+-s_add_u32 s89, s89, 49152 // ring: next read stage
+-s_cmp_eq_u32 s89, 147456
++s_add_u32 s89, s89, 32768 // ring: next read stage
++s_cmp_eq_u32 s89, 98304
+ s_cselect_b32 s89, 0, s89
++s_add_u32 s97, s97, 16384
++s_cmp_eq_u32 s97, 163840
++s_cselect_b32 s97, 98304, s97
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next LR
+ label_R_D1:
+@@ -4626,10 +4654,11 @@
+ s_barrier // all waves: tile i landed, tile i-1 consumed
+ v_add_u32 v86, s89, v3
+ v_add_u32 v87, s89, v5
+-v_add_u32 v88, s89, v8
+-v_add_u32 v89, s89, v10
+-v_add_u32 v90, s89, v13
+-v_add_u32 v91, s89, v16
++s_sub_u32 s98, s97, 32768 // activation/scale base relative to original lane map
++v_add_u32 v88, s98, v8
++v_add_u32 v89, s98, v10
++v_add_u32 v90, s98, v13
++v_add_u32 v91, s98, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[20:23], v86 offset:0
+@@ -4969,9 +4998,12 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v18, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_mov_b32 s[sgprPostLoopFusedStore], 0
+ s_branch label_SkipToEnd
+-s_add_u32 s89, s89, 49152 // ring: next read stage
+-s_cmp_eq_u32 s89, 147456
++s_add_u32 s89, s89, 32768 // ring: next read stage
++s_cmp_eq_u32 s89, 98304
+ s_cselect_b32 s89, 0, s89
++s_add_u32 s97, s97, 16384
++s_cmp_eq_u32 s97, 163840
++s_cselect_b32 s97, 98304, s97
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next LR
+ /* ===== end s25600 ring ===== */
