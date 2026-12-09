@@ -1,0 +1,178 @@
+--- kernels/5120_32_2048-mt16x32-wt1x1-wg1x2-du1024-lsu1-tuned-split/kernel.s
++++ kernels/5120_32_2048-mt16x32-wt1x1-wg1x2-du1024-lsu1-tuned-split/kernel-port-safe.s
+@@ -1338,6 +1338,7 @@
+ s_cbranch_scc0 label_SK_SplitInit                  // Jump to single kernel init
+ v_readfirstlane_b32 s15, v6
+ v_readfirstlane_b32 s38, v7
++s_nop 0 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_cvt_f32_u32 v8, s15                              // TileIdx = SKIdx // WGsPerTile, PartialIdx = SKIdx % WGsPerTile
+ v_rcp_iflag_f32 v8, v8                             // TileIdx = SKIdx // WGsPerTile, PartialIdx = SKIdx % WGsPerTile
+ v_mov_b32 v9, 0x4f7ffffe                           // 2^32 - 512
+@@ -2516,6 +2517,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v27, v27, v27, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v61, v61, v61, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v27, v61 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(46)                                // Wait GR (per-subIterK): A=14 B=14 SA=2 SB=2
+ s_barrier                                          // Barrier
+@@ -2556,6 +2558,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v60, v60, v60, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v62, v62, v62, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v60, v62 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=2] * B[0,K=2]
+ s_waitcnt vmcnt(43)                                // Wait GR (per-subIterK): A=14 B=13 SA=1 SB=2
+ s_barrier                                          // Barrier
+@@ -2592,6 +2595,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v27, v27, v27, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v61, v61, v61, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v27, v61 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=4] * B[0,K=4]
+ s_waitcnt vmcnt(42)                                // Wait GR (per-subIterK): A=14 B=13 SA=1 SB=1
+ s_barrier                                          // Barrier
+@@ -2650,6 +2654,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v60, v60, v60, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v62, v62, v62, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v60, v62 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=6] * B[0,K=6]
+ s_waitcnt vmcnt(46)                                // Wait GR (per-subIterK): A=14 B=14 SA=2 SB=2
+ s_barrier                                          // Barrier
+@@ -2717,6 +2722,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v27, v27, v27, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v61, v61, v61, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v27, v61 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ /* computeStoreVgprs */
+ v_lshrrev_b32 v67, 6, v[vgprSerial]                // 67 = Serial / 64
+@@ -2753,6 +2759,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v60, v60, v60, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v62, v62, v62, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v60, v62 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=2] * B[0,K=2]
+ v_and_b32 v68, 15, v[vgprSerial]                   // v68 = v[vgprSerial] % 16
+ v_add_lshl_u32 v64, v68, v64, 0                    // coordination 1 = vwB *(wave_id1 + tid1)
+@@ -2781,6 +2788,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v27, v27, v27, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v61, v61, v61, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v27, v61 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=4] * B[0,K=4]
+ v_and_b32 v68, 0, v67                              // v68 = v67 % 1
+ v_lshlrev_b32 v68, 4, v68                          // wave coordination offset 0
+@@ -2821,6 +2829,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v60, v60, v60, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v62, v62, v62, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v60, v62 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=6] * B[0,K=6]
+ v_lshlrev_b32 v63, 2, v63                          // thread0 * continuous_output
+ v_add_lshl_u32 v63, v68, v63, 0                    // coordination 0 = vwA *(wave_id0 + tid0)
+@@ -2864,6 +2873,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v27, v27, v27, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v61, v61, v61, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v27, v61 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+@@ -2896,6 +2906,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v60, v60, v60, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v62, v62, v62, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v60, v62 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=2] * B[0,K=2]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+@@ -2920,6 +2931,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v27, v27, v27, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v61, v61, v61, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v27, v61 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=4] * B[0,K=4]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+@@ -2956,6 +2968,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v60, v60, v60, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v62, v62, v62, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v60, v62 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=6] * B[0,K=6]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+@@ -3007,6 +3020,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v27, v27, v27, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v61, v61, v61, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v27, v61 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ .set sgprSrdD, 80
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+@@ -3033,6 +3047,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v60, v60, v60, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v62, v62, v62, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v60, v62 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=2] * B[0,K=2]
+ s_and_b32 s13, s[sgprArgType], 0xff                // mask ArgType domain (bits 8+ are internal flags)
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+@@ -3066,6 +3081,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v27, v27, v27, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v61, v61, v61, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v27, v61 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=4] * B[0,K=4]
+ s_mov_b32 s[sgprSrdD+2], BufferOOB
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+@@ -3094,6 +3110,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v60, v60, v60, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v62, v62, v62, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v60, v62 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=6] * B[0,K=6]
+ 
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+@@ -3411,6 +3428,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v27, v27, v27, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v61, v61, v61, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v27, v61 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+@@ -3435,6 +3453,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v60, v60, v60, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v62, v62, v62, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v60, v62 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=2] * B[0,K=2]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+@@ -3457,6 +3476,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v27, v27, v27, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v61, v61, v61, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v27, v61 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=4] * B[0,K=4]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+@@ -3483,6 +3503,7 @@
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+ v_perm_b32 v60, v60, v60, v20                      // scaleMXSA[group0]: start-parity byte fix-up
+ v_perm_b32 v62, v62, v62, v24                      // scaleMXSB[group0]: start-parity byte fix-up
++s_nop 1 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[28:35], v[44:51], acc[0:3], v60, v62 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=6] * B[0,K=6]
+ s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+ s_barrier                                          // Barrier
+@@ -4236,6 +4257,7 @@
+ label_SK_PeerPerTile:
+ v_readfirstlane_b32 s66, v6
+ v_readfirstlane_b32 s67, v5
++s_nop 0 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_cvt_f32_u32 v27, s66                             // F = skGrid / skTiles
+ v_rcp_iflag_f32 v27, v27                           // F = skGrid / skTiles
+ v_mov_b32 v28, 0x4f7ffffe                          // 2^32 - 512

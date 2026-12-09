@@ -1,0 +1,10 @@
+--- kernels/r2-4096_128_1280-mt32x64-wt2x4-wg1x1-du128-lsu1-dp/kernel.s
++++ kernels/r2-4096_128_1280-mt32x64-wt2x4-wg1x1-du128-lsu1-dp/kernel-port-safe.s
+@@ -2755,6 +2755,7 @@
+ v_lshrrev_b32 v68, 16, v68                         // odd count: advance scale dword to phase 1
+ v_lshrrev_b32 v69, 16, v69                         // odd count: advance scale dword to phase 1
+ label_SubtileTailScalePhase0_k0:
++s_nop 0 // smalltile: minimum generated hazard padding, rb1b procedure
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[36:43], acc[0:3], v19, v68 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[44:51], acc[8:11], v19, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[36:43], acc[4:7], v19, v68 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
