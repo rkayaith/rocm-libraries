@@ -2825,6 +2825,9 @@ class Solution(collections.abc.Mapping):
         reject(state, printRejectionReason,
                "Mxfp8GenFullUnroll requires gfx950 MXFP8 TN MT32x32x256 PGR2 StaticGrid LSU1")
         return
+    if state.get("Mxfp8GenActivationLookahead",False) and not state.get("Mxfp8GenScalePreload",False):
+      reject(state,printRejectionReason,"Mxfp8GenActivationLookahead requires the exact native scale-preload ring")
+      return
     if state.get("Mxfp8GenScalePreload",False) and not state.get("Mxfp8GenCompactScales",False):
       reject(state,printRejectionReason,"Mxfp8GenScalePreload requires native compact scales")
       return

@@ -7677,6 +7677,21 @@ class LogicalScheduler:
         ring = kernel.get('Mxfp8GenLdsRing', False)
         main, ngll, nll = ((self._mxfp8RingMain, self._mxfp8RingNgll, self._mxfp8RingNll)
                            if ring else (self._emitted_per_unroll, self._ngll_per_unroll, self._nll_per_unroll))
+        if kernel.get('Mxfp8GenActivationLookahead',False):
+            # Seed B tile 2 with the native mapped atoms, then retain SPREAD
+            # in the fixed bodies while advancing B one extra tile ahead.
+            emitter=self._emitter
+            emitter._mxfp8WholeK=True
+            for inst in emitter.emit_gr_inc(GRIncOp(tensor='B')):
+                module.add(inst)
+            emitter._mxfp8WholeK=False
+            for gr in self._make_gr_all_tensors(2, {'A': MFMATileRange(0,self.config.numSubIterK,0,self.config.numMFMATilesM), 'B': MFMATileRange(0,self.config.numSubIterK,0,self.config.numMFMATilesN)}):
+                if isinstance(gr,GRPlacement) and gr.tensor=='B':
+                    insts=emitter.emit_gr(gr)
+                    for inst in insts:
+                        module.add(inst)
+                    from rocisa.instruction import BufferLoadB128
+                    writer._mxfp8Issued.extend(('B',2,gr.tiles.subIterK_start) for i in insts if isinstance(i,BufferLoadB128))
         # Native preloop leaves GR bases at stage 1; each fixed body's
         # native GR advance selects stage 2, then 3, then 4.
         for tile in range(3):

@@ -989,6 +989,10 @@ class InstructionEmitter:
                         if em.opType == 'gr' and (preloop or fixed is not None):
                             role = em.source.tensor
                             tile = em.source.mtIteration + (0 if preloop else fixed)
+                            if role == 'B' and fixed is not None and self.kernel.get('Mxfp8GenActivationLookahead',False):
+                                tile += 1
+                                if tile >= 5:
+                                    em.instructions = []
                             half = 0 if role in ('SA','SB') else em.source.tiles.subIterK_start
                             for inst in em.instructions:
                                 if isinstance(inst,BufferLoadB128):
