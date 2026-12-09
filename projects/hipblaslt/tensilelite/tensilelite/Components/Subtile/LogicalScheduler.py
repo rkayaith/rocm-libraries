@@ -7635,6 +7635,42 @@ class LogicalScheduler:
             _emitBodySetupBranch(module, loopBody, setupInsts, branch, hoist=isGfx1250)
         return module
 
+    def _emitMxfp8FixedFiveTiles(self, writer, kernel, endLabel, fusedExitLabel):
+        """Unroll one exact five-tile owner using the native scheduler and store.
+
+        The ordinary preloop has already issued its native PGR2 requests and
+        populated its PLR tiles. Reuse every emitted dependency atom; only
+        replace the loop-back control with three consecutive mainloop copies.
+        Other launch shapes keep the original mainloop and tail paths below.
+        """
+        from rocisa.code import Module, Label
+        from rocisa.container import sgpr
+        from rocisa.instruction import SCmpEQU32, SCBranchSCC0, SSubU32, SBranch
+
+        module = Module("Mxfp8FixedFiveTiles")
+        fallback = Label(writer.labels.getNameInc("Mxfp8FixedFiveFallback"), "")
+        for name, value in [("LoopCounterL", 5), ("StreamKLocalStart", 0),
+                            ("StreamKLocalEnd", 5), ("SizeI", 4096),
+                            ("SizeJ", 32), ("SizesSum", 1280)]:
+            module.add(SCmpEQU32(src0=sgpr(name), src1=value))
+            module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+        for tile in range(3):
+            ui = tile % self.unroll_factor
+            module.add(self._emitLoop(writer, kernel, "MXFP8_FIXED_MAIN_%u" % tile,
+                                      self._emitted_per_unroll[ui]))
+            module.add(SSubU32(dst=sgpr("LoopCounterL"), src0=sgpr("LoopCounterL"), src1=1))
+        ngll_ui = 3 % self.unroll_factor
+        nll_ui = 4 % self.unroll_factor
+        module.add(self._emitNgllMaybeFused(writer, kernel, "MXFP8_FIXED_NGLL",
+                                           self._ngll_per_unroll[ngll_ui]))
+        module.add(self._emitNllMaybeFused(writer, kernel, "MXFP8_FIXED_NLL",
+                                          self._nll_per_unroll[nll_ui],
+                                          fusedExitLabel=fusedExitLabel,
+                                          unroll_iter=nll_ui))
+        module.add(SBranch(labelName=endLabel.getLabelName()))
+        module.add(fallback)
+        return module
+
     def emitMainAndExitLoops(self, writer, kernel, tensorParametersA=None, tensorParametersB=None):
         """Emit preloop + mainloop + NGLL + NLL exit paths (no tail).
 
@@ -7738,6 +7774,9 @@ class LogicalScheduler:
             plsinFusedExitLabel = Label("SkipPostLoopStore", "")
 
         module.add(self._emitPreloopPhase(writer, kernel, plsin, endLabel))
+        if kernel.get("Mxfp8GenFullUnroll", False):
+            module.add(self._emitMxfp8FixedFiveTiles(writer, kernel, endLabel,
+                                                   plsinFusedExitLabel if plsin else None))
 
         exitLabels = [Label(f"ExitC{ui}", "") for ui in range(uf - 1)]
         module.add(self._emitMainloopPhase(writer, kernel, plsin,
