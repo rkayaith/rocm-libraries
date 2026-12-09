@@ -1,0 +1,57 @@
+[
+  {
+    "shape": "8192_6144_25600",
+    "step": "coalesced_lds_reuse",
+    "required_by": "cross_tile_lds_prefetch",
+    "reuse_barriers": 2,
+    "cross_tile_availability_moves": 2,
+    "contract": "Current A5-A7 reads precede overwrite under one reuse barrier; cross-tile child moves availability and next A0-A3 reads into partition 2."
+  },
+  {
+    "shape": "32_5120_1152",
+    "step": "k_loop_unroll_full",
+    "required_by": "specialized_stock_reduce",
+    "fixed_body_label": "label_UNB_M32Fixed",
+    "fixed_body_mfmas": 40,
+    "unroll_source_sha256": "0006b7e1e207cee6f6bf7a0412e31378bd709658ed87e09373766b449bdcecf3",
+    "child_source_sha256": "f15fc6c3da832395200a24012caebde21084e58bb4b160f1496db27b5c22ed0c",
+    "contract": "The generic entry branches to the fixed straight-line body; closed-form specialization replaces that entry and retains five split tiles."
+  },
+  {
+    "shape": "32_5120_1792",
+    "step": "k_loop_unroll_full",
+    "required_by": "specialized_stock_reduce",
+    "fixed_body_label": "label_UNB_M32Fixed",
+    "fixed_body_mfmas": 40,
+    "unroll_source_sha256": "0006b7e1e207cee6f6bf7a0412e31378bd709658ed87e09373766b449bdcecf3",
+    "child_source_sha256": "f15fc6c3da832395200a24012caebde21084e58bb4b160f1496db27b5c22ed0c",
+    "contract": "The generic entry branches to the fixed straight-line body; closed-form specialization replaces that entry and retains five split tiles."
+  },
+  {
+    "shape": "32_1280_4096",
+    "step": "specialized_preload_entry",
+    "required_by": "kernarg_loads",
+    "before_weight_tiles": 0,
+    "after_weight_tiles": 3,
+    "before_weight_DMA_instructions": 0,
+    "after_weight_DMA_instructions": 12,
+    "contract": "No early operand issue in the separate entry row; child uses its preloaded address/SRD setup for the three moved weight tiles."
+  },
+  {
+    "shape": "32_1280_8192",
+    "step": "specialized_preload_entry",
+    "required_by": "kernarg_loads",
+    "before_weight_tiles": 0,
+    "after_weight_tiles": 3,
+    "before_weight_DMA_instructions": 0,
+    "after_weight_DMA_instructions": 12,
+    "contract": "No early operand issue in the separate entry row; child uses its preloaded address/SRD setup for the three moved weight tiles."
+  },
+  {
+    "shape": "2048_5120_1152",
+    "step": "lean_epilogue",
+    "required_by": "n2048b-original-chain_Px4",
+    "independent_wide_child_regeneration_byte_identical": true,
+    "contract": "The same parent plus lean conversion and wide store re-emits the frozen wide child exactly. Lean alone retains two 8-byte stores per lane/subtile."
+  }
+]

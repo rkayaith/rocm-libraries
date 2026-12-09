@@ -1,0 +1,234 @@
+--- initm32_ring
++++ initm32_lean
+@@ -5172,7 +5172,7 @@
+ v_mov_b32 v5, v110
+ v_mov_b32 v6, v111
+ v_mov_b32 v7, v112
+-// ===== tail: early split-K store/arrival (patch_tail.py mode=rtep) =====
++// ===== tail: early split-K store/arrival (patch_tail.py mode=rtepk) =====
+ v_readfirstlane_b32 s100, v1 // port: early ItersPerTile
+ v_readfirstlane_b32 s101, v7 // port: early mapped rank
+ s_mov_b32 s96, 0                                   // reduce state
+@@ -5292,6 +5292,213 @@
+ label_TE_PLDone:
+ s_mov_b32 s96, 2
+ label_TE_NoPar:
++// ---- step 4b: lean finish without the stock post-loop setup ----
++s_cmp_eq_u32 s96, 2
++s_cbranch_scc0 label_TE_Skip
++s_and_b32 s76, s[sgprArgType], 0xff
++s_cmp_eq_u32 s76, 0
++s_cbranch_scc0 label_TE_Skip
++s_load_dwordx8 s[60:67], s[sgprKernArgAddress:sgprKernArgAddress+1], 160
++s_load_dword s96, s[sgprKernArgAddress:sgprKernArgAddress+1], 208
++s_waitcnt lgkmcnt(0)                               // epilogue kernargs (prefetched with j)
++s_cmpk_eq_u32 s[sgprBeta], 0
++s_cbranch_scc0 label_TE_Skip
++s_cmp_eq_u32 s96, 0                                // activation type 0
++s_cbranch_scc0 label_TE_Skip
++s_cmp_eq_u64 s[64:65], 0                           // no scale-alpha vector
++s_cbranch_scc0 label_TE_Skip
++s_cmp_eq_u64 s[66:67], 0                           // no bias
++s_cbranch_scc0 label_TE_Skip
++s_and_b32 s73, 31, s[sgprSizeI]
++s_cmp_eq_u32 s73, 0
++s_cbranch_scc0 label_TE_Skip
++s_and_b32 s73, 31, s[sgprSizeJ]
++s_cmp_eq_u32 s73, 0
++s_cbranch_scc0 label_TE_Skip
++// alpha' = alpha * scaleA * scaleB (stock order)
++s_mov_b32 s74, 1.0
++s_cmp_eq_u64 s[60:61], 0
++s_cbranch_scc1 label_TE_KSA
++s_load_dword s74, s[60:61], 0
++label_TE_KSA:
++s_mov_b32 s75, 1.0
++s_cmp_eq_u64 s[62:63], 0
++s_cbranch_scc1 label_TE_KSB
++s_load_dword s75, s[62:63], 0
++label_TE_KSB:
++// SrdD = AddressD + (wg1*MT1*StrideD1J + wg2*StrideDK) * bpe
++s_mov_b64 s[12:13], s[sgprAddressD:sgprAddressD+1]
++s_mov_b32 s14, BufferOOB
++s_mov_b32 s15, Srd127_96
++s_mul_i32 s58, MT1, s[sgprWorkGroup1]
++s_mul_hi_u32 s57, s58, s[sgprStrideD1J]
++s_mul_i32 s56, s58, s[sgprStrideD1J]
++s_lshl_b64 s[56:57], s[56:57], 1
++s_add_u32 s12, s12, s56
++s_addc_u32 s13, s13, s57
++s_mul_hi_u32 s57, s[sgprWorkGroup2], s[sgprStrideDK]
++s_mul_i32 s56, s[sgprWorkGroup2], s[sgprStrideDK]
++s_lshl_b64 s[56:57], s[56:57], 1
++s_add_u32 s12, s12, s56
++s_addc_u32 s13, s13, s57
++v_lshrrev_b32 v6, 6, v[vgprSerial]                 // 6 = Serial / 64
++v_lshrrev_b32 v7, 0, v6                            // 7 = 6 / 1
++v_lshlrev_b32 v2, 5, v7                            // wave coordination offset 1
++v_and_b32 v7, 15, v[vgprSerial]                    // v7 = v[vgprSerial] % 16
++v_add_lshl_u32 v2, v7, v2, 0                       // coordination 1 = vwB *(wave_id1 + tid1)
++v_mul_lo_u32 v3, v2, s[sgprStrideC1J]              //  offset 1
++v_mul_lo_u32 v5, v2, s[sgprStrideD1J]              //  offset 1
++v_and_b32 v7, 0, v6                                // v7 = v6 % 1
++v_lshlrev_b32 v7, 5, v7                            // wave coordination offset 0
++v_and_b32 v1, 63, v[vgprSerial]                    // v1 = v[vgprSerial] % 64
++v_lshrrev_b32 v1, 4, v1                            // 1 = 1 / 16
++v_lshlrev_b32 v1, 2, v1                            // thread0 * continuous_output
++v_add_lshl_u32 v1, v7, v1, 0                       // coordination 0 = vwA *(wave_id0 + tid0)
++s_mul_i32 s8, 32, s[sgprWorkGroup0]                // wgp0 * MT0
++v_add_u32 v1, s8, v1                               // coord 0 = (tid0/MI_m)*4 + waveG0*MIB_m + MT0*SG0
++s_mul_i32 s8, 32, s[sgprWorkGroup1]                // wgp1 * MT1
++v_add_u32 v2, s8, v2                               // coord 1 = (tid0%MI_m) + waveG1*MIB_n + MT1*SG1
++s_waitcnt lgkmcnt(0)
++v_mov_b32 v6, s[sgprAlpha]
++v_mul_f32 v6, v6, s74
++v_mul_f32 v6, v6, s75
++s_nop 0
++v_readfirstlane_b32 s74, v6
++s_mov_b32 s75, 0
++s_waitcnt vmcnt(0)                                 // all 4 partials
++v_add_f32 v192, 0, v192                             // 0 + p0 (fixed split order)
++v_add_f32 v192, v192, v208
++v_add_f32 v192, v192, v224
++v_add_f32 v192, v192, v240
++v_add_f32 v193, 0, v193                             // 0 + p0 (fixed split order)
++v_add_f32 v193, v193, v209
++v_add_f32 v193, v193, v225
++v_add_f32 v193, v193, v241
++v_add_f32 v194, 0, v194                             // 0 + p0 (fixed split order)
++v_add_f32 v194, v194, v210
++v_add_f32 v194, v194, v226
++v_add_f32 v194, v194, v242
++v_add_f32 v195, 0, v195                             // 0 + p0 (fixed split order)
++v_add_f32 v195, v195, v211
++v_add_f32 v195, v195, v227
++v_add_f32 v195, v195, v243
++v_add_f32 v196, 0, v196                             // 0 + p0 (fixed split order)
++v_add_f32 v196, v196, v212
++v_add_f32 v196, v196, v228
++v_add_f32 v196, v196, v244
++v_add_f32 v197, 0, v197                             // 0 + p0 (fixed split order)
++v_add_f32 v197, v197, v213
++v_add_f32 v197, v197, v229
++v_add_f32 v197, v197, v245
++v_add_f32 v198, 0, v198                             // 0 + p0 (fixed split order)
++v_add_f32 v198, v198, v214
++v_add_f32 v198, v198, v230
++v_add_f32 v198, v198, v246
++v_add_f32 v199, 0, v199                             // 0 + p0 (fixed split order)
++v_add_f32 v199, v199, v215
++v_add_f32 v199, v199, v231
++v_add_f32 v199, v199, v247
++v_add_f32 v200, 0, v200                             // 0 + p0 (fixed split order)
++v_add_f32 v200, v200, v216
++v_add_f32 v200, v200, v232
++v_add_f32 v200, v200, v248
++v_add_f32 v201, 0, v201                             // 0 + p0 (fixed split order)
++v_add_f32 v201, v201, v217
++v_add_f32 v201, v201, v233
++v_add_f32 v201, v201, v249
++v_add_f32 v202, 0, v202                             // 0 + p0 (fixed split order)
++v_add_f32 v202, v202, v218
++v_add_f32 v202, v202, v234
++v_add_f32 v202, v202, v250
++v_add_f32 v203, 0, v203                             // 0 + p0 (fixed split order)
++v_add_f32 v203, v203, v219
++v_add_f32 v203, v203, v235
++v_add_f32 v203, v203, v251
++v_add_f32 v204, 0, v204                             // 0 + p0 (fixed split order)
++v_add_f32 v204, v204, v220
++v_add_f32 v204, v204, v236
++v_add_f32 v204, v204, v252
++v_add_f32 v205, 0, v205                             // 0 + p0 (fixed split order)
++v_add_f32 v205, v205, v221
++v_add_f32 v205, v205, v237
++v_add_f32 v205, v205, v253
++v_add_f32 v206, 0, v206                             // 0 + p0 (fixed split order)
++v_add_f32 v206, v206, v222
++v_add_f32 v206, v206, v238
++v_add_f32 v206, v206, v254
++v_add_f32 v207, 0, v207                             // 0 + p0 (fixed split order)
++v_add_f32 v207, v207, v223
++v_add_f32 v207, v207, v239
++v_add_f32 v207, v207, v255
++v_pk_mul_f32 v[192:193], s[74:75], v[192:193] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[194:195], s[74:75], v[194:195] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[196:197], s[74:75], v[196:197] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[198:199], s[74:75], v[198:199] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[200:201], s[74:75], v[200:201] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[202:203], s[74:75], v[202:203] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[204:205], s[74:75], v[204:205] op_sel_hi:[0,1,1] // *= alpha
++v_pk_mul_f32 v[206:207], s[74:75], v[206:207] op_sel_hi:[0,1,1] // *= alpha
++v_add_f32 v192, 0, v192                             // + 0.0 (as the stock bias add)
++v_add_f32 v193, 0, v193                             // + 0.0 (as the stock bias add)
++v_add_f32 v194, 0, v194                             // + 0.0 (as the stock bias add)
++v_add_f32 v195, 0, v195                             // + 0.0 (as the stock bias add)
++v_add_f32 v196, 0, v196                             // + 0.0 (as the stock bias add)
++v_add_f32 v197, 0, v197                             // + 0.0 (as the stock bias add)
++v_add_f32 v198, 0, v198                             // + 0.0 (as the stock bias add)
++v_add_f32 v199, 0, v199                             // + 0.0 (as the stock bias add)
++v_add_f32 v200, 0, v200                             // + 0.0 (as the stock bias add)
++v_add_f32 v201, 0, v201                             // + 0.0 (as the stock bias add)
++v_add_f32 v202, 0, v202                             // + 0.0 (as the stock bias add)
++v_add_f32 v203, 0, v203                             // + 0.0 (as the stock bias add)
++v_add_f32 v204, 0, v204                             // + 0.0 (as the stock bias add)
++v_add_f32 v205, 0, v205                             // + 0.0 (as the stock bias add)
++v_add_f32 v206, 0, v206                             // + 0.0 (as the stock bias add)
++v_add_f32 v207, 0, v207                             // + 0.0 (as the stock bias add)
++v_add_lshl_u32 v11, v5, v1, 1                      // D addr (stock optSingleColVgpr)
++v_and_b32 v12, 63, v[vgprSerial]
++v_and_b32 v16, 63, v[vgprSerial]
++s_nop 0 // hazscan: valu-permlane
++v_permlane32_swap_b32 v12, v12
++s_nop 0
++s_nop 0 // hazscan: valu-permlane
++v_permlane16_swap_b32 v12, v12
++s_mov_b32 s80, 0x0000ffff
++s_mov_b32 s81, 0xffff0000
++v_cndmask_b32 v12, v12, v16, s[80:81]
++v_lshlrev_b32 v16, 2, v12                          // partner lane * 4
++v_and_b32 v17, 63, v[vgprSerial]
++v_lshrrev_b32 v17, 4, v17
++v_lshlrev_b32 v17, 3, v17                          // lane_group * 8
++v_add_u32 v18, v11, v17
++v_cvt_pk_bf16_f32 v84, v192, v193
++v_cvt_pk_bf16_f32 v85, v194, v195
++v_cvt_pk_bf16_f32 v86, v196, v197
++v_cvt_pk_bf16_f32 v87, v198, v199
++ds_bpermute_b32 v84, v16, v84
++ds_bpermute_b32 v85, v16, v85
++ds_bpermute_b32 v86, v16, v86
++ds_bpermute_b32 v87, v16, v87
++v_cvt_pk_bf16_f32 v88, v200, v201
++v_cvt_pk_bf16_f32 v89, v202, v203
++v_cvt_pk_bf16_f32 v90, v204, v205
++v_cvt_pk_bf16_f32 v91, v206, v207
++ds_bpermute_b32 v88, v16, v88
++ds_bpermute_b32 v89, v16, v89
++ds_bpermute_b32 v90, v16, v90
++ds_bpermute_b32 v91, v16, v91
++s_waitcnt lgkmcnt(0)
++v_permlane32_swap_b32 v84, v86
++v_permlane32_swap_b32 v85, v87
++v_permlane32_swap_b32 v88, v90
++v_permlane32_swap_b32 v89, v91
++s_nop 0
++buffer_store_dwordx4 v[84:87], v18, s[12:15], 0 offen offset:0 nt
++s_mul_i32 s76, s[sgprStrideD1J], 32                // next 16 columns of D
++s_add_u32 s12, s12, s76
++s_addc_u32 s13, s13, 0
++buffer_store_dwordx4 v[88:91], v18, s[12:15], 0 offen offset:0 nt
++s_mov_b32 s62, s[sgprAlpha]
++s_branch label_GW_End_3
+ label_TE_Skip:
+ v_mov_b32 v128, s96 // rb1b: early state survives epilogue setup
+ v_mov_b32 v129, s97 // rb1b: early state survives epilogue setup
+@@ -5783,7 +5990,7 @@
+ v_mul_lo_u32 v24, v24, 24                          // (lane_group&1)*12 rows = permlane16 row-byte delta
+ v_readfirstlane_b32 s100, v1 // port: cached ItersPerTile
+ v_readfirstlane_b32 s101, v7 // port: cached mapped persistent rank
+-// ===== tail: late split-K reduction (patch_tail.py mode=rtep) =====
++// ===== tail: late split-K reduction (patch_tail.py mode=rtepk) =====
+ v_readfirstlane_b32 s96, v128 // rb1b: early state outside bias SRD
+ v_readfirstlane_b32 s97, v129 // rb1b: early state outside bias SRD
+ v_readfirstlane_b32 s98, v130 // rb1b: early state outside bias SRD

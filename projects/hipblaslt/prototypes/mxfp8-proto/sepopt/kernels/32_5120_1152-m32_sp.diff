@@ -1,0 +1,87 @@
+--- specialized_stock_reduce
++++ m32_sp
+@@ -683,6 +683,34 @@
+ s_mov_b32 s94, 256
+ s_mov_b32 s91, 0x20000
+ s_mov_b32 s95, 0x20000
++s_lshl_b32 s20, s16, 12
++s_add_u32 s56, s46, s20
++s_addc_u32 s57, s47, 0
++s_mov_b32 s58, 0xfffff000
++s_mov_b32 s59, 0x20000
++s_sub_u32 s97, s16, s18 // w0 = first slot of this tile
++s_lshl_b32 s20, s97, 12
++s_add_u32 s76, s46, s20
++s_addc_u32 s77, s47, 0
++s_mov_b32 s78, 0xfffff000
++s_mov_b32 s79, 0x20000
++s_lshl_b32 s97, s97, 2 // counter offset
++s_mov_b64 s[60:61], s[36:37]
++s_mov_b32 s62, 0xfffff000
++s_mov_b32 s63, 0x20000
++s_mov_b64 s[12:13], s[48:49] // SrdD (wg1 = wg2 = 0)
++s_mov_b32 s14, 0xfffff000
++s_mov_b32 s15, 0x20000
++s_mul_i32 s98, s52, 32 // next 16 columns of D
++v_and_b32 v2, 15, v95
++v_mul_lo_u32 v5, v2, s52
++v_bfe_u32 v6, v95, 4, 2
++v_lshlrev_b32 v6, 2, v6
++s_lshl_b32 s20, s17, 5
++v_add_u32 v6, s20, v6
++v_add_lshl_u32 v92, v5, v6, 1 // D byte offset
++v_bfe_u32 v6, v95, 4, 2
++v_lshl_add_u32 v92, v6, 3, v92 // + lane group * 8
+ /* W0 -> v[20:51] */
+ buffer_load_dwordx4 v[20:23], v1, s[80:83], 0 offen offset:0 nt
+ buffer_load_dwordx4 v[24:27], v1, s[80:83], 0 offen offset:1024 nt
+@@ -1049,49 +1077,6 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v19, v85 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next LDS read / load overwrite
+-/* original epilogue domain guards, with addresses computed at entry */
+-s_load_dwordx8 s[64:71], s[0:1], 176
+-s_load_dword s73, s[0:1], 224
+-s_waitcnt lgkmcnt(0)
+-s_cmp_eq_u32 s45, 0
+-s_cbranch_scc0 label_SP_Late
+-s_cmp_eq_u32 s73, 0
+-s_cbranch_scc0 label_SP_Late
+-s_cmp_eq_u64 s[68:69], 0
+-s_cbranch_scc0 label_SP_Late
+-s_cmp_eq_u64 s[70:71], 0
+-s_cbranch_scc0 label_SP_Late
+-s_and_b32 s20, s6, 31
+-s_cmp_eq_u32 s20, 0
+-s_cbranch_scc0 label_SP_Late
+-s_lshl_b32 s20, s16, 12
+-s_add_u32 s56, s46, s20
+-s_addc_u32 s57, s47, 0
+-s_mov_b32 s58, 0xfffff000
+-s_mov_b32 s59, 0x20000
+-s_sub_u32 s97, s16, s18 // w0 = first slot of this tile
+-s_lshl_b32 s20, s97, 12
+-s_add_u32 s76, s46, s20
+-s_addc_u32 s77, s47, 0
+-s_mov_b32 s78, 0xfffff000
+-s_mov_b32 s79, 0x20000
+-s_lshl_b32 s97, s97, 2 // counter offset
+-s_mov_b64 s[60:61], s[36:37]
+-s_mov_b32 s62, 0xfffff000
+-s_mov_b32 s63, 0x20000
+-s_mov_b64 s[12:13], s[48:49] // SrdD (wg1 = wg2 = 0)
+-s_mov_b32 s14, 0xfffff000
+-s_mov_b32 s15, 0x20000
+-s_mul_i32 s98, s52, 32 // next 16 columns of D
+-v_and_b32 v2, 15, v95
+-v_mul_lo_u32 v5, v2, s52
+-v_bfe_u32 v6, v95, 4, 2
+-v_lshlrev_b32 v6, 2, v6
+-s_lshl_b32 s20, s17, 5
+-v_add_u32 v6, s20, v6
+-v_add_lshl_u32 v92, v5, v6, 1 // D byte offset
+-v_bfe_u32 v6, v95, 4, 2
+-v_lshl_add_u32 v92, v6, 3, v92 // + lane group * 8
+ s_nop 7 // MFMA results -> accvgpr reads
+ v_accvgpr_read_b32 v20, acc0
+ v_accvgpr_read_b32 v21, acc1
