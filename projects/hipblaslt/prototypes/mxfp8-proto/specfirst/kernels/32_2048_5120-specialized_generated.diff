@@ -1,0 +1,1688 @@
+--- 32_2048_5120-base.s
++++ 32_2048_5120-specialized_generated.s
+@@ -498,7 +498,7 @@
+ s_load_dwordx2 s[sgprKernArgAddress:sgprKernArgAddress+1], s[sgprKernArgAddress:sgprKernArgAddress+1], 16
+ s_waitcnt lgkmcnt(0)                               // wait for args to load
+ label_LoadArgsEnd:
+-s_branch label_common_kernel_entry
++s_branch label_specfirst_invalid
+ 
+ /* pad 35 snops to satisfy 0x100 code size for Preload Backward Compatibility Prologue */
+ s_nop 0
+@@ -537,17 +537,9 @@
+ s_nop 0
+ s_nop 0
+ label_Preload_Offset_Start:
+-s_and_b32 s56, 0x3fffffff, s2                      // Get nums of gemm
+-s_lshr_b32 s57, s2, 0x1e                           // Get arg type
+-s_mov_b32 s58, s3                                  // Preload internal args
+-s_cmp_eq_u32 s57, 3                                // Is kernel argType == 3
+-s_cbranch_scc1 label_Bypass_ArgType3_to_ArgType0_Instance2
+-s_cmp_eq_u32 s57, 0                                // Is kernel args
+-s_cbranch_scc0 label_Preload_HBMArgs
+-label_Bypass_ArgType3_to_ArgType0_Instance2:
+-s_add_u32 s[sgprKernArgAddress], s[sgprKernArgAddress], 0x10 // Shift common args
+-s_addc_u32 s[sgprKernArgAddress+1], s[sgprKernArgAddress+1], 0
+-
++/* specfirst: closed-form single-GEMM dispatch/tile setup */
++s_add_u32 s0, s0, 16
++s_addc_u32 s1, s1, 0
+ /* Load Kernel Args */
+ s_load_dword s23, s[sgprKernArgAddress:sgprKernArgAddress+1], 28 // 28
+ s_load_dwordx16 s[24:39], s[sgprKernArgAddress:sgprKernArgAddress+1], 32 // 32
+@@ -556,803 +548,77 @@
+ s_mov_b64 s[18:19], s[8:9]                         // move preload data to correct sgpr
+ s_mov_b64 s[20:21], s[10:11]                       // move preload data to correct sgpr
+ s_mov_b32 s22, s12                                 // move preload data to correct sgpr
+-s_branch label_Preload_LoadArgsEnd
+-label_Preload_HBMArgs:
+-s_mov_b64 s[sgprKernArgAddress:sgprKernArgAddress+1], s[6:7] // Load address of kernel arguments
+-label_Preload_LoadArgsEnd:
+-s_mov_b32 s[sgprWGM], s4                           // Preload internal args2
+-s_mov_b32 s59, s5                                  // Load num of WGs
+-label_common_kernel_entry:  /// for both preload/non-preload common code
+-s_mov_b32 s[sgprWorkGroup0+0], s13                 // restore workgroup id
+-s_mov_b32 s[sgprWorkGroup0+1], s14                 // restore workgroup id
+-s_mov_b32 s[sgprWorkGroup0+2], s15                 // restore workgroup id
+-s_and_b32 s[sgprStaggerU], s58, 0xffff0000         // Restore StaggerU related vars
+-s_lshr_b32 s[sgprStaggerU], s[sgprStaggerU], 0x10
+-s_mov_b32 s[sgprArgType], s57
+-s_mov_b32 m0, 0xa000                               // LDS clamp at 40960 bytes
+-v_mov_b32 v[vgprSerial], v0                        // thread serial id
+-
+-/* remap workgroup to XCCs */
+-s_lshr_b32 s76, s[sgprWGM], 0x10                   // Get WGMXCC
+-s_ff1_i32_b32 s76, s76                             // Get log(WGMXCC)
+-s_lshr_b32 s77, s[sgprWGM], 0x16                   // Get CU_Count
+-/* remap WGs if WGMXCC > 1 ( log(WGMXCC) > 0 ) */
+-s_cmp_gt_i32 s76, 0
+-s_cbranch_scc0 label_skip_WGMXCC
+-/* only remap WGs in the range */
+-s_lshr_b32 s73, s59, s76
+-s_lshl_b32 s73, s73, s76
+-s_cmp_ge_u32 s[sgprWorkGroup0], s73
+-s_cbranch_scc1 label_skip_WGMXCC
+-s_cmp_eq_u32 s77, 0                                // CU_Count == 0 ?
+-s_cbranch_scc0 label_XCCG_nonzero
+-s_lshr_b32 s73, s[sgprWorkGroup0], s76
+-s_bfm_b32 s74, s76, 0
+-s_and_b32 s74, s[sgprWorkGroup0], s74
+-s_lshr_b32 s75, s59, s76
+-s_mul_i32 s74, s74, s75
+-s_add_u32 s[sgprWorkGroup0], s73, s74
+-s_branch label_skip_WGMXCC
+-label_XCCG_nonzero:
+-/* temp0 = (wg//CU_Count)*CU_Count */
+-v_cvt_f64_u32 v[8:9], s77                          // s73 = s[sgprWorkGroup0] / s77
+-v_rcp_f64 v[8:9], v[8:9]                           // s73 = s[sgprWorkGroup0] / s77
+-v_cvt_f64_u32 v[10:11], s[sgprWorkGroup0]          // s73 = s[sgprWorkGroup0] / s77
+-v_mul_f64 v[8:9], v[8:9], v[10:11]                 // s73 = s[sgprWorkGroup0] / s77
+-v_cvt_u32_f64 v8, v[8:9]                           // s73 = s[sgprWorkGroup0] / s77
+-v_mul_lo_u32 v9, v8, s77                           // s73 = s[sgprWorkGroup0] / s77
+-v_sub_u32 v10, s[sgprWorkGroup0], v9               // s73 = s[sgprWorkGroup0] / s77
+-v_cmpx_ge_u32 exec, v10, s77                       // s73 = s[sgprWorkGroup0] / s77
+-v_add_u32 v8, v8, 1                                // s73 = s[sgprWorkGroup0] / s77
+-s_mov_b64 exec, -1                                 // Reset exec
+-v_mul_lo_u32 v9, v8, s77                           // s73 = s[sgprWorkGroup0] / s77
+-v_sub_u32 v10, s[sgprWorkGroup0], v9               // s73 = s[sgprWorkGroup0] / s77
+-v_readfirstlane_b32 s73, v8                        // quotient
+-v_readfirstlane_b32 s74, v10                       // remainder
+-s_mul_i32 s73, s73, s77
+-/* temp1 = (wg%CU_Count)//WGMXCC */
+-s_lshr_b32 s74, s74, s76
+-/* temp0 = temp0 + temp1 */
+-s_add_u32 s73, s73, s74
+-/* temp1 = (wg%WGMXCC) * ((WGs - (WGs//CU_Count) * CU_Count) if (wg > (WGs//CU_Count) * CU_Count) else CU_Count)//WGMXCC */
+-v_cvt_f64_u32 v[8:9], s77                          // s74 = s59 / s77
+-v_rcp_f64 v[8:9], v[8:9]                           // s74 = s59 / s77
+-v_cvt_f64_u32 v[10:11], s59                        // s74 = s59 / s77
+-v_mul_f64 v[8:9], v[8:9], v[10:11]                 // s74 = s59 / s77
+-v_cvt_u32_f64 v8, v[8:9]                           // s74 = s59 / s77
+-v_mul_lo_u32 v9, v8, s77                           // s74 = s59 / s77
+-v_sub_u32 v10, s59, v9                             // s74 = s59 / s77
+-v_cmpx_ge_u32 exec, v10, s77                       // s74 = s59 / s77
+-v_add_u32 v8, v8, 1                                // s74 = s59 / s77
+-s_mov_b64 exec, -1                                 // Reset exec
+-s_nop 1 // hazscan: valu-exec-rwlane
+-v_readfirstlane_b32 s74, v8                        // quotient
+-s_mul_i32 s74, s74, s77
+-s_sub_u32 s75, s59, s74
+-s_cmp_gt_u32 s[sgprWorkGroup0], s74
+-s_cselect_b32 s74, s75, s77
+-s_lshr_b32 s74, s74, s76
+-s_bfm_b32 s75, s76, 0
+-s_and_b32 s75, s[sgprWorkGroup0], s75
+-s_mul_i32 s74, s74, s75
+-/* WorkGroup0 = temp0 + temp1 */
+-s_add_u32 s[sgprWorkGroup0], s73, s74
+-label_skip_WGMXCC:  /// skip WGMXCC if no enough WGs to remap
+-s_cmp_eq_u32 s57, 3
+-s_cbranch_scc1 label_ArgType3_Routed_To_ArgType0
+-s_cmp_eq_u32 s57, 0
+-s_cbranch_scc0 label_MultiGemm
+-label_ArgType3_Routed_To_ArgType0:
+-s_lshr_b32 s[sgprNumWorkGroups0], s[sgprSizesFree+0], 5 // s[sgprNumWorkGroups0] = s[sgprSizesFree+0] / 32
+-s_and_b32 s58, 31, s[sgprSizesFree+0]              // s58 = s[sgprSizesFree+0] % 32
+-s_cmp_gt_u32 s58, 0                                // Check if remainder > 0
+-s_addc_u32 s[sgprNumWorkGroups0], s[sgprNumWorkGroups0], 0 // Increment if remainder > 0
+-s_lshr_b32 s[sgprNumWorkGroups1], s[sgprSizesFree+1], 5 // s[sgprNumWorkGroups1] = s[sgprSizesFree+1] / 32
+-s_and_b32 s58, 31, s[sgprSizesFree+1]              // s58 = s[sgprSizesFree+1] % 32
+-s_cmp_gt_u32 s58, 0                                // Check if remainder > 0
+-s_addc_u32 s[sgprNumWorkGroups1], s[sgprNumWorkGroups1], 0 // Increment if remainder > 0
+-s_waitcnt lgkmcnt(0)                               // wait for 132/0 bytes of kern args over preload
+-s_branch label_MultiGemmEnd
+-label_MultiGemm:
+-
+-/* Check if custom structure pointer is null */
+-s_and_b32 s13, s[sgprArgType], 0xff                // mask ArgType domain (bits 8+ are internal flags)
+-s_cmp_eq_u32 s13, 2                                // ArgType == 2 ?
+-s_cbranch_scc1 label_IsExternalValid               // branch if ArgType == 2
+-s_mov_b32 s12, 212                                 // KernArgAddressOffset
+-s_mul_i32 s78, s56, 4
+-s_mov_b64 s[72:73], s[sgprKernArgAddress:sgprKernArgAddress+1]
+-s_branch label_IsExternalValidEnd
+-label_IsExternalValid:
+-s_mov_b32 s12, 284
+-s_mov_b32 s78, 0
+-s_mov_b64 s[72:73], s[sgprKernArgAddress:sgprKernArgAddress+1]
+-label_IsExternalValidEnd:
+-s_cmpk_eq_u32 s56, 1                               // if gemm_count is 1?
+-s_cbranch_scc1 label_GG_WaveSearch_OneGemm         // one gemm: the scalar path below
+-
+-/* Grouped Gemm:: wave-parallel search, 64 gemms per chunk, 6 chunks per load */
++
+ s_waitcnt lgkmcnt(0)
+-v_and_b32 v32, 63, v[vgprSerial]                   // lane id
+-s_mov_b32 s11, 0                                   // first gemm of the load
+-s_mov_b32 s79, 0                                   // tiles before the chunk
+-label_GG_WaveSearch_Loop:
+-v_add_u32 v33, s11, v32                            // gemm index
+-v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, 0, v33, s[74:75]                // out-of-range lanes read gemm 0
+-v_mul_lo_u32 v33, v33, s12                         // gemm index * arg stride
+-v_add_u32 v33, s78, v33                            // + offset of the first gemm
+-global_load_dwordx4 v[8:11], v33, s[72:73]         // chunk 0: load M, N, B, K
+-s_add_u32 s76, s11, 64
+-s_cmp_ge_u32 s76, s56                              // chunk 1 past the last gemm?
+-s_cbranch_scc1 label_GG_WaveSearch_LoadsDone
+-v_add_u32 v33, s11, v32                            // gemm index
+-v_add_u32 v33, 64, v33
+-v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, 0, v33, s[74:75]                // out-of-range lanes read gemm 0
+-v_mul_lo_u32 v33, v33, s12                         // gemm index * arg stride
+-v_add_u32 v33, s78, v33                            // + offset of the first gemm
+-global_load_dwordx4 v[12:15], v33, s[72:73]        // chunk 1: load M, N, B, K
+-s_add_u32 s76, s11, 128
+-s_cmp_ge_u32 s76, s56                              // chunk 2 past the last gemm?
+-s_cbranch_scc1 label_GG_WaveSearch_LoadsDone
+-v_add_u32 v33, s11, v32                            // gemm index
+-v_add_u32 v33, 128, v33
+-v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, 0, v33, s[74:75]                // out-of-range lanes read gemm 0
+-v_mul_lo_u32 v33, v33, s12                         // gemm index * arg stride
+-v_add_u32 v33, s78, v33                            // + offset of the first gemm
+-global_load_dwordx4 v[16:19], v33, s[72:73]        // chunk 2: load M, N, B, K
+-s_add_u32 s76, s11, 192
+-s_cmp_ge_u32 s76, s56                              // chunk 3 past the last gemm?
+-s_cbranch_scc1 label_GG_WaveSearch_LoadsDone
+-v_add_u32 v33, s11, v32                            // gemm index
+-v_add_u32 v33, 192, v33
+-v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, 0, v33, s[74:75]                // out-of-range lanes read gemm 0
+-v_mul_lo_u32 v33, v33, s12                         // gemm index * arg stride
+-v_add_u32 v33, s78, v33                            // + offset of the first gemm
+-global_load_dwordx4 v[20:23], v33, s[72:73]        // chunk 3: load M, N, B, K
+-s_add_u32 s76, s11, 256
+-s_cmp_ge_u32 s76, s56                              // chunk 4 past the last gemm?
+-s_cbranch_scc1 label_GG_WaveSearch_LoadsDone
+-v_add_u32 v33, s11, v32                            // gemm index
+-v_add_u32 v33, 256, v33
+-v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, 0, v33, s[74:75]                // out-of-range lanes read gemm 0
+-v_mul_lo_u32 v33, v33, s12                         // gemm index * arg stride
+-v_add_u32 v33, s78, v33                            // + offset of the first gemm
+-global_load_dwordx4 v[24:27], v33, s[72:73]        // chunk 4: load M, N, B, K
+-s_add_u32 s76, s11, 320
+-s_cmp_ge_u32 s76, s56                              // chunk 5 past the last gemm?
+-s_cbranch_scc1 label_GG_WaveSearch_LoadsDone
+-v_add_u32 v33, s11, v32                            // gemm index
+-v_add_u32 v33, 320, v33
+-v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, 0, v33, s[74:75]                // out-of-range lanes read gemm 0
+-v_mul_lo_u32 v33, v33, s12                         // gemm index * arg stride
+-v_add_u32 v33, s78, v33                            // + offset of the first gemm
+-global_load_dwordx4 v[28:31], v33, s[72:73]        // chunk 5: load M, N, B, K
+-label_GG_WaveSearch_LoadsDone:
+-s_waitcnt vmcnt(0)
+-/* chunk 0 */
+-v_add_u32 v33, s11, v32                            // gemm index
+-v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
+-v_lshrrev_b32 v34, 5, v8
+-v_and_b32 v36, 31, v8
+-v_cmp_lt_u32 vcc, 0, v36
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_addc_co_u32 v34, vcc, v34, 0, vcc                // ceil(size / MT)
+-v_lshrrev_b32 v36, 5, v9
+-v_and_b32 v33, 31, v9
+-v_cmp_lt_u32 vcc, 0, v33
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_addc_co_u32 v36, vcc, v36, 0, vcc                // ceil(size / MT)
+-v_mul_lo_u32 v34, v34, v36
+-v_mul_lo_u32 v34, v34, v10                         // * batch
+-v_cndmask_b32 v34, 0, v34, s[74:75]                // out-of-range lanes own no tiles
+-/* inclusive scan within each row of 16 lanes */
+-v_mov_b32 v35, v34
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:1 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:2 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:4 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:8 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-s_nop 1
+-v_readlane_b32 s16, v35, 15                        // row 0 total
+-v_readlane_b32 s17, v35, 31                        // row 1 total
+-v_readlane_b32 s18, v35, 47                        // row 2 total
+-v_readlane_b32 s19, v35, 63                        // row 3 total
+-s_nop 4
+-s_add_u32 s16, s16, s79
+-s_add_u32 s17, s17, s16                            // tiles through row 1
+-s_add_u32 s18, s18, s17                            // tiles through row 2
+-s_add_u32 s19, s19, s18                            // tiles through row 3
+-v_mov_b32 v33, s79                                 // tiles before this lane's row
+-v_mov_b32 v36, s16
+-v_cmp_lt_u32 s[74:75], 15, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_mov_b32 v36, s17
+-v_cmp_lt_u32 s[74:75], 31, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_mov_b32 v36, s18
+-v_cmp_lt_u32 s[74:75], 47, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_add_u32 v35, v35, v33                            // inclusive tile prefix
+-v_cmp_lt_u32 s[74:75], s[sgprWorkGroup0], v35      // wg < prefix
+-s_or_b32 s76, s74, s75
+-s_cbranch_scc1 label_GG_WaveSearch_Hit0
+-s_mov_b32 s79, s19
+-s_add_u32 s76, s11, 64
+-s_cmp_ge_u32 s76, s56                              // last chunk?
+-s_cbranch_scc1 label_GG_WaveSearch_Last0
+-/* chunk 1 */
+-v_add_u32 v33, s11, v32                            // gemm index
+-v_add_u32 v33, 64, v33
+-v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
+-v_lshrrev_b32 v34, 5, v12
+-v_and_b32 v36, 31, v12
+-v_cmp_lt_u32 vcc, 0, v36
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_addc_co_u32 v34, vcc, v34, 0, vcc                // ceil(size / MT)
+-v_lshrrev_b32 v36, 5, v13
+-v_and_b32 v33, 31, v13
+-v_cmp_lt_u32 vcc, 0, v33
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_addc_co_u32 v36, vcc, v36, 0, vcc                // ceil(size / MT)
+-v_mul_lo_u32 v34, v34, v36
+-v_mul_lo_u32 v34, v34, v14                         // * batch
+-v_cndmask_b32 v34, 0, v34, s[74:75]                // out-of-range lanes own no tiles
+-/* inclusive scan within each row of 16 lanes */
+-v_mov_b32 v35, v34
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:1 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:2 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:4 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:8 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-s_nop 1
+-v_readlane_b32 s16, v35, 15                        // row 0 total
+-v_readlane_b32 s17, v35, 31                        // row 1 total
+-v_readlane_b32 s18, v35, 47                        // row 2 total
+-v_readlane_b32 s19, v35, 63                        // row 3 total
+-s_nop 4
+-s_add_u32 s16, s16, s79
+-s_add_u32 s17, s17, s16                            // tiles through row 1
+-s_add_u32 s18, s18, s17                            // tiles through row 2
+-s_add_u32 s19, s19, s18                            // tiles through row 3
+-v_mov_b32 v33, s79                                 // tiles before this lane's row
+-v_mov_b32 v36, s16
+-v_cmp_lt_u32 s[74:75], 15, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_mov_b32 v36, s17
+-v_cmp_lt_u32 s[74:75], 31, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_mov_b32 v36, s18
+-v_cmp_lt_u32 s[74:75], 47, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_add_u32 v35, v35, v33                            // inclusive tile prefix
+-v_cmp_lt_u32 s[74:75], s[sgprWorkGroup0], v35      // wg < prefix
+-s_or_b32 s76, s74, s75
+-s_cbranch_scc1 label_GG_WaveSearch_Hit1
+-s_mov_b32 s79, s19
+-s_add_u32 s76, s11, 128
+-s_cmp_ge_u32 s76, s56                              // last chunk?
+-s_cbranch_scc1 label_GG_WaveSearch_Last1
+-/* chunk 2 */
+-v_add_u32 v33, s11, v32                            // gemm index
+-v_add_u32 v33, 128, v33
+-v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
+-v_lshrrev_b32 v34, 5, v16
+-v_and_b32 v36, 31, v16
+-v_cmp_lt_u32 vcc, 0, v36
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_addc_co_u32 v34, vcc, v34, 0, vcc                // ceil(size / MT)
+-v_lshrrev_b32 v36, 5, v17
+-v_and_b32 v33, 31, v17
+-v_cmp_lt_u32 vcc, 0, v33
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_addc_co_u32 v36, vcc, v36, 0, vcc                // ceil(size / MT)
+-v_mul_lo_u32 v34, v34, v36
+-v_mul_lo_u32 v34, v34, v18                         // * batch
+-v_cndmask_b32 v34, 0, v34, s[74:75]                // out-of-range lanes own no tiles
+-/* inclusive scan within each row of 16 lanes */
+-v_mov_b32 v35, v34
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:1 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:2 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:4 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:8 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-s_nop 1
+-v_readlane_b32 s16, v35, 15                        // row 0 total
+-v_readlane_b32 s17, v35, 31                        // row 1 total
+-v_readlane_b32 s18, v35, 47                        // row 2 total
+-v_readlane_b32 s19, v35, 63                        // row 3 total
+-s_nop 4
+-s_add_u32 s16, s16, s79
+-s_add_u32 s17, s17, s16                            // tiles through row 1
+-s_add_u32 s18, s18, s17                            // tiles through row 2
+-s_add_u32 s19, s19, s18                            // tiles through row 3
+-v_mov_b32 v33, s79                                 // tiles before this lane's row
+-v_mov_b32 v36, s16
+-v_cmp_lt_u32 s[74:75], 15, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_mov_b32 v36, s17
+-v_cmp_lt_u32 s[74:75], 31, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_mov_b32 v36, s18
+-v_cmp_lt_u32 s[74:75], 47, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_add_u32 v35, v35, v33                            // inclusive tile prefix
+-v_cmp_lt_u32 s[74:75], s[sgprWorkGroup0], v35      // wg < prefix
+-s_or_b32 s76, s74, s75
+-s_cbranch_scc1 label_GG_WaveSearch_Hit2
+-s_mov_b32 s79, s19
+-s_add_u32 s76, s11, 192
+-s_cmp_ge_u32 s76, s56                              // last chunk?
+-s_cbranch_scc1 label_GG_WaveSearch_Last2
+-/* chunk 3 */
+-v_add_u32 v33, s11, v32                            // gemm index
+-v_add_u32 v33, 192, v33
+-v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
+-v_lshrrev_b32 v34, 5, v20
+-v_and_b32 v36, 31, v20
+-v_cmp_lt_u32 vcc, 0, v36
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_addc_co_u32 v34, vcc, v34, 0, vcc                // ceil(size / MT)
+-v_lshrrev_b32 v36, 5, v21
+-v_and_b32 v33, 31, v21
+-v_cmp_lt_u32 vcc, 0, v33
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_addc_co_u32 v36, vcc, v36, 0, vcc                // ceil(size / MT)
+-v_mul_lo_u32 v34, v34, v36
+-v_mul_lo_u32 v34, v34, v22                         // * batch
+-v_cndmask_b32 v34, 0, v34, s[74:75]                // out-of-range lanes own no tiles
+-/* inclusive scan within each row of 16 lanes */
+-v_mov_b32 v35, v34
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:1 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:2 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:4 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:8 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-s_nop 1
+-v_readlane_b32 s16, v35, 15                        // row 0 total
+-v_readlane_b32 s17, v35, 31                        // row 1 total
+-v_readlane_b32 s18, v35, 47                        // row 2 total
+-v_readlane_b32 s19, v35, 63                        // row 3 total
+-s_nop 4
+-s_add_u32 s16, s16, s79
+-s_add_u32 s17, s17, s16                            // tiles through row 1
+-s_add_u32 s18, s18, s17                            // tiles through row 2
+-s_add_u32 s19, s19, s18                            // tiles through row 3
+-v_mov_b32 v33, s79                                 // tiles before this lane's row
+-v_mov_b32 v36, s16
+-v_cmp_lt_u32 s[74:75], 15, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_mov_b32 v36, s17
+-v_cmp_lt_u32 s[74:75], 31, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_mov_b32 v36, s18
+-v_cmp_lt_u32 s[74:75], 47, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_add_u32 v35, v35, v33                            // inclusive tile prefix
+-v_cmp_lt_u32 s[74:75], s[sgprWorkGroup0], v35      // wg < prefix
+-s_or_b32 s76, s74, s75
+-s_cbranch_scc1 label_GG_WaveSearch_Hit3
+-s_mov_b32 s79, s19
+-s_add_u32 s76, s11, 256
+-s_cmp_ge_u32 s76, s56                              // last chunk?
+-s_cbranch_scc1 label_GG_WaveSearch_Last3
+-/* chunk 4 */
+-v_add_u32 v33, s11, v32                            // gemm index
+-v_add_u32 v33, 256, v33
+-v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
+-v_lshrrev_b32 v34, 5, v24
+-v_and_b32 v36, 31, v24
+-v_cmp_lt_u32 vcc, 0, v36
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_addc_co_u32 v34, vcc, v34, 0, vcc                // ceil(size / MT)
+-v_lshrrev_b32 v36, 5, v25
+-v_and_b32 v33, 31, v25
+-v_cmp_lt_u32 vcc, 0, v33
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_addc_co_u32 v36, vcc, v36, 0, vcc                // ceil(size / MT)
+-v_mul_lo_u32 v34, v34, v36
+-v_mul_lo_u32 v34, v34, v26                         // * batch
+-v_cndmask_b32 v34, 0, v34, s[74:75]                // out-of-range lanes own no tiles
+-/* inclusive scan within each row of 16 lanes */
+-v_mov_b32 v35, v34
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:1 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:2 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:4 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:8 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-s_nop 1
+-v_readlane_b32 s16, v35, 15                        // row 0 total
+-v_readlane_b32 s17, v35, 31                        // row 1 total
+-v_readlane_b32 s18, v35, 47                        // row 2 total
+-v_readlane_b32 s19, v35, 63                        // row 3 total
+-s_nop 4
+-s_add_u32 s16, s16, s79
+-s_add_u32 s17, s17, s16                            // tiles through row 1
+-s_add_u32 s18, s18, s17                            // tiles through row 2
+-s_add_u32 s19, s19, s18                            // tiles through row 3
+-v_mov_b32 v33, s79                                 // tiles before this lane's row
+-v_mov_b32 v36, s16
+-v_cmp_lt_u32 s[74:75], 15, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_mov_b32 v36, s17
+-v_cmp_lt_u32 s[74:75], 31, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_mov_b32 v36, s18
+-v_cmp_lt_u32 s[74:75], 47, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_add_u32 v35, v35, v33                            // inclusive tile prefix
+-v_cmp_lt_u32 s[74:75], s[sgprWorkGroup0], v35      // wg < prefix
+-s_or_b32 s76, s74, s75
+-s_cbranch_scc1 label_GG_WaveSearch_Hit4
+-s_mov_b32 s79, s19
+-s_add_u32 s76, s11, 320
+-s_cmp_ge_u32 s76, s56                              // last chunk?
+-s_cbranch_scc1 label_GG_WaveSearch_Last4
+-/* chunk 5 */
+-v_add_u32 v33, s11, v32                            // gemm index
+-v_add_u32 v33, 320, v33
+-v_cmp_gt_u32 s[74:75], s56, v33                    // index < gemm count
+-v_lshrrev_b32 v34, 5, v28
+-v_and_b32 v36, 31, v28
+-v_cmp_lt_u32 vcc, 0, v36
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_addc_co_u32 v34, vcc, v34, 0, vcc                // ceil(size / MT)
+-v_lshrrev_b32 v36, 5, v29
+-v_and_b32 v33, 31, v29
+-v_cmp_lt_u32 vcc, 0, v33
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_addc_co_u32 v36, vcc, v36, 0, vcc                // ceil(size / MT)
+-v_mul_lo_u32 v34, v34, v36
+-v_mul_lo_u32 v34, v34, v30                         // * batch
+-v_cndmask_b32 v34, 0, v34, s[74:75]                // out-of-range lanes own no tiles
+-/* inclusive scan within each row of 16 lanes */
+-v_mov_b32 v35, v34
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:1 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:2 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:4 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-v_mov_b32 v36, 0
+-s_nop 1                                            // VALU write -> DPP read
+-v_mov_b32 v36, v35 row_shr:8 bound_ctrl:0
+-v_add_u32 v35, v35, v36
+-s_nop 1
+-v_readlane_b32 s16, v35, 15                        // row 0 total
+-v_readlane_b32 s17, v35, 31                        // row 1 total
+-v_readlane_b32 s18, v35, 47                        // row 2 total
+-v_readlane_b32 s19, v35, 63                        // row 3 total
+-s_nop 4
+-s_add_u32 s16, s16, s79
+-s_add_u32 s17, s17, s16                            // tiles through row 1
+-s_add_u32 s18, s18, s17                            // tiles through row 2
+-s_add_u32 s19, s19, s18                            // tiles through row 3
+-v_mov_b32 v33, s79                                 // tiles before this lane's row
+-v_mov_b32 v36, s16
+-v_cmp_lt_u32 s[74:75], 15, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_mov_b32 v36, s17
+-v_cmp_lt_u32 s[74:75], 31, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_mov_b32 v36, s18
+-v_cmp_lt_u32 s[74:75], 47, v32
+-s_nop 1 // hazscan: valu-sgpr-valu
+-v_cndmask_b32 v33, v33, v36, s[74:75]
+-v_add_u32 v35, v35, v33                            // inclusive tile prefix
+-v_cmp_lt_u32 s[74:75], s[sgprWorkGroup0], v35      // wg < prefix
+-s_or_b32 s76, s74, s75
+-s_cbranch_scc1 label_GG_WaveSearch_Hit5
+-s_mov_b32 s79, s19
+-s_add_u32 s76, s11, 384
+-s_cmp_ge_u32 s76, s56                              // last chunk?
+-s_cbranch_scc1 label_GG_WaveSearch_Last5
+-s_add_u32 s11, s11, 384
+-s_branch label_GG_WaveSearch_Loop
+-label_GG_WaveSearch_Last0:
+-s_sub_u32 s77, s56, 1
+-s_sub_u32 s77, s77, s11                            // past the last tile: last gemm
+-s_branch label_GG_WaveSearch_Select0
+-label_GG_WaveSearch_Hit0:
+-s_ff1_i32_b32 s76, s75                             // ff1(cmp_hi)
+-s_add_u32 s76, s76, 32
+-s_ff1_i32_b32 s77, s74                             // ff1(cmp_lo)
+-s_cmp_eq_i32 s77, -1
+-s_cselect_b32 s77, s76, s77
+-label_GG_WaveSearch_Select0:
+-v_readlane_b32 s16, v8, s77
+-v_readlane_b32 s17, v9, s77
+-v_readlane_b32 s18, v10, s77
+-v_readlane_b32 s19, v11, s77
+-v_readlane_b32 s76, v34, s77                       // tiles of the gemm
+-v_readlane_b32 s79, v35, s77                       // inclusive tile prefix
+-s_add_u32 s11, s11, s77
+-s_add_u32 s11, s11, 1                              // gemm index + 1
+-s_nop 4
+-s_branch label_FOUND
+-label_GG_WaveSearch_Last1:
+-s_sub_u32 s77, s56, 65
+-s_sub_u32 s77, s77, s11                            // past the last tile: last gemm
+-s_branch label_GG_WaveSearch_Select1
+-label_GG_WaveSearch_Hit1:
+-s_ff1_i32_b32 s76, s75                             // ff1(cmp_hi)
+-s_add_u32 s76, s76, 32
+-s_ff1_i32_b32 s77, s74                             // ff1(cmp_lo)
+-s_cmp_eq_i32 s77, -1
+-s_cselect_b32 s77, s76, s77
+-label_GG_WaveSearch_Select1:
+-v_readlane_b32 s16, v12, s77
+-v_readlane_b32 s17, v13, s77
+-v_readlane_b32 s18, v14, s77
+-v_readlane_b32 s19, v15, s77
+-v_readlane_b32 s76, v34, s77                       // tiles of the gemm
+-v_readlane_b32 s79, v35, s77                       // inclusive tile prefix
+-s_add_u32 s11, s11, s77
+-s_add_u32 s11, s11, 65                             // gemm index + 1
+-s_nop 4
+-s_branch label_FOUND
+-label_GG_WaveSearch_Last2:
+-s_sub_u32 s77, s56, 129
+-s_sub_u32 s77, s77, s11                            // past the last tile: last gemm
+-s_branch label_GG_WaveSearch_Select2
+-label_GG_WaveSearch_Hit2:
+-s_ff1_i32_b32 s76, s75                             // ff1(cmp_hi)
+-s_add_u32 s76, s76, 32
+-s_ff1_i32_b32 s77, s74                             // ff1(cmp_lo)
+-s_cmp_eq_i32 s77, -1
+-s_cselect_b32 s77, s76, s77
+-label_GG_WaveSearch_Select2:
+-v_readlane_b32 s16, v16, s77
+-v_readlane_b32 s17, v17, s77
+-v_readlane_b32 s18, v18, s77
+-v_readlane_b32 s19, v19, s77
+-v_readlane_b32 s76, v34, s77                       // tiles of the gemm
+-v_readlane_b32 s79, v35, s77                       // inclusive tile prefix
+-s_add_u32 s11, s11, s77
+-s_add_u32 s11, s11, 129                            // gemm index + 1
+-s_nop 4
+-s_branch label_FOUND
+-label_GG_WaveSearch_Last3:
+-s_sub_u32 s77, s56, 193
+-s_sub_u32 s77, s77, s11                            // past the last tile: last gemm
+-s_branch label_GG_WaveSearch_Select3
+-label_GG_WaveSearch_Hit3:
+-s_ff1_i32_b32 s76, s75                             // ff1(cmp_hi)
+-s_add_u32 s76, s76, 32
+-s_ff1_i32_b32 s77, s74                             // ff1(cmp_lo)
+-s_cmp_eq_i32 s77, -1
+-s_cselect_b32 s77, s76, s77
+-label_GG_WaveSearch_Select3:
+-v_readlane_b32 s16, v20, s77
+-v_readlane_b32 s17, v21, s77
+-v_readlane_b32 s18, v22, s77
+-v_readlane_b32 s19, v23, s77
+-v_readlane_b32 s76, v34, s77                       // tiles of the gemm
+-v_readlane_b32 s79, v35, s77                       // inclusive tile prefix
+-s_add_u32 s11, s11, s77
+-s_add_u32 s11, s11, 193                            // gemm index + 1
+-s_nop 4
+-s_branch label_FOUND
+-label_GG_WaveSearch_Last4:
+-s_sub_u32 s77, s56, 257
+-s_sub_u32 s77, s77, s11                            // past the last tile: last gemm
+-s_branch label_GG_WaveSearch_Select4
+-label_GG_WaveSearch_Hit4:
+-s_ff1_i32_b32 s76, s75                             // ff1(cmp_hi)
+-s_add_u32 s76, s76, 32
+-s_ff1_i32_b32 s77, s74                             // ff1(cmp_lo)
+-s_cmp_eq_i32 s77, -1
+-s_cselect_b32 s77, s76, s77
+-label_GG_WaveSearch_Select4:
+-v_readlane_b32 s16, v24, s77
+-v_readlane_b32 s17, v25, s77
+-v_readlane_b32 s18, v26, s77
+-v_readlane_b32 s19, v27, s77
+-v_readlane_b32 s76, v34, s77                       // tiles of the gemm
+-v_readlane_b32 s79, v35, s77                       // inclusive tile prefix
+-s_add_u32 s11, s11, s77
+-s_add_u32 s11, s11, 257                            // gemm index + 1
+-s_nop 4
+-s_branch label_FOUND
+-label_GG_WaveSearch_Last5:
+-s_sub_u32 s77, s56, 321
+-s_sub_u32 s77, s77, s11                            // past the last tile: last gemm
+-s_branch label_GG_WaveSearch_Select5
+-label_GG_WaveSearch_Hit5:
+-s_ff1_i32_b32 s76, s75                             // ff1(cmp_hi)
+-s_add_u32 s76, s76, 32
+-s_ff1_i32_b32 s77, s74                             // ff1(cmp_lo)
+-s_cmp_eq_i32 s77, -1
+-s_cselect_b32 s77, s76, s77
+-label_GG_WaveSearch_Select5:
+-v_readlane_b32 s16, v28, s77
+-v_readlane_b32 s17, v29, s77
+-v_readlane_b32 s18, v30, s77
+-v_readlane_b32 s19, v31, s77
+-v_readlane_b32 s76, v34, s77                       // tiles of the gemm
+-v_readlane_b32 s79, v35, s77                       // inclusive tile prefix
+-s_add_u32 s11, s11, s77
+-s_add_u32 s11, s11, 321                            // gemm index + 1
+-s_nop 4
+-s_branch label_FOUND
+-label_GG_WaveSearch_OneGemm:
+-
+-/* Grouped Gemm:: prefetch 1 arg load */
+-s_mov_b32 s11, 1
+-s_mov_b32 s79, 0
+-s_load_dwordx4 s[16:19], s[72:73], s78
+-
+-/* Grouped Gemm:: noLoadLoop */
+-label_wgTable_noLoadLoop:
+-s_waitcnt lgkmcnt(0)
+-s_lshr_b32 s76, s16, 5                             // s76 = s16 / 32
+-s_and_b32 s74, 31, s16                             // s74 = s16 % 32
+-s_addc_u32 s76, s76, 0
+-s_lshr_b32 s77, s17, 5                             // s77 = s17 / 32
+-s_and_b32 s74, 31, s17                             // s74 = s17 % 32
+-s_addc_u32 s77, s77, 0
+-s_mul_i32 s76, s76, s77
+-s_mul_i32 s76, s76, s18
+-s_add_u32 s79, s79, s76
+-
+-/* Grouped Gemm:: gemmIndex found */
+-label_FOUND:
+-s_sub_u32 s73, s11, 1
+-s_sub_u32 s72, s79, s76
+-s_sub_u32 s[sgprWorkGroup0], s[sgprWorkGroup0], s72
+-/* Check if custom structure pointer is null */
+-s_and_b32 s13, s[sgprArgType], 0xff                // mask ArgType domain (bits 8+ are internal flags)
+-s_cmp_eq_u32 s13, 2                                // ArgType == 2 ?
+-s_cbranch_scc1 label_LoadExternalStruct            // branch if ArgType == 2
+-
+-/* Grouped Gemm: offset argument address to gemm */
+-/* Grouped Gemm: offset address from wg_table_start to args_start */
+-s_lshl2_add_u32 s[sgprKernArgAddress], s56, s[sgprKernArgAddress]
+-s_addc_u32 s[sgprKernArgAddress+1], s[sgprKernArgAddress+1], 0
+-/* Grouped Gemm: offset address from args_start to gemm_start */
+-s_mul_i32 s73, s73, 212                            // KernArgAddressOffset
+-s_add_u32 s[sgprKernArgAddress], s[sgprKernArgAddress], s73
+-s_addc_u32 s[sgprKernArgAddress+1], s[sgprKernArgAddress+1], 0
+-
+-/* Load Kernel Args */
+-s_load_dwordx16 s[20:35], s[sgprKernArgAddress:sgprKernArgAddress+1], 16 // 16
+-s_load_dwordx16 s[36:51], s[sgprKernArgAddress:sgprKernArgAddress+1], 80 // 80
+-s_load_dwordx4 s[52:55], s[sgprKernArgAddress:sgprKernArgAddress+1], 144 // 144
+-s_branch label_LoadExternalStructEnd
+-label_LoadExternalStruct:
+-/* Grouped Gemm: offset address from args_start to gemm_start */
+-s_mul_i32 s73, s73, 284
+-s_add_u32 s[sgprKernArgAddress], s[sgprKernArgAddress], s73
+-s_addc_u32 s[sgprKernArgAddress+1], s[sgprKernArgAddress+1], 0
+-s_load_dwordx2 s[sgprAddressD:sgprAddressD+1], s[sgprKernArgAddress:sgprKernArgAddress+1], 0x10
+-s_load_dwordx2 s[sgprAddressC:sgprAddressC+1], s[sgprKernArgAddress:sgprKernArgAddress+1], 0x18
+-s_load_dwordx2 s[sgprAddressA:sgprAddressA+1], s[sgprKernArgAddress:sgprKernArgAddress+1], 0x20
+-s_load_dwordx2 s[sgprAddressMXSA:sgprAddressMXSA+1], s[sgprKernArgAddress:sgprKernArgAddress+1], 0x28
+-s_load_dwordx2 s[sgprAddressB:sgprAddressB+1], s[sgprKernArgAddress:sgprKernArgAddress+1], 0x30
+-s_load_dwordx2 s[sgprAddressMXSB:sgprAddressMXSB+1], s[sgprKernArgAddress:sgprKernArgAddress+1], 0x38
+-s_load_dwordx2 s[sgprStridesD:sgprStridesD+1], s[sgprKernArgAddress:sgprKernArgAddress+1], 0x40
+-s_load_dwordx2 s[sgprStridesC:sgprStridesC+1], s[sgprKernArgAddress:sgprKernArgAddress+1], 0x48
+-s_load_dwordx2 s[sgprStridesA:sgprStridesA+1], s[sgprKernArgAddress:sgprKernArgAddress+1], 0x50
+-s_load_dwordx2 s[sgprStridesMXSA:sgprStridesMXSA+1], s[sgprKernArgAddress:sgprKernArgAddress+1], 0x58
+-s_load_dwordx2 s[sgprStridesB:sgprStridesB+1], s[sgprKernArgAddress:sgprKernArgAddress+1], 0x60
+-s_load_dwordx2 s[sgprStridesMXSB:sgprStridesMXSB+1], s[sgprKernArgAddress:sgprKernArgAddress+1], 0x68
+-s_load_dword s[sgprAlpha], s[sgprKernArgAddress:sgprKernArgAddress+1], 0x70
+-// Read Beta
+-s_load_dword s45, s[sgprKernArgAddress:sgprKernArgAddress+1], 168 // 168
+-label_LoadExternalStructEnd:
+-s_lshr_b32 s[sgprNumWorkGroups0], s[sgprSizesFree+0], 5 // s[sgprNumWorkGroups0] = s[sgprSizesFree+0] / 32
+-s_and_b32 s58, 31, s[sgprSizesFree+0]              // s58 = s[sgprSizesFree+0] % 32
+-s_cmp_gt_u32 s58, 0                                // Check if remainder > 0
+-s_addc_u32 s[sgprNumWorkGroups0], s[sgprNumWorkGroups0], 0 // Increment if remainder > 0
+-s_lshr_b32 s[sgprNumWorkGroups1], s[sgprSizesFree+1], 5 // s[sgprNumWorkGroups1] = s[sgprSizesFree+1] / 32
+-s_and_b32 s58, 31, s[sgprSizesFree+1]              // s58 = s[sgprSizesFree+1] % 32
+-s_cmp_gt_u32 s58, 0                                // Check if remainder > 0
+-s_addc_u32 s[sgprNumWorkGroups1], s[sgprNumWorkGroups1], 0 // Increment if remainder > 0
+-s_waitcnt lgkmcnt(0)                               // wait for 132/0 bytes of kern args over preload
+-
+-/* Early stop if N(SizeFreeJ) == 0 */
+-s_cmp_eq_u32 s[sgprSizeJ], 0
+-s_cbranch_scc0 label_NoEarlyStop_N0
+-label_EarlyStop_if_N_is_0:
+-s_endpgm
+-label_NoEarlyStop_N0:
+-
+-label_MultiGemmEnd:
+-v_mov_b32 v1, s[sgprItersPerTile]                  // Save ItersPerTile to VGPR v1
+-v_mov_b32 v2, s[sgprMagicNumberItersPerTile]       // Save MagicNumberItersPerTile to VGPR v2
+-v_mov_b32 v3, s[sgprMagicShiftItersPerTile]        // Save MagicShiftItersPerTile to VGPR v3
+-v_mov_b32 v4, s[sgprSKItersPerWG]                  // Save SKItersPerWG to VGPR v4
+-v_mov_b32 v5, s[sgprskGrid]                        // Save skGrid to VGPR v5
+-v_mov_b32 v6, s[sgprskTiles]                       // Save skTiles to VGPR v6
++s_mov_b32 s87, s13
++v_mov_b32 v[vgprSerial], v0
++s_mov_b32 s84, 1
++s_cmp_eq_u32 s2, s84
++s_cbranch_scc0 label_specfirst_invalid
++s_mov_b32 s84, 0x40010001
++s_cmp_eq_u32 s4, s84
++s_cbranch_scc0 label_specfirst_invalid
++s_mov_b32 s84, 160
++s_cmp_eq_u32 s5, s84
++s_cbranch_scc0 label_specfirst_invalid
++s_mov_b32 s84, 0
++s_cmp_eq_u32 s14, s84
++s_cbranch_scc0 label_specfirst_invalid
++s_mov_b32 s84, 0
++s_cmp_eq_u32 s15, s84
++s_cbranch_scc0 label_specfirst_invalid
++s_mov_b32 s84, 5120
++s_cmp_eq_u32 s16, s84
++s_cbranch_scc0 label_specfirst_invalid
++s_mov_b32 s84, 32
++s_cmp_eq_u32 s17, s84
++s_cbranch_scc0 label_specfirst_invalid
++s_mov_b32 s84, 1
++s_cmp_eq_u32 s18, s84
++s_cbranch_scc0 label_specfirst_invalid
++s_mov_b32 s84, 2048
++s_cmp_eq_u32 s19, s84
++s_cbranch_scc0 label_specfirst_invalid
++s_mov_b32 s84, 2048
++s_cmp_eq_u32 s28, s84
++s_cbranch_scc0 label_specfirst_invalid
++s_mov_b32 s84, 2048
++s_cmp_eq_u32 s32, s84
++s_cbranch_scc0 label_specfirst_invalid
++s_mov_b32 s84, 0x3f800000
++s_cmp_eq_u32 s44, s84
++s_cbranch_scc0 label_specfirst_invalid
++s_mov_b32 s84, 0
++s_cmp_eq_u32 s45, s84
++s_cbranch_scc0 label_specfirst_invalid
++s_mov_b32 s84, 5120
++s_cmp_eq_u32 s52, s84
++s_cbranch_scc0 label_specfirst_invalid
++s_cmp_lt_u32 s87, 160
++s_cbranch_scc0 label_specfirst_invalid
++v_mov_b32 v1, s38
++v_mov_b32 v2, s39
++v_mov_b32 v3, s40
++v_mov_b32 v4, s41
++v_mov_b32 v5, s42
++v_mov_b32 v6, s43
++v_mov_b32 v7, s87
++s_mul_i32 s[sgprPersistentIterationEnd], s87, 8
++s_add_u32 s[sgprPersistentIterationEnd], s[sgprPersistentIterationEnd], 8
++s_mov_b32 s[sgprPersistentIteration], s[sgprPersistentIterationEnd]
++s_lshr_b32 s[sgprWorkGroup0], s87, 0
++s_mov_b32 s[sgprWorkGroup1], 0
++s_mov_b32 s[sgprWorkGroup2], 0
++s_mov_b32 s[sgprArgType], 0
++s_mov_b32 s[sgprStaggerU], 0
++s_mov_b32 s[sgprWGM], 0x40010001
++s_mov_b32 s[sgprNumWorkGroups0], 160
++s_mov_b32 s[sgprNumWorkGroups1], 1
++s_mov_b32 s[sgprStreamKLocalStart], 0
++s_mov_b32 s[sgprStreamKLocalEnd], 8
++s_mov_b32 s[sgprPostLoopFusedStore], 0
++s_mov_b32 s[sgprStridesMXSA], 2048
++s_mov_b32 s[sgprStridesMXSB], 2048
+ .set sgprItersPerTile, UNDEF
+ .set sgprMagicNumberItersPerTile, UNDEF
+ .set sgprMagicShiftItersPerTile, UNDEF
+@@ -1363,552 +629,6 @@
+ .set sgprSrdB, 72
+ .set sgprSrdMXSA, 76
+ .set sgprSrdMXSB, 80
+-
+-/* Short circuit condition if Alpha == 0, then sumDims=0 */
+-v_cmp_eq_f32 vcc, s[sgprAlpha], 0.0                // s[Alpha] == 0.0f ?
+-s_cbranch_vccz label_AlphaNonZero                  // branch if s[Alpha] != 0
+-s_mov_b32 s[sgprSizesSum+0], 0                     // Set summation dim=0 if Alpha == 0
+-label_AlphaNonZero:
+-v_mov_b32 v7, s[sgprWorkGroup0]                    // Save mapped persistent rank to VGPR
+-s_cmp_eq_u64 s[sgprAddressFlags:sgprAddressFlags+1], 0x0 // Check for synchronizer
+-s_cbranch_scc0 label_SK_SplitInit                  // Jump to single kernel init
+-v_readfirstlane_b32 s15, v6
+-v_readfirstlane_b32 s38, v7
+-s_nop 0 // hazscan: valu-sgpr-valu
+-v_cvt_f32_u32 v8, s15                              // TileIdx = SKIdx // WGsPerTile, PartialIdx = SKIdx % WGsPerTile
+-v_rcp_iflag_f32 v8, v8                             // TileIdx = SKIdx // WGsPerTile, PartialIdx = SKIdx % WGsPerTile
+-v_mov_b32 v9, 0x4f7ffffe                           // 2^32 - 512
+-v_mul_f32 v8, v9, v8                               // 2^32 / divisor
+-v_cvt_u32_f32 v8, v8                               // TileIdx = SKIdx // WGsPerTile, PartialIdx = SKIdx % WGsPerTile
+-v_mul_lo_u32 v9, v8, s15                           // refine 2^32 / divisor
+-v_sub_u32 v9, 0, v9                                // refine 2^32 / divisor
+-v_mul_hi_u32 v9, v8, v9                            // refine 2^32 / divisor
+-v_add_u32 v8, v8, v9                               // refine 2^32 / divisor
+-v_mul_hi_u32 v8, s38, v8                           // TileIdx = SKIdx // WGsPerTile, PartialIdx = SKIdx % WGsPerTile
+-v_mul_lo_u32 v9, v8, s15                           // TileIdx = SKIdx // WGsPerTile, PartialIdx = SKIdx % WGsPerTile
+-v_sub_u32 v9, s38, v9                              // TileIdx = SKIdx // WGsPerTile, PartialIdx = SKIdx % WGsPerTile
+-v_cmpx_ge_u32 exec, v9, s15                        // remainder >= divisor?
+-v_add_u32 v8, 1, v8                                // quotient + 1
+-v_sub_u32 v9, v9, s15                              // remainder - divisor
+-s_mov_b64 exec, -1                                 // Reset exec
+-v_cmpx_ge_u32 exec, v9, s15                        // remainder >= divisor?
+-v_add_u32 v8, 1, v8                                // quotient + 1
+-v_sub_u32 v9, v9, s15                              // remainder - divisor
+-s_mov_b64 exec, -1                                 // Reset exec
+-s_nop 0 // hazscan: valu-exec-rwlane
+-v_readfirstlane_b32 s13, v8                        // quotient
+-v_readfirstlane_b32 s14, v9                        // remainder
+-v_readfirstlane_b32 s39, v4
+-v_readfirstlane_b32 s40, v1
+-s_mul_i32 s38, s15, s39
+-s_sub_u32 s38, s40, s38                            // extraIters = itersPerTile - SkSplit * skItersPerWG
+-s_mul_i32 s[sgprPersistentIteration], s14, s39     // StreamK starting iteration (case: after extra iters)
+-s_cmp_lt_u32 s14, s38                              // Check if WG gets an extra iteration
+-s_cbranch_scc1 label_SK_HasExtra                   // Has extra iter
+-s_add_u32 s[sgprPersistentIteration], s[sgprPersistentIteration], s38 // This WG does not have an extra iteration
+-s_add_u32 s[sgprPersistentIterationEnd], s[sgprPersistentIteration], s39 // StreamK ending iteration (case: after extra iters)
+-s_branch label_SK_DoneExtra                        // Done init for parallel reduction
+-label_SK_HasExtra:
+-s_add_u32 s[sgprPersistentIteration], s[sgprPersistentIteration], s14 // This WG has an extra iteration
+-s_add_u32 s[sgprPersistentIterationEnd], s[sgprPersistentIteration], s39 // StreamK ending iteration (case: after extra iters)
+-s_add_u32 s[sgprPersistentIterationEnd], s[sgprPersistentIterationEnd], 1 // StreamK ending iteration (case: after extra iters)
+-label_SK_DoneExtra:
+-s_mul_i32 s13, s13, s40                            // Tile offset = tilesIdx * itersPerTile
+-s_add_u32 s[sgprPersistentIteration], s[sgprPersistentIteration], s13 // Offset to correct tile
+-s_add_u32 s[sgprPersistentIterationEnd], s[sgprPersistentIterationEnd], s13 // Offset to correct tile
+-s_mov_b32 s[sgprSkPartialIdx], s14                 // Save partial idx for SrdD calculation
+-s_branch label_SK_InitDone                         // Done init for parallel reduction
+-label_SK_SplitInit:
+-v_readfirstlane_b32 s13, v7
+-v_readfirstlane_b32 s14, v1
+-s_mul_i32 s[sgprPersistentIteration], s13, s14     // DP starting iteration (case: DP work to do)
+-s_mul_i32 s13, s[sgprNumWorkGroups0], s[sgprNumWorkGroups1] // totalTiles = nwg0 * nwg1
+-s_mul_i32 s13, s13, s[sgprSizesFree+2]             // totalTiles *= batch dim 0
+-v_readfirstlane_b32 s15, v1
+-s_mul_i32 s13, s13, s15                            // totalIters = totalTiles * itersPerTile
+-s_mov_b32 s[sgprPersistentIterationEnd], s13       // DP ending iteration (case: only DP work to do)
+-v_readfirstlane_b32 s15, v6
+-s_mul_i32 s13, s15, s14                            // Total SK iters
+-s_cmp_lt_u32 s13, s[sgprPersistentIterationEnd]    // Check if there are DP tiles to do
+-s_cbranch_scc1 label_SK_InitDone                   // Done init
+-v_readfirstlane_b32 s13, v6
+-v_readfirstlane_b32 s38, v1
+-s_mul_i32 s13, s13, s38
+-v_readfirstlane_b32 s14, v4
+-v_readfirstlane_b32 s38, v5
+-s_mul_i32 s14, s14, s38
+-s_sub_u32 s13, s13, s14                            // skTiles * ItersPerTile - SKItersPerWG * skGrid
+-v_readfirstlane_b32 s38, v3                        // USO: read MagicShiftItersPerTile from VGPR cache
+-s_bitcmp1_b32 s38, 29                              // USO on? (bit 29 of MagicShiftItersPerTile); off -> historical global first-E mapping
+-s_cbranch_scc0 label_SK_GlobalExtraIters           // USO off -> historical global mapping
+-v_readfirstlane_b32 s38, v6
+-v_readfirstlane_b32 s39, v5
+-s_cmp_eq_u32 s38, 0                                // skTiles == 0?
+-s_cbranch_scc1 label_SK_AssignNoTiles              // no SK tiles -> global mapping
+-v_cvt_f32_u32 v8, s38                              // F = skGrid / skTiles, rem = skGrid % skTiles
+-v_rcp_iflag_f32 v8, v8                             // F = skGrid / skTiles, rem = skGrid % skTiles
+-v_mov_b32 v9, 0x4f7ffffe                           // 2^32 - 512
+-v_mul_f32 v8, v9, v8                               // 2^32 / divisor
+-v_cvt_u32_f32 v8, v8                               // F = skGrid / skTiles, rem = skGrid % skTiles
+-v_mul_lo_u32 v9, v8, s38                           // refine 2^32 / divisor
+-v_sub_u32 v9, 0, v9                                // refine 2^32 / divisor
+-v_mul_hi_u32 v9, v8, v9                            // refine 2^32 / divisor
+-v_add_u32 v8, v8, v9                               // refine 2^32 / divisor
+-v_mul_hi_u32 v8, s39, v8                           // F = skGrid / skTiles, rem = skGrid % skTiles
+-v_mul_lo_u32 v9, v8, s38                           // F = skGrid / skTiles, rem = skGrid % skTiles
+-v_sub_u32 v9, s39, v9                              // F = skGrid / skTiles, rem = skGrid % skTiles
+-v_cmpx_ge_u32 exec, v9, s38                        // remainder >= divisor?
+-v_add_u32 v8, 1, v8                                // quotient + 1
+-v_sub_u32 v9, v9, s38                              // remainder - divisor
+-s_mov_b64 exec, -1                                 // Reset exec
+-v_cmpx_ge_u32 exec, v9, s38                        // remainder >= divisor?
+-v_add_u32 v8, 1, v8                                // quotient + 1
+-v_sub_u32 v9, v9, s38                              // remainder - divisor
+-s_mov_b64 exec, -1                                 // Reset exec
+-s_nop 0 // hazscan: valu-exec-rwlane
+-v_readfirstlane_b32 s14, v8                        // quotient
+-v_readfirstlane_b32 s15, v9                        // remainder
+-s_cmp_eq_u32 s15, 0                                // skGrid % skTiles == 0?
+-s_cbranch_scc1 label_SK_PerTileExtraIters          // all-partial -> per-tile extras
+-s_branch label_SK_GlobalExtraIters                 // ragged -> global mapping
+-label_SK_AssignNoTiles:
+-label_SK_GlobalExtraIters:
+-v_readfirstlane_b32 s38, v7
+-v_readfirstlane_b32 s14, v4
+-s_mul_i32 s[sgprPersistentIteration], s38, s14     // StreamK starting iteration (case: after extra iters)
+-s_add_u32 s[sgprPersistentIteration], s[sgprPersistentIteration], s13 // Add extra iters
+-s_add_u32 s[sgprPersistentIterationEnd], s[sgprPersistentIteration], s14 // StreamK ending iteration (case: after extra iters)
+-s_add_u32 s15, s14, 1                              // Spread out extra iterations
+-s_mul_i32 s14, s38, s15                            // StreamK starting iteration (case: before extra iters)
+-s_add_u32 s15, s14, s15                            // StreamK ending iteration (case: before extra iters)
+-s_cmp_lt_u32 s38, s13                              // Check if lane gets an extra iteration
+-s_cselect_b32 s[sgprPersistentIteration], s14, s[sgprPersistentIteration] // Set start iter
+-s_cselect_b32 s[sgprPersistentIterationEnd], s15, s[sgprPersistentIterationEnd] // Set end iter
+-s_branch label_SK_AssignItersDone                  // skip per-tile path
+-label_SK_PerTileExtraIters:
+-s_mov_b32 s13, s14                                 // F = skGrid / skTiles
+-v_readfirstlane_b32 s38, v4
+-s_mov_b32 s[sgprPersistentIterationEnd], s38       // park W
+-v_readfirstlane_b32 s38, v7
+-v_cvt_f32_u32 v8, s13                              // q = w/F, s = w%F
+-v_rcp_iflag_f32 v8, v8                             // q = w/F, s = w%F
+-v_mov_b32 v9, 0x4f7ffffe                           // 2^32 - 512
+-v_mul_f32 v8, v9, v8                               // 2^32 / divisor
+-v_cvt_u32_f32 v8, v8                               // q = w/F, s = w%F
+-v_mul_lo_u32 v9, v8, s13                           // refine 2^32 / divisor
+-v_sub_u32 v9, 0, v9                                // refine 2^32 / divisor
+-v_mul_hi_u32 v9, v8, v9                            // refine 2^32 / divisor
+-v_add_u32 v8, v8, v9                               // refine 2^32 / divisor
+-v_mul_hi_u32 v8, s38, v8                           // q = w/F, s = w%F
+-v_mul_lo_u32 v9, v8, s13                           // q = w/F, s = w%F
+-v_sub_u32 v9, s38, v9                              // q = w/F, s = w%F
+-v_cmpx_ge_u32 exec, v9, s13                        // remainder >= divisor?
+-v_add_u32 v8, 1, v8                                // quotient + 1
+-v_sub_u32 v9, v9, s13                              // remainder - divisor
+-s_mov_b64 exec, -1                                 // Reset exec
+-v_cmpx_ge_u32 exec, v9, s13                        // remainder >= divisor?
+-v_add_u32 v8, 1, v8                                // quotient + 1
+-v_sub_u32 v9, v9, s13                              // remainder - divisor
+-s_mov_b64 exec, -1                                 // Reset exec
+-s_nop 0 // hazscan: valu-exec-rwlane
+-v_readfirstlane_b32 s14, v8                        // quotient
+-v_readfirstlane_b32 s15, v9                        // remainder
+-v_readfirstlane_b32 s38, v1
+-s_mul_i32 s[sgprPersistentIteration], s14, s38     // q * ItersPerTile
+-s_mul_i32 s14, s15, s[sgprPersistentIterationEnd]  // s * SKItersPerWG
+-s_add_u32 s[sgprPersistentIteration], s[sgprPersistentIteration], s14 // q*I + s*W
+-s_mul_i32 s14, s13, s[sgprPersistentIterationEnd]  // F * SKItersPerWG
+-s_sub_u32 s14, s38, s14                            // remI = ItersPerTile - F*SKItersPerWG
+-s_min_u32 s13, s15, s14                            // min(s, remI)
+-s_add_u32 s[sgprPersistentIteration], s[sgprPersistentIteration], s13 // start = q*I + s*W + min(s, remI)
+-s_add_u32 s[sgprPersistentIterationEnd], s[sgprPersistentIteration], s[sgprPersistentIterationEnd] // start + SKItersPerWG
+-s_cmp_lt_u32 s15, s14                              // s < remI?
+-s_cselect_b32 s13, 1, 0                            // extra iter within tile
+-s_add_u32 s[sgprPersistentIterationEnd], s[sgprPersistentIterationEnd], s13 // end = start + W + (s < remI)
+-label_SK_AssignItersDone:
+-v_readfirstlane_b32 s14, v6
+-v_readfirstlane_b32 s15, v1
+-s_mul_i32 s13, s14, s15                            // Total SK iters
+-s_min_u32 s[sgprPersistentIterationEnd], s[sgprPersistentIterationEnd], s13 // Cap ending iter at total SK iters
+-label_SK_InitDone:
+-s_mul_i32 s13, s[sgprNumWorkGroups0], s[sgprNumWorkGroups1] // totalTiles = nwg0 * nwg1
+-s_mul_i32 s13, s13, s[sgprSizesFree+2]             // totalTiles *= batch dim 0
+-v_readfirstlane_b32 s14, v1
+-s_mul_i32 s13, s13, s14                            // totalIters = totalTiles * itersPerTile
+-s_cmp_lt_u32 s[sgprPersistentIteration], s13       // Make sure there's work to do
+-s_cbranch_scc1 label_NoBranch_0                    // Only branch on scc0
+-s_getpc_b64 s[38:39]                               // addr of next instr
+-s_add_i32 s40, label_KernelEnd, 4                  // target branch offset
+-s_add_u32 s38, s38, s40                            // add target branch offset
+-s_addc_u32 s39, s39, 0                             // add high and carry
+-s_setpc_b64 s[38:39]                               // branch to label_KernelEnd
+-label_NoBranch_0:
+-// MXSA group span = roundUp(ceil(K/32), 8) * 32
+-s_add_u32 s[sgprStridesMXSA], s[sgprSizesSum], 31  // K + 32 - 1
+-s_lshr_b32 s[sgprStridesMXSA], s[sgprStridesMXSA], 5 // ceil(K/32) = K blocks
+-s_add_u32 s[sgprStridesMXSA], s[sgprStridesMXSA], 7 // + 8 - 1
+-s_lshr_b32 s[sgprStridesMXSA], s[sgprStridesMXSA], 3 // roundUp(K blocks, 8) / 8
+-s_lshl_b32 s[sgprStridesMXSA], s[sgprStridesMXSA], 8 // * 8 blocks * 32 bytes
+-// MXSB group span = roundUp(ceil(K/32), 8) * 32
+-s_add_u32 s[sgprStridesMXSB], s[sgprSizesSum], 31  // K + 32 - 1
+-s_lshr_b32 s[sgprStridesMXSB], s[sgprStridesMXSB], 5 // ceil(K/32) = K blocks
+-s_add_u32 s[sgprStridesMXSB], s[sgprStridesMXSB], 7 // + 8 - 1
+-s_lshr_b32 s[sgprStridesMXSB], s[sgprStridesMXSB], 3 // roundUp(K blocks, 8) / 8
+-s_lshl_b32 s[sgprStridesMXSB], s[sgprStridesMXSB], 8 // * 8 blocks * 32 bytes
+-
+-/******************************************/
+-/* Persistent Loop Start                  */
+-/******************************************/
+-label_PersistentLoopStart:
+-/* Number of subtiles for A: 0 */
+-/* Number of subtiles for B: 0 */
+-
+-/******************************************/
+-/* Begin setupNewTile                     */
+-/******************************************/
+-
+-/* global read addresses: work-group */
+-/* graWorkGroup mapping */
+-/* REMOVE WHEN IMPLEMNTED: Placeholder for subtile based LR offset reset code */
+-// 
+-// 
+-// 
+-// 
+-// 
+-// 
+-// 
+-// 
+-/* StreamK calculate tile idx and map to WG */
+-v_readfirstlane_b32 s13, v2
+-v_readfirstlane_b32 s14, v3
+-s_mul_hi_u32 s39, s[sgprPersistentIteration], s13  // s_magic mul, div alg 2
+-s_lshr_b32 s40, s14, 31                            // tmpS = extract abit
+-s_mul_i32 s38, s[sgprPersistentIteration], s40     // s_magic mul, div alg 2
+-s_add_u32 s38, s38, s39
+-s_and_b32 s40, s14, 2147483647                     // tmpS = remove abit to final shift
+-s_lshr_b32 s38, s38, s40                           // sMagicDiv Alg 2
+-v_readfirstlane_b32 s13, v1
+-s_mul_i32 s39, s38, s13                            // Tile start iteration
+-s_add_u32 s40, s39, s13                            // Tile end iteration
+-s_sub_u32 s[sgprStreamKLocalStart], s[sgprPersistentIteration], s39 // Local iteration start
+-s_min_u32 s[sgprStreamKLocalEnd], s[sgprPersistentIterationEnd], s40 // 1. (Local) iteration end (SK tile)
+-s_sub_u32 s[sgprStreamKLocalEnd], s[sgprStreamKLocalEnd], s39 // 2. Local iteration end (SK tile)
+-s_cmp_eq_u64 s[sgprAddressFlags:sgprAddressFlags+1], 0x0 // Check for synchronizer
+-s_cbranch_scc0 label_SK_SplitUpdate                // Jump to single kernel update
+-s_mov_b32 s39, s[sgprPersistentIterationEnd]       // Parallel reduction, work contained to single partial tile
+-s_branch label_SK_UpdateDone                       // Done update for parallel reduction
+-label_SK_SplitUpdate:
+-s_mul_i32 s41, s[sgprNumWorkGroups0], s[sgprNumWorkGroups1] // totalTiles = nwg0 * nwg1
+-s_mul_i32 s41, s41, s[sgprSizesFree+2]             // totalTiles *= batch dim 0
+-v_readfirstlane_b32 s13, v6
+-s_sub_u32 s41, s41, s13                            // dpTiles = totalTiles - skTiles
+-v_readfirstlane_b32 s13, v1
+-v_readfirstlane_b32 s14, v5
+-s_mul_i32 s41, s41, s13                            // dpSectionSize = dpTiles * ItersPerTile
+-s_mul_i32 s39, s14, s13                            // DP iterations shift
+-s_add_u32 s39, s39, s[sgprPersistentIteration]     // Add DP shift
+-s_cmp_lt_u32 s39, s41                              // Check if still in DP section
+-s_cbranch_scc1 label_SK_UpdateDone                 // Done update
+-s_mov_b32 s39, s40                                 // SK iterations shift
+-s_cmp_le_u32 s41, s[sgprPersistentIteration]       // Check if continuing in SK section
+-s_cbranch_scc1 label_SK_UpdateDone                 // Done update
+-s_mov_b32 s14, s41                                 // park dpSectionSize
+-s_mov_b32 s15, s38                                 // park current tile idx
+-v_readfirstlane_b32 s13, v6
+-v_readfirstlane_b32 s40, v1
+-s_mul_i32 s13, s13, s40
+-v_readfirstlane_b32 s38, v4
+-v_readfirstlane_b32 s40, v5
+-s_mul_i32 s38, s38, s40
+-s_sub_u32 s13, s13, s38                            // skTiles * ItersPerTile - SKItersPerWG * skGrid
+-v_readfirstlane_b32 s40, v3                        // USO: read MagicShiftItersPerTile from VGPR cache
+-s_bitcmp1_b32 s40, 29                              // USO on? (bit 29 of MagicShiftItersPerTile); off -> historical global first-E mapping
+-s_cbranch_scc0 label_SK_GlobalExtraIters_1         // USO off -> historical global mapping
+-v_readfirstlane_b32 s40, v6
+-v_readfirstlane_b32 s41, v5
+-s_cmp_eq_u32 s40, 0                                // skTiles == 0?
+-s_cbranch_scc1 label_SK_AssignNoTiles_1            // no SK tiles -> global mapping
+-v_cvt_f32_u32 v8, s40                              // F = skGrid / skTiles, rem = skGrid % skTiles
+-v_rcp_iflag_f32 v8, v8                             // F = skGrid / skTiles, rem = skGrid % skTiles
+-v_mov_b32 v9, 0x4f7ffffe                           // 2^32 - 512
+-v_mul_f32 v8, v9, v8                               // 2^32 / divisor
+-v_cvt_u32_f32 v8, v8                               // F = skGrid / skTiles, rem = skGrid % skTiles
+-v_mul_lo_u32 v9, v8, s40                           // refine 2^32 / divisor
+-v_sub_u32 v9, 0, v9                                // refine 2^32 / divisor
+-v_mul_hi_u32 v9, v8, v9                            // refine 2^32 / divisor
+-v_add_u32 v8, v8, v9                               // refine 2^32 / divisor
+-v_mul_hi_u32 v8, s41, v8                           // F = skGrid / skTiles, rem = skGrid % skTiles
+-v_mul_lo_u32 v9, v8, s40                           // F = skGrid / skTiles, rem = skGrid % skTiles
+-v_sub_u32 v9, s41, v9                              // F = skGrid / skTiles, rem = skGrid % skTiles
+-v_cmpx_ge_u32 exec, v9, s40                        // remainder >= divisor?
+-v_add_u32 v8, 1, v8                                // quotient + 1
+-v_sub_u32 v9, v9, s40                              // remainder - divisor
+-s_mov_b64 exec, -1                                 // Reset exec
+-v_cmpx_ge_u32 exec, v9, s40                        // remainder >= divisor?
+-v_add_u32 v8, 1, v8                                // quotient + 1
+-v_sub_u32 v9, v9, s40                              // remainder - divisor
+-s_mov_b64 exec, -1                                 // Reset exec
+-s_nop 0 // hazscan: valu-exec-rwlane
+-v_readfirstlane_b32 s38, v8                        // quotient
+-v_readfirstlane_b32 s39, v9                        // remainder
+-s_cmp_eq_u32 s39, 0                                // skGrid % skTiles == 0?
+-s_cbranch_scc1 label_SK_PerTileExtraIters_1        // all-partial -> per-tile extras
+-s_branch label_SK_GlobalExtraIters_1               // ragged -> global mapping
+-label_SK_AssignNoTiles_1:
+-label_SK_GlobalExtraIters_1:
+-v_readfirstlane_b32 s40, v7
+-v_readfirstlane_b32 s38, v4
+-s_mul_i32 s[sgprPersistentIteration], s40, s38     // StreamK starting iteration (case: after extra iters)
+-s_add_u32 s[sgprPersistentIteration], s[sgprPersistentIteration], s13 // Add extra iters
+-s_add_u32 s[sgprPersistentIterationEnd], s[sgprPersistentIteration], s38 // StreamK ending iteration (case: after extra iters)
+-s_add_u32 s39, s38, 1                              // Spread out extra iterations
+-s_mul_i32 s38, s40, s39                            // StreamK starting iteration (case: before extra iters)
+-s_add_u32 s39, s38, s39                            // StreamK ending iteration (case: before extra iters)
+-s_cmp_lt_u32 s40, s13                              // Check if lane gets an extra iteration
+-s_cselect_b32 s[sgprPersistentIteration], s38, s[sgprPersistentIteration] // Set start iter
+-s_cselect_b32 s[sgprPersistentIterationEnd], s39, s[sgprPersistentIterationEnd] // Set end iter
+-s_branch label_SK_AssignItersDone_1                // skip per-tile path
+-label_SK_PerTileExtraIters_1:
+-s_mov_b32 s13, s38                                 // F = skGrid / skTiles
+-v_readfirstlane_b32 s40, v4
+-s_mov_b32 s[sgprPersistentIterationEnd], s40       // park W
+-v_readfirstlane_b32 s40, v7
+-v_cvt_f32_u32 v8, s13                              // q = w/F, s = w%F
+-v_rcp_iflag_f32 v8, v8                             // q = w/F, s = w%F
+-v_mov_b32 v9, 0x4f7ffffe                           // 2^32 - 512
+-v_mul_f32 v8, v9, v8                               // 2^32 / divisor
+-v_cvt_u32_f32 v8, v8                               // q = w/F, s = w%F
+-v_mul_lo_u32 v9, v8, s13                           // refine 2^32 / divisor
+-v_sub_u32 v9, 0, v9                                // refine 2^32 / divisor
+-v_mul_hi_u32 v9, v8, v9                            // refine 2^32 / divisor
+-v_add_u32 v8, v8, v9                               // refine 2^32 / divisor
+-v_mul_hi_u32 v8, s40, v8                           // q = w/F, s = w%F
+-v_mul_lo_u32 v9, v8, s13                           // q = w/F, s = w%F
+-v_sub_u32 v9, s40, v9                              // q = w/F, s = w%F
+-v_cmpx_ge_u32 exec, v9, s13                        // remainder >= divisor?
+-v_add_u32 v8, 1, v8                                // quotient + 1
+-v_sub_u32 v9, v9, s13                              // remainder - divisor
+-s_mov_b64 exec, -1                                 // Reset exec
+-v_cmpx_ge_u32 exec, v9, s13                        // remainder >= divisor?
+-v_add_u32 v8, 1, v8                                // quotient + 1
+-v_sub_u32 v9, v9, s13                              // remainder - divisor
+-s_mov_b64 exec, -1                                 // Reset exec
+-s_nop 0 // hazscan: valu-exec-rwlane
+-v_readfirstlane_b32 s38, v8                        // quotient
+-v_readfirstlane_b32 s39, v9                        // remainder
+-v_readfirstlane_b32 s40, v1
+-s_mul_i32 s[sgprPersistentIteration], s38, s40     // q * ItersPerTile
+-s_mul_i32 s38, s39, s[sgprPersistentIterationEnd]  // s * SKItersPerWG
+-s_add_u32 s[sgprPersistentIteration], s[sgprPersistentIteration], s38 // q*I + s*W
+-s_mul_i32 s38, s13, s[sgprPersistentIterationEnd]  // F * SKItersPerWG
+-s_sub_u32 s38, s40, s38                            // remI = ItersPerTile - F*SKItersPerWG
+-s_min_u32 s13, s39, s38                            // min(s, remI)
+-s_add_u32 s[sgprPersistentIteration], s[sgprPersistentIteration], s13 // start = q*I + s*W + min(s, remI)
+-s_add_u32 s[sgprPersistentIterationEnd], s[sgprPersistentIteration], s[sgprPersistentIterationEnd] // start + SKItersPerWG
+-s_cmp_lt_u32 s39, s38                              // s < remI?
+-s_cselect_b32 s13, 1, 0                            // extra iter within tile
+-s_add_u32 s[sgprPersistentIterationEnd], s[sgprPersistentIterationEnd], s13 // end = start + W + (s < remI)
+-label_SK_AssignItersDone_1:
+-s_mov_b32 s38, s15                                 // restore current tile idx
+-s_add_u32 s39, s[sgprPersistentIteration], s14     // Offset to start of SK section
+-s_add_u32 s[sgprPersistentIterationEnd], s[sgprPersistentIterationEnd], s14 // Offset to start of SK section
+-s_mul_i32 s13, s[sgprNumWorkGroups0], s[sgprNumWorkGroups1] // totalTiles = nwg0 * nwg1
+-s_mul_i32 s13, s13, s[sgprSizesFree+2]             // totalTiles *= batch dim 0
+-v_readfirstlane_b32 s14, v1
+-s_mul_i32 s13, s13, s14                            // totalIters = totalTiles * itersPerTile
+-s_min_u32 s[sgprPersistentIterationEnd], s[sgprPersistentIterationEnd], s13 // Cap ending iter at total SK iters
+-s_cmp_lt_u32 s[sgprPersistentIteration], s13       // Make sure there's work to do
+-s_cbranch_scc1 label_NoBranch_2                    // Only branch on scc0
+-s_getpc_b64 s[56:57]                               // addr of next instr
+-s_add_i32 s58, label_KernelEnd, 4                  // target branch offset
+-s_add_u32 s56, s56, s58                            // add target branch offset
+-s_addc_u32 s57, s57, 0                             // add high and carry
+-s_setpc_b64 s[56:57]                               // branch to label_KernelEnd
+-label_NoBranch_2:
+-label_SK_UpdateDone:
+-s_mov_b32 s[sgprPersistentIteration], s39          // Store current iteration
+-/* Map persistent tile index to wg0/1/2 */
+-s_mul_i32 s39, s[sgprNumWorkGroups0], s[sgprNumWorkGroups1] // Total tiles
+-v_cvt_f32_u32 v8, s39                              // TileID // nWG0*nWG1
+-v_rcp_iflag_f32 v8, v8                             // TileID // nWG0*nWG1
+-v_mov_b32 v9, 0x4f7ffffe                           // 2^32 - 512
+-v_mul_f32 v8, v9, v8                               // 2^32 / divisor
+-v_cvt_u32_f32 v8, v8                               // TileID // nWG0*nWG1
+-v_mul_lo_u32 v9, v8, s39                           // refine 2^32 / divisor
+-v_sub_u32 v9, 0, v9                                // refine 2^32 / divisor
+-v_mul_hi_u32 v9, v8, v9                            // refine 2^32 / divisor
+-v_add_u32 v8, v8, v9                               // refine 2^32 / divisor
+-v_mul_hi_u32 v8, s38, v8                           // TileID // nWG0*nWG1
+-v_mul_lo_u32 v9, v8, s39                           // TileID // nWG0*nWG1
+-v_sub_u32 v9, s38, v9                              // TileID // nWG0*nWG1
+-v_cmpx_ge_u32 exec, v9, s39                        // remainder >= divisor?
+-v_add_u32 v8, 1, v8                                // quotient + 1
+-v_sub_u32 v9, v9, s39                              // remainder - divisor
+-s_mov_b64 exec, -1                                 // Reset exec
+-v_cmpx_ge_u32 exec, v9, s39                        // remainder >= divisor?
+-v_add_u32 v8, 1, v8                                // quotient + 1
+-v_sub_u32 v9, v9, s39                              // remainder - divisor
+-s_mov_b64 exec, -1                                 // Reset exec
+-s_nop 0 // hazscan: valu-exec-rwlane
+-v_readfirstlane_b32 s[sgprWorkGroup2], v8          // quotient
+-v_readfirstlane_b32 s40, v9                        // remainder
+-v_cvt_f32_u32 v8, s[sgprNumWorkGroups0]            // TileID // nWG0
+-v_rcp_iflag_f32 v8, v8                             // TileID // nWG0
+-v_mov_b32 v9, 0x4f7ffffe                           // 2^32 - 512
+-v_mul_f32 v8, v9, v8                               // 2^32 / divisor
+-v_cvt_u32_f32 v8, v8                               // TileID // nWG0
+-v_mul_lo_u32 v9, v8, s[sgprNumWorkGroups0]         // refine 2^32 / divisor
+-v_sub_u32 v9, 0, v9                                // refine 2^32 / divisor
+-v_mul_hi_u32 v9, v8, v9                            // refine 2^32 / divisor
+-v_add_u32 v8, v8, v9                               // refine 2^32 / divisor
+-v_mul_hi_u32 v8, s40, v8                           // TileID // nWG0
+-v_mul_lo_u32 v9, v8, s[sgprNumWorkGroups0]         // TileID // nWG0
+-v_sub_u32 v9, s40, v9                              // TileID // nWG0
+-v_cmpx_ge_u32 exec, v9, s[sgprNumWorkGroups0]      // remainder >= divisor?
+-v_add_u32 v8, 1, v8                                // quotient + 1
+-v_sub_u32 v9, v9, s[sgprNumWorkGroups0]            // remainder - divisor
+-s_mov_b64 exec, -1                                 // Reset exec
+-v_cmpx_ge_u32 exec, v9, s[sgprNumWorkGroups0]      // remainder >= divisor?
+-v_add_u32 v8, 1, v8                                // quotient + 1
+-v_sub_u32 v9, v9, s[sgprNumWorkGroups0]            // remainder - divisor
+-s_mov_b64 exec, -1                                 // Reset exec
+-s_nop 0 // hazscan: valu-exec-rwlane
+-v_readfirstlane_b32 s[sgprWorkGroup1], v8          // quotient
+-v_readfirstlane_b32 s[sgprWorkGroup0], v9          // remainder
+-
+-v_cmp_eq_f32 vcc, s[sgprAlpha], 0.0                // s[Alpha] == 0.0f ?
+-s_cbranch_vccz label_SKAlphaCheck                  // branch if s[Alpha] != 0
+-s_cmp_eq_u32 s[sgprStreamKLocalStart], 0           // does wg start tile?
+-s_cbranch_scc1 label_NoBranch_4                    // Only branch on scc0
+-s_getpc_b64 s[56:57]                               // addr of next instr
+-s_add_i32 s58, label_PersistentLoopClose, 4        // target branch offset
+-s_add_u32 s56, s56, s58                            // add target branch offset
+-s_addc_u32 s57, s57, 0                             // add high and carry
+-s_setpc_b64 s[56:57]                               // branch to label_PersistentLoopClose
+-label_NoBranch_4:
+-v_readfirstlane_b32 s13, v1
+-s_mov_b32 s[sgprStreamKLocalEnd], s13              // Skip iterations
+-label_SKAlphaCheck:
+-/* WGM Calculation */
+-s_mov_b32 s13, s[sgprWGM]                          // Restore WGM
+-s_sext_i32_i16 s13, s13                            // Restore WGM
+-s_cmp_gt_i32 s13, 1                                // WGM > 1 ?
+-s_cbranch_scc1 label_WGMPositive                   // branch if WGM > 1
+-s_cmp_ge_i32 s13, 0                                // WGM >= 0 ?
+-s_cbranch_scc1 label_WGM                           // branch if WGM >= 0
+-s_abs_i32 s13, s13                                 // abs(WGM)
+-v_cvt_f64_u32 v[8:9], s13                          // s38 = s[sgprWorkGroup0] / s13
+-v_rcp_f64 v[8:9], v[8:9]                           // s38 = s[sgprWorkGroup0] / s13
+-v_cvt_f64_u32 v[10:11], s[sgprWorkGroup0]          // s38 = s[sgprWorkGroup0] / s13
+-v_mul_f64 v[8:9], v[8:9], v[10:11]                 // s38 = s[sgprWorkGroup0] / s13
+-v_cvt_u32_f64 v8, v[8:9]                           // s38 = s[sgprWorkGroup0] / s13
+-v_mul_lo_u32 v9, v8, s13                           // s38 = s[sgprWorkGroup0] / s13
+-v_sub_u32 v10, s[sgprWorkGroup0], v9               // s38 = s[sgprWorkGroup0] / s13
+-v_cmpx_ge_u32 exec, v10, s13                       // s38 = s[sgprWorkGroup0] / s13
+-v_add_u32 v8, v8, 1                                // s38 = s[sgprWorkGroup0] / s13
+-s_mov_b64 exec, -1                                 // Reset exec
+-s_nop 1 // hazscan: valu-exec-rwlane
+-v_readfirstlane_b32 s38, v8                        // quotient
+-s_mul_i32 s39, s38, s13                            // quotient * non-magic divisor
+-s_sub_u32 s39, s[sgprWorkGroup0], s39              // WorkGroup0=remainder
+-s_mul_i32 s39, s39, s[sgprNumWorkGroups1]          // (wg1 % WGM)*NumWorkGroups1
+-s_add_u32 s39, s39, s[sgprWorkGroup1]              // wgSerial = wg0 + (wg1 % WGM)*NumWorkGroups1
+-v_cvt_f64_u32 v[8:9], s13                          // s14 = s[sgprNumWorkGroups0] / s13
+-v_rcp_f64 v[8:9], v[8:9]                           // s14 = s[sgprNumWorkGroups0] / s13
+-v_cvt_f64_u32 v[10:11], s[sgprNumWorkGroups0]      // s14 = s[sgprNumWorkGroups0] / s13
+-v_mul_f64 v[8:9], v[8:9], v[10:11]                 // s14 = s[sgprNumWorkGroups0] / s13
+-v_cvt_u32_f64 v8, v[8:9]                           // s14 = s[sgprNumWorkGroups0] / s13
+-v_mul_lo_u32 v9, v8, s13                           // s14 = s[sgprNumWorkGroups0] / s13
+-v_sub_u32 v10, s[sgprNumWorkGroups0], v9           // s14 = s[sgprNumWorkGroups0] / s13
+-v_cmpx_ge_u32 exec, v10, s13                       // s14 = s[sgprNumWorkGroups0] / s13
+-v_add_u32 v8, v8, 1                                // s14 = s[sgprNumWorkGroups0] / s13
+-s_mov_b64 exec, -1                                 // Reset exec
+-s_nop 1 // hazscan: valu-exec-rwlane
+-v_readfirstlane_b32 s14, v8                        // quotient
+-s_mul_i32 s15, s13, s14                            // quotient * non-magic divisor
+-s_sub_u32 s15, s[sgprNumWorkGroups0], s15          // NumWorkGroups0=remainder
+-s_cmp_eq_u32 s15, 0                                // remainder == 0 ?
+-s_cmov_b32 s15, s13                                // remainder = WGM if remainder == 0
+-s_cmp_ge_u32 s38, s14                              // blockId >= numFullBlocks ?
+-s_cselect_b32 s14, s15, s13
+-v_cvt_f64_u32 v[8:9], s14                          // s[sgprWorkGroup1] = s39 / s14
+-v_rcp_f64 v[8:9], v[8:9]                           // s[sgprWorkGroup1] = s39 / s14
+-v_cvt_f64_u32 v[10:11], s39                        // s[sgprWorkGroup1] = s39 / s14
+-v_mul_f64 v[8:9], v[8:9], v[10:11]                 // s[sgprWorkGroup1] = s39 / s14
+-v_cvt_u32_f64 v8, v[8:9]                           // s[sgprWorkGroup1] = s39 / s14
+-v_mul_lo_u32 v9, v8, s14                           // s[sgprWorkGroup1] = s39 / s14
+-v_sub_u32 v10, s39, v9                             // s[sgprWorkGroup1] = s39 / s14
+-v_cmpx_ge_u32 exec, v10, s14                       // s[sgprWorkGroup1] = s39 / s14
+-v_add_u32 v8, v8, 1                                // s[sgprWorkGroup1] = s39 / s14
+-s_mov_b64 exec, -1                                 // Reset exec
+-v_mul_lo_u32 v9, v8, s14                           // s[sgprWorkGroup1] = s39 / s14
+-v_sub_u32 v10, s39, v9                             // s[sgprWorkGroup1] = s39 / s14
+-v_readfirstlane_b32 s[sgprWorkGroup1], v8          // quotient
+-v_readfirstlane_b32 s[sgprWorkGroup0], v10         // remainder
+-s_mul_i32 s[sgprWorkGroup0], s[sgprWorkGroup1], s14 // quotient * non-magic divisor
+-s_sub_u32 s[sgprWorkGroup0], s39, s[sgprWorkGroup0] // WorkGroup0=remainder
+-s_mul_i32 s38, s38, s13                            // blockId * WGM
+-s_add_u32 s[sgprWorkGroup0], s[sgprWorkGroup0], s38 // wg1 += blockId * WGM
+-s_branch label_WGM
+-label_WGMPositive:
+-s_mov_b32 s13, s13                                 // WGM
+-v_cvt_f64_u32 v[8:9], s13                          // s38 = s[sgprWorkGroup1] / s13
+-v_rcp_f64 v[8:9], v[8:9]                           // s38 = s[sgprWorkGroup1] / s13
+-v_cvt_f64_u32 v[10:11], s[sgprWorkGroup1]          // s38 = s[sgprWorkGroup1] / s13
+-v_mul_f64 v[8:9], v[8:9], v[10:11]                 // s38 = s[sgprWorkGroup1] / s13
+-v_cvt_u32_f64 v8, v[8:9]                           // s38 = s[sgprWorkGroup1] / s13
+-v_mul_lo_u32 v9, v8, s13                           // s38 = s[sgprWorkGroup1] / s13
+-v_sub_u32 v10, s[sgprWorkGroup1], v9               // s38 = s[sgprWorkGroup1] / s13
+-v_cmpx_ge_u32 exec, v10, s13                       // s38 = s[sgprWorkGroup1] / s13
+-v_add_u32 v8, v8, 1                                // s38 = s[sgprWorkGroup1] / s13
+-s_mov_b64 exec, -1                                 // Reset exec
+-s_nop 1 // hazscan: valu-exec-rwlane
+-v_readfirstlane_b32 s38, v8                        // quotient
+-s_mul_i32 s39, s38, s13                            // quotient * non-magic divisor
+-s_sub_u32 s39, s[sgprWorkGroup1], s39              // WorkGroup1=remainder
+-s_mul_i32 s39, s39, s[sgprNumWorkGroups0]          // (wg1 % WGM)*NumWorkGroups0
+-s_add_u32 s39, s39, s[sgprWorkGroup0]              // wgSerial = wg0 + (wg1 % WGM)*NumWorkGroups0
+-v_cvt_f64_u32 v[8:9], s13                          // s14 = s[sgprNumWorkGroups1] / s13
+-v_rcp_f64 v[8:9], v[8:9]                           // s14 = s[sgprNumWorkGroups1] / s13
+-v_cvt_f64_u32 v[10:11], s[sgprNumWorkGroups1]      // s14 = s[sgprNumWorkGroups1] / s13
+-v_mul_f64 v[8:9], v[8:9], v[10:11]                 // s14 = s[sgprNumWorkGroups1] / s13
+-v_cvt_u32_f64 v8, v[8:9]                           // s14 = s[sgprNumWorkGroups1] / s13
+-v_mul_lo_u32 v9, v8, s13                           // s14 = s[sgprNumWorkGroups1] / s13
+-v_sub_u32 v10, s[sgprNumWorkGroups1], v9           // s14 = s[sgprNumWorkGroups1] / s13
+-v_cmpx_ge_u32 exec, v10, s13                       // s14 = s[sgprNumWorkGroups1] / s13
+-v_add_u32 v8, v8, 1                                // s14 = s[sgprNumWorkGroups1] / s13
+-s_mov_b64 exec, -1                                 // Reset exec
+-s_nop 1 // hazscan: valu-exec-rwlane
+-v_readfirstlane_b32 s14, v8                        // quotient
+-s_mul_i32 s15, s13, s14                            // quotient * non-magic divisor
+-s_sub_u32 s15, s[sgprNumWorkGroups1], s15          // NumWorkGroups1=remainder
+-s_cmp_eq_u32 s15, 0                                // remainder == 0 ?
+-s_cmov_b32 s15, s13                                // remainder = WGM if remainder == 0
+-s_cmp_ge_u32 s38, s14                              // blockId >= numFullBlocks ?
+-s_cselect_b32 s14, s15, s13
+-v_cvt_f64_u32 v[8:9], s14                          // s[sgprWorkGroup0] = s39 / s14
+-v_rcp_f64 v[8:9], v[8:9]                           // s[sgprWorkGroup0] = s39 / s14
+-v_cvt_f64_u32 v[10:11], s39                        // s[sgprWorkGroup0] = s39 / s14
+-v_mul_f64 v[8:9], v[8:9], v[10:11]                 // s[sgprWorkGroup0] = s39 / s14
+-v_cvt_u32_f64 v8, v[8:9]                           // s[sgprWorkGroup0] = s39 / s14
+-v_mul_lo_u32 v9, v8, s14                           // s[sgprWorkGroup0] = s39 / s14
+-v_sub_u32 v10, s39, v9                             // s[sgprWorkGroup0] = s39 / s14
+-v_cmpx_ge_u32 exec, v10, s14                       // s[sgprWorkGroup0] = s39 / s14
+-v_add_u32 v8, v8, 1                                // s[sgprWorkGroup0] = s39 / s14
+-s_mov_b64 exec, -1                                 // Reset exec
+-v_mul_lo_u32 v9, v8, s14                           // s[sgprWorkGroup0] = s39 / s14
+-v_sub_u32 v10, s39, v9                             // s[sgprWorkGroup0] = s39 / s14
+-v_readfirstlane_b32 s[sgprWorkGroup0], v8          // quotient
+-v_readfirstlane_b32 s[sgprWorkGroup1], v10         // remainder
+-s_mul_i32 s[sgprWorkGroup1], s[sgprWorkGroup0], s14 // quotient * non-magic divisor
+-s_sub_u32 s[sgprWorkGroup1], s39, s[sgprWorkGroup1] // WorkGroup1=remainder
+-s_mul_i32 s38, s38, s13                            // blockId * WGM
+-s_add_u32 s[sgprWorkGroup1], s[sgprWorkGroup1], s38 // wg1 += blockId * WGM
+-label_WGM:
+-
+-/******************************************/
+-/* End setupNewTile                       */
+-/******************************************/
+ /* Compute shared offsets used by m0 in DTL loads */
+ v_lshrrev_b32 v8, 0x6, v[vgprSerial]               // Wave Id
+ s_mov_b32 s13, 16                                  // A: row offset
+@@ -1946,199 +666,27 @@
+ s_add_u32 s[sgprSwapMXSB], s[sgprLocalWriteBaseAddrMXSB], 20480
+ s_xor_b32 s[sgprSwapMXSB], s[sgprLocalWriteBaseAddrMXSB], s[sgprSwapMXSB]
+ 
+-/* global read addresses: addresses a */
+-/* max read offset = size[n] * stride[n-1] */
+-s_mul_hi_u32 s87, s[sgprWorkGroup0], 32            // WorkGroup[01] * roundup(MT/1)
+-s_mul_i32 s86, s[sgprWorkGroup0], 32               // WorkGroup[01] * roundup(MT/1)
+-s_sub_u32 s84, s[sgprSizeI], s86                   // numToEnd = size - WG*MT
+-s_min_u32 s84, s84, 32                             // min (numBlkToEnd, roundup(MT/1))
+-s_sub_u32 s84, s84, 1                              // numLine = min - 1 (0-based index)
+-s_mul_hi_u32 s85, s84, s[sgprStrideA0I]            // numLine * stride
+-s_mul_i32 s84, s84, s[sgprStrideA0I]               // numLine * stride
+-s_add_u32 s84, s84, 256                            // + DepthU (one K step)
+-s_lshl_b32 s[sgprSrdA+2], s84, 0                   // buffer_load limit for A (tile-boundary, avoids 32-bit overflow) (multiple bpe)
+-s_mul_hi_u32 s87, s86, s[sgprStrideA0I]            // tlu=0, scaled tile-offset by stride
+-s_mul_i32 s86, s86, s[sgprStrideA0I]               // tlu=0, scaled tile-offset by stride
+-s_mul_i32 s84, s[sgprStreamKLocalStart], 256       // StreamK tile start offset
+-s_mul_hi_u32 s85, s84, constStrideAL               // StreamK tile start offset
+-s_mul_i32 s84, s84, constStrideAL                  // StreamK tile start offset
+-s_add_u32 s86, s86, s84                            // accum GsuOffset term to tilestart
+-s_addc_u32 s87, s87, s85                           // accum GsuOffset term to tilestart
+-s_and_b32 s13, s[sgprArgType], 0xff                // mask ArgType domain (bits 8+ are internal flags)
+-s_cmp_eq_u32 s13, 3                                // ArgType == 3 for General Batched GEMM
+-s_cbranch_scc0 label_StridedBatchedGemmLoadA
+-s_mul_i32 s84, 8, s[sgprWorkGroup2]                // Compute Offset into Pointer Array
+-s_cmp_eq_u32 s[sgprSizesSum], 0x0                  // Don't dereference Pointer array if SizesSum == 0
+-s_cbranch_scc1 label_StridedBatchedGemmLoadA_End
+-s_add_u32 s84, s84, s[sgprAddressA+0]              // Offsetting to the location [Lower half of address]
+-s_addc_u32 s85, s[sgprAddressA+1], 0               // Offsetting to the location [Higher half of address]
+-s_load_dwordx2 s[sgprSrdA:sgprSrdA+1], s[84:85], 0 // Load the Matrix Address in the Pointer Array
+-s_waitcnt lgkmcnt(0)                               // Wait for pointer-array SRD load before reusing base SGPR
+-s_load_dwordx2 s[84:85], s[sgprKernArgAddress:sgprKernArgAddress+1], 0xe4 // Load batchOffsetA from kernel args
+-s_waitcnt lgkmcnt(0)                               // Wait for Matrix Address and Batch Offset Loads
+-s_add_u32 s[sgprSrdA+0], s[sgprSrdA+0], s84        // Add batch offset to A address (low)
+-s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], s85       // Add batch offset to A address (high)
+-s_sub_u32 s[sgprSrdA+0], s[sgprSrdA+0], 0          // pre-pad to make room for possible pointer shift
+-s_subb_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // pre-pad to make room for possible pointer shift
+-                                                   // tileStart (bpe is 1, do nothing)
+-s_add_u32 s[sgprSrdA+0], s86, s[sgprSrdA+0]        // SRD base = Address+ tileStart0
+-s_addc_u32 s[sgprSrdA+1], s87, s[sgprSrdA+1]       // SRD base = Address+ tileStart1
+-s_branch label_StridedBatchedGemmLoadA_End
+-label_StridedBatchedGemmLoadA:  /// Computing the Batch Matrix's base address for Strided Batched GEMM
+-s_mul_hi_u32 s85, s[sgprStrideAK], s[sgprWorkGroup2] // Stride*WG
+-s_mul_i32 s84, s[sgprStrideAK], s[sgprWorkGroup2]  // Stride*WG
+-s_add_u32 s86, s86, s84                            // accum wg term to tilestart
+-s_addc_u32 s87, s87, s85                           // accum wg term to tilestart
+-                                                   // tileStart (bpe is 1, do nothing)
+-s_add_u32 s[sgprSrdA+0], s[sgprAddressA+0], s86    // SRD base = Address+ tileStart0
+-s_addc_u32 s[sgprSrdA+1], s[sgprAddressA+1], s87   // SRD base = Address+ tileStart1
+-label_StridedBatchedGemmLoadA_End:  /// End Computing the Batch Matrix's base address for Strided Batched
+-s_mov_b32 s[sgprSrdA+3], Srd127_96                 // Set bits 127_96 in SRD
+-
+-/* global read addresses: addresses mxsa */
+-/* max read offset = size[n] * stride[n-1] */
+-s_mul_hi_u32 s87, s[sgprWorkGroup0], 1             // WorkGroup[01] * roundup(MT/32)
+-s_mul_i32 s86, s[sgprWorkGroup0], 1                // WorkGroup[01] * roundup(MT/32)
+-s_add_u32 s84, s[sgprSizeI], 31                    // size + 32 - 1
+-s_lshr_b32 s84, s84, 5                             // roundup(size/32)
+-s_sub_u32 s84, s84, s86                            // numBlkToEnd = roundUp(size/32) - tileStart_blk
+-s_min_u32 s84, s84, 1                              // min (numBlkToEnd, roundup(MT/32))
+-s_sub_u32 s84, s84, 1                              // numLine = min - 1 (0-based index)
+-s_mul_hi_u32 s85, s84, s[sgprStrideMXSA0I]         // numLine * stride
+-s_mul_i32 s84, s84, s[sgprStrideMXSA0I]            // numLine * stride
+-s_add_u32 s[sgprSrdMXSA+2], s84, 256               // buffer_load limit for MXSA
+-s_mul_hi_u32 s87, s86, s[sgprStrideMXSA0I]         // tlu=0, scaled tile-offset by stride
+-s_mul_i32 s86, s86, s[sgprStrideMXSA0I]            // tlu=0, scaled tile-offset by stride
+-s_mul_i32 s84, s[sgprStreamKLocalStart], 256       // StreamK tile start offset
+-s_mul_hi_u32 s85, s84, 1                           // StreamK tile start offset
+-s_mul_i32 s84, s84, 1                              // StreamK tile start offset
+-s_add_u32 s86, s86, s84                            // accum GsuOffset term to tilestart
+-s_addc_u32 s87, s87, s85                           // accum GsuOffset term to tilestart
+-s_and_b32 s13, s[sgprArgType], 0xff                // mask ArgType domain (bits 8+ are internal flags)
+-s_cmp_eq_u32 s13, 3                                // ArgType == 3 for General Batched GEMM
+-s_cbranch_scc0 label_StridedBatchedGemmLoadMXSA
+-s_mul_i32 s84, 8, s[sgprWorkGroup2]                // Compute Offset into Pointer Array
+-s_cmp_eq_u32 s[sgprSizesSum], 0x0                  // Don't dereference Pointer array if SizesSum == 0
+-s_cbranch_scc1 label_StridedBatchedGemmLoadMXSA_End
+-s_add_u32 s84, s84, s[sgprAddressMXSA+0]           // Offsetting to the location [Lower half of address]
+-s_addc_u32 s85, s[sgprAddressMXSA+1], 0            // Offsetting to the location [Higher half of address]
+-s_load_dwordx2 s[sgprSrdMXSA:sgprSrdMXSA+1], s[84:85], 0 // Load the Matrix Address in the Pointer Array
+-s_waitcnt lgkmcnt(0)                               // Wait for pointer-array SRD load before reusing base SGPR
+-s_load_dwordx2 s[84:85], s[sgprKernArgAddress:sgprKernArgAddress+1], 0xec // Load batchOffsetMXSA from kernel args
+-s_waitcnt lgkmcnt(0)                               // Wait for Matrix Address and Batch Offset Loads
+-s_add_u32 s[sgprSrdMXSA+0], s[sgprSrdMXSA+0], s84  // Add batch offset to MXSA address (low)
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprSrdMXSA+1], s85 // Add batch offset to MXSA address (high)
+-                                                   // tileStart (bpe is 1, do nothing)
+-s_add_u32 s[sgprSrdMXSA+0], s86, s[sgprSrdMXSA+0]  // SRD base = Address+ tileStart0
+-s_addc_u32 s[sgprSrdMXSA+1], s87, s[sgprSrdMXSA+1] // SRD base = Address+ tileStart1
+-s_branch label_StridedBatchedGemmLoadMXSA_End
+-label_StridedBatchedGemmLoadMXSA:  /// Computing the Batch Matrix's base address for Strided Batched GEMM
+-s_mul_hi_u32 s85, s[sgprStrideMXSAK], s[sgprWorkGroup2] // Stride*WG
+-s_mul_i32 s84, s[sgprStrideMXSAK], s[sgprWorkGroup2] // Stride*WG
+-s_add_u32 s86, s86, s84                            // accum wg term to tilestart
+-s_addc_u32 s87, s87, s85                           // accum wg term to tilestart
+-                                                   // tileStart (bpe is 1, do nothing)
+-s_add_u32 s[sgprSrdMXSA+0], s[sgprAddressMXSA+0], s86 // SRD base = Address+ tileStart0
+-s_addc_u32 s[sgprSrdMXSA+1], s[sgprAddressMXSA+1], s87 // SRD base = Address+ tileStart1
+-label_StridedBatchedGemmLoadMXSA_End:  /// End Computing the Batch Matrix's base address for Strided Batched
+-s_mov_b32 s[sgprSrdMXSA+3], Srd127_96              // Set bits 127_96 in SRD
+-
+-/* global read addresses: addresses b */
+-/* max read offset = size[n] * stride[n-1] */
+-s_mul_hi_u32 s87, s[sgprWorkGroup1], 32            // WorkGroup[01] * roundup(MT/1)
+-s_mul_i32 s86, s[sgprWorkGroup1], 32               // WorkGroup[01] * roundup(MT/1)
+-s_sub_u32 s84, s[sgprSizeJ], s86                   // numToEnd = size - WG*MT
+-s_min_u32 s84, s84, 32                             // min (numBlkToEnd, roundup(MT/1))
+-s_sub_u32 s84, s84, 1                              // numLine = min - 1 (0-based index)
+-s_mul_hi_u32 s85, s84, s[sgprStrideB1J]            // numLine * stride
+-s_mul_i32 s84, s84, s[sgprStrideB1J]               // numLine * stride
+-s_add_u32 s84, s84, 256                            // + DepthU (one K step)
+-s_lshl_b32 s[sgprSrdB+2], s84, 0                   // buffer_load limit for B (tile-boundary, avoids 32-bit overflow) (multiple bpe)
+-s_mul_hi_u32 s87, s86, s[sgprStrideB1J]            // tlu=0, scaled tile-offset by stride
+-s_mul_i32 s86, s86, s[sgprStrideB1J]               // tlu=0, scaled tile-offset by stride
+-s_mul_i32 s84, s[sgprStreamKLocalStart], 256       // StreamK tile start offset
+-s_mul_hi_u32 s85, s84, constStrideBL               // StreamK tile start offset
+-s_mul_i32 s84, s84, constStrideBL                  // StreamK tile start offset
+-s_add_u32 s86, s86, s84                            // accum GsuOffset term to tilestart
+-s_addc_u32 s87, s87, s85                           // accum GsuOffset term to tilestart
+-s_and_b32 s13, s[sgprArgType], 0xff                // mask ArgType domain (bits 8+ are internal flags)
+-s_cmp_eq_u32 s13, 3                                // ArgType == 3 for General Batched GEMM
+-s_cbranch_scc0 label_StridedBatchedGemmLoadB
+-s_mul_i32 s84, 8, s[sgprWorkGroup2]                // Compute Offset into Pointer Array
+-s_cmp_eq_u32 s[sgprSizesSum], 0x0                  // Don't dereference Pointer array if SizesSum == 0
+-s_cbranch_scc1 label_StridedBatchedGemmLoadB_End
+-s_add_u32 s84, s84, s[sgprAddressB+0]              // Offsetting to the location [Lower half of address]
+-s_addc_u32 s85, s[sgprAddressB+1], 0               // Offsetting to the location [Higher half of address]
+-s_load_dwordx2 s[sgprSrdB:sgprSrdB+1], s[84:85], 0 // Load the Matrix Address in the Pointer Array
+-s_waitcnt lgkmcnt(0)                               // Wait for pointer-array SRD load before reusing base SGPR
+-s_load_dwordx2 s[84:85], s[sgprKernArgAddress:sgprKernArgAddress+1], 0xec // Load batchOffsetB from kernel args
+-s_waitcnt lgkmcnt(0)                               // Wait for Matrix Address and Batch Offset Loads
+-s_add_u32 s[sgprSrdB+0], s[sgprSrdB+0], s84        // Add batch offset to B address (low)
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], s85       // Add batch offset to B address (high)
+-s_sub_u32 s[sgprSrdB+0], s[sgprSrdB+0], 0          // pre-pad to make room for possible pointer shift
+-s_subb_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // pre-pad to make room for possible pointer shift
+-                                                   // tileStart (bpe is 1, do nothing)
+-s_add_u32 s[sgprSrdB+0], s86, s[sgprSrdB+0]        // SRD base = Address+ tileStart0
+-s_addc_u32 s[sgprSrdB+1], s87, s[sgprSrdB+1]       // SRD base = Address+ tileStart1
+-s_branch label_StridedBatchedGemmLoadB_End
+-label_StridedBatchedGemmLoadB:  /// Computing the Batch Matrix's base address for Strided Batched GEMM
+-s_mul_hi_u32 s85, s[sgprStrideBK], s[sgprWorkGroup2] // Stride*WG
+-s_mul_i32 s84, s[sgprStrideBK], s[sgprWorkGroup2]  // Stride*WG
+-s_add_u32 s86, s86, s84                            // accum wg term to tilestart
+-s_addc_u32 s87, s87, s85                           // accum wg term to tilestart
+-                                                   // tileStart (bpe is 1, do nothing)
+-s_add_u32 s[sgprSrdB+0], s[sgprAddressB+0], s86    // SRD base = Address+ tileStart0
+-s_addc_u32 s[sgprSrdB+1], s[sgprAddressB+1], s87   // SRD base = Address+ tileStart1
+-label_StridedBatchedGemmLoadB_End:  /// End Computing the Batch Matrix's base address for Strided Batched
+-s_mov_b32 s[sgprSrdB+3], Srd127_96                 // Set bits 127_96 in SRD
+-
+-/* global read addresses: addresses mxsb */
+-/* max read offset = size[n] * stride[n-1] */
+-s_mul_hi_u32 s87, s[sgprWorkGroup1], 1             // WorkGroup[01] * roundup(MT/32)
+-s_mul_i32 s86, s[sgprWorkGroup1], 1                // WorkGroup[01] * roundup(MT/32)
+-s_add_u32 s84, s[sgprSizeJ], 31                    // size + 32 - 1
+-s_lshr_b32 s84, s84, 5                             // roundup(size/32)
+-s_sub_u32 s84, s84, s86                            // numBlkToEnd = roundUp(size/32) - tileStart_blk
+-s_min_u32 s84, s84, 1                              // min (numBlkToEnd, roundup(MT/32))
+-s_sub_u32 s84, s84, 1                              // numLine = min - 1 (0-based index)
+-s_mul_hi_u32 s85, s84, s[sgprStrideMXSB1J]         // numLine * stride
+-s_mul_i32 s84, s84, s[sgprStrideMXSB1J]            // numLine * stride
+-s_add_u32 s[sgprSrdMXSB+2], s84, 256               // buffer_load limit for MXSB
+-s_mul_hi_u32 s87, s86, s[sgprStrideMXSB1J]         // tlu=0, scaled tile-offset by stride
+-s_mul_i32 s86, s86, s[sgprStrideMXSB1J]            // tlu=0, scaled tile-offset by stride
+-s_mul_i32 s84, s[sgprStreamKLocalStart], 256       // StreamK tile start offset
+-s_mul_hi_u32 s85, s84, 1                           // StreamK tile start offset
+-s_mul_i32 s84, s84, 1                              // StreamK tile start offset
+-s_add_u32 s86, s86, s84                            // accum GsuOffset term to tilestart
+-s_addc_u32 s87, s87, s85                           // accum GsuOffset term to tilestart
+-s_and_b32 s13, s[sgprArgType], 0xff                // mask ArgType domain (bits 8+ are internal flags)
+-s_cmp_eq_u32 s13, 3                                // ArgType == 3 for General Batched GEMM
+-s_cbranch_scc0 label_StridedBatchedGemmLoadMXSB
+-s_mul_i32 s84, 8, s[sgprWorkGroup2]                // Compute Offset into Pointer Array
+-s_cmp_eq_u32 s[sgprSizesSum], 0x0                  // Don't dereference Pointer array if SizesSum == 0
+-s_cbranch_scc1 label_StridedBatchedGemmLoadMXSB_End
+-s_add_u32 s84, s84, s[sgprAddressMXSB+0]           // Offsetting to the location [Lower half of address]
+-s_addc_u32 s85, s[sgprAddressMXSB+1], 0            // Offsetting to the location [Higher half of address]
+-s_load_dwordx2 s[sgprSrdMXSB:sgprSrdMXSB+1], s[84:85], 0 // Load the Matrix Address in the Pointer Array
+-s_waitcnt lgkmcnt(0)                               // Wait for pointer-array SRD load before reusing base SGPR
+-s_load_dwordx2 s[84:85], s[sgprKernArgAddress:sgprKernArgAddress+1], 0xec // Load batchOffsetMXSB from kernel args
+-s_waitcnt lgkmcnt(0)                               // Wait for Matrix Address and Batch Offset Loads
+-s_add_u32 s[sgprSrdMXSB+0], s[sgprSrdMXSB+0], s84  // Add batch offset to MXSB address (low)
+-s_addc_u32 s[sgprSrdMXSB+1], s[sgprSrdMXSB+1], s85 // Add batch offset to MXSB address (high)
+-                                                   // tileStart (bpe is 1, do nothing)
+-s_add_u32 s[sgprSrdMXSB+0], s86, s[sgprSrdMXSB+0]  // SRD base = Address+ tileStart0
+-s_addc_u32 s[sgprSrdMXSB+1], s87, s[sgprSrdMXSB+1] // SRD base = Address+ tileStart1
+-s_branch label_StridedBatchedGemmLoadMXSB_End
+-label_StridedBatchedGemmLoadMXSB:  /// Computing the Batch Matrix's base address for Strided Batched GEMM
+-s_mul_hi_u32 s85, s[sgprStrideMXSBK], s[sgprWorkGroup2] // Stride*WG
+-s_mul_i32 s84, s[sgprStrideMXSBK], s[sgprWorkGroup2] // Stride*WG
+-s_add_u32 s86, s86, s84                            // accum wg term to tilestart
+-s_addc_u32 s87, s87, s85                           // accum wg term to tilestart
+-                                                   // tileStart (bpe is 1, do nothing)
+-s_add_u32 s[sgprSrdMXSB+0], s[sgprAddressMXSB+0], s86 // SRD base = Address+ tileStart0
+-s_addc_u32 s[sgprSrdMXSB+1], s[sgprAddressMXSB+1], s87 // SRD base = Address+ tileStart1
+-label_StridedBatchedGemmLoadMXSB_End:  /// End Computing the Batch Matrix's base address for Strided Batched
+-s_mov_b32 s[sgprSrdMXSB+3], Srd127_96              // Set bits 127_96 in SRD
++
++s_mul_i32 s86, s[sgprWorkGroup0], 65536
++s_add_u32 s[sgprSrdA], s[sgprAddressA], s86
++s_addc_u32 s[sgprSrdA+1], s[sgprAddressA+1], 0
++s_mov_b32 s[sgprSrdA+2], 63744
++s_mov_b32 s[sgprSrdA+3], Srd127_96
++s_mul_i32 s86, s[sgprWorkGroup0], 2048
++s_add_u32 s[sgprSrdMXSA], s[sgprAddressMXSA], s86
++s_addc_u32 s[sgprSrdMXSA+1], s[sgprAddressMXSA+1], 0
++s_mov_b32 s[sgprSrdMXSA+2], 256
++s_mov_b32 s[sgprSrdMXSA+3], Srd127_96
++s_mul_i32 s86, s[sgprWorkGroup1], 65536
++s_add_u32 s[sgprSrdB], s[sgprAddressB], s86
++s_addc_u32 s[sgprSrdB+1], s[sgprAddressB+1], 0
++s_mov_b32 s[sgprSrdB+2], 63744
++s_mov_b32 s[sgprSrdB+3], Srd127_96
++s_mul_i32 s86, s[sgprWorkGroup1], 2048
++s_add_u32 s[sgprSrdMXSB], s[sgprAddressMXSB], s86
++s_addc_u32 s[sgprSrdMXSB+1], s[sgprAddressMXSB+1], 0
++s_mov_b32 s[sgprSrdMXSB+2], 256
++s_mov_b32 s[sgprSrdMXSB+3], Srd127_96
+ /* TileInfo(tc=A, geometry=ABTilePair, mmaTileShape=[16, 128], localMMATileGrid=[1, 2], localSubtileGrid=[1, 2]) */
+ /* TileInfo(tc=B, geometry=ABTilePair, mmaTileShape=[16, 128], localMMATileGrid=[2, 2], localSubtileGrid=[2, 2]) */
+ /* TileInfo(tc=MXSA, geometry=MXScaleTilePair, mmaTileShape=[16, 4], localMMATileGrid=[1, 2], localSubtileGrid=[1, 1]) */
+@@ -7147,4 +5695,7 @@
+ s_setpc_b64 s[38:39]
+ label_KernelEnd:
+ s_endpgm                                           // Kernel End
++label_specfirst_invalid:
++label_PersistentLoopStart:
++s_endpgm
+ label_ASM_End:  /// The end of the kernel
