@@ -1,0 +1,90 @@
+--- 
++++ 
+@@ -2642,12 +2642,52 @@
+ s_waitcnt vmcnt(0) lgkmcnt(0)
+ v_lshrrev_b32 v19, v219, v19
+ v_lshrrev_b32 v221, v219, v221
+-/* PLSKEEP restore raw launch state; operands already in registers */
+-s_load_dwordx16 s[16:31], s[0:1], 16
+-s_load_dwordx16 s[32:47], s[0:1], 80
++/* PLSKEEP restore raw launch state; specialized generated store setup */
++s_load_dwordx4 s[16:19], s[0:1], 16
++s_load_dwordx2 s[44:45], s[0:1], 128
+ s_load_dwordx8 s[48:55], s[0:1], 144
+ s_load_dwordx8 s[80:87], s[0:1], 176
+ s_load_dword s88, s[0:1], 224
++s_waitcnt lgkmcnt(0)
++s_xor_b32 s98, s44, 0x3f800000
++s_or_b32 s98, s98, s45
++s_or_b32 s98, s98, s80
++s_or_b32 s98, s98, s81
++s_or_b32 s98, s98, s82
++s_or_b32 s98, s98, s83
++s_or_b32 s98, s98, s84
++s_or_b32 s98, s98, s85
++s_or_b32 s98, s98, s86
++s_or_b32 s98, s98, s87
++s_or_b32 s98, s98, s88
++s_cmp_eq_u32 s16, 1152
++s_cselect_b32 s98, s98, 1
++s_cmp_eq_u32 s17, 2048
++s_cselect_b32 s98, s98, 1
++s_cmp_eq_u32 s18, 1
++s_cselect_b32 s98, s98, 1
++s_cmp_eq_u32 s19, 5120
++s_cselect_b32 s98, s98, 1
++s_cmp_lt_u32 s2, 9
++s_cselect_b32 s98, s98, 1
++s_cmp_lt_u32 s3, 21
++s_cselect_b32 s98, s98, 1
++s_cmp_eq_u32 s98, 0
++s_cselect_b32 s10, 1, 0
++s_cmp_eq_u32 s52, 1152
++s_cselect_b32 s98, s98, 1
++s_cmp_eq_u32 s98, 0
++s_cselect_b32 s10, 1, 0
++s_add_u32 s0, s0, 16
++s_addc_u32 s1, s1, 0
++s_cmp_eq_u32 s10, 1
++s_cbranch_scc1 label_PLSKEEP_Fused_Loop
++/* PLSKEEP restore raw launch state; operands already in registers */
++s_load_dwordx16 s[16:31], s[0:1], 0
++s_load_dwordx16 s[32:47], s[0:1], 64
++s_load_dwordx8 s[48:55], s[0:1], 128
++s_load_dwordx8 s[80:87], s[0:1], 160
++s_load_dword s88, s[0:1], 208
+ s_waitcnt lgkmcnt(0)
+ s_mov_b32 s4, 0
+ s_mov_b32 s5, 0
+@@ -2684,10 +2724,6 @@
+ s_cselect_b32 s98, s98, 1
+ s_cmp_eq_u32 s98, 0
+ s_cselect_b32 s10, 1, 0
+-s_add_u32 s0, s0, 16
+-s_addc_u32 s1, s1, 0
+-s_cmp_eq_u32 s10, 1
+-s_cbranch_scc1 label_PLSKEEP_Fused_Loop
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[160:167], a[48:55], a[0:3], v19, v151 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[4:7], v[168:175], a[48:55], a[4:7], v19, v151 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[8:11], v[160:167], a[56:63], a[8:11], v19, v151 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+@@ -2716,16 +2752,11 @@
+ label_PLSKEEP_Fused_Loop:
+ /* PLSKEEP fused terminal tile; generated MFMA/read interleave */
+ s_mov_b32 m0, 0x30000
+-s_mul_i32 s8, s[sgprWorkGroup1], 96
+-s_sub_u32 s9, s[sgprSizesFree+1], s8   // tokens left
+-s_min_u32 s9, s9, 96
+-s_mul_i32 s9, s9, s[sgprStridesD]
+-s_lshl_b32 s14, s9, 1   // num_records
+-s_mul_i32 s8, s8, s[sgprStridesD]
+-s_mul_hi_u32 s9, s8, 2
+-s_lshl_b32 s8, s8, 1
++/* specialized-epilogue: full-tile D address, no per-batch/general size math */
++s_mul_i32 s8, s[sgprWorkGroup1], 221184
++s_mov_b32 s14, 221184
+ s_add_u32 s12, s[sgprAddressD], s8
+-s_addc_u32 s13, s[sgprAddressD+1], s9
++s_addc_u32 s13, s[sgprAddressD+1], 0
+ s_mov_b32 s15, Srd127_96
+ v_and_b32 v192, 63, v[vgprSerial]
+ v_and_b32 v194, 15, v192

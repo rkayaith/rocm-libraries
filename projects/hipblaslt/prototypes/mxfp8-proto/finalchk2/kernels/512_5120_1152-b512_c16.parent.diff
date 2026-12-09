@@ -1,0 +1,734 @@
+--- inputs/original-kernels/512_5120_1152-b512_c16.s
++++ kernels/512_5120_1152-b512_c16.s
+@@ -675,7 +675,9 @@
+ v_bfe_u32 v186, v0, 6, 1
+ v_lshrrev_b32 v187, 7, v0
+ v_lshlrev_b32 v187, 8, v187
+-v_add3_u32 v13, v185, v186, v187
++v_add_u32 v13, v185, v187
++v_readfirstlane_b32 s79, v186
++s_lshl_b32 s79, s79, 3
+ v_add_u32 v13, 0x8000, v13
+ v_and_b32 v185, 15, v0
+ v_bfe_u32 v186, v185, 1, 1
+@@ -982,15 +984,10 @@
+ ds_read_b32 v116, v16 offset:0     // MXSB(0) group 0
+ ds_read_b32 v117, v16 offset:256     // MXSB(0) group 1
+ s_waitcnt vmcnt(27) lgkmcnt(0)    // iter 0: B(1) landed, RB(0) read
++v_lshrrev_b32 v18, s79, v18
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (0)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+-buffer_load_dwordx4 v[168:171], v184, s[84:87], 0 offen offset:0   // W(3) part 0
+-buffer_load_dwordx4 v[172:175], v184, s[84:87], 0 offen offset:1024   // W(3) part 1
+-buffer_load_dwordx4 v[176:179], v184, s[84:87], 0 offen offset:2048   // W(3) part 2
+-buffer_load_dwordx4 v[180:183], v184, s[84:87], 0 offen offset:3072   // W(3) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[68:71], v8 offset:12288     // RB(1) kh0 j0
+ ds_read_b128 v[72:75], v10 offset:12288
+ ds_read_b128 v[76:79], v8 offset:14336     // RB(1) kh0 j1
+@@ -1006,34 +1003,35 @@
+ ds_read_b32 v19, v13 offset:512     // MXSA(1)
+ ds_read_b32 v118, v16 offset:512     // MXSB(1) group 0
+ ds_read_b32 v119, v16 offset:768     // MXSB(1) group 1
++s_waitcnt vmcnt(47)    // W(0) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[20:27], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 0 kh0 j0
++buffer_load_dwordx4 v[168:171], v184, s[84:87], 0 offen offset:0   // W(3) part 0
++buffer_load_dwordx4 v[172:175], v184, s[84:87], 0 offen offset:1024   // W(3) part 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[28:35], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 0 kh0 j1
++buffer_load_dwordx4 v[176:179], v184, s[84:87], 0 offen offset:2048   // W(3) part 2
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[120:127], v[36:43], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 0 kh0 j2
++buffer_load_dwordx4 v[180:183], v184, s[84:87], 0 offen offset:3072   // W(3) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[44:51], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 0 kh1 j0
+ s_add_u32 m0, s92, 0
+ s_nop 0
+ buffer_load_dwordx4 v1, s[60:63], 0 offen lds   // B(11) load 0 -> stage 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 0 kh1 j1
+ s_add_u32 m0, s93, 0
+ s_nop 0
+ buffer_load_dwordx4 v2, s[60:63], 0 offen lds   // B(11) load 1 -> stage 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 0 kh1 j2
+ s_add_u32 m0, s94, 0
+ s_nop 0
+ buffer_load_dwordx4 v3, s[60:63], 0 offen lds   // B(11) load 2 -> stage 0
+ s_add_u32 s60, s60, 256
+ s_addc_u32 s61, s61, 0
+-s_waitcnt vmcnt(54)    // W(0) landed
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[20:27], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 0 kh0 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[28:35], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 0 kh0 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[120:127], v[36:43], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 0 kh0 j2
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[44:51], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 0 kh1 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 0 kh1 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 0 kh1 j2
+ s_waitcnt vmcnt(31) lgkmcnt(0)    // iter 1: B(2) landed, RB(1) read
++v_lshrrev_b32 v19, s79, v19
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (1)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+-buffer_load_dwordx4 v[120:123], v184, s[84:87], 0 offen offset:0   // W(4) part 0
+-buffer_load_dwordx4 v[124:127], v184, s[84:87], 0 offen offset:1024   // W(4) part 1
+-buffer_load_dwordx4 v[128:131], v184, s[84:87], 0 offen offset:2048   // W(4) part 2
+-buffer_load_dwordx4 v[132:135], v184, s[84:87], 0 offen offset:3072   // W(4) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[20:23], v8 offset:24576     // RB(2) kh0 j0
+ ds_read_b128 v[24:27], v10 offset:24576
+ ds_read_b128 v[28:31], v8 offset:26624     // RB(2) kh0 j1
+@@ -1049,34 +1047,35 @@
+ ds_read_b32 v18, v13 offset:1024     // MXSA(2)
+ ds_read_b32 v116, v16 offset:1024     // MXSB(2) group 0
+ ds_read_b32 v117, v16 offset:1280     // MXSB(2) group 1
++s_waitcnt vmcnt(50)    // W(1) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[68:75], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 1 kh0 j0
++buffer_load_dwordx4 v[120:123], v184, s[84:87], 0 offen offset:0   // W(4) part 0
++buffer_load_dwordx4 v[124:127], v184, s[84:87], 0 offen offset:1024   // W(4) part 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[76:83], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 1 kh0 j1
++buffer_load_dwordx4 v[128:131], v184, s[84:87], 0 offen offset:2048   // W(4) part 2
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[136:143], v[84:91], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 1 kh0 j2
++buffer_load_dwordx4 v[132:135], v184, s[84:87], 0 offen offset:3072   // W(4) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[92:99], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 1 kh1 j0
+ s_add_u32 m0, s92, 12288
+ s_nop 0
+ buffer_load_dwordx4 v1, s[60:63], 0 offen lds   // B(12) load 0 -> stage 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 1 kh1 j1
+ s_add_u32 m0, s93, 12288
+ s_nop 0
+ buffer_load_dwordx4 v2, s[60:63], 0 offen lds   // B(12) load 1 -> stage 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 1 kh1 j2
+ s_add_u32 m0, s94, 12288
+ s_nop 0
+ buffer_load_dwordx4 v3, s[60:63], 0 offen lds   // B(12) load 2 -> stage 1
+ s_add_u32 s60, s60, 256
+ s_addc_u32 s61, s61, 0
+-s_waitcnt vmcnt(57)    // W(1) landed
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[68:75], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 1 kh0 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[76:83], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 1 kh0 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[136:143], v[84:91], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 1 kh0 j2
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[92:99], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 1 kh1 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 1 kh1 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 1 kh1 j2
+ s_waitcnt vmcnt(35) lgkmcnt(0)    // iter 2: B(3) landed, RB(2) read
++v_lshrrev_b32 v18, s79, v18
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (2)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+-buffer_load_dwordx4 v[136:139], v184, s[84:87], 0 offen offset:0   // W(5) part 0
+-buffer_load_dwordx4 v[140:143], v184, s[84:87], 0 offen offset:1024   // W(5) part 1
+-buffer_load_dwordx4 v[144:147], v184, s[84:87], 0 offen offset:2048   // W(5) part 2
+-buffer_load_dwordx4 v[148:151], v184, s[84:87], 0 offen offset:3072   // W(5) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[68:71], v5 offset:4096     // RB(3) kh0 j0
+ ds_read_b128 v[72:75], v6 offset:4096
+ ds_read_b128 v[76:79], v5 offset:6144     // RB(3) kh0 j1
+@@ -1092,34 +1091,35 @@
+ ds_read_b32 v19, v13 offset:1536     // MXSA(3)
+ ds_read_b32 v118, v16 offset:1536     // MXSB(3) group 0
+ ds_read_b32 v119, v16 offset:1792     // MXSB(3) group 1
++s_waitcnt vmcnt(47)    // W(2) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[20:27], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 2 kh0 j0
++buffer_load_dwordx4 v[136:139], v184, s[84:87], 0 offen offset:0   // W(5) part 0
++buffer_load_dwordx4 v[140:143], v184, s[84:87], 0 offen offset:1024   // W(5) part 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[28:35], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 2 kh0 j1
++buffer_load_dwordx4 v[144:147], v184, s[84:87], 0 offen offset:2048   // W(5) part 2
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[152:159], v[36:43], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 2 kh0 j2
++buffer_load_dwordx4 v[148:151], v184, s[84:87], 0 offen offset:3072   // W(5) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[44:51], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 2 kh1 j0
+ s_add_u32 m0, s92, 24576
+ s_nop 0
+ buffer_load_dwordx4 v1, s[60:63], 0 offen lds   // B(13) load 0 -> stage 2
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 2 kh1 j1
+ s_add_u32 m0, s93, 24576
+ s_nop 0
+ buffer_load_dwordx4 v2, s[60:63], 0 offen lds   // B(13) load 1 -> stage 2
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 2 kh1 j2
+ s_add_u32 m0, s94, 24576
+ s_nop 0
+ buffer_load_dwordx4 v3, s[60:63], 0 offen lds   // B(13) load 2 -> stage 2
+ s_add_u32 s60, s60, 256
+ s_addc_u32 s61, s61, 0
+-s_waitcnt vmcnt(54)    // W(2) landed
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[20:27], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 2 kh0 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[28:35], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 2 kh0 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[152:159], v[36:43], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 2 kh0 j2
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[44:51], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 2 kh1 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 2 kh1 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 2 kh1 j2
+ s_waitcnt vmcnt(39) lgkmcnt(0)    // iter 3: B(4) landed, RB(3) read
++v_lshrrev_b32 v19, s79, v19
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (3)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+-buffer_load_dwordx4 v[152:155], v184, s[84:87], 0 offen offset:0   // W(6) part 0
+-buffer_load_dwordx4 v[156:159], v184, s[84:87], 0 offen offset:1024   // W(6) part 1
+-buffer_load_dwordx4 v[160:163], v184, s[84:87], 0 offen offset:2048   // W(6) part 2
+-buffer_load_dwordx4 v[164:167], v184, s[84:87], 0 offen offset:3072   // W(6) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[20:23], v5 offset:16384     // RB(4) kh0 j0
+ ds_read_b128 v[24:27], v6 offset:16384
+ ds_read_b128 v[28:31], v5 offset:18432     // RB(4) kh0 j1
+@@ -1135,34 +1135,35 @@
+ ds_read_b32 v18, v13 offset:2048     // MXSA(4)
+ ds_read_b32 v116, v16 offset:2048     // MXSB(4) group 0
+ ds_read_b32 v117, v16 offset:2304     // MXSB(4) group 1
++s_waitcnt vmcnt(17)    // W(3) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[68:75], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 3 kh0 j0
++buffer_load_dwordx4 v[152:155], v184, s[84:87], 0 offen offset:0   // W(6) part 0
++buffer_load_dwordx4 v[156:159], v184, s[84:87], 0 offen offset:1024   // W(6) part 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[76:83], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 3 kh0 j1
++buffer_load_dwordx4 v[160:163], v184, s[84:87], 0 offen offset:2048   // W(6) part 2
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[168:175], v[84:91], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 3 kh0 j2
++buffer_load_dwordx4 v[164:167], v184, s[84:87], 0 offen offset:3072   // W(6) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[92:99], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 3 kh1 j0
+ s_add_u32 m0, s92, 36864
+ s_nop 0
+ buffer_load_dwordx4 v1, s[60:63], 0 offen lds   // B(14) load 0 -> stage 3
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 3 kh1 j1
+ s_add_u32 m0, s93, 36864
+ s_nop 0
+ buffer_load_dwordx4 v2, s[60:63], 0 offen lds   // B(14) load 1 -> stage 3
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 3 kh1 j2
+ s_add_u32 m0, s94, 36864
+ s_nop 0
+ buffer_load_dwordx4 v3, s[60:63], 0 offen lds   // B(14) load 2 -> stage 3
+ s_add_u32 s60, s60, 256
+ s_addc_u32 s61, s61, 0
+-s_waitcnt vmcnt(24)    // W(3) landed
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[68:75], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 3 kh0 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[76:83], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 3 kh0 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[168:175], v[84:91], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 3 kh0 j2
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[92:99], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 3 kh1 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 3 kh1 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 3 kh1 j2
+ s_waitcnt vmcnt(43) lgkmcnt(0)    // iter 4: B(5) landed, RB(4) read
++v_lshrrev_b32 v18, s79, v18
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (4)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+-buffer_load_dwordx4 v[168:171], v184, s[84:87], 0 offen offset:0   // W(7) part 0
+-buffer_load_dwordx4 v[172:175], v184, s[84:87], 0 offen offset:1024   // W(7) part 1
+-buffer_load_dwordx4 v[176:179], v184, s[84:87], 0 offen offset:2048   // W(7) part 2
+-buffer_load_dwordx4 v[180:183], v184, s[84:87], 0 offen offset:3072   // W(7) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[68:71], v5 offset:28672     // RB(5) kh0 j0
+ ds_read_b128 v[72:75], v6 offset:28672
+ ds_read_b128 v[76:79], v5 offset:30720     // RB(5) kh0 j1
+@@ -1178,34 +1179,35 @@
+ ds_read_b32 v19, v13 offset:2560     // MXSA(5)
+ ds_read_b32 v118, v16 offset:2560     // MXSB(5) group 0
+ ds_read_b32 v119, v16 offset:2816     // MXSB(5) group 1
++s_waitcnt vmcnt(17)    // W(4) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[20:27], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 4 kh0 j0
++buffer_load_dwordx4 v[168:171], v184, s[84:87], 0 offen offset:0   // W(7) part 0
++buffer_load_dwordx4 v[172:175], v184, s[84:87], 0 offen offset:1024   // W(7) part 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[28:35], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 4 kh0 j1
++buffer_load_dwordx4 v[176:179], v184, s[84:87], 0 offen offset:2048   // W(7) part 2
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[120:127], v[36:43], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 4 kh0 j2
++buffer_load_dwordx4 v[180:183], v184, s[84:87], 0 offen offset:3072   // W(7) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[44:51], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 4 kh1 j0
+ s_add_u32 m0, s92, 49152
+ s_nop 0
+ buffer_load_dwordx4 v1, s[60:63], 0 offen lds   // B(15) load 0 -> stage 4
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 4 kh1 j1
+ s_add_u32 m0, s93, 49152
+ s_nop 0
+ buffer_load_dwordx4 v2, s[60:63], 0 offen lds   // B(15) load 1 -> stage 4
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 4 kh1 j2
+ s_add_u32 m0, s94, 49152
+ s_nop 0
+ buffer_load_dwordx4 v3, s[60:63], 0 offen lds   // B(15) load 2 -> stage 4
+ s_add_u32 s60, s60, 256
+ s_addc_u32 s61, s61, 0
+-s_waitcnt vmcnt(24)    // W(4) landed
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[20:27], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 4 kh0 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[28:35], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 4 kh0 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[120:127], v[36:43], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 4 kh0 j2
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[44:51], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 4 kh1 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 4 kh1 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 4 kh1 j2
+ s_waitcnt vmcnt(47) lgkmcnt(0)    // iter 5: B(6) landed, RB(5) read
++v_lshrrev_b32 v19, s79, v19
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (5)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+-buffer_load_dwordx4 v[120:123], v184, s[84:87], 0 offen offset:0   // W(8) part 0
+-buffer_load_dwordx4 v[124:127], v184, s[84:87], 0 offen offset:1024   // W(8) part 1
+-buffer_load_dwordx4 v[128:131], v184, s[84:87], 0 offen offset:2048   // W(8) part 2
+-buffer_load_dwordx4 v[132:135], v184, s[84:87], 0 offen offset:3072   // W(8) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[20:23], v7 offset:8192     // RB(6) kh0 j0
+ ds_read_b128 v[24:27], v12 offset:8192
+ ds_read_b128 v[28:31], v7 offset:10240     // RB(6) kh0 j1
+@@ -1221,34 +1223,35 @@
+ ds_read_b32 v18, v13 offset:3072     // MXSA(6)
+ ds_read_b32 v116, v16 offset:3072     // MXSB(6) group 0
+ ds_read_b32 v117, v16 offset:3328     // MXSB(6) group 1
++s_waitcnt vmcnt(17)    // W(5) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[68:75], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 5 kh0 j0
++buffer_load_dwordx4 v[120:123], v184, s[84:87], 0 offen offset:0   // W(8) part 0
++buffer_load_dwordx4 v[124:127], v184, s[84:87], 0 offen offset:1024   // W(8) part 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[76:83], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 5 kh0 j1
++buffer_load_dwordx4 v[128:131], v184, s[84:87], 0 offen offset:2048   // W(8) part 2
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[136:143], v[84:91], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 5 kh0 j2
++buffer_load_dwordx4 v[132:135], v184, s[84:87], 0 offen offset:3072   // W(8) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[92:99], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 5 kh1 j0
+ s_add_u32 m0, s92, 61440
+ s_nop 0
+ buffer_load_dwordx4 v1, s[60:63], 0 offen lds   // B(16) load 0 -> stage 5
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 5 kh1 j1
+ s_add_u32 m0, s93, 61440
+ s_nop 0
+ buffer_load_dwordx4 v2, s[60:63], 0 offen lds   // B(16) load 1 -> stage 5
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 5 kh1 j2
+ s_add_u32 m0, s94, 61440
+ s_nop 0
+ buffer_load_dwordx4 v3, s[60:63], 0 offen lds   // B(16) load 2 -> stage 5
+ s_add_u32 s60, s60, 256
+ s_addc_u32 s61, s61, 0
+-s_waitcnt vmcnt(24)    // W(5) landed
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[68:75], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 5 kh0 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[76:83], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 5 kh0 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[136:143], v[84:91], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 5 kh0 j2
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[92:99], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 5 kh1 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 5 kh1 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 5 kh1 j2
+ s_waitcnt vmcnt(51) lgkmcnt(0)    // iter 6: B(7) landed, RB(6) read
++v_lshrrev_b32 v18, s79, v18
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (6)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+-buffer_load_dwordx4 v[136:139], v184, s[84:87], 0 offen offset:0   // W(9) part 0
+-buffer_load_dwordx4 v[140:143], v184, s[84:87], 0 offen offset:1024   // W(9) part 1
+-buffer_load_dwordx4 v[144:147], v184, s[84:87], 0 offen offset:2048   // W(9) part 2
+-buffer_load_dwordx4 v[148:151], v184, s[84:87], 0 offen offset:3072   // W(9) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[68:71], v7 offset:20480     // RB(7) kh0 j0
+ ds_read_b128 v[72:75], v12 offset:20480
+ ds_read_b128 v[76:79], v7 offset:22528     // RB(7) kh0 j1
+@@ -1264,34 +1267,35 @@
+ ds_read_b32 v19, v13 offset:3584     // MXSA(7)
+ ds_read_b32 v118, v16 offset:3584     // MXSB(7) group 0
+ ds_read_b32 v119, v16 offset:3840     // MXSB(7) group 1
++s_waitcnt vmcnt(17)    // W(6) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[20:27], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 6 kh0 j0
++buffer_load_dwordx4 v[136:139], v184, s[84:87], 0 offen offset:0   // W(9) part 0
++buffer_load_dwordx4 v[140:143], v184, s[84:87], 0 offen offset:1024   // W(9) part 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[28:35], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 6 kh0 j1
++buffer_load_dwordx4 v[144:147], v184, s[84:87], 0 offen offset:2048   // W(9) part 2
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[152:159], v[36:43], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 6 kh0 j2
++buffer_load_dwordx4 v[148:151], v184, s[84:87], 0 offen offset:3072   // W(9) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[44:51], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 6 kh1 j0
+ s_add_u32 m0, s92, 73728
+ s_nop 0
+ buffer_load_dwordx4 v1, s[60:63], 0 offen lds   // B(17) load 0 -> stage 6
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 6 kh1 j1
+ s_add_u32 m0, s93, 73728
+ s_nop 0
+ buffer_load_dwordx4 v2, s[60:63], 0 offen lds   // B(17) load 1 -> stage 6
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 6 kh1 j2
+ s_add_u32 m0, s94, 73728
+ s_nop 0
+ buffer_load_dwordx4 v3, s[60:63], 0 offen lds   // B(17) load 2 -> stage 6
+ s_add_u32 s60, s60, 256
+ s_addc_u32 s61, s61, 0
+-s_waitcnt vmcnt(24)    // W(6) landed
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[20:27], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 6 kh0 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[28:35], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 6 kh0 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[152:159], v[36:43], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 6 kh0 j2
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[44:51], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 6 kh1 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 6 kh1 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 6 kh1 j2
+ s_waitcnt vmcnt(55) lgkmcnt(0)    // iter 7: B(8) landed, RB(7) read
++v_lshrrev_b32 v19, s79, v19
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (7)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+-buffer_load_dwordx4 v[152:155], v184, s[84:87], 0 offen offset:0   // W(10) part 0
+-buffer_load_dwordx4 v[156:159], v184, s[84:87], 0 offen offset:1024   // W(10) part 1
+-buffer_load_dwordx4 v[160:163], v184, s[84:87], 0 offen offset:2048   // W(10) part 2
+-buffer_load_dwordx4 v[164:167], v184, s[84:87], 0 offen offset:3072   // W(10) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[20:23], v4 offset:0     // RB(8) kh0 j0
+ ds_read_b128 v[24:27], v15 offset:0
+ ds_read_b128 v[28:31], v4 offset:2048     // RB(8) kh0 j1
+@@ -1307,34 +1311,35 @@
+ ds_read_b32 v18, v13 offset:4096     // MXSA(8)
+ ds_read_b32 v116, v16 offset:4096     // MXSB(8) group 0
+ ds_read_b32 v117, v16 offset:4352     // MXSB(8) group 1
++s_waitcnt vmcnt(17)    // W(7) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[68:75], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 7 kh0 j0
++buffer_load_dwordx4 v[152:155], v184, s[84:87], 0 offen offset:0   // W(10) part 0
++buffer_load_dwordx4 v[156:159], v184, s[84:87], 0 offen offset:1024   // W(10) part 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[76:83], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 7 kh0 j1
++buffer_load_dwordx4 v[160:163], v184, s[84:87], 0 offen offset:2048   // W(10) part 2
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[168:175], v[84:91], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 7 kh0 j2
++buffer_load_dwordx4 v[164:167], v184, s[84:87], 0 offen offset:3072   // W(10) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[92:99], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 7 kh1 j0
+ s_add_u32 m0, s92, 86016
+ s_nop 0
+ buffer_load_dwordx4 v1, s[60:63], 0 offen lds   // B(18) load 0 -> stage 7
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 7 kh1 j1
+ s_add_u32 m0, s93, 86016
+ s_nop 0
+ buffer_load_dwordx4 v2, s[60:63], 0 offen lds   // B(18) load 1 -> stage 7
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 7 kh1 j2
+ s_add_u32 m0, s94, 86016
+ s_nop 0
+ buffer_load_dwordx4 v3, s[60:63], 0 offen lds   // B(18) load 2 -> stage 7
+ s_add_u32 s60, s60, 256
+ s_addc_u32 s61, s61, 0
+-s_waitcnt vmcnt(24)    // W(7) landed
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[68:75], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 7 kh0 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[76:83], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 7 kh0 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[168:175], v[84:91], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 7 kh0 j2
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[92:99], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 7 kh1 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 7 kh1 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 7 kh1 j2
+ s_waitcnt vmcnt(59) lgkmcnt(0)    // iter 8: B(9) landed, RB(8) read
++v_lshrrev_b32 v18, s79, v18
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (8)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+-buffer_load_dwordx4 v[168:171], v184, s[84:87], 0 offen offset:0   // W(11) part 0
+-buffer_load_dwordx4 v[172:175], v184, s[84:87], 0 offen offset:1024   // W(11) part 1
+-buffer_load_dwordx4 v[176:179], v184, s[84:87], 0 offen offset:2048   // W(11) part 2
+-buffer_load_dwordx4 v[180:183], v184, s[84:87], 0 offen offset:3072   // W(11) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[68:71], v4 offset:12288     // RB(9) kh0 j0
+ ds_read_b128 v[72:75], v15 offset:12288
+ ds_read_b128 v[76:79], v4 offset:14336     // RB(9) kh0 j1
+@@ -1350,34 +1355,35 @@
+ ds_read_b32 v19, v13 offset:4608     // MXSA(9)
+ ds_read_b32 v118, v16 offset:4608     // MXSB(9) group 0
+ ds_read_b32 v119, v16 offset:4864     // MXSB(9) group 1
++s_waitcnt vmcnt(17)    // W(8) landed
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[20:27], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 8 kh0 j0
++buffer_load_dwordx4 v[168:171], v184, s[84:87], 0 offen offset:0   // W(11) part 0
++buffer_load_dwordx4 v[172:175], v184, s[84:87], 0 offen offset:1024   // W(11) part 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[28:35], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 8 kh0 j1
++buffer_load_dwordx4 v[176:179], v184, s[84:87], 0 offen offset:2048   // W(11) part 2
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[120:127], v[36:43], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 8 kh0 j2
++buffer_load_dwordx4 v[180:183], v184, s[84:87], 0 offen offset:3072   // W(11) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[44:51], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 8 kh1 j0
+ s_add_u32 m0, s92, 98304
+ s_nop 0
+ buffer_load_dwordx4 v1, s[60:63], 0 offen lds   // B(19) load 0 -> stage 8
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 8 kh1 j1
+ s_add_u32 m0, s93, 98304
+ s_nop 0
+ buffer_load_dwordx4 v2, s[60:63], 0 offen lds   // B(19) load 1 -> stage 8
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 8 kh1 j2
+ s_add_u32 m0, s94, 98304
+ s_nop 0
+ buffer_load_dwordx4 v3, s[60:63], 0 offen lds   // B(19) load 2 -> stage 8
+ s_add_u32 s60, s60, 256
+ s_addc_u32 s61, s61, 0
+-s_waitcnt vmcnt(24)    // W(8) landed
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[20:27], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 8 kh0 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[28:35], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 8 kh0 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[120:127], v[36:43], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 8 kh0 j2
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[44:51], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 8 kh1 j0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 8 kh1 j1
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 8 kh1 j2
+ s_waitcnt vmcnt(63) lgkmcnt(0)    // iter 9: B(10) landed, RB(9) read
++v_lshrrev_b32 v19, s79, v19
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (9)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+-buffer_load_dwordx4 v[120:123], v184, s[84:87], 0 offen offset:0   // W(12) part 0
+-buffer_load_dwordx4 v[124:127], v184, s[84:87], 0 offen offset:1024   // W(12) part 1
+-buffer_load_dwordx4 v[128:131], v184, s[84:87], 0 offen offset:2048   // W(12) part 2
+-buffer_load_dwordx4 v[132:135], v184, s[84:87], 0 offen offset:3072   // W(12) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[20:23], v4 offset:24576     // RB(10) kh0 j0
+ ds_read_b128 v[24:27], v15 offset:24576
+ ds_read_b128 v[28:31], v4 offset:26624     // RB(10) kh0 j1
+@@ -1393,23 +1399,24 @@
+ ds_read_b32 v18, v13 offset:5120     // MXSA(10)
+ ds_read_b32 v116, v16 offset:5120     // MXSB(10) group 0
+ ds_read_b32 v117, v16 offset:5376     // MXSB(10) group 1
+-s_waitcnt vmcnt(21)    // W(9) landed
++s_waitcnt vmcnt(17)    // W(9) landed
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[68:75], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 9 kh0 j0
++buffer_load_dwordx4 v[120:123], v184, s[84:87], 0 offen offset:0   // W(12) part 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[76:83], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 9 kh0 j1
++buffer_load_dwordx4 v[124:127], v184, s[84:87], 0 offen offset:1024   // W(12) part 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[136:143], v[84:91], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 9 kh0 j2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[92:99], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 9 kh1 j0
++buffer_load_dwordx4 v[128:131], v184, s[84:87], 0 offen offset:2048   // W(12) part 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 9 kh1 j1
++buffer_load_dwordx4 v[132:135], v184, s[84:87], 0 offen offset:3072   // W(12) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 9 kh1 j2
+ s_waitcnt vmcnt(60) lgkmcnt(0)    // iter 10: B(11) landed, RB(10) read
++v_lshrrev_b32 v18, s79, v18
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (10)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+-buffer_load_dwordx4 v[136:139], v184, s[84:87], 0 offen offset:0   // W(13) part 0
+-buffer_load_dwordx4 v[140:143], v184, s[84:87], 0 offen offset:1024   // W(13) part 1
+-buffer_load_dwordx4 v[144:147], v184, s[84:87], 0 offen offset:2048   // W(13) part 2
+-buffer_load_dwordx4 v[148:151], v184, s[84:87], 0 offen offset:3072   // W(13) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[68:71], v8 offset:0     // RB(11) kh0 j0
+ ds_read_b128 v[72:75], v10 offset:0
+ ds_read_b128 v[76:79], v8 offset:2048     // RB(11) kh0 j1
+@@ -1425,23 +1432,24 @@
+ ds_read_b32 v19, v13 offset:5632     // MXSA(11)
+ ds_read_b32 v118, v16 offset:5632     // MXSB(11) group 0
+ ds_read_b32 v119, v16 offset:5888     // MXSB(11) group 1
+-s_waitcnt vmcnt(18)    // W(10) landed
++s_waitcnt vmcnt(14)    // W(10) landed
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[20:27], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 10 kh0 j0
++buffer_load_dwordx4 v[136:139], v184, s[84:87], 0 offen offset:0   // W(13) part 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[28:35], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 10 kh0 j1
++buffer_load_dwordx4 v[140:143], v184, s[84:87], 0 offen offset:1024   // W(13) part 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[152:159], v[36:43], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 10 kh0 j2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[44:51], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 10 kh1 j0
++buffer_load_dwordx4 v[144:147], v184, s[84:87], 0 offen offset:2048   // W(13) part 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 10 kh1 j1
++buffer_load_dwordx4 v[148:151], v184, s[84:87], 0 offen offset:3072   // W(13) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 10 kh1 j2
+ s_waitcnt vmcnt(57) lgkmcnt(0)    // iter 11: B(12) landed, RB(11) read
++v_lshrrev_b32 v19, s79, v19
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (11)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+-buffer_load_dwordx4 v[152:155], v184, s[84:87], 0 offen offset:0   // W(14) part 0
+-buffer_load_dwordx4 v[156:159], v184, s[84:87], 0 offen offset:1024   // W(14) part 1
+-buffer_load_dwordx4 v[160:163], v184, s[84:87], 0 offen offset:2048   // W(14) part 2
+-buffer_load_dwordx4 v[164:167], v184, s[84:87], 0 offen offset:3072   // W(14) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[20:23], v8 offset:12288     // RB(12) kh0 j0
+ ds_read_b128 v[24:27], v10 offset:12288
+ ds_read_b128 v[28:31], v8 offset:14336     // RB(12) kh0 j1
+@@ -1457,23 +1465,24 @@
+ ds_read_b32 v18, v13 offset:6144     // MXSA(12)
+ ds_read_b32 v116, v16 offset:6144     // MXSB(12) group 0
+ ds_read_b32 v117, v16 offset:6400     // MXSB(12) group 1
+-s_waitcnt vmcnt(15)    // W(11) landed
++s_waitcnt vmcnt(11)    // W(11) landed
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[68:75], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 11 kh0 j0
++buffer_load_dwordx4 v[152:155], v184, s[84:87], 0 offen offset:0   // W(14) part 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[76:83], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 11 kh0 j1
++buffer_load_dwordx4 v[156:159], v184, s[84:87], 0 offen offset:1024   // W(14) part 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[168:175], v[84:91], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 11 kh0 j2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[92:99], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 11 kh1 j0
++buffer_load_dwordx4 v[160:163], v184, s[84:87], 0 offen offset:2048   // W(14) part 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 11 kh1 j1
++buffer_load_dwordx4 v[164:167], v184, s[84:87], 0 offen offset:3072   // W(14) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 11 kh1 j2
+ s_waitcnt vmcnt(54) lgkmcnt(0)    // iter 12: B(13) landed, RB(12) read
++v_lshrrev_b32 v18, s79, v18
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (12)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+-buffer_load_dwordx4 v[168:171], v184, s[84:87], 0 offen offset:0   // W(15) part 0
+-buffer_load_dwordx4 v[172:175], v184, s[84:87], 0 offen offset:1024   // W(15) part 1
+-buffer_load_dwordx4 v[176:179], v184, s[84:87], 0 offen offset:2048   // W(15) part 2
+-buffer_load_dwordx4 v[180:183], v184, s[84:87], 0 offen offset:3072   // W(15) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[68:71], v8 offset:24576     // RB(13) kh0 j0
+ ds_read_b128 v[72:75], v10 offset:24576
+ ds_read_b128 v[76:79], v8 offset:26624     // RB(13) kh0 j1
+@@ -1489,23 +1498,24 @@
+ ds_read_b32 v19, v13 offset:6656     // MXSA(13)
+ ds_read_b32 v118, v16 offset:6656     // MXSB(13) group 0
+ ds_read_b32 v119, v16 offset:6912     // MXSB(13) group 1
+-s_waitcnt vmcnt(12)    // W(12) landed
++s_waitcnt vmcnt(8)    // W(12) landed
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[20:27], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 12 kh0 j0
++buffer_load_dwordx4 v[168:171], v184, s[84:87], 0 offen offset:0   // W(15) part 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[28:35], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 12 kh0 j1
++buffer_load_dwordx4 v[172:175], v184, s[84:87], 0 offen offset:1024   // W(15) part 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[120:127], v[36:43], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 12 kh0 j2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[44:51], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 12 kh1 j0
++buffer_load_dwordx4 v[176:179], v184, s[84:87], 0 offen offset:2048   // W(15) part 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 12 kh1 j1
++buffer_load_dwordx4 v[180:183], v184, s[84:87], 0 offen offset:3072   // W(15) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 12 kh1 j2
+ s_waitcnt vmcnt(51) lgkmcnt(0)    // iter 13: B(14) landed, RB(13) read
++v_lshrrev_b32 v19, s79, v19
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (13)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+-buffer_load_dwordx4 v[120:123], v184, s[84:87], 0 offen offset:0   // W(16) part 0
+-buffer_load_dwordx4 v[124:127], v184, s[84:87], 0 offen offset:1024   // W(16) part 1
+-buffer_load_dwordx4 v[128:131], v184, s[84:87], 0 offen offset:2048   // W(16) part 2
+-buffer_load_dwordx4 v[132:135], v184, s[84:87], 0 offen offset:3072   // W(16) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[20:23], v5 offset:4096     // RB(14) kh0 j0
+ ds_read_b128 v[24:27], v6 offset:4096
+ ds_read_b128 v[28:31], v5 offset:6144     // RB(14) kh0 j1
+@@ -1521,23 +1531,24 @@
+ ds_read_b32 v18, v13 offset:7168     // MXSA(14)
+ ds_read_b32 v116, v16 offset:7168     // MXSB(14) group 0
+ ds_read_b32 v117, v16 offset:7424     // MXSB(14) group 1
+-s_waitcnt vmcnt(12)    // W(13) landed
++s_waitcnt vmcnt(8)    // W(13) landed
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[68:75], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 13 kh0 j0
++buffer_load_dwordx4 v[120:123], v184, s[84:87], 0 offen offset:0   // W(16) part 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[76:83], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 13 kh0 j1
++buffer_load_dwordx4 v[124:127], v184, s[84:87], 0 offen offset:1024   // W(16) part 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[136:143], v[84:91], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 13 kh0 j2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[92:99], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 13 kh1 j0
++buffer_load_dwordx4 v[128:131], v184, s[84:87], 0 offen offset:2048   // W(16) part 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 13 kh1 j1
++buffer_load_dwordx4 v[132:135], v184, s[84:87], 0 offen offset:3072   // W(16) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 13 kh1 j2
+ s_waitcnt vmcnt(48) lgkmcnt(0)    // iter 14: B(15) landed, RB(14) read
++v_lshrrev_b32 v18, s79, v18
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (14)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+-buffer_load_dwordx4 v[136:139], v184, s[84:87], 0 offen offset:0   // W(17) part 0
+-buffer_load_dwordx4 v[140:143], v184, s[84:87], 0 offen offset:1024   // W(17) part 1
+-buffer_load_dwordx4 v[144:147], v184, s[84:87], 0 offen offset:2048   // W(17) part 2
+-buffer_load_dwordx4 v[148:151], v184, s[84:87], 0 offen offset:3072   // W(17) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[68:71], v5 offset:16384     // RB(15) kh0 j0
+ ds_read_b128 v[72:75], v6 offset:16384
+ ds_read_b128 v[76:79], v5 offset:18432     // RB(15) kh0 j1
+@@ -1553,23 +1564,24 @@
+ ds_read_b32 v19, v13 offset:7680     // MXSA(15)
+ ds_read_b32 v118, v16 offset:7680     // MXSB(15) group 0
+ ds_read_b32 v119, v16 offset:7936     // MXSB(15) group 1
+-s_waitcnt vmcnt(12)    // W(14) landed
++s_waitcnt vmcnt(8)    // W(14) landed
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[20:27], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 14 kh0 j0
++buffer_load_dwordx4 v[136:139], v184, s[84:87], 0 offen offset:0   // W(17) part 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[28:35], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 14 kh0 j1
++buffer_load_dwordx4 v[140:143], v184, s[84:87], 0 offen offset:1024   // W(17) part 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[152:159], v[36:43], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 14 kh0 j2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[44:51], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 14 kh1 j0
++buffer_load_dwordx4 v[144:147], v184, s[84:87], 0 offen offset:2048   // W(17) part 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 14 kh1 j1
++buffer_load_dwordx4 v[148:151], v184, s[84:87], 0 offen offset:3072   // W(17) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 14 kh1 j2
+ s_waitcnt vmcnt(45) lgkmcnt(0)    // iter 15: B(16) landed, RB(15) read
++v_lshrrev_b32 v19, s79, v19
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (15)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+-buffer_load_dwordx4 v[152:155], v184, s[84:87], 0 offen offset:0   // W(18) part 0
+-buffer_load_dwordx4 v[156:159], v184, s[84:87], 0 offen offset:1024   // W(18) part 1
+-buffer_load_dwordx4 v[160:163], v184, s[84:87], 0 offen offset:2048   // W(18) part 2
+-buffer_load_dwordx4 v[164:167], v184, s[84:87], 0 offen offset:3072   // W(18) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[20:23], v5 offset:28672     // RB(16) kh0 j0
+ ds_read_b128 v[24:27], v6 offset:28672
+ ds_read_b128 v[28:31], v5 offset:30720     // RB(16) kh0 j1
+@@ -1585,23 +1597,24 @@
+ ds_read_b32 v18, v13 offset:8192     // MXSA(16)
+ ds_read_b32 v116, v16 offset:8192     // MXSB(16) group 0
+ ds_read_b32 v117, v16 offset:8448     // MXSB(16) group 1
+-s_waitcnt vmcnt(12)    // W(15) landed
++s_waitcnt vmcnt(8)    // W(15) landed
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[68:75], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 15 kh0 j0
++buffer_load_dwordx4 v[152:155], v184, s[84:87], 0 offen offset:0   // W(18) part 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[168:175], v[76:83], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 15 kh0 j1
++buffer_load_dwordx4 v[156:159], v184, s[84:87], 0 offen offset:1024   // W(18) part 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[168:175], v[84:91], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 15 kh0 j2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[92:99], acc[0:3], v19, v118 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 15 kh1 j0
++buffer_load_dwordx4 v[160:163], v184, s[84:87], 0 offen offset:2048   // W(18) part 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[176:183], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 15 kh1 j1
++buffer_load_dwordx4 v[164:167], v184, s[84:87], 0 offen offset:3072   // W(18) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 15 kh1 j2
+ s_waitcnt vmcnt(42) lgkmcnt(0)    // iter 16: B(17) landed, RB(16) read
++v_lshrrev_b32 v18, s79, v18
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (16)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+-buffer_load_dwordx4 v[168:171], v184, s[84:87], 0 offen offset:0   // W(19) part 0
+-buffer_load_dwordx4 v[172:175], v184, s[84:87], 0 offen offset:1024   // W(19) part 1
+-buffer_load_dwordx4 v[176:179], v184, s[84:87], 0 offen offset:2048   // W(19) part 2
+-buffer_load_dwordx4 v[180:183], v184, s[84:87], 0 offen offset:3072   // W(19) part 3
+-s_add_u32 s84, s84, 4096
+-s_addc_u32 s85, s85, 0
+ ds_read_b128 v[68:71], v7 offset:8192     // RB(17) kh0 j0
+ ds_read_b128 v[72:75], v12 offset:8192
+ ds_read_b128 v[76:79], v7 offset:10240     // RB(17) kh0 j1
+@@ -1617,14 +1630,21 @@
+ ds_read_b32 v19, v13 offset:8704     // MXSA(17)
+ ds_read_b32 v118, v16 offset:8704     // MXSB(17) group 0
+ ds_read_b32 v119, v16 offset:8960     // MXSB(17) group 1
+-s_waitcnt vmcnt(12)    // W(16) landed
++s_waitcnt vmcnt(8)    // W(16) landed
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[20:27], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 16 kh0 j0
++buffer_load_dwordx4 v[168:171], v184, s[84:87], 0 offen offset:0   // W(19) part 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[28:35], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 16 kh0 j1
++buffer_load_dwordx4 v[172:175], v184, s[84:87], 0 offen offset:1024   // W(19) part 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[120:127], v[36:43], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0   // tile 16 kh0 j2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[44:51], acc[0:3], v18, v116 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 16 kh1 j0
++buffer_load_dwordx4 v[176:179], v184, s[84:87], 0 offen offset:2048   // W(19) part 2
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 16 kh1 j1
++buffer_load_dwordx4 v[180:183], v184, s[84:87], 0 offen offset:3072   // W(19) part 3
++s_add_u32 s84, s84, 4096
++s_addc_u32 s85, s85, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 16 kh1 j2
+ s_waitcnt vmcnt(39) lgkmcnt(0)    // iter 17: B(18) landed, RB(17) read
++v_lshrrev_b32 v19, s79, v19
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (17)
+ v_perm_b32 v119, v119, v119, s83
+ s_barrier
+@@ -1651,6 +1671,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[100:107], acc[4:7], v19, v118 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 17 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[108:115], acc[8:11], v19, v119 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 17 kh1 j2
+ s_waitcnt vmcnt(32) lgkmcnt(0)    // iter 18: B(19) landed, RB(18) read
++v_lshrrev_b32 v18, s79, v18
+ v_perm_b32 v116, v117, v116, s82     // tile48 scale realign (18)
+ v_perm_b32 v117, v117, v117, s83
+ s_barrier
+@@ -1677,6 +1698,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[160:167], v[52:59], acc[4:7], v18, v116 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 18 kh1 j1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[160:167], v[60:67], acc[8:11], v18, v117 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0   // tile 18 kh1 j2
+ s_waitcnt lgkmcnt(0)
++v_lshrrev_b32 v19, s79, v19
+ v_perm_b32 v118, v119, v118, s82     // tile48 scale realign (19)
+ v_perm_b32 v119, v119, v119, s83
+ s_waitcnt vmcnt(0)    // W(19) landed
