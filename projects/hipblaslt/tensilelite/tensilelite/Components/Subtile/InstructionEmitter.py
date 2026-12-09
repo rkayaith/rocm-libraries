@@ -338,7 +338,11 @@ class InstructionEmitter:
                 vdst = next(iter(vgprTilesScale[tile_map[groupKey]]))
                 if mxSubtileCompact(self.kernel, tc):
                     assert dsOffset == 0, "compact scale prototype supports one scale group per wave"
-                    if self.kernel.get('Mxfp8GenCompactScales',False):
+                    if self.kernel.get('Mxfp8GenAlignedScaleHoist',False) and getattr(self,'_mxfp8FixedTile',None) is not None:
+                        from rocisa.instruction import DSLoadB64
+                        tile=self._mxfp8FixedTile+placement.mtIteration
+                        module.add(DSLoadB64(dst=vgpr(vdst,2),src=vgpr(self.writer._mxfp8ScaleAddress),ds=DSModifiers(offset=tile*8),comment='hoisted aligned compact K-half pair'))
+                    elif self.kernel.get('Mxfp8GenCompactScales',False):
                         # Keep aligned dword scale groups. Byte selection occurs
                         # in the native ScaleFixOp after its native LR wait.
                         address = ti.scalePermSelVgpr
@@ -400,8 +404,11 @@ class InstructionEmitter:
                 r, nxt = next(iter(tiles[dstId])), next(iter(tiles[srcId]))
                 if tensor == 'SA' and self.kernel.get('Mxfp8GenCompactScales',False):
                     shift = ti.scalePermSelVgpr
-                    module.add(VAndB32(dst=vgpr(shift),src0=3,src1=vgpr(ti.sharedVgprLROffset[0])))
-                    module.add(VLShiftLeftB32(dst=vgpr(shift),shiftHex=3,src=vgpr(shift)))
+                    if self.kernel.get('Mxfp8GenAlignedScaleHoist',False) and getattr(self,'_mxfp8FixedTile',None) is not None:
+                        shift=self.writer._mxfp8ScaleAddress+1
+                    else:
+                        module.add(VAndB32(dst=vgpr(shift),src0=3,src1=vgpr(ti.sharedVgprLROffset[0])))
+                        module.add(VLShiftLeftB32(dst=vgpr(shift),shiftHex=3,src=vgpr(shift)))
                     for half in range(2):
                         module.add(VLShiftRightB32(dst=vgpr(r+half),shiftHex=vgpr(shift),src=vgpr(r+half),
                                                   comment='compact scale lane-byte selector'))

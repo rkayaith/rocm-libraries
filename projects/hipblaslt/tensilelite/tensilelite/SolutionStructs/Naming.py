@@ -231,6 +231,10 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
 
     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
+    if not state.get("Mxfp8GenAlignedScaleHoist",False):
+      requiredParametersTemp.discard("Mxfp8GenAlignedScaleHoist")
+    else:
+      requiredParametersTemp.add("Mxfp8GenAlignedScaleHoist")
     if not state.get("Mxfp8GenCrossTilePrefetch",False):
       requiredParametersTemp.discard("Mxfp8GenCrossTilePrefetch")
     else:

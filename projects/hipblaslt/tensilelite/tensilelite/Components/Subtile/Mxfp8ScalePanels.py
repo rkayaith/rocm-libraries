@@ -35,4 +35,9 @@ def emitPanelReadBases(writer):
     module.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
     module.add(VLShiftRightB32(dst=vgpr(v),shiftHex=4,src=vgpr(v)))
     module.add(VAddU32(dst=vgpr(v),src0=writer.ldsStartOffsetMXSA,src1=vgpr(v)))
+    if writer.states.kernel.get('Mxfp8GenAlignedScaleHoist',False):
+        addr=writer._mxfp8ScaleAddress
+        module.add(VAndB32(dst=vgpr(addr),src0="0xfffffffc",src1=vgpr(v)))
+        module.add(VAndB32(dst=vgpr(addr+1),src0=3,src1=vgpr(v)))
+        module.add(VLShiftLeftB32(dst=vgpr(addr+1),shiftHex=3,src=vgpr(addr+1)))
     return module

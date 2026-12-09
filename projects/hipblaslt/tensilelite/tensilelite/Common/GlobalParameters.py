@@ -799,6 +799,7 @@ defaultBenchmarkCommonParameters.append({"Mxfp8GenPreshuffle": [False]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenRegisterWeights": [False]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenMfmaInterleave": [False]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenCrossTilePrefetch": [False]})
+defaultBenchmarkCommonParameters.append({"Mxfp8GenAlignedScaleHoist": [False]})
 
 defaultSolution = {}
 for paramDict in defaultBenchmarkCommonParameters:

@@ -4010,6 +4010,8 @@ class KernelWriterAssembly(KernelWriter):
     module.addComment2("Allocate Resources")
     moduleArgs = Module("load arguments")
     moduleRegInit = Module("Init regs")
+    if kernel.get('Mxfp8GenAlignedScaleHoist',False):
+      self._mxfp8ScaleAddress=self.vgprPool.checkOut(2,tag='mxfp8AlignedScaleGroup')
     if kernel.get('Mxfp8GenCrossTilePrefetch',False):
       self._mxfp8CrossBRegs=self.vgprPool.checkOutAligned(32,4,tag='mxfp8CrossHalfB')
       self._mxfp8CrossHalfReads={}
