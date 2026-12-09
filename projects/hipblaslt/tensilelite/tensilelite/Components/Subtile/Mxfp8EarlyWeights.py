@@ -77,11 +77,12 @@ def emitEarlyWeights(writer, kernel, rawWg):
 
 def recountEarlyWaits(writer, module, accepted=False):
     """Recount accepted-path VMEM using the emitter's exact request identities."""
+    from .Mxfp8RegisterWeights import earlyCount
     out = []
     for inst in module.flatitems():
         record = writer._mxfp8Requests.get(id(inst))
         request = record[1] if record else None
-        if request and not (request[0] == 'A' and request[1] < 3 or writer.states.kernel.get('Mxfp8GenScalePreload',False) and request[0] in ('SA','SB')):
+        if request and not (request[0] == 'A' and request[1] < earlyCount(writer.states.kernel) or writer.states.kernel.get('Mxfp8GenScalePreload',False) and request[0] in ('SA','SB')):
             writer._mxfp8Issued.append(request)
         record = writer._mxfp8WaitTargets.get(id(inst))
         target = record[1] if record else None

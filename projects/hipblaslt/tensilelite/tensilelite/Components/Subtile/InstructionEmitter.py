@@ -1031,7 +1031,8 @@ class InstructionEmitter:
                             for inst in em.instructions:
                                 if isinstance(inst,BufferLoadB128):
                                     self.writer._mxfp8Requests[id(inst)] = (inst,(role,tile,half))
-                            if role == 'A' and tile < 3 or self.kernel.get('Mxfp8GenScalePreload',False) and role in ('SA','SB'):
+                            from .Mxfp8RegisterWeights import earlyCount
+                            if role == 'A' and tile < earlyCount(self.kernel) or self.kernel.get('Mxfp8GenScalePreload',False) and role in ('SA','SB'):
                                 if fixed is not None:
                                     # The fixed owner is admitted only after the
                                     # specialized entry's early-A predicate.

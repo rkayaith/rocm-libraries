@@ -1167,3 +1167,7 @@ def setupRestoreClocks():
     atexit.register(restoreClocks)
 
 setupRestoreClocks()
+
+defaultBenchmarkCommonParameters.append({"Mxfp8GenEntryFill": [False]})
+
+

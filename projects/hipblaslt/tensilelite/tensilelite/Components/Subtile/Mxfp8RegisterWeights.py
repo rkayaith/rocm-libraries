@@ -15,6 +15,10 @@ def address(writer,module,v):
     module.add(VAddU32(dst=vgpr(v),src0=vgpr(v),src1=vgpr(v+1)))
 
 
+def earlyCount(kernel):
+    return 2 if kernel.get("Mxfp8GenEntryFill",False) else 3
+
+
 def emitEarlyRegisters(writer,kernel,rawWg):
     module=Module('Mxfp8 early register weight tiles')
     writer._mxfp8PreloadedRequests=[]
@@ -27,7 +31,7 @@ def emitEarlyRegisters(writer,kernel,rawWg):
         module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
         v=writer.vgprPool.checkOut(2,tag='mxfp8RegisterAddress')
         address(writer,module,v)
-        for t in range(3):
+        for t in range(earlyCount(kernel)):
             for i in range(4):
                 module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+t*16+i*4,4),vaddr=vgpr(v),saddr=sgpr(srd,4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024)))
                 writer._mxfp8PreloadedRequests.append(('A',t,i//2))
@@ -40,7 +44,7 @@ def emitEarlyRegisters(writer,kernel,rawWg):
 
 def emitRegisterRead(writer,kernel,placement,fixed):
     t=fixed+placement.mtIteration
-    if t<3 or t>=5:return []
+    if t<earlyCount(kernel) or t>=5:return []
     module=Module('Mxfp8 native spread register weight read')
     v=writer.vgprPool.checkOut(2,tag='mxfp8RegisterAddress')
     address(writer,module,v)
