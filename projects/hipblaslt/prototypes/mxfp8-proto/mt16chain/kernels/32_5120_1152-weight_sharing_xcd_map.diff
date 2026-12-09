@@ -1,0 +1,20 @@
+--- 32_5120_1152-epilogue_trim.s
++++ 32_5120_1152-weight_sharing_xcd_map.s
+@@ -537,11 +537,12 @@
+ s_cbranch_scc0 label_MT16_ProGeneric
+ s_cmp_eq_u32 s19, 5120
+ s_cbranch_scc0 label_MT16_ProGeneric
+-s_mov_b32 s3, 0
+-s_cmp_ge_u32 s13, 72
+-s_cselect_b32 s3, 1, 0
+-s_mul_i32 s58, s3, 72
+-s_sub_u32 s2, s13, s58
++// weight-sharing-xcd-map: both N tiles of each weight tile on the same XCD
++s_lshr_b32 s2, s13, 4
++s_lshl_b32 s2, s2, 3
++s_and_b32 s58, s13, 7
++s_add_u32 s2, s2, s58
++s_bfe_u32 s3, s13, 0x10003
+ s_mov_b32 s4, 0
+ s_mov_b32 s14, 72
+ s_mov_b32 s15, 2

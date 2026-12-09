@@ -1,0 +1,37 @@
+--- 32_5120_1792-output_store_hint.s
++++ 32_5120_1792-epilogue_trim.s
+@@ -2331,6 +2331,8 @@
+ s_cmp_eq_u32 s[sgprLoopCounterL], 0                // K < DepthU? skip prefetch GR to initC
+ s_cbranch_scc1 label_SkipPreloopGR                 // K < DepthU: skip prefetch GR, still run initC
+ // mt16chain preshuffle-to-registers: AIHPBLAS-5998 layout, two weight buffers
++s_load_dwordx4 s[80:83], s[0:1], 136 // epilogue-trim: overlap epilogue args with K loop
++s_load_dword s79, s[0:1], 168
+ s_cmp_eq_u32 s5, 0
+ s_cbranch_scc0 label_MT16_DTVUnsupported
+ s_cmp_eq_u32 s46, 1
+@@ -3947,8 +3949,8 @@
+ s_cbranch_scc0 label_MT16_EpGeneric
+ s_cmp_eq_u32 s18, 1
+ s_cbranch_scc0 label_MT16_EpGeneric
+-s_load_dwordx4 s[48:51], s[0:1], 136 // SAV + bias
+-s_load_dword s56, s[0:1], 168 // activation
++// epilogue-trim: SAV/bias already loaded before K loop
++// epilogue-trim: activation already loaded before K loop
+ v_and_b32 v4, 15, v0
+ s_lshl_b32 s57, s3, 4
+ v_add_u32 v4, s57, v4
+@@ -3963,11 +3965,11 @@
+ v_accvgpr_read_b32 v22, acc2
+ v_accvgpr_read_b32 v23, acc3
+ s_waitcnt lgkmcnt(0)
+-s_cmp_eq_u64 s[48:49], 0
++s_cmp_eq_u64 s[80:81], 0
+ s_cbranch_scc0 label_MT16_EpGeneric
+-s_cmp_eq_u64 s[50:51], 0
++s_cmp_eq_u64 s[82:83], 0
+ s_cbranch_scc0 label_MT16_EpGeneric
+-s_cmp_eq_u32 s56, 0
++s_cmp_eq_u32 s79, 0
+ s_cbranch_scc0 label_MT16_EpGeneric
+ s_mov_b64 s[52:53], s[38:39]
+ s_mov_b32 s54, 0x7fffffff

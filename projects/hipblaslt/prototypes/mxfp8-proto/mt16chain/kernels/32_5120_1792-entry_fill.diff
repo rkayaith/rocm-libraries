@@ -1,0 +1,467 @@
+--- 32_5120_1792-mfma_lds_interleave.s
++++ 32_5120_1792-entry_fill.s
+@@ -12,8 +12,8 @@
+ .p2align 6
+ .amdhsa_kernel Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_HA_S_SAB_SAV_UserArgs_MT16x16x1024_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS0_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT1_1_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PAP0_PGL0_PGR2_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSN_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WG16_4_1_WGMXCC1
+   .amdhsa_user_sgpr_kernarg_segment_ptr 1
+-  .amdhsa_accum_offset 208 // accvgpr offset
+-  .amdhsa_next_free_vgpr 212 // vgprs
++  .amdhsa_accum_offset 256 // accvgpr offset
++  .amdhsa_next_free_vgpr 260 // vgprs
+   .amdhsa_next_free_sgpr 84 // sgprs
+   .amdhsa_group_segment_fixed_size 69632 // lds bytes
+   .amdhsa_private_segment_fixed_size 0
+@@ -281,7 +281,7 @@
+     .private_segment_fixed_size: 0
+     .sgpr_count:                 84
+     .sgpr_spill_count:           0
+-    .vgpr_count:                 212
++    .vgpr_count:                 260
+     .vgpr_spill_count:           0
+     .wavefront_size:             64
+ ...
+@@ -2559,8 +2559,33 @@
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:896 lds
+ s_add_u32 s64, s64, 1024
+ s_addc_u32 s65, s65, 0
++// W2 preshuffled -> v[192:255]
++buffer_load_dwordx4 v[192:195], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[196:199], v1, s[60:63], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[200:203], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[204:207], v1, s[60:63], 0 offen offset:3072 nt
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[208:211], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[212:215], v1, s[60:63], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[216:219], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[220:223], v1, s[60:63], 0 offen offset:3072 nt
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[224:227], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[228:231], v1, s[60:63], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[232:235], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[236:239], v1, s[60:63], 0 offen offset:3072 nt
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
++buffer_load_dwordx4 v[240:243], v1, s[60:63], 0 offen offset:0 nt
++buffer_load_dwordx4 v[244:247], v1, s[60:63], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[248:251], v1, s[60:63], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[252:255], v1, s[60:63], 0 offen offset:3072 nt
++s_add_u32 s60, s60, 4096
++s_addc_u32 s61, s61, 0
+ // consume K tile 0
+-s_waitcnt vmcnt(32) // exact completion for tile 0, later refills remain live
++s_waitcnt vmcnt(48) // exact completion for tile 0, later refills remain live
+ s_barrier
+ ds_read_b32 v24, v15 offset:0
+ ds_read_b32 v28, v19 offset:0
+@@ -2570,10 +2595,10 @@
+ ds_read_b32 v30, v19 offset:512
+ ds_read_b32 v27, v15 offset:768
+ ds_read_b32 v31, v19 offset:768
+-ds_read_b128 v[192:195], v9 offset:0
+-ds_read_b128 v[196:199], v11 offset:0
+-ds_read_b128 v[200:203], v9 offset:2048
+-ds_read_b128 v[204:207], v11 offset:2048
++ds_read_b128 v[32:35], v9 offset:0
++ds_read_b128 v[36:39], v11 offset:0
++ds_read_b128 v[40:43], v9 offset:2048
++ds_read_b128 v[44:47], v11 offset:2048
+ s_waitcnt lgkmcnt(0)
+ v_perm_b32 v24, v24, v24, v14
+ v_perm_b32 v28, v28, v28, v18
+@@ -2583,29 +2608,29 @@
+ v_perm_b32 v30, v30, v30, v18
+ v_perm_b32 v27, v27, v27, v14
+ v_perm_b32 v31, v31, v31, v18
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[64:71], v[192:199], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:4096
+-ds_read_b128 v[196:199], v11 offset:4096
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[64:71], v[32:39], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:4096
++ds_read_b128 v[36:39], v11 offset:4096
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[72:79], v[200:207], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:6144
+-ds_read_b128 v[204:207], v11 offset:6144
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[72:79], v[40:47], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:6144
++ds_read_b128 v[44:47], v11 offset:6144
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[80:87], v[192:199], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:8192
+-ds_read_b128 v[196:199], v11 offset:8192
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[80:87], v[32:39], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:8192
++ds_read_b128 v[36:39], v11 offset:8192
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[88:95], v[200:207], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:10240
+-ds_read_b128 v[204:207], v11 offset:10240
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[88:95], v[40:47], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:10240
++ds_read_b128 v[44:47], v11 offset:10240
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[192:199], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:12288
+-ds_read_b128 v[196:199], v11 offset:12288
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[32:39], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:12288
++ds_read_b128 v[36:39], v11 offset:12288
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[104:111], v[200:207], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:14336
+-ds_read_b128 v[204:207], v11 offset:14336
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[104:111], v[40:47], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:14336
++ds_read_b128 v[44:47], v11 offset:14336
+ s_waitcnt lgkmcnt(0) // all current-tile LDS reads done before stage refill
+ // B2 -> LDS stage 0
+ s_mov_b32 m0, 16384
+@@ -2658,10 +2683,10 @@
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:896 lds
+ s_add_u32 s64, s64, 1024
+ s_addc_u32 s65, s65, 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[192:199], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[32:39], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[200:207], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-// W2 preshuffled -> v[64:127]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[40:47], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++// W3 preshuffled -> v[64:127]
+ buffer_load_dwordx4 v[64:67], v1, s[60:63], 0 offen offset:0 nt
+ buffer_load_dwordx4 v[68:71], v1, s[60:63], 0 offen offset:1024 nt
+ buffer_load_dwordx4 v[72:75], v1, s[60:63], 0 offen offset:2048 nt
+@@ -2687,7 +2712,7 @@
+ s_add_u32 s60, s60, 4096
+ s_addc_u32 s61, s61, 0
+ // consume K tile 1
+-s_waitcnt vmcnt(32) // exact completion for tile 1, later refills remain live
++s_waitcnt vmcnt(48) // exact completion for tile 1, later refills remain live
+ s_barrier
+ ds_read_b32 v24, v15 offset:1024
+ ds_read_b32 v28, v19 offset:1024
+@@ -2697,10 +2722,10 @@
+ ds_read_b32 v30, v19 offset:1536
+ ds_read_b32 v27, v15 offset:1792
+ ds_read_b32 v31, v19 offset:1792
+-ds_read_b128 v[192:195], v9 offset:34816
+-ds_read_b128 v[196:199], v11 offset:34816
+-ds_read_b128 v[200:203], v9 offset:36864
+-ds_read_b128 v[204:207], v11 offset:36864
++ds_read_b128 v[32:35], v9 offset:34816
++ds_read_b128 v[36:39], v11 offset:34816
++ds_read_b128 v[40:43], v9 offset:36864
++ds_read_b128 v[44:47], v11 offset:36864
+ s_waitcnt lgkmcnt(0)
+ v_perm_b32 v24, v24, v24, v14
+ v_perm_b32 v28, v28, v28, v18
+@@ -2710,29 +2735,29 @@
+ v_perm_b32 v30, v30, v30, v18
+ v_perm_b32 v27, v27, v27, v14
+ v_perm_b32 v31, v31, v31, v18
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[192:199], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:38912
+-ds_read_b128 v[196:199], v11 offset:38912
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[32:39], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:38912
++ds_read_b128 v[36:39], v11 offset:38912
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[200:207], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:40960
+-ds_read_b128 v[204:207], v11 offset:40960
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[40:47], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:40960
++ds_read_b128 v[44:47], v11 offset:40960
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[192:199], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:43008
+-ds_read_b128 v[196:199], v11 offset:43008
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[32:39], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:43008
++ds_read_b128 v[36:39], v11 offset:43008
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[200:207], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:45056
+-ds_read_b128 v[204:207], v11 offset:45056
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[40:47], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:45056
++ds_read_b128 v[44:47], v11 offset:45056
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[192:199], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:47104
+-ds_read_b128 v[196:199], v11 offset:47104
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[32:39], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:47104
++ds_read_b128 v[36:39], v11 offset:47104
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[200:207], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:49152
+-ds_read_b128 v[204:207], v11 offset:49152
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[40:47], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:49152
++ds_read_b128 v[44:47], v11 offset:49152
+ s_waitcnt lgkmcnt(0) // all current-tile LDS reads done before stage refill
+ // B3 -> LDS stage 1
+ s_mov_b32 m0, 51200
+@@ -2785,10 +2810,10 @@
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:896 lds
+ s_add_u32 s64, s64, 1024
+ s_addc_u32 s65, s65, 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[192:199], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[32:39], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[184:191], v[200:207], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-// W3 preshuffled -> v[128:191]
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[184:191], v[40:47], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++// W4 preshuffled -> v[128:191]
+ buffer_load_dwordx4 v[128:131], v1, s[60:63], 0 offen offset:0 nt
+ buffer_load_dwordx4 v[132:135], v1, s[60:63], 0 offen offset:1024 nt
+ buffer_load_dwordx4 v[136:139], v1, s[60:63], 0 offen offset:2048 nt
+@@ -2814,7 +2839,7 @@
+ s_add_u32 s60, s60, 4096
+ s_addc_u32 s61, s61, 0
+ // consume K tile 2
+-s_waitcnt vmcnt(32) // exact completion for tile 2, later refills remain live
++s_waitcnt vmcnt(48) // exact completion for tile 2, later refills remain live
+ s_barrier
+ ds_read_b32 v24, v15 offset:2048
+ ds_read_b32 v28, v19 offset:2048
+@@ -2824,10 +2849,10 @@
+ ds_read_b32 v30, v19 offset:2560
+ ds_read_b32 v27, v15 offset:2816
+ ds_read_b32 v31, v19 offset:2816
+-ds_read_b128 v[192:195], v9 offset:0
+-ds_read_b128 v[196:199], v11 offset:0
+-ds_read_b128 v[200:203], v9 offset:2048
+-ds_read_b128 v[204:207], v11 offset:2048
++ds_read_b128 v[32:35], v9 offset:0
++ds_read_b128 v[36:39], v11 offset:0
++ds_read_b128 v[40:43], v9 offset:2048
++ds_read_b128 v[44:47], v11 offset:2048
+ s_waitcnt lgkmcnt(0)
+ v_perm_b32 v24, v24, v24, v14
+ v_perm_b32 v28, v28, v28, v18
+@@ -2837,29 +2862,29 @@
+ v_perm_b32 v30, v30, v30, v18
+ v_perm_b32 v27, v27, v27, v14
+ v_perm_b32 v31, v31, v31, v18
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[64:71], v[192:199], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:4096
+-ds_read_b128 v[196:199], v11 offset:4096
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[32:39], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:4096
++ds_read_b128 v[36:39], v11 offset:4096
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[72:79], v[200:207], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:6144
+-ds_read_b128 v[204:207], v11 offset:6144
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[200:207], v[40:47], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:6144
++ds_read_b128 v[44:47], v11 offset:6144
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[80:87], v[192:199], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:8192
+-ds_read_b128 v[196:199], v11 offset:8192
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[32:39], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:8192
++ds_read_b128 v[36:39], v11 offset:8192
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[88:95], v[200:207], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:10240
+-ds_read_b128 v[204:207], v11 offset:10240
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[216:223], v[40:47], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:10240
++ds_read_b128 v[44:47], v11 offset:10240
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[192:199], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:12288
+-ds_read_b128 v[196:199], v11 offset:12288
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[224:231], v[32:39], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:12288
++ds_read_b128 v[36:39], v11 offset:12288
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[104:111], v[200:207], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:14336
+-ds_read_b128 v[204:207], v11 offset:14336
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[232:239], v[40:47], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:14336
++ds_read_b128 v[44:47], v11 offset:14336
+ s_waitcnt lgkmcnt(0) // all current-tile LDS reads done before stage refill
+ // B4 -> LDS stage 0
+ s_mov_b32 m0, 16384
+@@ -2912,34 +2937,9 @@
+ buffer_load_dwordx4 v8, s[64:67], 0 offen offset:896 lds
+ s_add_u32 s64, s64, 1024
+ s_addc_u32 s65, s65, 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[192:199], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[240:247], v[32:39], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[200:207], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-// W4 preshuffled -> v[64:127]
+-buffer_load_dwordx4 v[64:67], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[68:71], v1, s[60:63], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[72:75], v1, s[60:63], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[76:79], v1, s[60:63], 0 offen offset:3072 nt
+-s_add_u32 s60, s60, 4096
+-s_addc_u32 s61, s61, 0
+-buffer_load_dwordx4 v[80:83], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[84:87], v1, s[60:63], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[88:91], v1, s[60:63], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[92:95], v1, s[60:63], 0 offen offset:3072 nt
+-s_add_u32 s60, s60, 4096
+-s_addc_u32 s61, s61, 0
+-buffer_load_dwordx4 v[96:99], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[100:103], v1, s[60:63], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[104:107], v1, s[60:63], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[108:111], v1, s[60:63], 0 offen offset:3072 nt
+-s_add_u32 s60, s60, 4096
+-s_addc_u32 s61, s61, 0
+-buffer_load_dwordx4 v[112:115], v1, s[60:63], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[116:119], v1, s[60:63], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[120:123], v1, s[60:63], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[124:127], v1, s[60:63], 0 offen offset:3072 nt
+-s_add_u32 s60, s60, 4096
+-s_addc_u32 s61, s61, 0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[248:255], v[40:47], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+ // consume K tile 3
+ s_waitcnt vmcnt(32) // exact completion for tile 3, later refills remain live
+ s_barrier
+@@ -2951,10 +2951,10 @@
+ ds_read_b32 v30, v19 offset:3584
+ ds_read_b32 v27, v15 offset:3840
+ ds_read_b32 v31, v19 offset:3840
+-ds_read_b128 v[192:195], v9 offset:34816
+-ds_read_b128 v[196:199], v11 offset:34816
+-ds_read_b128 v[200:203], v9 offset:36864
+-ds_read_b128 v[204:207], v11 offset:36864
++ds_read_b128 v[32:35], v9 offset:34816
++ds_read_b128 v[36:39], v11 offset:34816
++ds_read_b128 v[40:43], v9 offset:36864
++ds_read_b128 v[44:47], v11 offset:36864
+ s_waitcnt lgkmcnt(0)
+ v_perm_b32 v24, v24, v24, v14
+ v_perm_b32 v28, v28, v28, v18
+@@ -2964,33 +2964,33 @@
+ v_perm_b32 v30, v30, v30, v18
+ v_perm_b32 v27, v27, v27, v14
+ v_perm_b32 v31, v31, v31, v18
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[192:199], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:38912
+-ds_read_b128 v[196:199], v11 offset:38912
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[64:71], v[32:39], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:38912
++ds_read_b128 v[36:39], v11 offset:38912
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[200:207], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:40960
+-ds_read_b128 v[204:207], v11 offset:40960
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[72:79], v[40:47], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:40960
++ds_read_b128 v[44:47], v11 offset:40960
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[192:199], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:43008
+-ds_read_b128 v[196:199], v11 offset:43008
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[80:87], v[32:39], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:43008
++ds_read_b128 v[36:39], v11 offset:43008
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[200:207], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:45056
+-ds_read_b128 v[204:207], v11 offset:45056
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[88:95], v[40:47], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:45056
++ds_read_b128 v[44:47], v11 offset:45056
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[192:199], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:47104
+-ds_read_b128 v[196:199], v11 offset:47104
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[32:39], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:47104
++ds_read_b128 v[36:39], v11 offset:47104
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[200:207], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:49152
+-ds_read_b128 v[204:207], v11 offset:49152
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[104:111], v[40:47], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:49152
++ds_read_b128 v[44:47], v11 offset:49152
+ s_waitcnt lgkmcnt(0) // all current-tile LDS reads done before stage refill
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[192:199], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[32:39], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[184:191], v[200:207], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[40:47], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+ // consume K tile 4
+ s_waitcnt vmcnt(0) // exact completion for tile 4, later refills remain live
+ s_barrier
+@@ -3002,10 +3002,10 @@
+ ds_read_b32 v30, v19 offset:4608
+ ds_read_b32 v27, v15 offset:4864
+ ds_read_b32 v31, v19 offset:4864
+-ds_read_b128 v[192:195], v9 offset:0
+-ds_read_b128 v[196:199], v11 offset:0
+-ds_read_b128 v[200:203], v9 offset:2048
+-ds_read_b128 v[204:207], v11 offset:2048
++ds_read_b128 v[32:35], v9 offset:0
++ds_read_b128 v[36:39], v11 offset:0
++ds_read_b128 v[40:43], v9 offset:2048
++ds_read_b128 v[44:47], v11 offset:2048
+ s_waitcnt lgkmcnt(0)
+ v_perm_b32 v24, v24, v24, v14
+ v_perm_b32 v28, v28, v28, v18
+@@ -3015,33 +3015,33 @@
+ v_perm_b32 v30, v30, v30, v18
+ v_perm_b32 v27, v27, v27, v14
+ v_perm_b32 v31, v31, v31, v18
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[64:71], v[192:199], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:4096
+-ds_read_b128 v[196:199], v11 offset:4096
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[32:39], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:4096
++ds_read_b128 v[36:39], v11 offset:4096
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[72:79], v[200:207], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:6144
+-ds_read_b128 v[204:207], v11 offset:6144
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[40:47], acc[0:3], v24, v28 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:6144
++ds_read_b128 v[44:47], v11 offset:6144
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[80:87], v[192:199], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:8192
+-ds_read_b128 v[196:199], v11 offset:8192
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[32:39], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:8192
++ds_read_b128 v[36:39], v11 offset:8192
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[88:95], v[200:207], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:10240
+-ds_read_b128 v[204:207], v11 offset:10240
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[40:47], acc[0:3], v25, v29 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:10240
++ds_read_b128 v[44:47], v11 offset:10240
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[192:199], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-ds_read_b128 v[192:195], v9 offset:12288
+-ds_read_b128 v[196:199], v11 offset:12288
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[160:167], v[32:39], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++ds_read_b128 v[32:35], v9 offset:12288
++ds_read_b128 v[36:39], v11 offset:12288
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[104:111], v[200:207], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-ds_read_b128 v[200:203], v9 offset:14336
+-ds_read_b128 v[204:207], v11 offset:14336
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[168:175], v[40:47], acc[0:3], v26, v30 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++ds_read_b128 v[40:43], v9 offset:14336
++ds_read_b128 v[44:47], v11 offset:14336
+ s_waitcnt lgkmcnt(0) // all current-tile LDS reads done before stage refill
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[192:199], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[176:183], v[32:39], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_waitcnt lgkmcnt(2) // next B chunk can remain in flight
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[120:127], v[200:207], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[184:191], v[40:47], acc[0:3], v27, v31 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+ s_branch label_Summation_End_0
+ label_MT16_DTVUnsupported:
+ s_endpgm // preshuffled operand cannot enter plain generic fallback
