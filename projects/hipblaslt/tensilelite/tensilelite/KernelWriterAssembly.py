@@ -20757,6 +20757,15 @@ class KernelWriterAssembly(KernelWriter):
                                                       ContinuousRegister(divTmp.idx, 4), 0))
         module.add(SCmpLtU32(src0=sgpr(wgSgpr), src1=sgpr(off), comment="full-tile in %s ?" % dimName))
         module.add(SCSelectB32(dst=sgpr(flag), src0=sgpr(flag), src1=0, comment="partial %s tile -> not fused" % dimName))
+    if (kernel.get('Mxfp8GenKernargPreloadLoads',False)
+        and kernel.get('Mxfp8GenPreloadEntry',False)):
+      accepted=Label(self.labels.getNameInc('Mxfp8EntryEligibilityReady'),'')
+      guarded=Module('native entry eligibility reuse')
+      guarded.add(SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1))
+      guarded.add(SCBranchSCC1(labelName=accepted.getLabelName()))
+      guarded.add(module)
+      guarded.add(accepted)
+      return guarded
     return module
 
   ##############################################################################

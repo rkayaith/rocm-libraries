@@ -5,7 +5,7 @@ from rocisa.code import Module, Label
 from rocisa.container import sgpr, vgpr
 from rocisa.instruction import (SCmpEQU32, SCmpLtU32, SCBranchSCC0, SBranch,
                                SWaitCnt, SMovB32, SMulI32, SAddU32, SAddCU32,
-                               SXorB32, SOrB32, VMovB32)
+                               SXorB32, SOrB32, SCSelectB32, VMovB32)
 
 
 def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
@@ -19,8 +19,13 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
     for reg in [rawWg+1, rawWg+2]:
         module.add(SCmpEQU32(src0=sgpr(reg), src1=0))
         module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
-    with writer.allocTmpSgpr(5, tag='mxfp8GeneratedEntry') as tmp:
-        available = [v for v in range(tmp.idx, tmp.idx+5) if v not in range(rawWg, rawWg+3)]
+    prefetchEligibility = (direct and kernel.get('Mxfp8GenKernargPreloadLoads',False)
+                           and writer._plsinFusedFlagEligible(kernel))
+    count = 8 if prefetchEligibility else 5
+    with writer.allocTmpSgpr(count, alignment=2, tag='mxfp8GeneratedEntry') as tmp:
+        available = [v for v in range(tmp.idx, tmp.idx+count) if v not in range(rawWg, rawWg+3)]
+        if prefetchEligibility:
+            assert len(available)==8, 'native eligibility temporaries overlap hardware workgroup inputs'
         bad, off = available[:2]
         if direct:
             module.add(SMovB32(dst=sgpr(bad), src=0))
@@ -38,11 +43,27 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             module.add(entry['moves'])
             module.add(SMovB32(dst=sgpr(entry['argType']),src=0))
             module.add(SMovB32(dst=sgpr(entry['gemms']),src=1))
+        if prefetchEligibility:
+            names,sizes=writer.states.numStoreSgprNames,writer.states.numStoreSgprNameSizes
+            for i,name in enumerate(('AddressScaleAlphaVec','AddressBias','AddressScaleA','AddressScaleB')):
+                offset=writer.argLoader.getOffset()+sum(sizes[:names.index(name)])*4
+                module.add(writer.argLoader.loadKernArg(tmp.idx+2*i,'KernArgAddress',sgprOffset=hex(offset),dword=2))
         if kernel.get('Mxfp8GenKernargPreloadLoads',False):
             from .Mxfp8EarlyWeights import emitEarlyWeights
             module.add(VMovB32(dst=vgpr('Serial'),src=vgpr(0)))
             module.add(emitEarlyWeights(writer,kernel,rawWg))
         module.add(SWaitCnt(kmcnt=0))
+        if prefetchEligibility:
+            flag='PostLoopFusedStore'
+            module.add(SMovB32(dst=sgpr(flag),src=0))
+            for i in range(8):
+                module.add(SOrB32(dst=sgpr(flag),src0=sgpr(flag),src1=sgpr(tmp.idx+i)))
+            if kernel['ProblemType']['UseBeta']:
+                module.add(SOrB32(dst=sgpr(flag),src0=sgpr(flag),src1=sgpr('Beta')))
+            module.add(SXorB32(dst=sgpr(off),src0=sgpr('Alpha'),src1=0x3f800000))
+            module.add(SOrB32(dst=sgpr(flag),src0=sgpr(flag),src1=sgpr(off)))
+            module.add(SCmpEQU32(src0=sgpr(flag),src1=0))
+            module.add(SCSelectB32(dst=sgpr(flag),src0=1,src1=0))
         module.add(SMovB32(dst=sgpr(bad), src=0))
         fields = [(entry['argType'], 0), (entry['gemms'], 1),
                   (entry['preload']+2, 0x40010001), (entry['preload']+3, groups),
