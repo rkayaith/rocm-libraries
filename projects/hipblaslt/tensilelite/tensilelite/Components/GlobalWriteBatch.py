@@ -1611,7 +1611,17 @@ class GlobalWriteBatchWriter:
         for vi in range(self.gwvw):
           # loop over registers within one scalar
           for rIdx in range(0, regsPerScalar):
-            module.add(replaceHolder(self.codeAccVgprRead.popFirstItem(), self._epilogueStagingReg(elementIdx, vi, rIdx)))
+            dstIdx=self._epilogueStagingReg(elementIdx,vi,rIdx)
+            readInst=replaceHolder(self.codeAccVgprRead.popFirstItem(),dstIdx)
+            if (self.kernel.get("Mxfp8GenEpilogueTrim",False) and self.kernel["MIArchVgpr"]
+                and self._fusedFullTileNoGuards() and not self.applyAlpha
+                and self.kernel["MacroTile0"]==16):
+              assert isinstance(readInst,VMovB32)
+              if not hasattr(self,"_mxfp8RawAccumulatorSources"):
+                self._mxfp8RawAccumulatorSources={}
+              self._mxfp8RawAccumulatorSources[dstIdx]=readInst.srcs[0]
+            else:
+              module.add(readInst)
 
       if self.kernel["MIArchVgpr"] and self.kernel["LocalSplitU"] > 1:
         self.parentWriter.states.c.startVgprValu = tmpStartVgprValuC

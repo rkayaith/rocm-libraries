@@ -7,6 +7,8 @@ from rocisa.instruction import SCmpEQU32,SCBranchSCC0,SBranch,SMovB32,SMovB64
 
 
 def guarded(writer,normal,exact):
+    if getattr(writer,"_mxfp8FixedStoreOwner",False):
+        return exact
     module=Module('Mxfp8 specialized-epilogue')
     generic=Label(writer.labels.getNameInc('Mxfp8GenericStoreSetup'),'')
     done=Label(writer.labels.getNameInc('Mxfp8StoreSetupDone'),'')

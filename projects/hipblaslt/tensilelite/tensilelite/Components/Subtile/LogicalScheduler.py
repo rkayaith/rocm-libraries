@@ -7738,6 +7738,7 @@ class LogicalScheduler:
             module.add(SSubU32(dst=sgpr("LoopCounterL"), src0=sgpr("LoopCounterL"), src1=1))
         ngll_ui = 3 % self.unroll_factor
         nll_ui = 4 % self.unroll_factor
+        writer._mxfp8FixedStoreOwner=True
         body=self._emitNgllMaybeFused(writer, kernel, "MXFP8_FIXED_NGLL",ngll[ngll_ui])
         if kernel.get("Mxfp8GenCrossTilePrefetch",False):
             from .Mxfp8LocalPipeline import prefetchHalf
@@ -7748,6 +7749,7 @@ class LogicalScheduler:
                                           nll[nll_ui],
                                           fusedExitLabel=fusedExitLabel,
                                           unroll_iter=nll_ui))
+        writer._mxfp8FixedStoreOwner=False
         module.add(SBranch(labelName=endLabel.getLabelName()))
         module.add(fallback)
         if kernel.get("Mxfp8GenMfmaInterleave",False):
