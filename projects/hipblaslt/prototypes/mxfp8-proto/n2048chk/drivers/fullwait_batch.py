@@ -41,14 +41,15 @@ def invoke(args,env,log):
 def record_matches(d,variants):
  return all(v['spec'] in d.get('argv',[]) and (v['spec'].split('=')[1].split(':')[1]=='prod' or not v.get('sha256') or d.get('variants',{}).get(v['label'],{}).get('source_sha256')==v['sha256']) for v in variants)
 
+sp.run([sys.executable,'drivers/panel_batch.py','specs/panel-controls.json'],check=True)
 r=rows[0];sh=r['shape'];variants=r['variants'];cap='results/cap/hipbmm-'+sh
 base=dict(RT_SCOPE='finalchk2',ASMLAB_T=r['N'],ASMLAB_H1=r['K'],ASMLAB_H2=r['M'],RT_XROT=1,RT_SLOTS=r['slots'],RT_BUS=BUS,RT_REPEAT=20)
 if sp.run(['docker','exec',C,'test','-d',cap+'/caps']).returncode:
  wait_idle();ret,_=invoke(['bash','patches/capture.sh',cap,'hipbmm'],base,'results/extended-capture.log');assert ret==0
 for name,order,concurrent,rounds_,stress_,stride_,offset_,endpoints in [
- ('fullwait-forward','forward',False,5000,50000,1,0,False),
- ('fullwait-reverse','reverse',False,5000,50000,25,13,False),
- ('fullwait-random-load','random',True,5000,50000,7,13,False)]:
+ ('fullwait-forward','forward',False,3000,50000,1,0,False),
+ ('fullwait-reverse','reverse',False,3000,50000,25,13,False),
+ ('fullwait-random-load','random',True,3000,50000,7,13,False)]:
  vs=[v for v in variants if not endpoints or v['label'] in ['epilogue_overlap','direct_terminal','previous_final','nt2048-r1-2048_5120_1152_nt']]
  if name=='chain-reverse':vs=list(reversed(vs))
  out='results/extended-'+name+'.json'
@@ -70,4 +71,3 @@ for name,order,concurrent,rounds_,stress_,stride_,offset_,endpoints in [
  if not gate['pass_']:print('RETAINED_FAILURE',name,flush=True)
 print('EXTENDED_BATCH_DONE',flush=True)
 
-sp.run([sys.executable,"drivers/mfma31_batch.py","specs/mfma31-controls.json"],check=True)

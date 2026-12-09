@@ -23,4 +23,4 @@ def clean(x):
  if isinstance(x,list):return [clean(v) for v in x]
  if isinstance(x,dict):return {k:clean(v) for k,v in x.items()}
  return x
-(w/'results/failure-wave-analysis.json').write_text(json.dumps(clean(rows),indent=2,allow_nan=False)+'\n');print('ANALYZED',len(rows),[(r['file'],len(r['tiles'])) for r in rows])
+(w/'results/tagged-failure-wave-analysis.json').write_text(json.dumps(clean(rows),indent=2,allow_nan=False)+'\n');print('ANALYZED',len(rows),[(r['file'],len(r['tiles'])) for r in rows])

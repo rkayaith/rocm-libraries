@@ -1,0 +1,39 @@
+--- kernels/scale-controls/epilogue_overlap_sa_regular.s
++++ kernels/panel-controls/epilogue_overlap_panel_regular.s
+@@ -848,16 +848,32 @@
+ s_waitcnt lgkmcnt(0) // explicit compact-scale LDS publication
+ s_add_u32 m0, s97, 118784
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v213, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds   // SB panel round 0
++buffer_load_dwordx4 v[232:235], v213, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 // SB ordinary panel round 0
++s_waitcnt vmcnt(0) // explicit SB read complete
++v_add_u32 v236, m0, v197
++ds_write_b128 v236, v[232:235]
++s_waitcnt lgkmcnt(0) // explicit SB publication complete
+ s_add_u32 m0, s97, 122880
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v214, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds   // SB panel round 1
++buffer_load_dwordx4 v[232:235], v214, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 // SB ordinary panel round 1
++s_waitcnt vmcnt(0) // explicit SB read complete
++v_add_u32 v236, m0, v197
++ds_write_b128 v236, v[232:235]
++s_waitcnt lgkmcnt(0) // explicit SB publication complete
+ s_add_u32 m0, s97, 126976
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v215, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds   // SB panel round 2
++buffer_load_dwordx4 v[232:235], v215, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 // SB ordinary panel round 2
++s_waitcnt vmcnt(0) // explicit SB read complete
++v_add_u32 v236, m0, v197
++ds_write_b128 v236, v[232:235]
++s_waitcnt lgkmcnt(0) // explicit SB publication complete
+ s_add_u32 m0, s97, 131072
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v216, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 lds   // SB panel round 3
++buffer_load_dwordx4 v[232:235], v216, s[sgprSrdMXSB:sgprSrdMXSB+3], 0 offen offset:0 // SB ordinary panel round 3
++s_waitcnt vmcnt(0) // explicit SB read complete
++v_add_u32 v236, m0, v197
++ds_write_b128 v236, v[232:235]
++s_waitcnt lgkmcnt(0) // explicit SB publication complete
+ s_add_u32 m0, s94, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds   // B(0) a0 h0 (wide rows)

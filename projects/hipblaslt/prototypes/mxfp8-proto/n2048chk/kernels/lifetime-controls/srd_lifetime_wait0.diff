@@ -1,0 +1,322 @@
+--- kernels/fullwait-controls/epilogue_overlap_lgkm0.s
++++ kernels/lifetime-controls/srd_lifetime_wait0.s
+@@ -727,6 +727,7 @@
+ buffer_load_dwordx4 v[40:43], v192, s[88:91], 0 offen offset:3072   // W(0) kh1 i0 h1
+ buffer_load_dwordx4 v[44:47], v192, s[88:91], s92 offen offset:2048   // W(0) kh1 i1 h0
+ buffer_load_dwordx4 v[48:51], v192, s[88:91], s92 offen offset:3072   // W(0) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ buffer_load_dwordx4 v[160:163], v192, s[88:91], 0 offen offset:0   // W(1) kh0 i0 h0
+@@ -737,6 +738,7 @@
+ buffer_load_dwordx4 v[180:183], v192, s[88:91], 0 offen offset:3072   // W(1) kh1 i0 h1
+ buffer_load_dwordx4 v[184:187], v192, s[88:91], s92 offen offset:2048   // W(1) kh1 i1 h0
+ buffer_load_dwordx4 v[188:191], v192, s[88:91], s92 offen offset:3072   // W(1) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ v_and_b32 v193, 63, v0
+@@ -870,6 +872,7 @@
+ s_add_u32 m0, s94, 20480
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(0) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ s_add_u32 m0, s94, 24576
+@@ -890,6 +893,7 @@
+ s_add_u32 m0, s94, 45056
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(1) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ s_add_u32 m0, s94, 49152
+@@ -910,6 +914,7 @@
+ s_add_u32 m0, s94, 69632
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(2) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ s_add_u32 m0, s94, 73728
+@@ -930,6 +935,7 @@
+ s_add_u32 m0, s94, 94208
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(3) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_accvgpr_write_b32 a0, 0
+@@ -1064,6 +1070,7 @@
+ ds_read_b128 a[120:123], v202 offset:36864   // B(1) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[36:43], v[100:107], a[0:3], v220, v148 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[252:255], v192, s[88:91], s92 offen offset:3072   // W(2) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 a[124:127], v203 offset:36864   // B(1) j3 kh1 r1
+@@ -1100,6 +1107,7 @@
+ s_add_u32 m0, s94, 20480
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(4) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[44:51], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -1153,6 +1161,7 @@
+ ds_read_b128 v[124:127], v206 offset:12288   // B(2) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[176:183], a[96:103], a[0:3], v221, v151 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[48:51], v192, s[88:91], s92 offen offset:3072   // W(3) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 v[128:131], v207 offset:12288   // B(2) j3 kh1 r1
+@@ -1189,6 +1198,7 @@
+ s_add_u32 m0, s94, 45056
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(5) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[184:191], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -1242,6 +1252,7 @@
+ ds_read_b128 a[120:123], v206 offset:36864   // B(3) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[240:247], v[100:107], a[0:3], v220, v148 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[188:191], v192, s[88:91], s92 offen offset:3072   // W(4) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 a[124:127], v207 offset:36864   // B(3) j3 kh1 r1
+@@ -1278,6 +1289,7 @@
+ s_add_u32 m0, s94, 69632
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(6) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[248:255], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -1331,6 +1343,7 @@
+ ds_read_b128 v[124:127], v202 offset:12288   // B(4) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[36:43], a[96:103], a[0:3], v221, v151 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[252:255], v192, s[88:91], s92 offen offset:3072   // W(5) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 v[128:131], v203 offset:12288   // B(4) j3 kh1 r1
+@@ -1367,6 +1380,7 @@
+ s_add_u32 m0, s94, 94208
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(7) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[44:51], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -1420,6 +1434,7 @@
+ ds_read_b128 a[120:123], v202 offset:36864   // B(5) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[176:183], v[100:107], a[0:3], v220, v148 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[48:51], v192, s[88:91], s92 offen offset:3072   // W(6) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 a[124:127], v203 offset:36864   // B(5) j3 kh1 r1
+@@ -1456,6 +1471,7 @@
+ s_add_u32 m0, s94, 20480
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(8) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[184:191], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -1509,6 +1525,7 @@
+ ds_read_b128 v[124:127], v206 offset:12288   // B(6) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[240:247], a[96:103], a[0:3], v221, v151 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[188:191], v192, s[88:91], s92 offen offset:3072   // W(7) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 v[128:131], v207 offset:12288   // B(6) j3 kh1 r1
+@@ -1545,6 +1562,7 @@
+ s_add_u32 m0, s94, 45056
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(9) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[248:255], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -1598,6 +1616,7 @@
+ ds_read_b128 a[120:123], v206 offset:36864   // B(7) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[36:43], v[100:107], a[0:3], v220, v148 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[252:255], v192, s[88:91], s92 offen offset:3072   // W(8) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 a[124:127], v207 offset:36864   // B(7) j3 kh1 r1
+@@ -1634,6 +1653,7 @@
+ s_add_u32 m0, s94, 69632
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(10) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[44:51], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -1687,6 +1707,7 @@
+ ds_read_b128 v[124:127], v202 offset:12288   // B(8) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[176:183], a[96:103], a[0:3], v221, v151 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[48:51], v192, s[88:91], s92 offen offset:3072   // W(9) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 v[128:131], v203 offset:12288   // B(8) j3 kh1 r1
+@@ -1723,6 +1744,7 @@
+ s_add_u32 m0, s94, 94208
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(11) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[184:191], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -1776,6 +1798,7 @@
+ ds_read_b128 a[120:123], v202 offset:36864   // B(9) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[240:247], v[100:107], a[0:3], v220, v148 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[188:191], v192, s[88:91], s92 offen offset:3072   // W(10) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 a[124:127], v203 offset:36864   // B(9) j3 kh1 r1
+@@ -1812,6 +1835,7 @@
+ s_add_u32 m0, s94, 20480
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(12) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[248:255], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -1865,6 +1889,7 @@
+ ds_read_b128 v[124:127], v206 offset:12288   // B(10) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[36:43], a[96:103], a[0:3], v221, v151 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[252:255], v192, s[88:91], s92 offen offset:3072   // W(11) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 v[128:131], v207 offset:12288   // B(10) j3 kh1 r1
+@@ -1901,6 +1926,7 @@
+ s_add_u32 m0, s94, 45056
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(13) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[44:51], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -1954,6 +1980,7 @@
+ ds_read_b128 a[120:123], v206 offset:36864   // B(11) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[176:183], v[100:107], a[0:3], v220, v148 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[48:51], v192, s[88:91], s92 offen offset:3072   // W(12) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 a[124:127], v207 offset:36864   // B(11) j3 kh1 r1
+@@ -1990,6 +2017,7 @@
+ s_add_u32 m0, s94, 69632
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(14) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[184:191], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -2043,6 +2071,7 @@
+ ds_read_b128 v[124:127], v202 offset:12288   // B(12) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[240:247], a[96:103], a[0:3], v221, v151 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[188:191], v192, s[88:91], s92 offen offset:3072   // W(13) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 v[128:131], v203 offset:12288   // B(12) j3 kh1 r1
+@@ -2079,6 +2108,7 @@
+ s_add_u32 m0, s94, 94208
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(15) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[248:255], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -2135,6 +2165,7 @@
+ ds_read_b128 a[120:123], v202 offset:36864   // B(13) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[36:43], v[100:107], a[0:3], v220, v148 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[252:255], v192, s[88:91], s92 offen offset:3072   // W(14) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 a[124:127], v203 offset:36864   // B(13) j3 kh1 r1
+@@ -2171,6 +2202,7 @@
+ s_add_u32 m0, s94, 20480
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(16) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[44:51], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -2224,6 +2256,7 @@
+ ds_read_b128 v[124:127], v206 offset:12288   // B(14) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[176:183], a[96:103], a[0:3], v221, v151 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[48:51], v192, s[88:91], s92 offen offset:3072   // W(15) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 v[128:131], v207 offset:12288   // B(14) j3 kh1 r1
+@@ -2260,6 +2293,7 @@
+ s_add_u32 m0, s94, 45056
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(17) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[184:191], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -2313,6 +2347,7 @@
+ ds_read_b128 a[120:123], v206 offset:36864   // B(15) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[240:247], v[100:107], a[0:3], v220, v148 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[188:191], v192, s[88:91], s92 offen offset:3072   // W(16) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 a[124:127], v207 offset:36864   // B(15) j3 kh1 r1
+@@ -2349,6 +2384,7 @@
+ s_add_u32 m0, s94, 69632
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(18) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[248:255], v[140:147], a[44:47], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -2402,6 +2438,7 @@
+ ds_read_b128 v[124:127], v202 offset:12288   // B(16) j3 kh1 r0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[36:43], a[96:103], a[0:3], v221, v151 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[252:255], v192, s[88:91], s92 offen offset:3072   // W(17) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ ds_read_b128 v[128:131], v203 offset:12288   // B(16) j3 kh1 r1
+@@ -2438,6 +2475,7 @@
+ s_add_u32 m0, s94, 94208
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v217, s[sgprSrdB:sgprSrdB+3], s58 offen offset:0 lds   // B(19) a2 h1 (wide rows)
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[44:51], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -2506,6 +2544,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[32:35], v[176:183], v[132:139], a[32:35], v220, v150 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[36:39], v[184:191], v[132:139], a[36:39], v220, v150 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[48:51], v192, s[88:91], s92 offen offset:3072   // W(18) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[40:43], v[176:183], v[140:147], a[40:43], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+@@ -2575,6 +2614,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[32:35], v[240:247], a[128:135], a[32:35], v221, v153 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[36:39], v[248:255], a[128:135], a[36:39], v221, v153 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ buffer_load_dwordx4 v[188:191], v192, s[88:91], s92 offen offset:3072   // W(19) kh1 i1 h1
++s_waitcnt vmcnt(0) // diagnostic resource lifetime drain
+ s_add_u32 s88, s88, 4096
+ s_addc_u32 s89, s89, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[40:43], v[240:247], a[136:143], a[40:43], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0

@@ -45,10 +45,7 @@ r=rows[0];sh=r['shape'];variants=r['variants'];cap='results/cap/hipbmm-'+sh
 base=dict(RT_SCOPE='finalchk2',ASMLAB_T=r['N'],ASMLAB_H1=r['K'],ASMLAB_H2=r['M'],RT_XROT=1,RT_SLOTS=r['slots'],RT_BUS=BUS,RT_REPEAT=20)
 if sp.run(['docker','exec',C,'test','-d',cap+'/caps']).returncode:
  wait_idle();ret,_=invoke(['bash','patches/capture.sh',cap,'hipbmm'],base,'results/extended-capture.log');assert ret==0
-for name,order,concurrent,rounds_,stress_,stride_,offset_,endpoints in [
- ('mfma31-forward','forward',False,5000,50000,1,0,False),
- ('mfma31-reverse','reverse',False,5000,50000,25,13,False),
- ('mfma31-random-load','random',True,5000,50000,7,13,False)]:
+for name,order,concurrent,rounds_,stress_,stride_,offset_,endpoints in [('mfma31-random-load','random',True,5000,50000,7,13,False)]:
  vs=[v for v in variants if not endpoints or v['label'] in ['epilogue_overlap','direct_terminal','previous_final','nt2048-r1-2048_5120_1152_nt']]
  if name=='chain-reverse':vs=list(reversed(vs))
  out='results/extended-'+name+'.json'

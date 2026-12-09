@@ -10,7 +10,7 @@ expected=json.loads((W/'specs/full-ci-file-manifest.json').read_text())
 for n,h in expected['files'].items():assert sha(P/n)==h,n
 for n,target in expected['symlinks'].items():assert str((P/n).readlink())==target,(n,target)
 assert sorted(str(p) for p in Path('/opt').glob('rocm*'))==['/opt/rocm']
-audit=dict(ci_run=46930039836,therock='38faae63e02b7050279a6897528409631a50b700',rocm='10.3.0.dev0',prefix='/opt/rocm',installed_files=len(expected['files']),manifest_sha256=sha(W/'specs/full-ci-file-manifest.json'),libamdhip64_sha256=sha(P/'lib/libamdhip64.so'),libhipblaslt_sha256=sha(P/'lib/libhipblaslt.so'),installation_method='All 297 pinned CI archives downloaded directly, SHA256 verified, flattened with pinned TheRock tools into task-owned executable host tmpfs; every installed file and symlink checked',versions={})
+audit=dict(ci_run=46930039836,therock='38faae63e02b7050279a6897528409631a50b700',rocm='10.3.0.dev0',prefix='/opt/rocm',installed_files=len(expected['files']),manifest_sha256=sha(W/'specs/full-ci-file-manifest.json'),libamdhip64_sha256=sha(P/'lib/libamdhip64.so'),libhipblaslt_sha256=sha(P/'lib/libhipblaslt.so'),installation_method='Reused mi355prep shared read-only full-CI prefix; all 55767 installed files and symlinks verified against the pinned manifest',versions={})
 for n,cmd in [('hipcc',[str(P/'bin/hipcc'),'--version']),('clang',[str(P/'llvm/bin/clang'),'--version'])]:
  r=subprocess.run(cmd,text=True,capture_output=True);audit['versions'][n]=dict(returncode=r.returncode,output=r.stdout+r.stderr)
 (W/'results/full-ci-install-audit.json').write_text(json.dumps(audit,indent=2)+'\n')
