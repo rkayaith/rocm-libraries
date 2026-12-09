@@ -243,6 +243,8 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
       requiredParametersTemp.discard("Mxfp8GenKernargPreloadLoads")
     if not state.get("Mxfp8GenLeanEpilogue", False):
       requiredParametersTemp.discard("Mxfp8GenLeanEpilogue")
+    else:
+      requiredParametersTemp.add("Mxfp8GenLeanEpilogue")
     if not state.get("Mxfp8GenEpilogueTrim", False):
       requiredParametersTemp.discard("Mxfp8GenEpilogueTrim")
     if not state.get("Mxfp8GenOutputStoreHint", False):

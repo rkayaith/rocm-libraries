@@ -144,6 +144,11 @@ def emitCaseSchedule(writer, kernel, end):
                 compute(tile)
                 if tile == 0:
                     weightLoad(4)
+        if kernel.get("Mxfp8GenLeanEpilogue", False):
+            # The fixed five-tile arm stores before the generic tail/store
+            # setup, with its own pooled pointer/SRD leases. Runtime guards
+            # preserve the shared post-loop fallback for other epilogues.
+            module.add(writer.emitMxfp8LeanEpilogue(kernel, early=True))
         if writer.states.postLoopStoreInNll:
             module.add(SMovB32(dst=sgpr("PostLoopFusedStore"),src=0,
                 comment="shared post-loop epilogue owns the store"))

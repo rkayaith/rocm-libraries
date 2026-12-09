@@ -18708,7 +18708,7 @@ class KernelWriterAssembly(KernelWriter):
     module.add(done)
     return module
 
-  def emitMxfp8LeanEpilogue(self, kernel, guarded=True):
+  def emitMxfp8LeanEpilogue(self, kernel, guarded=True, early=False):
     """Whole 32x32 tile store from the generator's D tiles and pooled resources.
 
     PyTorch output is [tokens, features]; descriptor dimension 0 is features.
@@ -18728,14 +18728,14 @@ class KernelWriterAssembly(KernelWriter):
     argOffset = self.argLoader.getOffset()
     assert names[:4] == ["AddressScaleA", "AddressScaleB", "AddressScaleAlphaVec", "AddressBias"]
     assert sizes[:4] == [2, 2, 2, 2]
-    with (contextlib.nullcontext() if guarded else self.allocTmpSgpr(4, alignment=2, tag="mxfp8LeanPointers")) as st, \
-         (contextlib.nullcontext() if guarded else self.allocTmpSgpr(4, alignment=4, tag="mxfp8LeanSrd")) as sr, \
+    with (contextlib.nullcontext() if guarded and not early else self.allocTmpSgpr(8 if early else 4, alignment=2, tag="mxfp8LeanPointers")) as st, \
+         (contextlib.nullcontext() if guarded and not early else self.allocTmpSgpr(4, alignment=4, tag="mxfp8LeanSrd")) as sr, \
          self.allocTmpSgpr(2, alignment=2, tag="mxfp8LeanScratch") as scratch:
-      ptrA = self.sgprs["AddressScaleA"] if guarded else st.idx
-      ptrB = self.sgprs["AddressScaleB"] if guarded else st.idx+2
-      sav = self.sgprs["AddressScaleAlphaVec"] if guarded else sr.idx
-      bias = self.sgprs["AddressBias"] if guarded else sr.idx+2
-      srd = self.sgprs["SrdD"] if guarded else sr.idx
+      ptrA = self.sgprs["AddressScaleA"] if guarded and not early else st.idx
+      ptrB = self.sgprs["AddressScaleB"] if guarded and not early else st.idx+2
+      sav = st.idx+4 if early else (self.sgprs["AddressScaleAlphaVec"] if guarded else sr.idx)
+      bias = st.idx+6 if early else (self.sgprs["AddressBias"] if guarded else sr.idx+2)
+      srd = self.sgprs["SrdD"] if guarded and not early else sr.idx
       off, scale = scratch.idx, scratch.idx
       v = self.vgprPool.checkOutAligned(16, 4, tag="mxfp8LeanEpilogue")
       vals, pack, addr, tmp, alpha = v, v+8, v+12, v+13, v+15
@@ -18767,7 +18767,9 @@ class KernelWriterAssembly(KernelWriter):
       module.add(SCmpEQU32(src0=sgpr(off), src1=0))
       if guarded:
         module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
-      if not guarded:
+      if early:
+        module.add(self.argLoader.loadKernArg(ptrA, "KernArgAddress", sgprOffset=hex(argOffset), dword=8))
+      elif not guarded:
         module.add(self.argLoader.loadKernArg(ptrA, "KernArgAddress", sgprOffset=hex(argOffset), dword=2))
         module.add(self.argLoader.loadKernArg(ptrB, "KernArgAddress", sgprOffset=hex(argOffset+8), dword=2))
       module.add(SWaitCnt(kmcnt=0, comment="lean epilogue pointers"))
