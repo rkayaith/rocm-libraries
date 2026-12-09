@@ -8197,11 +8197,11 @@ class LogicalScheduler:
         self.build_nll()
         self.build_tailloop_pgr0()
 
-        emitter._mxfp8Preloop = kernel.get("Mxfp8GenKernargPreloadLoads", False)
+        emitter._mxfp8Preloop = kernel.get("Mxfp8GenKernargPreloadLoads", False) and not kernel.get("Mxfp8GenSpecializedPrologue",False)
         emitter.populate(self._preloop_emitted, unroll_iter=0)
-        emitter._mxfp8Preloop = False
-        if kernel.get("Mxfp8GenKernargPreloadLoads", False):
+        if emitter._mxfp8Preloop:
             writer.sgprPool.checkIn(writer.sgprs["Mxfp8EarlyA"])
+        emitter._mxfp8Preloop = False
 
         self._emitted_per_unroll = []
         self._ngll_per_unroll = []

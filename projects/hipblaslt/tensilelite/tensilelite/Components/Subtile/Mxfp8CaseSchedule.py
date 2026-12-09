@@ -32,9 +32,15 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
     tiSA, tiSB = writer.states.mxsa.tileInfo, writer.states.mxsb.tileInfo
     dtiles = writer.states.d.tileInfo.vgprTiles
     stageBytes = kernel["_Mxfp8GenStageBytes"]
+    kernargEarly = bool(entry and entry.get("direct",False) and kernel.get("Mxfp8GenKernargPreloadLoads",False))
+    # Separate A SRD: normal SrdA aliases the deferred StreamK arguments,
+    # which the entry guard still needs after early loads have issued.
+    earlyA = writer.sgprPool.checkOutAligned(4,4,tag="mxfp8EarlyRingA") if kernargEarly else None
     def srd(tc, offset=0, size=1):
         # SRD aliases are declared by the ordinary preloop after the early
         # entry. Resolve through the generator's allocation, not forward .set.
+        if tc == "A" and earlyA is not None:
+            return sgpr(earlyA+offset,size)
         name = "Srd"+tc
         return sgpr(writer.sgprs[name]+offset, size) if entry else sgpr(name+("+%u"%offset if offset else ""),size)
 
@@ -85,9 +91,19 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
         if entry and entry.get("direct", False):
             rawFallback = Label(writer.labels.getNameInc("Mxfp8PreloadFallback"), "")
             pre = entry["preload"]
+            # The pool may reuse incoming Y/Z system SGPRs as scratch. Check
+            # them before any temporary scalar writes; X remains WorkGroup0.
+            rawWg = pre + writer.states.numSgprPreload
+            for reg in [rawWg+1,rawWg+2]:
+                module.add(SCmpEQU32(src0=sgpr(reg),src1=0))
+                module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
             for reg, value in [(pre,1),(pre+4,4096),(pre+5,32),(pre+6,1),(pre+7,1280),(pre+2,0x40010001),(pre+3,128)]:
                 module.add(SMovB32(dst=sgpr(stage), src=value))
                 module.add(SCmpEQU32(src0=sgpr(reg), src1=sgpr(stage)))
+                module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
+            if kernargEarly:
+                rawWg = pre + writer.states.numSgprPreload
+                module.add(SCmpLtU32(src0=sgpr(rawWg),src1=128))
                 module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
             module.add(SAddU32(dst=sgpr("KernArgAddress"), src0=sgpr("KernArgAddress"), src1=entry["commonBytes"]))
             module.add(SAddCU32(dst=sgpr("KernArgAddress+1"), src0=sgpr("KernArgAddress+1"), src1=0))
@@ -164,10 +180,22 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
                 setupWeights()
             else:
                 module.add(laneSetup)
+            if kernargEarly:
+                rawWg = entry["preload"] + writer.states.numSgprPreload
+                module.add(SMovB32(dst=sgpr("WorkGroup0"),src=sgpr(rawWg)))
+                module.add(SMulI32(dst=sgpr(stage),src0=sgpr(rawWg),src1=40960))
+                module.add(SAddU32(dst=srd("A"),src0=sgpr("AddressA"),src1=sgpr(stage)))
+                module.add(SAddCU32(dst=srd("A",1),src0=sgpr("AddressA+1"),src1=0))
+                module.add(SMovB32(dst=srd("A",2),src=40960))
+                module.add(SMovB32(dst=srd("A",3),src="Srd127_96"))
+                module.add(SNop(waitState=4,comment="early preshuffled A SRD"))
+                for tile in range(3):
+                    weightLoad(tile)
+                module.add(laneSetup)
             module.add(SWaitCnt(kmcnt=0))
             pre = entry["preload"]
             rawWg = pre + writer.states.numSgprPreload
-            for reg, value in [(entry["argType"],0),(entry["gemms"],1),(pre+2,0x40010001),(pre+3,128),(rawWg+1,0),(rawWg+2,0),
+            for reg, value in [*([] if kernargEarly else [(entry["argType"],0),(entry["gemms"],1)]),(pre+2,0x40010001),(pre+3,128),
                     *[(n,v) for n,v in [("SizeI",4096),("SizeJ",32),("SizesSum",1280),("StrideA0I",1280),("StrideB1J",1280),("StrideD1J",4096),("Beta",0),("Alpha",0x3f800000)]],
                     *[(entry["sk"][n],v) for n,v in [("ItersPerTile",5),("SKItersPerWG",5),("skGrid",128)]]]:
                 module.add(SMovB32(dst=sgpr(stage), src=value))
@@ -185,12 +213,14 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             for n,v in [("WorkGroup1",0),("WorkGroup2",0),("ArgType",0),("StreamKLocalStart",0),("StreamKLocalEnd",5),("LoopCounterL",5)]:
                 module.add(SMovB32(dst=sgpr(n), src=v))
             for tc, mult, records in [("A",40960,0x10000000),("B",0,39936),("MXSA",1280,256),("MXSB",0,256)]:
+                if tc == "A" and kernargEarly:
+                    continue
                 module.add(SMulI32(dst=sgpr(stage), src0=sgpr("WorkGroup0"), src1=mult))
                 module.add(SAddU32(dst=srd(tc), src0=sgpr("Address"+tc), src1=sgpr(stage)))
                 module.add(SAddCU32(dst=srd(tc,1), src0=sgpr("Address"+tc+"+1"), src1=0))
                 module.add(SMovB32(dst=srd(tc,2), src=records))
                 module.add(SMovB32(dst=srd(tc,3), src="Srd127_96"))
-                if tc == "A" and trim:
+                if tc == "A" and trim and not kernargEarly:
                     module.add(SNop(waitState=4, comment="early A SRD -> VMEM"))
                     for tile in range(3):
                         weightLoad(tile)
@@ -200,7 +230,8 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             for reg in tile.regList.indices:
                 module.add((VMovB32 if tile.regList.is_vgpr else VAccvgprWrite)(
                     dst=(vgpr if tile.regList.is_vgpr else accvgpr)(reg), src=0))
-        module.add(SMovB32(dst=srd("A",2), src=hex(0x10000000)))
+        if not kernargEarly:
+            module.add(SMovB32(dst=srd("A",2), src=hex(0x10000000)))
         if not (entry and trim):
             setupWeights()
 
@@ -287,6 +318,11 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
                 compute(tile)
                 if tile == 0:
                     weightLoad(4)
+        if earlyA is not None:
+            # The final weight read has drained; the lean store may reuse
+            # this SRD lease, avoiding the PLSIN0 102-SGPR limit.
+            writer.sgprPool.checkIn(earlyA)
+            earlyA = None
         if kernel.get("Mxfp8GenLeanEpilogue", False):
             # The fixed five-tile arm stores before the generic tail/store
             # setup, with its own pooled pointer/SRD leases. Runtime guards
@@ -301,7 +337,10 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
     for reg in ([weights,scratch] if lrPrefetch else [weights,operands,scratch]):
         writer.vgprPool.checkIn(reg)
     module.add(fallback)
+    if earlyA is not None:
+        writer.sgprPool.checkIn(earlyA)
     if rawFallback is not None:
+        module.add(SWaitCnt(vlcnt=0,comment="drain early ring loads before fallback reuses operand leases"))
         # Direct entry already converted the argument pointer. Its deferred
         # guard failure rejoins after the ordinary preload conversion.
         module.add(SBranch(labelName=entry["ready"].getLabelName()))

@@ -4025,7 +4025,7 @@ class KernelWriterAssembly(KernelWriter):
             break
           self.states.preloadGuard.append(tmpSgpr)
 
-      if kernel.get("Mxfp8GenKernargPreloadLoads", False):
+      if kernel.get("Mxfp8GenKernargPreloadLoads", False) and not kernel.get("Mxfp8GenSpecializedPrologue", False):
         module.add(self.defineSgpr("Mxfp8EarlyA", 1))
         moduleArgs.add(SMovB32(dst=sgpr("Mxfp8EarlyA"), src=0))
 
@@ -4132,7 +4132,7 @@ class KernelWriterAssembly(KernelWriter):
           self._mxfp8PreloadEntryModule = Module("Mxfp8 direct preload entry")
           moduleArgs.add(self._mxfp8PreloadEntryModule)
 
-        if kernel.get("Mxfp8GenKernargPreloadLoads", False):
+        if kernel.get("Mxfp8GenKernargPreloadLoads", False) and not kernel.get("Mxfp8GenSpecializedPrologue", False):
           moduleArgs.add(SMovB32(dst=sgpr("Mxfp8EarlyA"), src=0))
         # Common args preload
         preloadSgprStartIdx = self.states.rpga
@@ -4179,7 +4179,7 @@ class KernelWriterAssembly(KernelWriter):
             preloadMoves.add(SMovB32(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum), src=sgpr(preloadSgprStartIdx+i), comment="move preload data to correct sgpr"))
             i += 1
         moduleArgs.add(preloadMoves)
-        if kernel.get("Mxfp8GenKernargPreloadLoads", False):
+        if kernel.get("Mxfp8GenKernargPreloadLoads", False) and not kernel.get("Mxfp8GenSpecializedPrologue", False):
           moduleArgs.add(self.emitMxfp8KernargPreloadLoads(kernel, preloadSgprStartIdx, sgprArgType, sgprPackedArgs, sgprNumsOfGemm))
         if kernel.get("Mxfp8GenSpecializedPrologue", False):
           # A Module placeholder is populated once the normal subtile pools
