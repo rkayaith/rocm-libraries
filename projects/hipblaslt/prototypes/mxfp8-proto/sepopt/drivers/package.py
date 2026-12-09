@@ -19,10 +19,20 @@ for rel in paths:
  p=W/rel;copy(p)
  for suffix in ['.diff','.before-hazards.s']:
   if p.with_suffix(suffix).exists():copy(p.with_suffix(suffix))
-for p in (W/'results').glob('sepopt-*.json'):copy(p)
+accepted=None
+if (W/'results.json').exists():
+ accepted=set()
+ for r in json.loads((W/'results.json').read_text())['shapes']:
+  for rel in r['run_files']:
+   accepted.add(rel);accepted.add(rel.removesuffix('.json')+'-gate.json')
+for p in (W/'results').glob('sepopt-*.json'):
+ if accepted is None or str(p.relative_to(W)) in accepted:copy(p)
+if accepted is not None:
+ for p in (D/'results').glob('sepopt-*.json'):
+  if str(p.relative_to(D)) not in accepted:p.unlink()
 for p in (W/'results/validation').glob('*.json'):copy(p)
 for p in (W/'results').glob('gpu*/**/*.json'):
- if '/cap/' not in str(p):copy(p)
+ if '/cap/' not in str(p) and not p.name.startswith('sepopt-') and 'validation' not in p.parts:copy(p)
 for name in ['static.json','regeneration.json','contract-audit.json','wide-regeneration.diff']:
  if (W/'results'/name).exists():copy(W/'results'/name)
 print('PACKAGED',D)
