@@ -644,11 +644,15 @@ def _lraTileAssignmentScaleSwizzled_legacy(writer, kernel):
   tiB_ = writer.states.mxsb.tileInfo
   module.addComment0("LR Offset Calculation for Scale Tensors")
   wavesize = kernel["WavefrontSize"]
-  waveIdVgpr = writer.vgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_waveIdVgpr")
-  module.add(VLShiftRightB32(dst=vgpr(waveIdVgpr), shiftHex=hex(wavesize.bit_length()-1), src=vgpr("Serial"), comment="scale: waveId"))
-  _applyScaleWavePartitionLROffset(module, writer, kernel, tiA_, waveIdVgpr)
-  _applyScaleWavePartitionLROffset(module, writer, kernel, tiB_, waveIdVgpr)
-  writer.vgprPool.checkIn(waveIdVgpr)
+  if kernel.get("Mxfp8GenFullUnroll",False) and kernel["NumThreads"]==kernel["WavefrontSize"]:
+    for ti in (tiA_,tiB_):
+      module.add(VMovB32(dst=vgpr(ti.sharedVgprLROffset[0]),src=0,comment="native one-wave scale partition"))
+  else:
+    waveIdVgpr = writer.vgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_waveIdVgpr")
+    module.add(VLShiftRightB32(dst=vgpr(waveIdVgpr), shiftHex=hex(wavesize.bit_length()-1), src=vgpr("Serial"), comment="scale: waveId"))
+    _applyScaleWavePartitionLROffset(module, writer, kernel, tiA_, waveIdVgpr)
+    _applyScaleWavePartitionLROffset(module, writer, kernel, tiB_, waveIdVgpr)
+    writer.vgprPool.checkIn(waveIdVgpr)
   laneOffset = writer.vgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_laneOffset")
   module.add(VAndB32(dst=vgpr(laneOffset), src0=vgpr("Serial"), src1=wavesize-1, comment="scale: laneId"))
   if mxSubtileCompact(kernel, 'MXSA'):
@@ -835,6 +839,11 @@ def globalReadScalePtrUpdates(tc, writer, kernel, holdOnLastIter=False):
 def globalReadScaleSwizzledDTLInitCommonSgpr(writer, kernel):
   module = Module()
 
+  if kernel.get("Mxfp8GenFullUnroll",False) and kernel["NumThreads"]==kernel["WavefrontSize"]:
+    for tc,base in (("MXSA",writer.ldsStartOffsetMXSA),("MXSB",writer.ldsStartOffsetMXSB)):
+      module.add(SMovB32(dst=sgpr("LocalWriteBaseAddr"+tc),src=base))
+      module.add(SMovB32(dst=sgpr("Swap"+tc),src=base^(base+writer.ldsTotalSize)))
+    return module
   wavesize = kernel["WavefrontSize"]
   vgprWaveId = writer.vgprPool.checkOut(1, tag="globalReadScaleSwizzledDTLInitCommonSgpr_vgprWaveId")
   module.addComment0("Compute shared offsets used by m0 in DTL loads")

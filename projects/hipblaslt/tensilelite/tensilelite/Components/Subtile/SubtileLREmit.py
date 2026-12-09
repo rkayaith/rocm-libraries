@@ -256,6 +256,8 @@ def _applyWavePartitionLROffset(module, writer, kernel, tileInfo):
   loadRatioGR == 1.0: 2x2 config, each wave loads half of the subtile
   loadRatioGR == 0.5: 4x1 for A , 1x4 for B. Split in 4 subtiles groups
   """
+  if kernel.get("Mxfp8GenFullUnroll",False) and kernel["NumThreads"]==kernel["WavefrontSize"]:
+    return
   tc = tileInfo.tc
 
   # TDM handles wave partitioning via descriptors
