@@ -1,0 +1,43 @@
+{
+  "32_1280_4096": {
+    "stores": {
+      "flags": {
+        "st": "nt"
+      },
+      "before_label": "scales",
+      "reason": "Removed the early NonTemporalD hint row: it adds no gain beyond the paired spread before the one-wave tile. The needed hint change is measured separately after the generated one-wave row, where the interaction gives its full benefit."
+    },
+    "epilogue": {
+      "flags": {
+        "a1": "0",
+        "nops": "1"
+      },
+      "before_label": "scales",
+      "reason": "MIArchVgpr and alpha elision are inherited from the generated parent. The remaining first-MFMA zero/zero-bias trim adds no gain beyond measurement noise; it is removed from descendants."
+    },
+    "no_entry_prefetch": {
+      "flags": {
+        "lrp": "0"
+      },
+      "before_label": "scales",
+      "reason": "Native PLR1 already overlaps next-tile half-0 reads. Moving half-1 reads earlier adds no gain beyond the paired spread; descendants use native placement."
+    },
+    "entry_window": {
+      "flags": {},
+      "before_label": "no_entry_register_weights",
+      "reason": "The two-early-tile entry schedule is slower by 0.183 us (0.003 us paired spread) in the preliminary run and has no later dependency; the final stops before it."
+    },
+    "partial_lds_wait": {
+      "flags": {},
+      "before_label": "no_entry_register_weights",
+      "retain_label": true,
+      "reason": "Partial lgkmcnt waits preserve native PLR1 placement but add no gain: +0.004 us with 0.005 us paired spread across the final three orders. No later step needs them."
+    },
+    "lookahead_only": {
+      "flags": {},
+      "before_label": "no_entry_register_weights",
+      "retain_label": true,
+      "reason": "Native PGR2 already supplies the three-tile register window. The explicit three-tile lookahead has the same normalized fast-path instructions as register_weights, and no later step needs a separate row."
+    }
+  }
+}

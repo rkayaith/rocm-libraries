@@ -1,0 +1,24 @@
+{
+  "32_1280_4096": {
+    "ring_step": {
+      "description": "lds-ring: retain separate LDS stages for the fixed whole-K body and issue mapped loads with native PGR2 spreading and PLR1 reads"
+    },
+    "unroll_generated": {
+      "required_by": "ring_step: the fixed whole-K LDS schedule consumes the straight-line generated tile sequence."
+    },
+    "specialized_preload_entry": {
+      "description": "specialized-prologue at the hardware preload entry: guarded closed-form setup with no weight load before the remaining argument wait"
+    },
+    "no_entry_activation": {
+      "description": "activation-lookahead: issue activations three tiles ahead instead of native PGR2\u2019s two-tile distance"
+    },
+    "no_entry_allcu": {
+      "description": "all-cu-tile: generated MT16x32x256 one-wave parent, 256 workgroups, with preceding loop/layout hooks reapplied",
+      "required_by": "preshuffle_lds and no_entry_register_weights: their inherited generated one-wave geometry supplies 256 workgroups; the store-hint interaction is isolated in the following row."
+    },
+    "preshuffle_lds": {
+      "required_by": "no_entry_register_weights: the direct register-delivery path consumes the COL16_4R16 format; this row isolates the layout change through LDS."
+    },
+    "epilogue_trim_decision": "Removed: inherited MIArchVgpr and generated fused alpha elision leave only zero initialization/zero-bias changes; paired controls show no additional gain beyond noise."
+  }
+}
