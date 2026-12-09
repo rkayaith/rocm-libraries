@@ -1,0 +1,124 @@
+--- kernels/32_1280_8192-lr.s
++++ kernels/32_1280_8192-trim.s
+@@ -553,6 +553,50 @@
+ s_mov_b32 s73, 0 // generated ABI has no activation argument
+ s_mov_b32 s92, 1280 // guarded StrideA0I = StrideB1J = scale group span
+ v_mov_b32 v[vgprSerial], v0
++// a: DTV lane offset (16*1280*wave + 256*(lane/16) + 16*(lane%16)) before the wait
++v_lshrrev_b32 v208, 6, v[vgprSerial]
++s_mov_b32 s93, 20480
++v_mul_lo_u32 v208, s93, v208
++v_and_b32 v100, 63, v[vgprSerial]
++v_lshrrev_b32 v101, 4, v100
++v_lshlrev_b32 v101, 8, v101
++v_and_b32 v100, 15, v100
++v_lshlrev_b32 v100, 4, v100
++v_add3_u32 v208, v208, v100, v101
++s_waitcnt lgkmcnt(0) // kernargs
++s_mov_b32 s91, 0
++s_mov_b32 s[sgprWorkGroup0], s13 // a: save WG ids before SrdA (s12-s15) overwrites s13-s15
++s_mov_b32 s[sgprWorkGroup1], s14
++s_mov_b32 s[sgprWorkGroup2], s15
++s_mul_i32 s94, s[sgprWorkGroup0], 40960 // a: wg * 32 * 1280
++s_add_u32 s[12+0], s[sgprAddressA+0], s94
++s_addc_u32 s[12+1], s[sgprAddressA+1], 0
++s_mul_i32 s90, s[sgprSizeI], s[sgprStrideA0I]
++s_sub_u32 s[12+2], s90, s94 // bounded by the A tensor
++s_mov_b32 s[12+3], Srd127_96
++s_nop 4 // a: SRD just written
++/* DTV A tile 0 -> v[128:143] */
++buffer_load_dwordx4 v[128:131], v208, s[12:12+3], 0 offen offset:0 nt
++buffer_load_dwordx4 v[132:135], v208, s[12:12+3], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[136:139], v208, s[12:12+3], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[140:143], v208, s[12:12+3], 0 offen offset:3072 nt
++s_add_u32 s[12], s[12], 4096
++s_addc_u32 s[12+1], s[12+1], 0
++/* DTV A tile 1 -> v[144:159] */
++buffer_load_dwordx4 v[144:147], v208, s[12:12+3], 0 offen offset:0 nt
++buffer_load_dwordx4 v[148:151], v208, s[12:12+3], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[152:155], v208, s[12:12+3], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[156:159], v208, s[12:12+3], 0 offen offset:3072 nt
++s_add_u32 s[12], s[12], 4096
++s_addc_u32 s[12+1], s[12+1], 0
++/* DTV A tile 2 -> v[160:175] */
++buffer_load_dwordx4 v[160:163], v208, s[12:12+3], 0 offen offset:0 nt
++buffer_load_dwordx4 v[164:167], v208, s[12:12+3], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[168:171], v208, s[12:12+3], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[172:175], v208, s[12:12+3], 0 offen offset:3072 nt
++s_add_u32 s[12], s[12], 4096
++s_addc_u32 s[12+1], s[12+1], 0
++/* b: per-lane setup under the first weight loads */
+ v_lshrrev_b32 v1, 6, v[vgprSerial]
+ s_nop 1 // VALU write -> readfirstlane hazard
+ v_readfirstlane_b32 s93, v1
+@@ -711,11 +755,9 @@
+ v_lshlrev_b32 v210, 2, v210
+ v_lshrrev_b32 v211, 6, v[vgprSerial]
+ v_lshl_add_u32 v210, v211, 4, v210
+-s_lshl_b32 s93, s13, 5
++s_lshl_b32 s93, s[sgprWorkGroup0], 5
+ v_add_u32 v210, s93, v210
+ v_add_lshl_u32 v209, v209, v210, 1
+-s_waitcnt lgkmcnt(0) // kernargs
+-s_mov_b32 s91, 0
+ s_or_b32 s91, s91, s76 // h: no scaleA/B, SAV, bias
+ s_or_b32 s91, s91, s77 // h: no scaleA/B, SAV, bias
+ s_or_b32 s91, s91, s78 // h: no scaleA/B, SAV, bias
+@@ -760,7 +802,6 @@
+ s_cmp_eq_u32 s91, 0
+ s_cbranch_scc0 label_FPW_Fallback
+ s_mov_b32 s56, 20480 // B soffset (16 rows), independent of LR temps
+-s_mov_b32 s[sgprWorkGroup0], s13
+ s_mov_b32 s[sgprWorkGroup1], 0
+ s_mov_b32 s[sgprWorkGroup2], 0
+ s_mov_b32 s[sgprArgType], 0
+@@ -771,11 +812,6 @@
+ s_mov_b32 s[sgprLoopCounterL], 5
+ s_mov_b32 s[sgprStridesMXSA], s92
+ s_mov_b32 s[sgprStridesMXSB], s92
+-s_mul_i32 s94, s[sgprWorkGroup0], 40960 // wg0 * 32 * 1280
+-s_add_u32 s[12+0], s[sgprAddressA+0], s94
+-s_addc_u32 s[12+1], s[sgprAddressA+1], 0
+-s_mov_b32 s[12+2], 0x10000000
+-s_mov_b32 s[12+3], Srd127_96
+ s_mov_b64 s[76:76+1], s[sgprAddressB:sgprAddressB+1]
+ s_mov_b32 s[76+2], 39936 // 31*1280 + 256
+ s_mov_b32 s[76+3], Srd127_96
+@@ -791,8 +827,19 @@
+ s_mov_b32 s62, BufferOOB
+ s_mov_b32 s63, Srd127_96
+ s_mov_b32 s90, 1 // h: fast path (outside generated SrdB)
+-s_branch label_FPW_Sched
++v_accvgpr_write acc0, 0                            // initD zero-src v0
++v_accvgpr_write acc1, 0                            // initD zero-src v1
++v_accvgpr_write acc2, 0                            // initD zero-src v2
++v_accvgpr_write acc3, 0                            // initD zero-src v3
++v_accvgpr_write acc4, 0                            // initD zero-src v4
++v_accvgpr_write acc5, 0                            // initD zero-src v5
++v_accvgpr_write acc6, 0                            // initD zero-src v6
++v_accvgpr_write acc7, 0                            // initD zero-src v7
++s_branch label_FPW_AfterA
+ label_FPW_Fallback:
++s_mov_b32 s13, s[sgprWorkGroup0] // a: restore WG ids for the generic code
++s_mov_b32 s14, s[sgprWorkGroup1]
++s_mov_b32 s15, s[sgprWorkGroup2]
+ s_trap 2 // strict: fast path not taken
+ s_mov_b32 s[sgprWorkGroup0+0], s13                 // restore workgroup id
+ s_mov_b32 s[sgprWorkGroup0+1], s14                 // restore workgroup id
+@@ -2547,7 +2594,7 @@
+ s_mov_b32 s[sgprOrigLoopCounter], s[sgprLoopCounterL] // copy loop counter
+ // Agprs used for D mma tile 0: [0, 1, 2, 3]
+ // Agprs used for D mma tile 1: [4, 5, 6, 7]
+-/* ===== s4096 FlyDSL-style schedule: d3lfehrg ===== */
++/* ===== s4096 FlyDSL-style schedule: d3lfehrabg ===== */
+ s_mov_b32 s56, s13 // generated B soffset
+ s_cmp_eq_u32 s[sgprLoopCounterL], 5
+ s_cbranch_scc0 label_DV_Fallback
+@@ -2593,6 +2640,7 @@
+ buffer_load_dwordx4 v[172:175], v208, s[12:12+3], 0 offen offset:3072 nt
+ s_add_u32 s[12], s[12], 4096
+ s_addc_u32 s[12+1], s[12+1], 0
++label_FPW_AfterA:
+ /* B + scales tile 0 -> stage 0 */
+ s_mov_b32 s96, 0
+ s_add_u32 s99, s[sgprLocalWriteBaseAddrB], s96 // stage B base
