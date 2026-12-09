@@ -2814,6 +2814,9 @@ class Solution(collections.abc.Mapping):
     if state.get("Mxfp8GenSpecializedPrologue", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
       reject(state, printRejectionReason, "Mxfp8GenSpecializedPrologue requires Mxfp8GenPreshuffleRegisters exact-config schedule")
       return
+    if state.get("Mxfp8GenLdsReadPrefetch", False) and not state.get("Mxfp8GenPreshuffleRegisters", False):
+      reject(state, printRejectionReason, "Mxfp8GenLdsReadPrefetch requires Mxfp8GenPreshuffleRegisters exact-config schedule")
+      return
     if state.get("Mxfp8GenPreshuffleRegisters", False) or state.get("Mxfp8GenKernargPreloadLoads", False) or state.get("Mxfp8GenLeanEpilogue", False) or state.get("Mxfp8GenOutputStoreHint", False) or state.get("Mxfp8GenEpilogueTrim", False):
       pt = state["ProblemType"]
       matches = (

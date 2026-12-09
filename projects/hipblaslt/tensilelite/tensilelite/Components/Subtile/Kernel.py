@@ -1776,6 +1776,10 @@ def mainLoop(writer, kernel):
   if kernel.get("Mxfp8GenPreshuffleRegisters", False):
     from .Mxfp8CaseSchedule import emitCaseSchedule
     mxfp8ScheduleEnd = Label(writer.labels.getNameInc("Mxfp8CaseScheduleEnd"), "")
+    if kernel.get("Mxfp8GenLdsReadPrefetch", False):
+      regs = sorted({r for t in scheduler.vgprTilesB for r in t.regList.indices})
+      assert len(regs) >= 32 and regs[:32] == list(range(regs[0], regs[0]+32))
+      writer._mxfp8CaseBBase = regs[0]
     module.add(emitCaseSchedule(writer, kernel, mxfp8ScheduleEnd))
     if kernel.get("Mxfp8GenSpecializedPrologue", False):
       writer._mxfp8EntryModule.add(emitCaseSchedule(writer, kernel, mxfp8ScheduleEnd, entry=writer._mxfp8EntryArgs))

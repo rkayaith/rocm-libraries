@@ -231,6 +231,10 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
         state["GlobalSplitU"] = "M" if (state["GlobalSplitU"] > 1 or state["GlobalSplitU"] == -1) else state["GlobalSplitU"]
 
     requiredParametersTemp = set(requiredParameters.union(["GlobalSplitU"]))
+    if not state.get("Mxfp8GenLdsReadPrefetch", False):
+      requiredParametersTemp.discard("Mxfp8GenLdsReadPrefetch")
+    else:
+      requiredParametersTemp.add("Mxfp8GenLdsReadPrefetch")
     if not state.get("Mxfp8GenSpecializedPrologue", False):
       requiredParametersTemp.discard("Mxfp8GenSpecializedPrologue")
     else:

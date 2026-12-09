@@ -39,10 +39,14 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
         return sgpr(writer.sgprs[name]+offset, size) if entry else sgpr(name+("+%u"%offset if offset else ""),size)
 
     ring = kernel.get("Mxfp8GenLdsRing", False)
+    lrPrefetch = kernel.get("Mxfp8GenLdsReadPrefetch", False)
     # All live operand/register leases come from the writer's pools. No
     # assumption about the baseline allocator's numerical assignment.
     weights = writer.vgprPool.checkOutAligned(80, 4, tag="mxfp8CaseWeights")
-    operands = writer.vgprPool.checkOutAligned(32, 4, tag="mxfp8CaseActivations")
+    # The generic scheduler's B tile leases stay live through this arm;
+    # reuse them rather than renting a third activation operand buffer.
+    operands = writer._mxfp8CaseBBase if lrPrefetch else writer.vgprPool.checkOutAligned(32, 4, tag="mxfp8CaseActivations")
+    alt = writer.vgprPool.checkOutAligned(34, 4, tag="mxfp8CaseAlternateLR") if lrPrefetch else None
     scratch = writer.vgprPool.checkOut(17 if entry else 9, tag="mxfp8CaseAddresses")
     aAddr, lane, tmp = scratch, scratch+1, scratch+2
     bases = [scratch+3+i for i in range(4)]
@@ -188,6 +192,8 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
                 advance(tc,256)
 
         def compute(tile):
+            b = alt if lrPrefetch and tile % 2 else operands
+            sa, sb = (alt+32,alt+33) if lrPrefetch and tile % 2 else (scaleA,scaleB)
             module.addComment0("tile %u" % tile)
             module.add(SWaitCnt(vlcnt=[28,26,20,4,0][tile] if ring else 0))
             module.add(SBarrier())
@@ -197,14 +203,14 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             for dst, src in zip(bases, original):
                 module.add(VAddU32(dst=vgpr(dst),src0=sgpr(stage),src1=vgpr(src)))
             for i in range(8):
-                module.add(DSLoadB128(dst=vgpr(operands+4*i,4),src=vgpr(bases[i%2]),
+                module.add(DSLoadB128(dst=vgpr(b+4*i,4),src=vgpr(bases[i%2]),
                     ds=DSModifiers(offset=2048*(i//2))))
-            module.add(DSLoadB32(dst=vgpr(scaleA),src=vgpr(bases[2]),ds=DSModifiers(offset=0)))
-            module.add(DSLoadB32(dst=vgpr(scaleB),src=vgpr(bases[3]),ds=DSModifiers(offset=0)))
+            module.add(DSLoadB32(dst=vgpr(sa),src=vgpr(bases[2]),ds=DSModifiers(offset=0)))
+            module.add(DSLoadB32(dst=vgpr(sb),src=vgpr(bases[3]),ds=DSModifiers(offset=0)))
             module.add(SWaitCnt(dscnt=0, kmcnt=0))
             # The branch's odd-M tile scale fetch is an aligned pair read.
             # Each wave's selector rotates its own group's scale bytes.
-            for ti, reg in [(tiSA, scaleA), (tiSB, scaleB)]:
+            for ti, reg in [(tiSA, sa), (tiSB, sb)]:
                 selector = (sel if ti is tiSA else None) if entry else getattr(ti, "_scalePermSelVgpr", None)
                 if selector is not None and ti.scaleMode == "perm":
                     module.add(VPermB32(dst=vgpr(reg), src0=vgpr(reg),
@@ -215,11 +221,12 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
                     dt=dtiles[n];alias=vgpr if dt.regList.is_vgpr else accvgpr
                     module.add(MXMFMAInstruction(instType=InstType.INST_F8,accType=InstType.INST_F32,
                         variant=[16,16,128,1],acc=alias(dt.regList.indices[0],4),
-                        a=vgpr(weights+16*tile+8*k,8),b=vgpr(operands+16*k+8*n,8),
-                        acc2=alias(dt.regList.indices[0],4),mxsa=vgpr(scaleA),mxsb=vgpr(scaleB),
+                        a=vgpr(weights+16*tile+8*k,8),b=vgpr(b+16*k+8*n,8),
+                        acc2=alias(dt.regList.indices[0],4),mxsa=vgpr(sa),mxsb=vgpr(sb),
                         vop3=VOP3PModifiers(op_sel=[0,n],op_sel_hi=[k,k])))
-            module.add(SNop(waitState=7))
-            module.add(SNop(waitState=7,comment="MFMA source WAR before reuse"))
+            if not lrPrefetch or tile == 4:
+                module.add(SNop(waitState=7))
+                module.add(SNop(waitState=7,comment="MFMA source WAR before reuse"))
 
         if ring:
             # Three tiles of weight lookahead, all activation/scale stages
@@ -251,7 +258,9 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             module.add(SMovB32(dst=sgpr("PostLoopFusedStore"),src=0,
                 comment="shared post-loop epilogue owns the store"))
         module.add(SBranch(labelName=end.getLabelName()))
-    for reg in [weights,operands,scratch]:
+    if alt is not None:
+        writer.vgprPool.checkIn(alt)
+    for reg in ([weights,scratch] if lrPrefetch else [weights,operands,scratch]):
         writer.vgprPool.checkIn(reg)
     module.add(fallback)
     return module
