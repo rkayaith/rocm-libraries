@@ -23,8 +23,8 @@
   .amdhsa_system_vgpr_workitem_id 0
   .amdhsa_float_denorm_mode_32 3
   .amdhsa_float_denorm_mode_16_64 3
-  .amdhsa_user_sgpr_count 13
-  .amdhsa_user_sgpr_kernarg_preload_length 11
+  .amdhsa_user_sgpr_count 2
+  .amdhsa_user_sgpr_kernarg_preload_length 0
   .amdhsa_user_sgpr_kernarg_preload_offset 0
 .end_amdhsa_kernel
 .text
@@ -315,6 +315,22 @@ amdhsa.kernels:
 .end_amdgpu_metadata
 Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_SAB_SAV_UserArgs_MT32x32x256_MI16x16x1_SN_LDSB0_AFC0_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS0_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT1_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PLSIN1_PAP0_PGL0_PGR2_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_4_1_WGMXCC1_WQS0:
 label_ASM_Start:  /// Main body of the asm kernel
+/* s5120 preload=0: no kernarg preload; load the preload dwords + fast-path kernel arguments, one wait */
+s_mov_b32 s13, s2 // WG ids (system SGPRs follow the 2 user SGPRs)
+s_mov_b32 s14, s3
+s_mov_b32 s15, s4
+s_load_dwordx2 s[2:3], s[0:1], 0
+s_load_dwordx8 s[4:11], s[0:1], 8
+s_load_dword s12, s[0:1], 40
+s_add_u32 s86, s0, 0x10
+s_addc_u32 s87, s1, 0
+s_load_dword s23, s[86:87], 28
+s_load_dwordx16 s[24:39], s[86:87], 32
+s_load_dwordx16 s[40:55], s[86:87], 96
+s_load_dwordx8 s[68:75], s[86:87], 160 // scaleA/B, SAV, bias pointers (guarded zero)
+s_mov_b32 s67, 0 // combined-branch ABI has no activation argument
+s_waitcnt lgkmcnt(0)
+s_branch label_Preload_Offset_Start
 .macro V_MAGIC_DIV vgprDstIdx:req, dividend:req, magicNumber:req, magicShift:req, magicA:req
     v_mul_hi_u32 v[\vgprDstIdx+1], \dividend, \magicNumber
     v_mul_lo_u32 v[\vgprDstIdx+0], \dividend, \magicA
@@ -522,7 +538,7 @@ s_nop 0
 s_nop 0
 s_nop 0
 label_Preload_Offset_Start:
-/* ===== s5120 fast path: waves=2 pre=0 la=1 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=0 sp=0 st=nt a1=0 vacc=0 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb= lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */
+/* ===== s5120 fast path: waves=2 pre=0 la=1 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=0 cs=0 sp=0 st=nt a1=0 vacc=0 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb= lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */
 s_mov_b32 s92, 0
 s_xor_b32 s94, s2, 1
 s_or_b32 s92, s92, s94
@@ -540,13 +556,6 @@ s_xor_b32 s94, s5, 128
 s_or_b32 s92, s92, s94
 s_cmp_eq_u32 s92, 0
 s_cbranch_scc0 label_FP_Fallback_Pre // preloaded args differ: generic code, nothing issued
-s_add_u32 s86, s0, 0x10
-s_addc_u32 s87, s1, 0
-s_load_dword s23, s[86:87], 28
-s_load_dwordx16 s[24:39], s[86:87], 32
-s_load_dwordx16 s[40:55], s[86:87], 96
-s_load_dwordx8 s[68:75], s[86:87], 160 // scaleA/B, SAV, bias pointers (guarded zero)
-s_load_dword s67, s[86:87], 208 // activation type (guarded zero)
 s_mul_i32 s94, s13, 40960 // wg * rows * K (units: wg * waves * units * 4 KB)
 s_add_u32 s88, s10, s94
 s_addc_u32 s89, s11, 0

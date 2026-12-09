@@ -203,7 +203,7 @@ KP = f's[{K0}:{K1}]'
 KLOADS = [f's_add_u32 s{K0}, s0, 0x10', f's_addc_u32 s{K1}, s1, 0', f's_load_dword s23, {KP}, 28',
           f's_load_dwordx16 s[24:39], {KP}, 32', f's_load_dwordx16 s[40:55], {KP}, 96',
           f's_load_dwordx8 s[68:75], {KP}, 160 // scaleA/B, SAV, bias pointers (guarded zero)',
-          f's_load_dword s67, {KP}, 208 // activation type (guarded zero)']
+          's_mov_b32 s67, 0 // combined-branch ABI has no activation argument']
 if PL12:
     # preloaded s2..s13 = dwords 4..15: M, N, batch, K, A address, MXSA address, X address, SX address; WG id in s14.
     # Move them to the stock preload positions (s6 M, s9 K, s[10:11] A, s12 MXSA lo, s13 WG) and the SRD bases.

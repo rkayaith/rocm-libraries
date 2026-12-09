@@ -749,6 +749,36 @@ s_mov_b64 s[60:61], s[48:49] // SrdD
 s_mov_b32 s62, BufferOOB
 s_mov_b32 s63, Srd127_96
 s_mov_b32 s56, 32768 // B +16 rows soffset
+/* weights K tile 2 -> LDS, generated row-major DTL */
+v_lshrrev_b32 v5, 6, v0
+s_nop 1
+v_readfirstlane_b32 s94, v5
+s_lshl_b32 s94, s94, 11
+s_add_u32 m0, s94, 90112
+buffer_load_dwordx4 v9, s[88:91], 0 offen offset:0 nt lds
+s_add_u32 m0, s94, 91136
+buffer_load_dwordx4 v20, s[88:91], 0 offen offset:0 nt lds
+s_add_u32 m0, s94, 94080
+buffer_load_dwordx4 v9, s[88:91], 0 offen offset:128 nt lds
+s_add_u32 m0, s94, 95104
+buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
+s_add_u32 s88, s88, 256
+s_addc_u32 s89, s89, 0
+/* weights K tile 3 -> LDS, generated row-major DTL */
+v_lshrrev_b32 v5, 6, v0
+s_nop 1
+v_readfirstlane_b32 s94, v5
+s_lshl_b32 s94, s94, 11
+s_add_u32 m0, s94, 98304
+buffer_load_dwordx4 v9, s[88:91], 0 offen offset:0 nt lds
+s_add_u32 m0, s94, 99328
+buffer_load_dwordx4 v20, s[88:91], 0 offen offset:0 nt lds
+s_add_u32 m0, s94, 102272
+buffer_load_dwordx4 v9, s[88:91], 0 offen offset:128 nt lds
+s_add_u32 m0, s94, 103296
+buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
+s_add_u32 s88, s88, 256
+s_addc_u32 s89, s89, 0
 s_lshr_b32 s94, s93, 2 // 0x100*wave
 s_add_u32 m0, s94, 0x1000
 s_nop 0 // hazfix: m0-ldsdma
@@ -848,36 +878,6 @@ s_nop 0 // hazfix: m0-ldsdma
 buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
 s_add_u32 s76, s76, 256
 s_addc_u32 s77, s77, 0
-/* weights K tile 2 -> LDS, generated row-major DTL */
-v_lshrrev_b32 v5, 6, v0
-s_nop 1
-v_readfirstlane_b32 s94, v5
-s_lshl_b32 s94, s94, 11
-s_add_u32 m0, s94, 90112
-buffer_load_dwordx4 v9, s[88:91], 0 offen offset:0 nt lds
-s_add_u32 m0, s94, 91136
-buffer_load_dwordx4 v20, s[88:91], 0 offen offset:0 nt lds
-s_add_u32 m0, s94, 94080
-buffer_load_dwordx4 v9, s[88:91], 0 offen offset:128 nt lds
-s_add_u32 m0, s94, 95104
-buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
-s_add_u32 s88, s88, 256
-s_addc_u32 s89, s89, 0
-/* weights K tile 3 -> LDS, generated row-major DTL */
-v_lshrrev_b32 v5, 6, v0
-s_nop 1
-v_readfirstlane_b32 s94, v5
-s_lshl_b32 s94, s94, 11
-s_add_u32 m0, s94, 98304
-buffer_load_dwordx4 v9, s[88:91], 0 offen offset:0 nt lds
-s_add_u32 m0, s94, 99328
-buffer_load_dwordx4 v20, s[88:91], 0 offen offset:0 nt lds
-s_add_u32 m0, s94, 102272
-buffer_load_dwordx4 v9, s[88:91], 0 offen offset:128 nt lds
-s_add_u32 m0, s94, 103296
-buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
-s_add_u32 s88, s88, 256
-s_addc_u32 s89, s89, 0
 /* weights K tile 4 -> LDS, generated row-major DTL */
 v_lshrrev_b32 v5, 6, v0
 s_nop 1
@@ -893,7 +893,7 @@ s_add_u32 m0, s94, 111488
 buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
 s_add_u32 s88, s88, 256
 s_addc_u32 s89, s89, 0
-s_waitcnt vmcnt(32) // weights + B/scales of K tile 0
+s_waitcnt vmcnt(24) // weights + B/scales of K tile 0
 s_barrier // both waves' B/scale loads of K tile 0
 /* B + scales K tile 6 -> stage 6 */
 s_add_u32 m0, s66, 49152
@@ -943,7 +943,7 @@ s_add_u32 m0, s94, 119680
 buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
 s_add_u32 s88, s88, 256
 s_addc_u32 s89, s89, 0
-s_waitcnt vmcnt(36) // weights + B/scales of K tile 1
+s_waitcnt vmcnt(28) // weights + B/scales of K tile 1
 s_barrier // both waves' B/scale loads of K tile 1
 /* B + scales K tile 7 -> stage 7 */
 s_add_u32 m0, s66, 57344
@@ -1001,7 +1001,7 @@ s_add_u32 m0, s94, 127872
 buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
 s_add_u32 s88, s88, 256
 s_addc_u32 s89, s89, 0
-s_waitcnt vmcnt(24) // weights + B/scales of K tile 2
+s_waitcnt vmcnt(32) // weights + B/scales of K tile 2
 s_barrier // both waves' B/scale loads of K tile 2
 v_add_u32 v5, 90112, v17
 v_add_u32 v6, 90112, v23
@@ -1044,7 +1044,7 @@ s_add_u32 m0, s94, 136064
 buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
 s_add_u32 s88, s88, 256
 s_addc_u32 s89, s89, 0
-s_waitcnt vmcnt(24) // weights + B/scales of K tile 3
+s_waitcnt vmcnt(32) // weights + B/scales of K tile 3
 s_barrier // both waves' B/scale loads of K tile 3
 v_add_u32 v5, 98304, v17
 v_add_u32 v6, 98304, v23

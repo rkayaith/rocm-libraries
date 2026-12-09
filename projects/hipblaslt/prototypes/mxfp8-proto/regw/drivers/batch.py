@@ -52,7 +52,7 @@ for r in rows:
  base=['python','patches/rt.py','check',cap,'--out'];required={v['label'] for v in variants}|{'flydsl'}
  for mode in ['tail','head','negative']:
   out=f'results/validation/{tag}-{mode}.json'
-  if (W/out).exists() and json.loads((W/out).read_text()).get('validation_pass') and record_matches(json.loads((W/out).read_text()),variants):continue
+  if (W/out).exists() and json.loads((W/out).read_text()).get('validation_pass') and record_matches(json.loads((W/out).read_text()),variants) and set(json.loads((W/out).read_text())['check'])==required:continue
   wait_idle();e=dict(env,RT_SLOTS=4)
   if mode!='negative':e['RT_GUARD']='X,SX,W,SW:0'
   if mode=='head':e['RT_GUARD_HEAD']=1
@@ -72,7 +72,7 @@ for r in rows:
    out=f'results/{tag}-'+('long' if long else 'std')+f'-r{i+1}.json';gate=out.replace('.json','-gate.json');mode='ptime' if long else 'time';runner='patches/sustained.py' if long else 'patches/rt.py'
    if (W/out).exists() and (W/gate).exists() and json.loads((W/gate).read_text()).get('pass_'):
     d=json.loads((W/out).read_text())
-    if d.get('slots')==r['slots'] and record_matches(d,variants):
+    if d.get('slots')==r['slots'] and record_matches(d,variants) and set(d['timing'])==set(labels)|{'sacL','sacR'}:
      med.append(d['timing']['flydsl']['median_us']);power.append(d['telemetry']['power_w']['max']);spreads.append(abs(d['timing']['sacL']['median_us']-d['timing']['sacR']['median_us']));norders=6 if max(spreads)>1 else 3;continue
    for attempt in range(1,21):
     before=wait_idle();e=dict(env,RT_ORDER=','.join(order));ret,ss=invoke(['python',runner,mode,cap,'--out',out,'--num','30',*args],e,out.replace('.json',f'-attempt{attempt}.log'));time.sleep(3)

@@ -113,10 +113,10 @@
  s_addc_u32 s89, s89, 0
  v_and_b32 v100, 63, v0 // lane
  v_and_b32 v101, 7, v100 // col
-@@ -808,26 +856,62 @@
- buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
- s_add_u32 s76, s76, 256
- s_addc_u32 s77, s77, 0
+@@ -709,19 +757,43 @@
+ s_mov_b32 s62, BufferOOB
+ s_mov_b32 s63, Srd127_96
+ s_mov_b32 s56, 32768 // B +16 rows soffset
 -/* weights K tile 2 -> v[160:175] */
 -buffer_load_dwordx4 v[160:163], v20, s[88:91], 0 offen offset:0 nt
 -buffer_load_dwordx4 v[164:167], v20, s[88:91], 0 offen offset:1024 nt
@@ -167,6 +167,12 @@
 +buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
 +s_add_u32 s88, s88, 256
  s_addc_u32 s89, s89, 0
+ s_lshr_b32 s94, s93, 2 // 0x100*wave
+ s_add_u32 m0, s94, 0x1000
+@@ -822,12 +894,24 @@
+ buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+ s_add_u32 s76, s76, 256
+ s_addc_u32 s77, s77, 0
 -/* weights K tile 4 -> v[192:207] */
 -buffer_load_dwordx4 v[192:195], v20, s[88:91], 0 offen offset:0 nt
 -buffer_load_dwordx4 v[196:199], v20, s[88:91], 0 offen offset:1024 nt
@@ -192,7 +198,7 @@
 +buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
 +s_add_u32 s88, s88, 256
  s_addc_u32 s89, s89, 0
- s_waitcnt vmcnt(32) // weights + B/scales of K tile 0
+ s_waitcnt vmcnt(24) // weights + B/scales of K tile 0
  s_barrier // both waves' B/scale loads of K tile 0
 @@ -846,6 +930,12 @@
  buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
@@ -236,7 +242,7 @@
 +buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
 +s_add_u32 s88, s88, 256
  s_addc_u32 s89, s89, 0
- s_waitcnt vmcnt(36) // weights + B/scales of K tile 1
+ s_waitcnt vmcnt(28) // weights + B/scales of K tile 1
  s_barrier // both waves' B/scale loads of K tile 1
 @@ -882,6 +984,12 @@
  buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
@@ -280,7 +286,7 @@
 +buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
 +s_add_u32 s88, s88, 256
  s_addc_u32 s89, s89, 0
- s_waitcnt vmcnt(24) // weights + B/scales of K tile 2
+ s_waitcnt vmcnt(32) // weights + B/scales of K tile 2
  s_barrier // both waves' B/scale loads of K tile 2
 +v_add_u32 v5, 90112, v17
 +v_add_u32 v6, 90112, v23
@@ -320,7 +326,7 @@
 +buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
 +s_add_u32 s88, s88, 256
  s_addc_u32 s89, s89, 0
- s_waitcnt vmcnt(24) // weights + B/scales of K tile 3
+ s_waitcnt vmcnt(32) // weights + B/scales of K tile 3
  s_barrier // both waves' B/scale loads of K tile 3
 +v_add_u32 v5, 98304, v17
 +v_add_u32 v6, 98304, v23

@@ -1,15 +1,63 @@
 --- previous
 +++ 32_1280_8192-kernarg_loads.s
-@@ -522,7 +522,7 @@
+@@ -23,8 +23,8 @@
+   .amdhsa_system_vgpr_workitem_id 0
+   .amdhsa_float_denorm_mode_32 3
+   .amdhsa_float_denorm_mode_16_64 3
+-  .amdhsa_user_sgpr_count 2
+-  .amdhsa_user_sgpr_kernarg_preload_length 0
++  .amdhsa_user_sgpr_count 13
++  .amdhsa_user_sgpr_kernarg_preload_length 11
+   .amdhsa_user_sgpr_kernarg_preload_offset 0
+ .end_amdhsa_kernel
+ .text
+@@ -315,22 +315,6 @@
+ .end_amdgpu_metadata
+ Cijk_Alik_Bljk_F8BS_MXAE8B32_MXBE8B32_BH_Bias_SAB_SAV_UserArgs_MT32x32x256_MI16x16x1_SN_LDSB0_AFC0_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM32_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA1_DTLB1_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS0_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA16_GRVWB16_GSU0_GSUAMB_GLS0_HPLR0_ISA950_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVWn1_LWPMn1_MIAV0_MIWT1_2_MXLIBL_MXSFHPS_MO40_MGRIPM3_NTn1_NTA4_NTB0_NTC0_NTD4_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PXCCM0_PLSIN1_PAP0_PGL0_PGR2_PLR1_PKA1_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW4_SKFTR0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSSK_TLDS1_TLDSMn1_ULSGRO0_USL0_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS64_WASG_WG32_4_1_WGMXCC1_WQS0:
+ label_ASM_Start:  /// Main body of the asm kernel
+-/* s5120 preload=0: no kernarg preload; load the preload dwords + fast-path kernel arguments, one wait */
+-s_mov_b32 s13, s2 // WG ids (system SGPRs follow the 2 user SGPRs)
+-s_mov_b32 s14, s3
+-s_mov_b32 s15, s4
+-s_load_dwordx2 s[2:3], s[0:1], 0
+-s_load_dwordx8 s[4:11], s[0:1], 8
+-s_load_dword s12, s[0:1], 40
+-s_add_u32 s86, s0, 0x10
+-s_addc_u32 s87, s1, 0
+-s_load_dword s23, s[86:87], 28
+-s_load_dwordx16 s[24:39], s[86:87], 32
+-s_load_dwordx16 s[40:55], s[86:87], 96
+-s_load_dwordx8 s[68:75], s[86:87], 160 // scaleA/B, SAV, bias pointers (guarded zero)
+-s_mov_b32 s67, 0 // combined-branch ABI has no activation argument
+-s_waitcnt lgkmcnt(0)
+-s_branch label_Preload_Offset_Start
+ .macro V_MAGIC_DIV vgprDstIdx:req, dividend:req, magicNumber:req, magicShift:req, magicA:req
+     v_mul_hi_u32 v[\vgprDstIdx+1], \dividend, \magicNumber
+     v_mul_lo_u32 v[\vgprDstIdx+0], \dividend, \magicA
+@@ -538,7 +522,7 @@
  s_nop 0
  s_nop 0
  label_Preload_Offset_Start:
--/* ===== s5120 fast path: du=256 waves=2 pre=0 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=0 sp=0 st=nt a1=0 vacc=0 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=3 ord= dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */
+-/* ===== s5120 fast path: waves=2 pre=0 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=0 cs=0 sp=0 st=nt a1=0 vacc=0 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=8192 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */
 +/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=0 sp=0 st=nt a1=0 vacc=0 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpol= xchg=0 bvg=0 agate=0 agsel=all bramp= prio= wprio= early= ldw=0 ldla= ===== */
  s_mov_b32 s92, 0
  s_xor_b32 s94, s2, 1
  s_or_b32 s92, s92, s94
-@@ -586,6 +586,63 @@
+@@ -556,6 +540,13 @@
+ s_or_b32 s92, s92, s94
+ s_cmp_eq_u32 s92, 0
+ s_cbranch_scc0 label_FP_Fallback_Pre // preloaded args differ: generic code, nothing issued
++s_add_u32 s86, s0, 0x10
++s_addc_u32 s87, s1, 0
++s_load_dword s23, s[86:87], 28
++s_load_dwordx16 s[24:39], s[86:87], 32
++s_load_dwordx16 s[40:55], s[86:87], 96
++s_load_dwordx8 s[68:75], s[86:87], 160 // scaleA/B, SAV, bias pointers (guarded zero)
++s_mov_b32 s67, 0 // combined-branch ABI has no activation argument
+ s_mul_i32 s94, s13, 40960 // wg * rows * K (units: wg * waves * units * 4 KB)
+ s_add_u32 s88, s10, s94
+ s_addc_u32 s89, s11, 0
+@@ -595,6 +586,63 @@
  v_lshl_add_u32 v104, v105, 11, v104
  v_lshl_add_u32 v17, v102, 4, v104
  v_lshl_add_u32 v23, v103, 4, v104
@@ -73,7 +121,41 @@
  v_and_b32 v100, 63, v0 // lane
  v_and_b32 v101, 7, v100 // col
  v_lshrrev_b32 v102, 3, v100 // row
-@@ -821,63 +878,6 @@
+@@ -621,7 +669,7 @@
+ v_lshl_or_b32 v102, v103, 2, v102 // c0
+ v_xor_b32 v103, 4, v102 // c1
+ v_lshlrev_b32 v104, 7, v101
+-v_add_u32 v104, 0x2000, v104
++v_add_u32 v104, 8192, v104
+ v_lshl_add_u32 v8, v102, 4, v104 // B LR offset 0
+ v_lshl_add_u32 v10, v103, 4, v104 // B LR offset 1
+ v_lshrrev_b32 v12, 4, v0
+@@ -631,9 +679,9 @@
+ v_and_b32 v101, 63, v0
+ v_lshlrev_b32 v101, 2, v101
+ v_bfe_u32 v13, v0, 6, 1 // wave byte
+-s_mov_b32 s94, 0x4000
++s_mov_b32 s94, 16384
+ v_add3_u32 v13, v13, v101, s94 // MXSA LR offset
+-v_add_u32 v16, 0x4800, v101 // MXSB LR offset
++v_add_u32 v16, 18432, v101 // MXSB LR offset
+ v_and_b32 v21, 15, v0
+ v_mul_u32_u24 v21, 8192, v21
+ v_bfe_u32 v101, v0, 4, 2
+@@ -649,9 +697,9 @@
+ s_nop 1 // VALU write -> readfirstlane
+ v_readfirstlane_b32 s93, v101
+ s_lshl_b32 s93, s93, 10
+-s_add_u32 s66, s93, 0x2000 // LWB B (own role)
+-s_add_u32 s65, s93, 0x4000 // LWB MXSA
+-s_add_u32 s64, s93, 0x4800 // LWB MXSB
++s_add_u32 s66, s93, 8192 // LWB B (own role)
++s_add_u32 s65, s93, 16384 // LWB MXSA
++s_add_u32 s64, s93, 18432 // LWB MXSB
+ s_waitcnt lgkmcnt(0) // kernargs
+ s_mov_b32 s92, 0
+ s_or_b32 s92, s92, s68 // no scaleA/B, SAV, bias
+@@ -830,63 +878,6 @@
  s_addc_u32 s81, s81, 0
  s_add_u32 s84, s84, 256
  s_addc_u32 s85, s85, 0
@@ -137,7 +219,7 @@
  /* weights K tile 3 -> LDS, generated row-major DTL */
  v_lshrrev_b32 v5, 6, v0
  s_nop 1
-@@ -916,7 +916,7 @@
+@@ -925,7 +916,7 @@
  buffer_load_dwordx4 v20, s[88:91], 0 offen offset:128 nt lds
  s_add_u32 s88, s88, 256
  s_addc_u32 s89, s89, 0
@@ -146,7 +228,7 @@
  s_barrier // both waves' B/scale loads of K tile 0
  v_add_u32 v5, 0, v17
  v_add_u32 v6, 0, v23
-@@ -943,7 +943,7 @@
+@@ -952,7 +943,7 @@
  v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[128:135], v[44:51], acc[4:7], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
  v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[136:143], v[52:59], acc[0:3], v18, v68 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
  v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[60:67], acc[4:7], v18, v68 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
@@ -155,7 +237,7 @@
  s_barrier // both waves' B/scale loads of K tile 1
  v_add_u32 v5, 20480, v17
  v_add_u32 v6, 20480, v23
-@@ -970,7 +970,7 @@
+@@ -979,7 +970,7 @@
  v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[144:151], v[78:85], acc[4:7], v102, v104 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
  v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[152:159], v[86:93], acc[0:3], v102, v104 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
  v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[94:101], acc[4:7], v102, v104 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0

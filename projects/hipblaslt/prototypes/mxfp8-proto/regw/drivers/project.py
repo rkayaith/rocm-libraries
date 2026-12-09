@@ -99,6 +99,12 @@ v_lshl_add_u32 v17, v102, 4, v104
 v_lshl_add_u32 v23, v103, 4, v104
 '''
  f=f[:start]+setup+f[end:]
+ # With CS but no SP the generated 20-KiB stages remain. The compact
+ # panel's original 0x1000 address overlaps restored stage-0 A weights.
+ # Put it in the unused expanded-MXSA region of stage 0 instead.
+ if not is128 and stage==20480 and 'cs=1' in f:
+  f=f.replace('v_add_u32 v13, 0x1000, v13 // compact MXSA LR offset','v_add_u32 v13, 0x4000, v13 // regw: compact MXSA panel in unused expanded-scale region')
+  f=f.replace('s_add_u32 m0, s94, 0x1000','s_add_u32 m0, s94, 0x4000')
  pat=r'/\* weights K tile (\d+) -> v\[(\d+):(\d+)\] \*/\n.*?s_addc_u32 s89, s89, 0[^\n]*\n'
  regs={}
  def load(m):
@@ -123,4 +129,18 @@ v_lshl_add_u32 v23, v103, 4, v104
  for key in ['amdhsa_group_segment_fixed_size']:
   before=re.sub(r'(\.'+key+r'\s+)\d+',lambda m:m[1]+str(size),before)
  before=re.sub(r'(\.group_segment_fixed_size:\s+)\d+',lambda m:m[1]+str(size),before)
+ return recount(before+f+after)
+
+
+def early_count(s,pre):
+ """Move early A loads only, preserving all original post-wait issue order."""
+ before,f,after=fastsplit(s)
+ pat=r'/\* weights K tile (\d+) -> v\[(\d+):(\d+)\] \*/\n.*?s_addc_u32 s89, s89, 0[^\n]*\n'
+ groups={int(m[1]):m[0] for m in re.finditer(pat,f,re.S)}
+ mark=f.index('s_waitcnt lgkmcnt(0) // kernargs')
+ early=[t for t,g in groups.items() if f.index(g)<mark]
+ assert early==list(range(len(early))) and pre>=len(early)
+ for t in range(len(early),pre):
+  g=groups[t];f=f.replace(g,'',1)
+  last=groups[t-1];i=f.index(last)+len(last);f=f[:i]+g+f[i:]
  return recount(before+f+after)
