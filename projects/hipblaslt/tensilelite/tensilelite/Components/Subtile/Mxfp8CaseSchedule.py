@@ -15,7 +15,7 @@ from rocisa.instruction import (
     SCBranchSCC0, SBranch, SWaitCnt, SBarrier, SNop,
     VAndB32, VLShiftRightB32, VLShiftLeftB32, VMulLOU32,
     VAddU32, VMovB32, VAccvgprWrite, VPermB32, VXorB32, VReadfirstlaneB32,
-    SMovB64, SMulI32, SCmpLtU32, SCmpEQU64,
+    SMovB64, SMulI32, SCmpLtU32, SCmpEQU64, SXorB32, SOrB32,
 )
 
 
@@ -109,10 +109,14 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             for reg in [rawWg+1,rawWg+2]:
                 module.add(SCmpEQU32(src0=sgpr(reg),src1=0))
                 module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
+            # Combine exact word predicates before branching. None of these
+            # checks needs SCC independently; one nonzero word rejects the arm.
+            module.add(SMovB32(dst=sgpr(base), src=0))
             for reg, value in [(pre,1),(pre+4,4096),(pre+5,32),(pre+6,1),(pre+7,1280),(pre+2,0x40010001),(pre+3,gridTiles)]:
-                module.add(SMovB32(dst=sgpr(stage), src=value))
-                module.add(SCmpEQU32(src0=sgpr(reg), src1=sgpr(stage)))
-                module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
+                module.add(SXorB32(dst=sgpr(stage), src0=sgpr(reg), src1=value))
+                module.add(SOrB32(dst=sgpr(base), src0=sgpr(base), src1=sgpr(stage)))
+            module.add(SCmpEQU32(src0=sgpr(base), src1=0))
+            module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
             if kernargEarly:
                 rawWg = pre + writer.states.numSgprPreload
                 module.add(SCmpLtU32(src0=sgpr(rawWg),src1=gridTiles))
@@ -207,20 +211,29 @@ def emitCaseSchedule(writer, kernel, end, entry=None):
             module.add(SWaitCnt(kmcnt=0))
             pre = entry["preload"]
             rawWg = pre + writer.states.numSgprPreload
-            for reg, value in [*([] if kernargEarly else [(entry["argType"],0),(entry["gemms"],1)]),(pre+2,0x40010001),(pre+3,gridTiles),
-                    *[(n,v) for n,v in [("SizeI",4096),("SizeJ",32),("SizesSum",1280),("StrideA0I",1280),("StrideB1J",1280),("StrideD1J",4096),("Beta",0),("Alpha",0x3f800000)]],
-                    *[(entry["sk"][n],v) for n,v in [("ItersPerTile",5),("SKItersPerWG",5),("skGrid",gridTiles)]]]:
-                module.add(SMovB32(dst=sgpr(stage), src=value))
-                module.add(SCmpEQU32(src0=sgpr(reg), src1=sgpr(stage)))
-                module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+            module.add(SMovB32(dst=sgpr(base), src=0))
+            # Direct-entry preload copies already establish dimensions and the
+            # common header. The deferred loads supply independent strides,
+            # alpha/beta, and StreamK ownership; retain those checks.
+            fields = [("StrideA0I",1280),("StrideB1J",1280),("StrideD1J",4096),("Beta",0),("Alpha",0x3f800000)]
+            if not entry.get("direct", False):
+                fields += [(entry["argType"],0),(entry["gemms"],1),(pre+2,0x40010001),(pre+3,gridTiles),("SizeI",4096),("SizeJ",32),("SizesSum",1280)]
+            fields += [(entry["sk"][n],v) for n,v in [("ItersPerTile",5),("SKItersPerWG",5),("skGrid",gridTiles)]]
+            for reg, value in fields:
+                module.add(SXorB32(dst=sgpr(stage), src0=sgpr(reg), src1=value))
+                module.add(SOrB32(dst=sgpr(base), src0=sgpr(base), src1=sgpr(stage)))
+            module.add(SCmpEQU32(src0=sgpr(base), src1=0))
+            module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
             module.add(SCmpLtU32(src0=sgpr(rawWg), src1=gridTiles))
             module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
             with writer.allocTmpSgpr(8, alignment=2, tag="mxfp8EntryEpilogueArgs") as ptr:
                 module.add(writer.argLoader.loadKernArg(ptr.idx, "KernArgAddress", sgprOffset=hex(writer.argLoader.getOffset()), dword=8))
                 module.add(SWaitCnt(kmcnt=0))
-                for i in range(4):
-                    module.add(SCmpEQU64(src0=sgpr(ptr.idx+2*i,2), src1=0))
-                    module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+                module.add(SMovB32(dst=sgpr(base), src=0))
+                for i in range(8):
+                    module.add(SOrB32(dst=sgpr(base), src0=sgpr(base), src1=sgpr(ptr.idx+i)))
+                module.add(SCmpEQU32(src0=sgpr(base), src1=0))
+                module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
             module.add(SMovB32(dst=sgpr("WorkGroup0"), src=sgpr(rawWg)))
             for n,v in [("WorkGroup1",0),("WorkGroup2",0),("ArgType",0),("StreamKLocalStart",0),("StreamKLocalEnd",5),("LoopCounterL",5)]:
                 module.add(SMovB32(dst=sgpr(n), src=v))
