@@ -1,0 +1,182 @@
+--- frozen/128_5120_1152-m128c_ed.s
++++ 128_5120_1152-m128c_ed.s
+@@ -930,31 +930,29 @@
+ ds_read_b128 v[56:59], v103 offset:0
+ ds_read_b128 v[60:63], v102 offset:2048
+ ds_read_b128 v[64:67], v103 offset:2048
+-ds_read_b32 v17, v12 offset:0 // MXSA
+-ds_read_b32 v19, v134 offset:0 // MXSB
++ds_read_b32 v192, v12 offset:0 // hand MXSA byte window, separate PLR scratch
++ds_read_b32 v194, v134 offset:0 // hand MXSB byte window, separate PLR scratch
++s_waitcnt lgkmcnt(0) // native current half0 operands
++v_mov_b32 v17, v192 // retain current PLR scale lifetime
++v_mov_b32 v19, v194 // retain current PLR scale lifetime
++s_nop 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ ds_read_b128 v[36:39], v100 offset:8192
+ ds_read_b128 v[40:43], v101 offset:8192
+ ds_read_b128 v[44:47], v100 offset:10240
+ ds_read_b128 v[48:51], v101 offset:10240
+-s_waitcnt lgkmcnt(4)
+ ds_read_b128 v[68:71], v102 offset:8192
+ ds_read_b128 v[72:75], v103 offset:8192
+ ds_read_b128 v[76:79], v102 offset:10240
+ ds_read_b128 v[80:83], v103 offset:10240
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[60:67], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[52:59], acc[4:7], v17, v19 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[28:35], v[60:67], acc[12:15], v17, v19 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_waitcnt lgkmcnt(0)
++s_waitcnt lgkmcnt(0) // native current half1 operands
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[36:43], v[68:75], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[76:83], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v17, v19 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v17, v19 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-s_nop 7
+-s_nop 7 // WAR: MFMA source reads before the next LDS read
+-s_waitcnt vmcnt(16) // K tile 1 landed (own loads)
+-s_waitcnt lgkmcnt(0)
+-s_barrier // K tile 1: all waves landed; previous stage consumed
++s_waitcnt vmcnt(16) // native next-half availability
++s_barrier
+ ds_read_b128 v[20:23], v104 offset:0
+ ds_read_b128 v[24:27], v105 offset:0
+ ds_read_b128 v[28:31], v104 offset:2048
+@@ -963,31 +961,35 @@
+ ds_read_b128 v[56:59], v107 offset:0
+ ds_read_b128 v[60:63], v106 offset:2048
+ ds_read_b128 v[64:67], v107 offset:2048
+-ds_read_b32 v17, v12 offset:256 // MXSA
+-ds_read_b32 v19, v134 offset:256 // MXSB
++ds_read_b32 v192, v12 offset:256 // hand MXSA byte window, separate PLR scratch
++ds_read_b32 v194, v134 offset:256 // hand MXSB byte window, separate PLR scratch
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[76:83], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v17, v19 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v17, v19 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* n128chain: native PLR/SPREAD end tile */
++s_nop 7
++s_nop 7 // WAR: MFMA source reads before the next LDS read
++s_waitcnt lgkmcnt(0) // native current half0 operands
++v_mov_b32 v17, v192 // retain current PLR scale lifetime
++v_mov_b32 v19, v194 // retain current PLR scale lifetime
++s_nop 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ ds_read_b128 v[36:39], v104 offset:8192
+ ds_read_b128 v[40:43], v105 offset:8192
+ ds_read_b128 v[44:47], v104 offset:10240
+ ds_read_b128 v[48:51], v105 offset:10240
+-s_waitcnt lgkmcnt(4)
+ ds_read_b128 v[68:71], v106 offset:8192
+ ds_read_b128 v[72:75], v107 offset:8192
+ ds_read_b128 v[76:79], v106 offset:10240
+ ds_read_b128 v[80:83], v107 offset:10240
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[60:67], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[52:59], acc[4:7], v17, v19 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[28:35], v[60:67], acc[12:15], v17, v19 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_waitcnt lgkmcnt(0)
++s_waitcnt lgkmcnt(0) // native current half1 operands
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[36:43], v[68:75], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[76:83], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v17, v19 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v17, v19 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-s_nop 7
+-s_nop 7 // WAR: MFMA source reads before the next LDS read
+-s_waitcnt vmcnt(4) // K tile 2 landed (own loads)
+-s_waitcnt lgkmcnt(0)
+-s_barrier // K tile 2: all waves landed; previous stage consumed
++s_waitcnt vmcnt(4) // native next-half availability
++s_barrier
+ ds_read_b128 v[20:23], v108 offset:0
+ ds_read_b128 v[24:27], v109 offset:0
+ ds_read_b128 v[28:31], v108 offset:2048
+@@ -996,31 +998,35 @@
+ ds_read_b128 v[56:59], v111 offset:0
+ ds_read_b128 v[60:63], v110 offset:2048
+ ds_read_b128 v[64:67], v111 offset:2048
+-ds_read_b32 v17, v12 offset:512 // MXSA
+-ds_read_b32 v19, v134 offset:512 // MXSB
++ds_read_b32 v192, v12 offset:512 // hand MXSA byte window, separate PLR scratch
++ds_read_b32 v194, v134 offset:512 // hand MXSB byte window, separate PLR scratch
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[76:83], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v17, v19 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v17, v19 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* n128chain: native PLR/SPREAD end tile */
++s_nop 7
++s_nop 7 // WAR: MFMA source reads before the next LDS read
++s_waitcnt lgkmcnt(0) // native current half0 operands
++v_mov_b32 v17, v192 // retain current PLR scale lifetime
++v_mov_b32 v19, v194 // retain current PLR scale lifetime
++s_nop 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ ds_read_b128 v[36:39], v108 offset:8192
+ ds_read_b128 v[40:43], v109 offset:8192
+ ds_read_b128 v[44:47], v108 offset:10240
+ ds_read_b128 v[48:51], v109 offset:10240
+-s_waitcnt lgkmcnt(4)
+ ds_read_b128 v[68:71], v110 offset:8192
+ ds_read_b128 v[72:75], v111 offset:8192
+ ds_read_b128 v[76:79], v110 offset:10240
+ ds_read_b128 v[80:83], v111 offset:10240
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[60:67], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[52:59], acc[4:7], v17, v19 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[28:35], v[60:67], acc[12:15], v17, v19 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_waitcnt lgkmcnt(0)
++s_waitcnt lgkmcnt(0) // native current half1 operands
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[36:43], v[68:75], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[76:83], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v17, v19 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v17, v19 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+-s_nop 7
+-s_nop 7 // WAR: MFMA source reads before the next LDS read
+-s_waitcnt vmcnt(0) // K tile 3 landed (own loads)
+-s_waitcnt lgkmcnt(0)
+-s_barrier // K tile 3: all waves landed; previous stage consumed
++s_waitcnt vmcnt(0) // native next-half availability
++s_barrier
+ ds_read_b128 v[20:23], v112 offset:0
+ ds_read_b128 v[24:27], v113 offset:0
+ ds_read_b128 v[28:31], v112 offset:2048
+@@ -1029,26 +1035,37 @@
+ ds_read_b128 v[56:59], v115 offset:0
+ ds_read_b128 v[60:63], v114 offset:2048
+ ds_read_b128 v[64:67], v115 offset:2048
+-ds_read_b32 v17, v12 offset:768 // MXSA
+-ds_read_b32 v19, v134 offset:768 // MXSB
++ds_read_b32 v192, v12 offset:768 // hand MXSA byte window, separate PLR scratch
++ds_read_b32 v194, v134 offset:768 // hand MXSB byte window, separate PLR scratch
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[76:83], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v17, v19 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v17, v19 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* n128chain: native PLR/SPREAD end tile */
++s_nop 7
++s_nop 7 // WAR: MFMA source reads before the next LDS read
++s_waitcnt lgkmcnt(0) // native current half0 operands
++v_mov_b32 v17, v192 // retain current PLR scale lifetime
++v_mov_b32 v19, v194 // retain current PLR scale lifetime
++s_nop 1
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ ds_read_b128 v[36:39], v112 offset:8192
+ ds_read_b128 v[40:43], v113 offset:8192
+ ds_read_b128 v[44:47], v112 offset:10240
+ ds_read_b128 v[48:51], v113 offset:10240
+-s_waitcnt lgkmcnt(4)
+ ds_read_b128 v[68:71], v114 offset:8192
+ ds_read_b128 v[72:75], v115 offset:8192
+ ds_read_b128 v[76:79], v114 offset:10240
+ ds_read_b128 v[80:83], v115 offset:10240
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[20:27], v[60:67], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[28:35], v[52:59], acc[4:7], v17, v19 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[28:35], v[60:67], acc[12:15], v17, v19 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+ s_waitcnt lgkmcnt(0)
++s_waitcnt lgkmcnt(0) // native current half1 operands
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[36:43], v[68:75], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[76:83], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v17, v19 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v17, v19 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0
++/* n128chain: native PLR/SPREAD end tile */
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next LDS read
+ s_nop 7 // MFMA results -> accvgpr reads

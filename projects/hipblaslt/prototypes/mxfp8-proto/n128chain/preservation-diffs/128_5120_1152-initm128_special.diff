@@ -1,0 +1,99 @@
+--- splitkkeep@4e29dba8/128_5120_1152-initm128_special.s
++++ n128chain/128_5120_1152-initm128_special.s
+@@ -2829,12 +2829,8 @@
+ ds_read_b128 v[56:59], v103 offset:0
+ ds_read_b128 v[60:63], v102 offset:2048
+ ds_read_b128 v[64:67], v103 offset:2048
+-v_and_b32 v202, 3, v104
+-v_and_b32 v204, 0xfffffffc, v104
+-ds_read_b64 v[192:193], v204 offset:0 // native aligned MXSA group
+-v_and_b32 v203, 3, v105
+-v_and_b32 v205, 0xfffffffc, v105
+-ds_read_b64 v[194:195], v205 offset:0 // native aligned MXSB group
++ds_read_b32 v192, v104 offset:0 // hand MXSA byte window, separate PLR scratch
++ds_read_b32 v194, v105 offset:0 // hand MXSB byte window, separate PLR scratch
+ s_cmp_eq_u32 s[sgprLoopCounterL], 1
+ s_cbranch_scc1 label_R_D1
+ s_cmp_eq_u32 s[sgprLoopCounterL], 2
+@@ -2851,8 +2847,8 @@
+ v_add_u32 v104, s61, v12
+ v_add_u32 v105, s61, v106
+ s_waitcnt lgkmcnt(0) // native current half0 operands
+-v_alignbyte_b32 v17, v193, v192, v202 // retain exact source scale byte window
+-v_alignbyte_b32 v19, v195, v194, v203 // retain exact source scale byte window
++v_mov_b32 v17, v192 // retain current PLR scale lifetime
++v_mov_b32 v19, v194 // retain current PLR scale lifetime
+ s_nop 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ ds_read_b128 v[36:39], v100 offset:8192
+@@ -2945,16 +2941,12 @@
+ ds_read_b128 v[56:59], v211 offset:0
+ ds_read_b128 v[60:63], v210 offset:2048
+ ds_read_b128 v[64:67], v211 offset:2048
+-v_and_b32 v202, 3, v212
+-v_and_b32 v204, 0xfffffffc, v212
+-ds_read_b64 v[192:193], v204 offset:0 // native aligned MXSA group
+-v_and_b32 v203, 3, v213
+-v_and_b32 v205, 0xfffffffc, v213
+-ds_read_b64 v[194:195], v205 offset:0 // native aligned MXSB group
++ds_read_b32 v192, v212 offset:0 // hand MXSA byte window, separate PLR scratch
++ds_read_b32 v194, v213 offset:0 // hand MXSB byte window, separate PLR scratch
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[76:83], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v17, v19 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v17, v19 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+-/* splitkkeep: native PLR/SPREAD end tile */
++/* n128chain: native PLR/SPREAD end tile */
+ s_add_u32 s61, s61, 33792 // ring: next read stage
+ s_cmp_eq_u32 s61, 101376
+ s_cselect_b32 s61, 0, s61
+@@ -2975,8 +2967,8 @@
+ v_add_u32 v104, s61, v12
+ v_add_u32 v105, s61, v106
+ s_waitcnt lgkmcnt(0) // native current half0 operands
+-v_alignbyte_b32 v17, v193, v192, v202 // retain exact source scale byte window
+-v_alignbyte_b32 v19, v195, v194, v203 // retain exact source scale byte window
++v_mov_b32 v17, v192 // retain current PLR scale lifetime
++v_mov_b32 v19, v194 // retain current PLR scale lifetime
+ s_nop 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ ds_read_b128 v[36:39], v100 offset:8192
+@@ -3023,16 +3015,12 @@
+ ds_read_b128 v[56:59], v211 offset:0
+ ds_read_b128 v[60:63], v210 offset:2048
+ ds_read_b128 v[64:67], v211 offset:2048
+-v_and_b32 v202, 3, v212
+-v_and_b32 v204, 0xfffffffc, v212
+-ds_read_b64 v[192:193], v204 offset:0 // native aligned MXSA group
+-v_and_b32 v203, 3, v213
+-v_and_b32 v205, 0xfffffffc, v213
+-ds_read_b64 v[194:195], v205 offset:0 // native aligned MXSB group
++ds_read_b32 v192, v212 offset:0 // hand MXSA byte window, separate PLR scratch
++ds_read_b32 v194, v213 offset:0 // hand MXSB byte window, separate PLR scratch
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[76:83], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v17, v19 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v17, v19 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+-/* splitkkeep: native PLR/SPREAD end tile */
++/* n128chain: native PLR/SPREAD end tile */
+ s_add_u32 s61, s61, 33792 // ring: next read stage
+ s_cmp_eq_u32 s61, 101376
+ s_cselect_b32 s61, 0, s61
+@@ -3049,8 +3037,8 @@
+ v_add_u32 v104, s61, v12
+ v_add_u32 v105, s61, v106
+ s_waitcnt lgkmcnt(0) // native current half0 operands
+-v_alignbyte_b32 v17, v193, v192, v202 // retain exact source scale byte window
+-v_alignbyte_b32 v19, v195, v194, v203 // retain exact source scale byte window
++v_mov_b32 v17, v192 // retain current PLR scale lifetime
++v_mov_b32 v19, v194 // retain current PLR scale lifetime
+ s_nop 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[20:27], v[52:59], acc[0:3], v17, v19 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ ds_read_b128 v[36:39], v100 offset:8192
+@@ -3070,7 +3058,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[36:43], v[76:83], acc[8:11], v17, v19 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[44:51], v[68:75], acc[4:7], v17, v19 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[44:51], v[76:83], acc[12:15], v17, v19 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+-/* splitkkeep: native PLR/SPREAD end tile */
++/* n128chain: native PLR/SPREAD end tile */
+ s_add_u32 s61, s61, 33792 // ring: next read stage
+ s_cmp_eq_u32 s61, 101376
+ s_cselect_b32 s61, 0, s61
