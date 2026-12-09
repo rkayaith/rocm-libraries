@@ -1,0 +1,542 @@
+--- kernels/32_6144_25600-dtv_only.s
++++ kernels/32_6144_25600-dtv_ring4.s
+@@ -2541,10 +2541,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 3: LDS stage 0, VGPR buffer 0 */
+-s_add_u32 s91, s95, 0
+-s_add_u32 s92, s96, 0
+-s_add_u32 s93, s97, 0
++/* DTV tile 3: LDS stage 3, VGPR buffer 0 */
++s_add_u32 s91, s95, 49152
++s_add_u32 s92, s96, 49152
++s_add_u32 s93, s97, 49152
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -2610,10 +2610,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 4: LDS stage 1, VGPR buffer 1 */
+-s_add_u32 s91, s95, 16384
+-s_add_u32 s92, s96, 16384
+-s_add_u32 s93, s97, 16384
++/* DTV tile 4: LDS stage 0, VGPR buffer 1 */
++s_add_u32 s91, s95, 0
++s_add_u32 s92, s96, 0
++s_add_u32 s93, s97, 0
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -2663,10 +2663,10 @@
+ /* DTV iteration 3 */
+ s_waitcnt vmcnt(12) // tile 3 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 0, v8
+-v_add_u32 v89, 0, v10
+-v_add_u32 v90, 0, v13
+-v_add_u32 v91, 0, v16
++v_add_u32 v88, 49152, v8
++v_add_u32 v89, 49152, v10
++v_add_u32 v90, 49152, v13
++v_add_u32 v91, 49152, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -2679,10 +2679,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 5: LDS stage 2, VGPR buffer 2 */
+-s_add_u32 s91, s95, 32768
+-s_add_u32 s92, s96, 32768
+-s_add_u32 s93, s97, 32768
++/* DTV tile 5: LDS stage 1, VGPR buffer 2 */
++s_add_u32 s91, s95, 16384
++s_add_u32 s92, s96, 16384
++s_add_u32 s93, s97, 16384
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -2732,10 +2732,10 @@
+ /* DTV iteration 4 */
+ s_waitcnt vmcnt(12) // tile 4 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 16384, v8
+-v_add_u32 v89, 16384, v10
+-v_add_u32 v90, 16384, v13
+-v_add_u32 v91, 16384, v16
++v_add_u32 v88, 0, v8
++v_add_u32 v89, 0, v10
++v_add_u32 v90, 0, v13
++v_add_u32 v91, 0, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -2748,10 +2748,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 6: LDS stage 0, VGPR buffer 0 */
+-s_add_u32 s91, s95, 0
+-s_add_u32 s92, s96, 0
+-s_add_u32 s93, s97, 0
++/* DTV tile 6: LDS stage 2, VGPR buffer 0 */
++s_add_u32 s91, s95, 32768
++s_add_u32 s92, s96, 32768
++s_add_u32 s93, s97, 32768
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -2801,10 +2801,10 @@
+ /* DTV iteration 5 */
+ s_waitcnt vmcnt(12) // tile 5 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 32768, v8
+-v_add_u32 v89, 32768, v10
+-v_add_u32 v90, 32768, v13
+-v_add_u32 v91, 32768, v16
++v_add_u32 v88, 16384, v8
++v_add_u32 v89, 16384, v10
++v_add_u32 v90, 16384, v13
++v_add_u32 v91, 16384, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -2817,10 +2817,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 7: LDS stage 1, VGPR buffer 1 */
+-s_add_u32 s91, s95, 16384
+-s_add_u32 s92, s96, 16384
+-s_add_u32 s93, s97, 16384
++/* DTV tile 7: LDS stage 3, VGPR buffer 1 */
++s_add_u32 s91, s95, 49152
++s_add_u32 s92, s96, 49152
++s_add_u32 s93, s97, 49152
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -2870,10 +2870,10 @@
+ /* DTV iteration 6 */
+ s_waitcnt vmcnt(12) // tile 6 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 0, v8
+-v_add_u32 v89, 0, v10
+-v_add_u32 v90, 0, v13
+-v_add_u32 v91, 0, v16
++v_add_u32 v88, 32768, v8
++v_add_u32 v89, 32768, v10
++v_add_u32 v90, 32768, v13
++v_add_u32 v91, 32768, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -2886,10 +2886,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 8: LDS stage 2, VGPR buffer 2 */
+-s_add_u32 s91, s95, 32768
+-s_add_u32 s92, s96, 32768
+-s_add_u32 s93, s97, 32768
++/* DTV tile 8: LDS stage 0, VGPR buffer 2 */
++s_add_u32 s91, s95, 0
++s_add_u32 s92, s96, 0
++s_add_u32 s93, s97, 0
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -2939,10 +2939,10 @@
+ /* DTV iteration 7 */
+ s_waitcnt vmcnt(12) // tile 7 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 16384, v8
+-v_add_u32 v89, 16384, v10
+-v_add_u32 v90, 16384, v13
+-v_add_u32 v91, 16384, v16
++v_add_u32 v88, 49152, v8
++v_add_u32 v89, 49152, v10
++v_add_u32 v90, 49152, v13
++v_add_u32 v91, 49152, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -2955,10 +2955,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 9: LDS stage 0, VGPR buffer 0 */
+-s_add_u32 s91, s95, 0
+-s_add_u32 s92, s96, 0
+-s_add_u32 s93, s97, 0
++/* DTV tile 9: LDS stage 1, VGPR buffer 0 */
++s_add_u32 s91, s95, 16384
++s_add_u32 s92, s96, 16384
++s_add_u32 s93, s97, 16384
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -3008,10 +3008,10 @@
+ /* DTV iteration 8 */
+ s_waitcnt vmcnt(12) // tile 8 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 32768, v8
+-v_add_u32 v89, 32768, v10
+-v_add_u32 v90, 32768, v13
+-v_add_u32 v91, 32768, v16
++v_add_u32 v88, 0, v8
++v_add_u32 v89, 0, v10
++v_add_u32 v90, 0, v13
++v_add_u32 v91, 0, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -3024,10 +3024,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 10: LDS stage 1, VGPR buffer 1 */
+-s_add_u32 s91, s95, 16384
+-s_add_u32 s92, s96, 16384
+-s_add_u32 s93, s97, 16384
++/* DTV tile 10: LDS stage 2, VGPR buffer 1 */
++s_add_u32 s91, s95, 32768
++s_add_u32 s92, s96, 32768
++s_add_u32 s93, s97, 32768
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -3077,10 +3077,10 @@
+ /* DTV iteration 9 */
+ s_waitcnt vmcnt(12) // tile 9 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 0, v8
+-v_add_u32 v89, 0, v10
+-v_add_u32 v90, 0, v13
+-v_add_u32 v91, 0, v16
++v_add_u32 v88, 16384, v8
++v_add_u32 v89, 16384, v10
++v_add_u32 v90, 16384, v13
++v_add_u32 v91, 16384, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -3093,10 +3093,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 11: LDS stage 2, VGPR buffer 2 */
+-s_add_u32 s91, s95, 32768
+-s_add_u32 s92, s96, 32768
+-s_add_u32 s93, s97, 32768
++/* DTV tile 11: LDS stage 3, VGPR buffer 2 */
++s_add_u32 s91, s95, 49152
++s_add_u32 s92, s96, 49152
++s_add_u32 s93, s97, 49152
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -3146,10 +3146,10 @@
+ /* DTV iteration 10 */
+ s_waitcnt vmcnt(12) // tile 10 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 16384, v8
+-v_add_u32 v89, 16384, v10
+-v_add_u32 v90, 16384, v13
+-v_add_u32 v91, 16384, v16
++v_add_u32 v88, 32768, v8
++v_add_u32 v89, 32768, v10
++v_add_u32 v90, 32768, v13
++v_add_u32 v91, 32768, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -3215,10 +3215,10 @@
+ /* DTV iteration 11 */
+ s_waitcnt vmcnt(12) // tile 11 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 32768, v8
+-v_add_u32 v89, 32768, v10
+-v_add_u32 v90, 32768, v13
+-v_add_u32 v91, 32768, v16
++v_add_u32 v88, 49152, v8
++v_add_u32 v89, 49152, v10
++v_add_u32 v90, 49152, v13
++v_add_u32 v91, 49152, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -3369,10 +3369,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 15: LDS stage 0, VGPR buffer 0 */
+-s_add_u32 s91, s95, 0
+-s_add_u32 s92, s96, 0
+-s_add_u32 s93, s97, 0
++/* DTV tile 15: LDS stage 3, VGPR buffer 0 */
++s_add_u32 s91, s95, 49152
++s_add_u32 s92, s96, 49152
++s_add_u32 s93, s97, 49152
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -3438,10 +3438,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 16: LDS stage 1, VGPR buffer 1 */
+-s_add_u32 s91, s95, 16384
+-s_add_u32 s92, s96, 16384
+-s_add_u32 s93, s97, 16384
++/* DTV tile 16: LDS stage 0, VGPR buffer 1 */
++s_add_u32 s91, s95, 0
++s_add_u32 s92, s96, 0
++s_add_u32 s93, s97, 0
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -3491,10 +3491,10 @@
+ /* DTV iteration 15 */
+ s_waitcnt vmcnt(12) // tile 15 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 0, v8
+-v_add_u32 v89, 0, v10
+-v_add_u32 v90, 0, v13
+-v_add_u32 v91, 0, v16
++v_add_u32 v88, 49152, v8
++v_add_u32 v89, 49152, v10
++v_add_u32 v90, 49152, v13
++v_add_u32 v91, 49152, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -3507,10 +3507,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 17: LDS stage 2, VGPR buffer 2 */
+-s_add_u32 s91, s95, 32768
+-s_add_u32 s92, s96, 32768
+-s_add_u32 s93, s97, 32768
++/* DTV tile 17: LDS stage 1, VGPR buffer 2 */
++s_add_u32 s91, s95, 16384
++s_add_u32 s92, s96, 16384
++s_add_u32 s93, s97, 16384
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -3560,10 +3560,10 @@
+ /* DTV iteration 16 */
+ s_waitcnt vmcnt(12) // tile 16 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 16384, v8
+-v_add_u32 v89, 16384, v10
+-v_add_u32 v90, 16384, v13
+-v_add_u32 v91, 16384, v16
++v_add_u32 v88, 0, v8
++v_add_u32 v89, 0, v10
++v_add_u32 v90, 0, v13
++v_add_u32 v91, 0, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -3576,10 +3576,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 18: LDS stage 0, VGPR buffer 0 */
+-s_add_u32 s91, s95, 0
+-s_add_u32 s92, s96, 0
+-s_add_u32 s93, s97, 0
++/* DTV tile 18: LDS stage 2, VGPR buffer 0 */
++s_add_u32 s91, s95, 32768
++s_add_u32 s92, s96, 32768
++s_add_u32 s93, s97, 32768
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -3629,10 +3629,10 @@
+ /* DTV iteration 17 */
+ s_waitcnt vmcnt(12) // tile 17 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 32768, v8
+-v_add_u32 v89, 32768, v10
+-v_add_u32 v90, 32768, v13
+-v_add_u32 v91, 32768, v16
++v_add_u32 v88, 16384, v8
++v_add_u32 v89, 16384, v10
++v_add_u32 v90, 16384, v13
++v_add_u32 v91, 16384, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -3645,10 +3645,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 19: LDS stage 1, VGPR buffer 1 */
+-s_add_u32 s91, s95, 16384
+-s_add_u32 s92, s96, 16384
+-s_add_u32 s93, s97, 16384
++/* DTV tile 19: LDS stage 3, VGPR buffer 1 */
++s_add_u32 s91, s95, 49152
++s_add_u32 s92, s96, 49152
++s_add_u32 s93, s97, 49152
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -3698,10 +3698,10 @@
+ /* DTV iteration 18 */
+ s_waitcnt vmcnt(12) // tile 18 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 0, v8
+-v_add_u32 v89, 0, v10
+-v_add_u32 v90, 0, v13
+-v_add_u32 v91, 0, v16
++v_add_u32 v88, 32768, v8
++v_add_u32 v89, 32768, v10
++v_add_u32 v90, 32768, v13
++v_add_u32 v91, 32768, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -3714,10 +3714,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 20: LDS stage 2, VGPR buffer 2 */
+-s_add_u32 s91, s95, 32768
+-s_add_u32 s92, s96, 32768
+-s_add_u32 s93, s97, 32768
++/* DTV tile 20: LDS stage 0, VGPR buffer 2 */
++s_add_u32 s91, s95, 0
++s_add_u32 s92, s96, 0
++s_add_u32 s93, s97, 0
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -3767,10 +3767,10 @@
+ /* DTV iteration 19 */
+ s_waitcnt vmcnt(12) // tile 19 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 16384, v8
+-v_add_u32 v89, 16384, v10
+-v_add_u32 v90, 16384, v13
+-v_add_u32 v91, 16384, v16
++v_add_u32 v88, 49152, v8
++v_add_u32 v89, 49152, v10
++v_add_u32 v90, 49152, v13
++v_add_u32 v91, 49152, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -3783,10 +3783,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 21: LDS stage 0, VGPR buffer 0 */
+-s_add_u32 s91, s95, 0
+-s_add_u32 s92, s96, 0
+-s_add_u32 s93, s97, 0
++/* DTV tile 21: LDS stage 1, VGPR buffer 0 */
++s_add_u32 s91, s95, 16384
++s_add_u32 s92, s96, 16384
++s_add_u32 s93, s97, 16384
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -3836,10 +3836,10 @@
+ /* DTV iteration 20 */
+ s_waitcnt vmcnt(12) // tile 20 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 32768, v8
+-v_add_u32 v89, 32768, v10
+-v_add_u32 v90, 32768, v13
+-v_add_u32 v91, 32768, v16
++v_add_u32 v88, 0, v8
++v_add_u32 v89, 0, v10
++v_add_u32 v90, 0, v13
++v_add_u32 v91, 0, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -3852,10 +3852,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 22: LDS stage 1, VGPR buffer 1 */
+-s_add_u32 s91, s95, 16384
+-s_add_u32 s92, s96, 16384
+-s_add_u32 s93, s97, 16384
++/* DTV tile 22: LDS stage 2, VGPR buffer 1 */
++s_add_u32 s91, s95, 32768
++s_add_u32 s92, s96, 32768
++s_add_u32 s93, s97, 32768
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -3905,10 +3905,10 @@
+ /* DTV iteration 21 */
+ s_waitcnt vmcnt(12) // tile 21 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 0, v8
+-v_add_u32 v89, 0, v10
+-v_add_u32 v90, 0, v13
+-v_add_u32 v91, 0, v16
++v_add_u32 v88, 16384, v8
++v_add_u32 v89, 16384, v10
++v_add_u32 v90, 16384, v13
++v_add_u32 v91, 16384, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -3921,10 +3921,10 @@
+ ds_read_b128 v[80:83], v89 offset:6144
+ s_waitcnt lgkmcnt(4)
+ /* PLSKEEP native SPREAD slot 0 */
+-/* DTV tile 23: LDS stage 2, VGPR buffer 2 */
+-s_add_u32 s91, s95, 32768
+-s_add_u32 s92, s96, 32768
+-s_add_u32 s93, s97, 32768
++/* DTV tile 23: LDS stage 3, VGPR buffer 2 */
++s_add_u32 s91, s95, 49152
++s_add_u32 s92, s96, 49152
++s_add_u32 s93, s97, 49152
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+@@ -3974,10 +3974,10 @@
+ /* DTV iteration 22 */
+ s_waitcnt vmcnt(12) // tile 22 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 16384, v8
+-v_add_u32 v89, 16384, v10
+-v_add_u32 v90, 16384, v13
+-v_add_u32 v91, 16384, v16
++v_add_u32 v88, 32768, v8
++v_add_u32 v89, 32768, v10
++v_add_u32 v90, 32768, v13
++v_add_u32 v91, 32768, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0
+@@ -4003,10 +4003,10 @@
+ /* DTV iteration 23 */
+ s_waitcnt vmcnt(0) // tile 23 landed (own loads)
+ s_barrier // B/scales of tile i landed in every wave; tile i-1 consumed
+-v_add_u32 v88, 32768, v8
+-v_add_u32 v89, 32768, v10
+-v_add_u32 v90, 32768, v13
+-v_add_u32 v91, 32768, v16
++v_add_u32 v88, 49152, v8
++v_add_u32 v89, 49152, v10
++v_add_u32 v90, 49152, v13
++v_add_u32 v91, 49152, v16
+ ds_read_b32 v18, v90 offset:0 // MXSA
+ ds_read_b32 v84, v91 offset:0 // MXSB
+ ds_read_b128 v[52:55], v88 offset:0

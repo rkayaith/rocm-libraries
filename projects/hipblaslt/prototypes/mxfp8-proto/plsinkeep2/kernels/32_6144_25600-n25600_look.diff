@@ -1,0 +1,882 @@
+--- kernels/32_6144_25600-n25600_spre.s
++++ kernels/32_6144_25600-n25600_look.s
+@@ -2412,7 +2412,7 @@
+ v_lshlrev_b32 v94, 12, v93
+ v_add_u32 v3, v92, v94 // A LR: wave*4096 + lane*16
+ v_add_u32 v5, 1024, v3
+-/* ===== s25600 DTV fast path: P=3 NTILES=24 (fly.py early spre) ===== */
++/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5) ===== */
+ s_cmp_eq_u32 s[sgprLoopCounterL], 24
+ s_cbranch_scc0 label_DTV_Fallback
+ label_FlyEntry:
+@@ -2514,8 +2514,28 @@
+ buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 2
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++/* B tile 3 -> LDS stage 3 */
++s_add_u32 s91, s95, 24576
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 3
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 3
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++/* B tile 4 -> LDS stage 4 */
++s_add_u32 s91, s95, 32768
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 4
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 4
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* DTV iteration 0 */
+-s_waitcnt vmcnt(4) // tile 0 activations landed (own loads)
++s_waitcnt vmcnt(8) // tile 0 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 0, v8
+ v_add_u32 v89, 0, v10
+@@ -2530,7 +2550,7 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(29) // tile 0 weights (own wave)
++s_waitcnt vmcnt(33) // tile 0 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_lshrrev_b32 v92, v95, v92
+ v_and_b32 v92, 255, v92
+@@ -2566,23 +2586,23 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 3 -> LDS stage 3 */
+-s_add_u32 s91, s95, 24576
++/* B tile 5 -> LDS stage 5 */
++s_add_u32 s91, s95, 40960
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 3
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 5
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 3
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 5
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 1 */
+-s_waitcnt vmcnt(12) // tile 1 activations landed (own loads)
++s_waitcnt vmcnt(16) // tile 1 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 8192, v8
+ v_add_u32 v89, 8192, v10
+@@ -2597,7 +2617,7 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(31) // tile 1 weights (own wave)
++s_waitcnt vmcnt(35) // tile 1 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_lshrrev_b32 v92, v95, v92
+ v_and_b32 v92, 255, v92
+@@ -2633,23 +2653,23 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 4 -> LDS stage 0 */
++/* B tile 6 -> LDS stage 0 */
+ s_add_u32 s91, s95, 0
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 4
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 6
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 4
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 6
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 2 */
+-s_waitcnt vmcnt(20) // tile 2 activations landed (own loads)
++s_waitcnt vmcnt(24) // tile 2 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 16384, v8
+ v_add_u32 v89, 16384, v10
+@@ -2664,7 +2684,7 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(33) // tile 2 weights (own wave)
++s_waitcnt vmcnt(37) // tile 2 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_lshrrev_b32 v92, v95, v92
+ v_and_b32 v92, 255, v92
+@@ -2700,23 +2720,23 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 5 -> LDS stage 1 */
++/* B tile 7 -> LDS stage 1 */
+ s_add_u32 s91, s95, 8192
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 5
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 7
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 5
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 7
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 3 */
+-s_waitcnt vmcnt(20) // tile 3 activations landed (own loads)
++s_waitcnt vmcnt(32) // tile 3 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 24576, v8
+ v_add_u32 v89, 24576, v10
+@@ -2767,26 +2787,26 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 6 -> LDS stage 2 */
++/* B tile 8 -> LDS stage 2 */
+ s_add_u32 s91, s95, 16384
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 6
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 8
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 6
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 8
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 4 */
+-s_waitcnt vmcnt(20) // tile 4 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 4 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 0, v8
+-v_add_u32 v89, 0, v10
++v_add_u32 v88, 32768, v8
++v_add_u32 v89, 32768, v10
+ ds_read_b32 v92, v86 offset:32 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:36 // K-half 1
+ ds_read_b32 v84, v91 offset:1024 // activation-scale panel
+@@ -2834,26 +2854,26 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 7 -> LDS stage 3 */
++/* B tile 9 -> LDS stage 3 */
+ s_add_u32 s91, s95, 24576
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 7
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 9
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 7
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 9
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 5 */
+-s_waitcnt vmcnt(20) // tile 5 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 5 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 8192, v8
+-v_add_u32 v89, 8192, v10
++v_add_u32 v88, 40960, v8
++v_add_u32 v89, 40960, v10
+ ds_read_b32 v92, v86 offset:40 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:44 // K-half 1
+ ds_read_b32 v84, v91 offset:1280 // activation-scale panel
+@@ -2901,26 +2921,26 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 8 -> LDS stage 0 */
+-s_add_u32 s91, s95, 0
++/* B tile 10 -> LDS stage 4 */
++s_add_u32 s91, s95, 32768
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 8
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 10
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 8
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 10
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 6 */
+-s_waitcnt vmcnt(20) // tile 6 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 6 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 16384, v8
+-v_add_u32 v89, 16384, v10
++v_add_u32 v88, 0, v8
++v_add_u32 v89, 0, v10
+ ds_read_b32 v92, v86 offset:48 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:52 // K-half 1
+ ds_read_b32 v84, v91 offset:1536 // activation-scale panel
+@@ -2968,26 +2988,26 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 9 -> LDS stage 1 */
+-s_add_u32 s91, s95, 8192
++/* B tile 11 -> LDS stage 5 */
++s_add_u32 s91, s95, 40960
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 9
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 11
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 9
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 11
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 7 */
+-s_waitcnt vmcnt(20) // tile 7 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 7 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 24576, v8
+-v_add_u32 v89, 24576, v10
++v_add_u32 v88, 8192, v8
++v_add_u32 v89, 8192, v10
+ ds_read_b32 v92, v86 offset:56 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:60 // K-half 1
+ ds_read_b32 v84, v91 offset:1792 // activation-scale panel
+@@ -3035,26 +3055,26 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 10 -> LDS stage 2 */
+-s_add_u32 s91, s95, 16384
++/* B tile 12 -> LDS stage 0 */
++s_add_u32 s91, s95, 0
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 10
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 12
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 10
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 12
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 8 */
+-s_waitcnt vmcnt(20) // tile 8 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 8 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 0, v8
+-v_add_u32 v89, 0, v10
++v_add_u32 v88, 16384, v8
++v_add_u32 v89, 16384, v10
+ ds_read_b32 v92, v86 offset:64 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:68 // K-half 1
+ ds_read_b32 v84, v91 offset:2048 // activation-scale panel
+@@ -3102,26 +3122,26 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 11 -> LDS stage 3 */
+-s_add_u32 s91, s95, 24576
++/* B tile 13 -> LDS stage 1 */
++s_add_u32 s91, s95, 8192
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 11
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 13
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 11
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 13
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 9 */
+-s_waitcnt vmcnt(20) // tile 9 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 9 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 8192, v8
+-v_add_u32 v89, 8192, v10
++v_add_u32 v88, 24576, v8
++v_add_u32 v89, 24576, v10
+ ds_read_b32 v92, v86 offset:72 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:76 // K-half 1
+ ds_read_b32 v84, v91 offset:2304 // activation-scale panel
+@@ -3169,26 +3189,26 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 12 -> LDS stage 0 */
+-s_add_u32 s91, s95, 0
++/* B tile 14 -> LDS stage 2 */
++s_add_u32 s91, s95, 16384
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 12
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 14
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 12
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 14
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 10 */
+-s_waitcnt vmcnt(20) // tile 10 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 10 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 16384, v8
+-v_add_u32 v89, 16384, v10
++v_add_u32 v88, 32768, v8
++v_add_u32 v89, 32768, v10
+ ds_read_b32 v92, v86 offset:80 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:84 // K-half 1
+ ds_read_b32 v84, v91 offset:2560 // activation-scale panel
+@@ -3236,26 +3256,26 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 13 -> LDS stage 1 */
+-s_add_u32 s91, s95, 8192
++/* B tile 15 -> LDS stage 3 */
++s_add_u32 s91, s95, 24576
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 13
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 15
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 13
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 15
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 11 */
+-s_waitcnt vmcnt(20) // tile 11 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 11 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 24576, v8
+-v_add_u32 v89, 24576, v10
++v_add_u32 v88, 40960, v8
++v_add_u32 v89, 40960, v10
+ ds_read_b32 v92, v86 offset:88 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:92 // K-half 1
+ ds_read_b32 v84, v91 offset:2816 // activation-scale panel
+@@ -3303,23 +3323,23 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 14 -> LDS stage 2 */
+-s_add_u32 s91, s95, 16384
++/* B tile 16 -> LDS stage 4 */
++s_add_u32 s91, s95, 32768
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 14
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 16
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 14
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 16
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 12 */
+-s_waitcnt vmcnt(20) // tile 12 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 12 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 0, v8
+ v_add_u32 v89, 0, v10
+@@ -3370,23 +3390,23 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 15 -> LDS stage 3 */
+-s_add_u32 s91, s95, 24576
++/* B tile 17 -> LDS stage 5 */
++s_add_u32 s91, s95, 40960
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 15
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 17
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 15
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 17
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 13 */
+-s_waitcnt vmcnt(20) // tile 13 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 13 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 8192, v8
+ v_add_u32 v89, 8192, v10
+@@ -3437,23 +3457,23 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 16 -> LDS stage 0 */
++/* B tile 18 -> LDS stage 0 */
+ s_add_u32 s91, s95, 0
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 16
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 18
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 16
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 18
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 14 */
+-s_waitcnt vmcnt(20) // tile 14 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 14 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 16384, v8
+ v_add_u32 v89, 16384, v10
+@@ -3504,23 +3524,23 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 17 -> LDS stage 1 */
++/* B tile 19 -> LDS stage 1 */
+ s_add_u32 s91, s95, 8192
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 17
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 19
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 17
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 19
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 15 */
+-s_waitcnt vmcnt(20) // tile 15 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 15 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 24576, v8
+ v_add_u32 v89, 24576, v10
+@@ -3571,26 +3591,26 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 18 -> LDS stage 2 */
++/* B tile 20 -> LDS stage 2 */
+ s_add_u32 s91, s95, 16384
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 18
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 20
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 18
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 20
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 16 */
+-s_waitcnt vmcnt(20) // tile 16 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 16 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 0, v8
+-v_add_u32 v89, 0, v10
++v_add_u32 v88, 32768, v8
++v_add_u32 v89, 32768, v10
+ ds_read_b32 v92, v86 offset:128 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:132 // K-half 1
+ ds_read_b32 v84, v91 offset:4096 // activation-scale panel
+@@ -3638,26 +3658,26 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 19 -> LDS stage 3 */
++/* B tile 21 -> LDS stage 3 */
+ s_add_u32 s91, s95, 24576
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 19
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 21
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 19
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 21
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 17 */
+-s_waitcnt vmcnt(20) // tile 17 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 17 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 8192, v8
+-v_add_u32 v89, 8192, v10
++v_add_u32 v88, 40960, v8
++v_add_u32 v89, 40960, v10
+ ds_read_b32 v92, v86 offset:136 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:140 // K-half 1
+ ds_read_b32 v84, v91 offset:4352 // activation-scale panel
+@@ -3705,26 +3725,26 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 20 -> LDS stage 0 */
+-s_add_u32 s91, s95, 0
++/* B tile 22 -> LDS stage 4 */
++s_add_u32 s91, s95, 32768
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 20
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 22
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 20
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 22
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 18 */
+-s_waitcnt vmcnt(20) // tile 18 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 18 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 16384, v8
+-v_add_u32 v89, 16384, v10
++v_add_u32 v88, 0, v8
++v_add_u32 v89, 0, v10
+ ds_read_b32 v92, v86 offset:144 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:148 // K-half 1
+ ds_read_b32 v84, v91 offset:4608 // activation-scale panel
+@@ -3772,26 +3792,26 @@
+ s_addc_u32 s97, s97, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[176:183], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ /* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 21 -> LDS stage 1 */
+-s_add_u32 s91, s95, 8192
++/* B tile 23 -> LDS stage 5 */
++s_add_u32 s91, s95, 40960
+ s_add_u32 m0, s91, 0
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 21
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 23
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[184:191], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 7 */
+ s_add_u32 m0, s91, 3968
+ s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 21
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 23
+ s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+ s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 19 */
+-s_waitcnt vmcnt(20) // tile 19 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 19 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 24576, v8
+-v_add_u32 v89, 24576, v10
++v_add_u32 v88, 8192, v8
++v_add_u32 v89, 8192, v10
+ ds_read_b32 v92, v86 offset:152 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:156 // K-half 1
+ ds_read_b32 v84, v91 offset:4864 // activation-scale panel
+@@ -3816,49 +3836,39 @@
+ /* PLSKEEP native SPREAD independent slot 0 */
+ /* W tile 22 -> VGPR buffer 2 */
+ buffer_load_dwordx4 v[160:163], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 22
+-buffer_load_dwordx4 v[164:167], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 22
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[192:199], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_nop 0 // hazscan: valu-mfma-src
+ /* PLSKEEP native SPREAD independent slot 1 */
+-buffer_load_dwordx4 v[168:171], v232, s[96:99], s94 offen offset:0 nt // W // PLSKEEP_GR W 22
++buffer_load_dwordx4 v[164:167], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 22
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[192:199], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ /* PLSKEEP native SPREAD independent slot 2 */
+-buffer_load_dwordx4 v[172:175], v232, s[96:99], s94 offen offset:1024 nt // W // PLSKEEP_GR W 22
++buffer_load_dwordx4 v[168:171], v232, s[96:99], s94 offen offset:0 nt // W // PLSKEEP_GR W 22
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[200:207], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ /* PLSKEEP native SPREAD independent slot 3 */
+-buffer_load_dwordx4 v[176:179], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 22
++buffer_load_dwordx4 v[172:175], v232, s[96:99], s94 offen offset:1024 nt // W // PLSKEEP_GR W 22
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[200:207], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+ /* PLSKEEP native SPREAD independent slot 4 */
+-buffer_load_dwordx4 v[180:183], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 22
+-buffer_load_dwordx4 v[184:187], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 22
++buffer_load_dwordx4 v[176:179], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 22
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[208:215], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 5 */
++buffer_load_dwordx4 v[180:183], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 22
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++/* PLSKEEP native SPREAD independent slot 6 */
++buffer_load_dwordx4 v[184:187], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 22
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++/* PLSKEEP native SPREAD independent slot 7 */
+ buffer_load_dwordx4 v[188:191], v232, s[96:99], s94 offen offset:3072 nt // W // PLSKEEP_GR W 22
+ s_add_u32 s96, s96, 4096
+ s_addc_u32 s97, s97, 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[208:215], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-/* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 22 -> LDS stage 2 */
+-s_add_u32 s91, s95, 16384
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 22
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[216:223], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-/* PLSKEEP native SPREAD independent slot 7 */
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 22
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[216:223], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 20 */
+-s_waitcnt vmcnt(20) // tile 20 activations landed (own loads)
++s_waitcnt vmcnt(38) // tile 20 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 0, v8
+-v_add_u32 v89, 0, v10
++v_add_u32 v88, 16384, v8
++v_add_u32 v89, 16384, v10
+ ds_read_b32 v92, v86 offset:160 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:164 // K-half 1
+ ds_read_b32 v84, v91 offset:5120 // activation-scale panel
+@@ -3870,7 +3880,7 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(22) // tile 20 weights (own wave)
++s_waitcnt vmcnt(20) // tile 20 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_lshrrev_b32 v92, v95, v92
+ v_and_b32 v92, 255, v92
+@@ -3883,49 +3893,39 @@
+ /* PLSKEEP native SPREAD independent slot 0 */
+ /* W tile 23 -> VGPR buffer 3 */
+ buffer_load_dwordx4 v[192:195], v232, s[96:99], 0 offen offset:0 nt // W // PLSKEEP_GR W 23
+-buffer_load_dwordx4 v[196:199], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 23
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[96:103], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_nop 0 // hazscan: valu-mfma-src
+ /* PLSKEEP native SPREAD independent slot 1 */
+-buffer_load_dwordx4 v[200:203], v232, s[96:99], s94 offen offset:0 nt // W // PLSKEEP_GR W 23
++buffer_load_dwordx4 v[196:199], v232, s[96:99], 0 offen offset:1024 nt // W // PLSKEEP_GR W 23
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[96:103], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ /* PLSKEEP native SPREAD independent slot 2 */
+-buffer_load_dwordx4 v[204:207], v232, s[96:99], s94 offen offset:1024 nt // W // PLSKEEP_GR W 23
++buffer_load_dwordx4 v[200:203], v232, s[96:99], s94 offen offset:0 nt // W // PLSKEEP_GR W 23
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[104:111], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
+ /* PLSKEEP native SPREAD independent slot 3 */
+-buffer_load_dwordx4 v[208:211], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 23
++buffer_load_dwordx4 v[204:207], v232, s[96:99], s94 offen offset:1024 nt // W // PLSKEEP_GR W 23
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[104:111], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
+ /* PLSKEEP native SPREAD independent slot 4 */
+-buffer_load_dwordx4 v[212:215], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 23
+-buffer_load_dwordx4 v[216:219], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 23
++buffer_load_dwordx4 v[208:211], v232, s[96:99], 0 offen offset:2048 nt // W // PLSKEEP_GR W 23
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[112:119], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
+ /* PLSKEEP native SPREAD independent slot 5 */
++buffer_load_dwordx4 v[212:215], v232, s[96:99], 0 offen offset:3072 nt // W // PLSKEEP_GR W 23
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++/* PLSKEEP native SPREAD independent slot 6 */
++buffer_load_dwordx4 v[216:219], v232, s[96:99], s94 offen offset:2048 nt // W // PLSKEEP_GR W 23
++v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++/* PLSKEEP native SPREAD independent slot 7 */
+ buffer_load_dwordx4 v[220:223], v232, s[96:99], s94 offen offset:3072 nt // W // PLSKEEP_GR W 23
+ s_add_u32 s96, s96, 4096
+ s_addc_u32 s97, s97, 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[112:119], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+-/* PLSKEEP native SPREAD independent slot 6 */
+-/* B tile 23 -> LDS stage 3 */
+-s_add_u32 s91, s95, 24576
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0 // PLSKEEP_GR B 23
+-v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[120:127], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
+-/* PLSKEEP native SPREAD independent slot 7 */
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0 // PLSKEEP_GR B 23
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[120:127], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 21 */
+-s_waitcnt vmcnt(20) // tile 21 activations landed (own loads)
++s_waitcnt vmcnt(36) // tile 21 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 8192, v8
+-v_add_u32 v89, 8192, v10
++v_add_u32 v88, 24576, v8
++v_add_u32 v89, 24576, v10
+ ds_read_b32 v92, v86 offset:168 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:172 // K-half 1
+ ds_read_b32 v84, v91 offset:5376 // activation-scale panel
+@@ -3937,7 +3937,7 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(22) // tile 21 weights (own wave)
++s_waitcnt vmcnt(18) // tile 21 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_lshrrev_b32 v92, v95, v92
+ v_and_b32 v92, 255, v92
+@@ -3947,23 +3947,31 @@
+ v_mul_u32_u24 v93, 0x101, v93
+ v_lshl_or_b32 v87, v93, 16, v92 // scale dword [a a b b]
+ s_nop 1 // hazscan: valu-mfma-src
++/* PLSKEEP native SPREAD independent slot 0 */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[128:135], v[52:59], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
+ s_nop 0 // hazscan: valu-mfma-src
++/* PLSKEEP native SPREAD independent slot 1 */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[128:135], v[60:67], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++/* PLSKEEP native SPREAD independent slot 2 */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[136:143], v[52:59], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=0] * B[0,K=0]
++/* PLSKEEP native SPREAD independent slot 3 */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[136:143], v[60:67], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=0] * B[1,K=0]
+ s_waitcnt lgkmcnt(0)
++/* PLSKEEP native SPREAD independent slot 4 */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[0:3], v[144:151], v[68:75], acc[0:3], v87, v84 op_sel:[0,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++/* PLSKEEP native SPREAD independent slot 5 */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[8:11], v[144:151], v[76:83], acc[8:11], v87, v84 op_sel:[0,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++/* PLSKEEP native SPREAD independent slot 6 */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[4:7], v[152:159], v[68:75], acc[4:7], v87, v84 op_sel:[1,0] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,0] += A[1,K=1] * B[0,K=1]
++/* PLSKEEP native SPREAD independent slot 7 */
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[152:159], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 22 */
+-s_waitcnt vmcnt(10) // tile 22 activations landed (own loads)
++s_waitcnt vmcnt(26) // tile 22 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 16384, v8
+-v_add_u32 v89, 16384, v10
++v_add_u32 v88, 32768, v8
++v_add_u32 v89, 32768, v10
+ ds_read_b32 v92, v86 offset:176 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:180 // K-half 1
+ ds_read_b32 v84, v91 offset:5632 // activation-scale panel
+@@ -3975,7 +3983,7 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(12) // tile 22 weights (own wave)
++s_waitcnt vmcnt(8) // tile 22 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_lshrrev_b32 v92, v95, v92
+ v_and_b32 v92, 255, v92
+@@ -4000,10 +4008,10 @@
+ /* DTV iteration 23 */
+ s_load_dwordx8 s[88:95], s[sgprKernArgAddress:sgprKernArgAddress+1], 160 // lean: scaleA/B, scaleAlphaVec, bias
+ s_load_dword s98, s[sgprKernArgAddress:sgprKernArgAddress+1], 208 // lean: activation type
+-s_waitcnt vmcnt(0) // tile 23 activations landed (own loads)
++s_waitcnt vmcnt(16) // tile 23 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-v_add_u32 v88, 24576, v8
+-v_add_u32 v89, 24576, v10
++v_add_u32 v88, 40960, v8
++v_add_u32 v89, 40960, v10
+ ds_read_b32 v92, v86 offset:184 // compact MXSA, K-half 0
+ ds_read_b32 v93, v86 offset:188 // K-half 1
+ ds_read_b32 v84, v91 offset:5888 // activation-scale panel
+@@ -4015,7 +4023,7 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(2) // tile 23 weights (own wave)
++s_waitcnt vmcnt(0) // tile 23 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_lshrrev_b32 v92, v95, v92
+ v_and_b32 v92, 255, v92

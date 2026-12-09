@@ -1,0 +1,3 @@
+# plsinkeep2 resources
+
+Host smci355-ccs-aus-n15-17.cs-aus.dcgpu; physical GPU6 BDF 0000:e5:00.0 only. User authorization until 2026-12-09T23:15Z; live idle/foreign activity gate required. Own remote root /dev/shm/rkayaith-plsinkeep2-20261209/{workspace,venv,prototypes}. Own containers rkayaith-aiter-custom-hipblaslt-image-proto-fullci-plsinkeep2-{cpu,gpu6}. Task label round8/plsinkeep2. Own checkout round8/plsinkeep2/checkout. Shared immutable image and read-only ROCm prefix/env/archive mounts match mi355prep/ENV_READY.md. Root floor 50 GiB. Persistent SSH socket /tmp/plsinkeep2-persistent-%r@%h-%p.

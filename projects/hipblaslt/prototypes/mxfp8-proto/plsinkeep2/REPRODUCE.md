@@ -1,0 +1,25 @@
+# Reproduction
+
+Use the recorded immutable full-CI image and source/environment manifests. All consumers use /opt/rocm. The captured default code object must come from the pinned CI library; do not substitute a branch build silently. The recorded device is MI355X physical GPU6, BDF0000:e5:00.0. Device access requires current authorization and the idle/foreign-activity gate.
+
+The `kernels/` files are the final standalone assembly. `specs/manifest.json` contains exact source hashes, layouts, grids and launch options. Removal probes are `diagnostic_only` entries; `path_rows` is the actual chain. Build and run the exact final sources through the recorded asmlab shim and rt.py runner. `drivers/full.py` runs on the host, creates no other workloads, and executes the benchmark inside the owned GPU container. Its task-root/container paths are explicit in the driver; adapt those paths and the authorization deadline for a new authorized run.
+
+```bash
+python3 drivers/full.py 6
+```
+
+Each chain receives input head/tail guards, a wrong-scale negative and three paired orders. Existing accepted files are reused only when launch specs and source hashes match. To collect a fresh run, choose a fresh manifest `id`. Four diagnostic slots and full timing rotation use distinct X, SX, W and SW pointers. `rt.py` binds FlyDSL to the same X/W data before comparing outputs and times.
+
+The CPU-side transformation order used to derive the final sources is `preserve.py`, `schedule.py`, `deep_spread.py`, `rebase_lean.py`, `probes.py`, `entry_guard.py`, `entry_scratch.py`, `entry_wait.py`, then `static.py`. These are source transformations, intended to run once on the frozen inputs, rather than repeatedly on final files. `inputs/` holds the exact frozen starting rows. `lineage.json` includes adjacent final diffs; transformation-specific diffs record intermediate changes. `generator_audit.py` records full resolved state for the M25600 parent and generator Python source hashes. MT16 resolved states are recorded separately.
+
+For fused-store and frozen-output diagnostics, prepare copies with the CPU-side `evidence_prepare.py`, then run host-side `evidence.py`. Diagnostic traps must run only on the owned timing GPU. `EXTRA_MODE=alpha2` and `EXTRA_MODE=relu` run host-side `extra.py` against modified references. `EXTRA_MODE=mt-parity` checks the two MT16 chains against frozen originals. Native remap candidates are generated with `remap.py`; they are rejected candidates, rather than chain rows.
+
+`defaults.py specs/manifest.json` runs in the CPU container with the captured default build artifacts mounted and dumps the exact selected symbols. Their original code-object hashes are retained in timing records and `default-identity.json`. Final reporting runs `lineage.py`, then `report.py <artifact-commit>` after writing and verifying the container stop audit. The report verifies source/code-object identity, validators, rotations, gates, FlyDSL binding, power rule and removal evidence before writing RESULTS.md/results.json.
+
+The remaining source transformations are recorded in drivers/: entry-guard hoisting, terminal-wait and ordinary-store probes, cross-tile LDS reads, activation-depth retuning/restoration, retained weight depth, scalar-global-store addressing and native XCC choices. These transformations derive standalone sources once from their recorded parents. The final manifest and source hashes are authoritative; rerunning transformations on final sources is unsupported.
+
+`choose_native8.py` promotes the selected native8 launch and adds native16/32 parameter probes; the preceding native1/4/8 comparisons are investigative. Rebuild using `static.py`, `evidence_prepare.py` and `probe_audit.py`, then repeat alpha2/ReLU fallback checks, fused-store/frozen diagnostics and `full.py 6` for the complete final manifest. Native settings retain the existing low mapping and CU_Count fields; the mapping audit files record all200tile indices. Every alternative is built and fully validated in the final paired set.
+
+`activation_choices.py` tests six/seven-tile activation lookahead while preserving weightP3/4buffers and rebases final candidates to native8. `promote_final.py` then measures ordinary output policy and cross-tile K0 LDS prefetch as separate rows, and re-tests direct entry, wait trim and scalar-global addressing on that final source. `final_removals.py` builds final sources with the original output policy or native XCC2 to verify the retained rows at the final kernel. The complete final set includes these audit candidates; their hashes and paired evidence are recorded in results.json. Six orders resolve the observed identical-binary alias variation.
+
+`drop_cross.py` removes the unnecessary cross-tile LDS row from the actual path and rebuilds all final candidates on ordinary-output-store. `final_removals.py` then checks the retained output policy and native grouping on that actual final kernel. The final full manifest is a fresh complete six-order set; investigative sets are excluded from the report.
