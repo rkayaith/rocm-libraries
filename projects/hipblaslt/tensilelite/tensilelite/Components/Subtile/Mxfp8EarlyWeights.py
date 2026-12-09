@@ -68,7 +68,7 @@ def emitEarlyWeights(writer, kernel, rawWg):
     return module
 
 
-def recountEarlyWaits(writer, module):
+def recountEarlyWaits(writer, module, accepted=False):
     """Recount accepted-path VMEM using the emitter's exact request identities."""
     out = []
     for inst in module.flatitems():
@@ -82,6 +82,9 @@ def recountEarlyWaits(writer, module):
             last = max((i for i,q in enumerate(writer._mxfp8Issued)
                         if q[1] < target[0] or q[1] == target[0] and q[2] <= target[1]),default=-1)
             cnt = min(63,len(writer._mxfp8Issued)-last-1)
+            if accepted:
+                out.append(SWaitCnt(vlcnt=cnt,comment='native accepted request recount'))
+                continue
             ordinary = Label(writer.labels.getNameInc('Mxfp8OrdinaryWait'), '')
             done = Label(writer.labels.getNameInc('Mxfp8EarlyWaitDone'), '')
             out.extend([SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1),

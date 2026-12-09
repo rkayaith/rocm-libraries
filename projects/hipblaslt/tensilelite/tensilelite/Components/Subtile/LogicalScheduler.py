@@ -5653,7 +5653,7 @@ class LogicalScheduler:
             if label == 'PRELOOP':
                 writer._mxfp8Issued = list(writer._mxfp8PreloadedRequests)
             if label == 'PRELOOP' or label.startswith('MXFP8_FIXED'):
-                module = recountEarlyWaits(writer,module)
+                module = recountEarlyWaits(writer,module,accepted=label.startswith("MXFP8_FIXED"))
         return module
 
     def _emit_pgr2_tail_lw_align(self, kernel):
@@ -7664,9 +7664,11 @@ class LogicalScheduler:
 
         module = Module("Mxfp8FixedFiveTiles")
         fallback = Label(writer.labels.getNameInc("Mxfp8FixedFiveFallback"), "")
-        for name, value in [("LoopCounterL", 5), ("StreamKLocalStart", 0),
-                            ("StreamKLocalEnd", 5), ("SizeI", 4096),
-                            ("SizeJ", 32), ("SizesSum", 1280)]:
+        checks = ([("Mxfp8EarlyA",1)] if kernel.get("Mxfp8GenKernargPreloadLoads",False)
+                  else [("LoopCounterL", 5), ("StreamKLocalStart", 0),
+                        ("StreamKLocalEnd", 5), ("SizeI", 4096),
+                        ("SizeJ", 32), ("SizesSum", 1280)])
+        for name, value in checks:
             module.add(SCmpEQU32(src0=sgpr(name), src1=value))
             module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
         ring = kernel.get('Mxfp8GenLdsRing', False)

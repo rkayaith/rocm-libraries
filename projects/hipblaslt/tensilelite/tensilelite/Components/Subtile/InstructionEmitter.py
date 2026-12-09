@@ -994,9 +994,14 @@ class InstructionEmitter:
                                 if isinstance(inst,BufferLoadB128):
                                     self.writer._mxfp8Requests[id(inst)] = (inst,(role,tile,half))
                             if role == 'A' and tile < 3 or self.kernel.get('Mxfp8GenScalePreload',False) and role in ('SA','SB'):
-                                skip = Label(self.writer.labels.getNameInc('Mxfp8EarlyAConsumed'), '')
-                                em.instructions = [SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1),
-                                    SCBranchSCC1(labelName=skip.getLabelName()),*em.instructions,skip]
+                                if fixed is not None:
+                                    # The fixed owner is admitted only after the
+                                    # specialized entry's early-A predicate.
+                                    em.instructions = []
+                                else:
+                                    skip = Label(self.writer.labels.getNameInc('Mxfp8EarlyAConsumed'), '')
+                                    em.instructions = [SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1),
+                                        SCBranchSCC1(labelName=skip.getLabelName()),*em.instructions,skip]
                         if em.opType == 'wait_gr' and (preloop or fixed is not None):
                             target = (0,0) if preloop else ((fixed,1) if ki == 0 else (fixed+1,0))
                             for inst in em.instructions:
