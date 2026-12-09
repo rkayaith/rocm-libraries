@@ -269,6 +269,12 @@ def applyLdsLayout(writer, kernel: dict) -> SubtileLdsLayout:
     # activation/scale stage before resource metadata is emitted.
     kernel["_Mxfp8GenStageBytes"] = 20480 if kernel.get("Mxfp8GenCompactScales",False) else int(layout.totalSize)
     kernel["LdsNumBytes"] = max(kernel["LdsNumBytes"], 5 * kernel["_Mxfp8GenStageBytes"])
+    if kernel.get("Mxfp8GenScalePreload",False):
+      kernel["_Mxfp8GenStageBytes"] = 8192
+      # Both panels fit before B's first stage at 8 KiB; five 8 KiB B
+      # stages end at 48 KiB. The ordinary fallback's two slots fit too.
+      kernel["LdsNumBytes"] = max(2*int(layout.totalSize),49152)
+
   if kernel["LdsNumBytes"] > writer.states.archCaps["DeviceLDS"]:
     writer.states.overflowedResources = _LDS_OVERFLOW_RESOURCE_CODE
   return layout
