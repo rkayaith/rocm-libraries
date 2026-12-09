@@ -1,0 +1,68 @@
+--- kernels/32_6144_25600-specialized_guarded_epilogue.s
++++ kernels/32_6144_25600-n25600_spro.s
+@@ -321,7 +321,7 @@
+     .kernarg_segment_size:       264
+     .max_flat_workgroup_size:    256
+     .private_segment_fixed_size: 0
+-    .sgpr_count:                 102
++    .sgpr_count:                 96
+     .sgpr_spill_count:           0
+     .vgpr_count:                 256
+     .vgpr_spill_count:           0
+@@ -658,9 +658,6 @@
+ s_mov_b64 s[84:85], s[sgprAddressMXSB:sgprAddressMXSB+1]
+ s_mov_b32 s86, 256
+ s_mov_b32 s87, Srd127_96 // SrdMXSB
+-s_mov_b32 s68, 24 // original epilogue guard state
+-s_mov_b32 s69, 0
+-s_mov_b32 s5, 0 // ArgType
+ // rb1b: specialized prologue constructs original SRDs, hand loop uses branch SRD aliases
+ s_mov_b64 s[72:73], s[76:77]
+ s_mov_b64 s[74:75], s[78:79]
+@@ -3802,8 +3799,6 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 23 */
+-s_load_dwordx8 s[88:95], s[sgprKernArgAddress:sgprKernArgAddress+1], 160 // lean: scaleA/B, scaleAlphaVec, bias
+-s_load_dword s98, s[sgprKernArgAddress:sgprKernArgAddress+1], 208 // lean: activation type
+ s_waitcnt vmcnt(24) // tile 23 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 40960, v8
+@@ -3837,36 +3832,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 acc[12:15], v[184:191], v[76:83], acc[12:15], v87, v84 op_sel:[1,1] op_sel_hi:[1,1] cbsz:0 blgp:0 // MFMA C[1,1] += A[1,K=1] * B[1,K=1]
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+-/* lean epilogue */
+-s_waitcnt lgkmcnt(0)
+-s_or_b32 s88, s88, s89
+-s_or_b32 s88, s88, s90
+-s_or_b32 s88, s88, s91
+-s_or_b32 s88, s88, s92
+-s_or_b32 s88, s88, s93
+-s_or_b32 s88, s88, s94
+-s_or_b32 s88, s88, s95
+-s_or_b32 s88, s88, s98
+-s_or_b32 s88, s88, s[sgprBeta]
+-s_and_b32 s89, s[sgprArgType], 0xff
+-s_or_b32 s88, s88, s89
+-s_and_b32 s89, s[sgprSizeI], 127
+-s_or_b32 s88, s88, s89
+-s_and_b32 s89, s[sgprSizeJ], 31
+-s_or_b32 s88, s88, s89
+-s_or_b32 s88, s88, s[sgprStreamKLocalStart]
+-s_cmp_eq_u32 s88, 0
+-s_cbranch_scc0 label_SkipToEnd
+-s_cmp_eq_u32 s[sgprSizesFree+2], 1
+-s_cbranch_scc0 label_SkipToEnd
+-v_readfirstlane_b32 s100, v233 // rb1b: cached iters across custom ring
+-s_cmp_eq_u32 s[sgprStreamKLocalEnd], s100
+-s_cbranch_scc0 label_SkipToEnd
+-v_readfirstlane_b32 s100, v238 // rb1b: cached tiles
+-v_readfirstlane_b32 s101, v237 // rb1b: cached grid
+-s_cmp_eq_u32 s101, s100
+-s_cbranch_scc0 label_SkipToEnd
+-/* GUARDS END */
++/* lean epilogue, straight to the store (spp: launch-specific) */
+ /* D SRD: AddressD + (WG1*32*StrideD1J + WG0*128) * 2 */
+ s_mul_i32 s89, s[sgprWorkGroup1], 32
+ s_mul_i32 s89, s89, s[sgprStrideD1J]

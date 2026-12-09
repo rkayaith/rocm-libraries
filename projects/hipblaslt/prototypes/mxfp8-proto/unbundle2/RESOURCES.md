@@ -1,0 +1,7 @@
+# unbundle2 resources
+
+Own checkout: round8/unbundle2/checkout, cloned from rkayaith/rocm-libraries branch rkayaith/mxfp8-proto. Own remote root: /dev/shm/rkayaith-unbundle2-20261209/{workspace,venv,prototypes}; all mutable kernels, captures, Python environment, replay caches and results belong to this task. Container names: rkayaith-aiter-custom-hipblaslt-image-proto-fullci-unbundle2-{cpu,gpu5,gpu6}, task label round8/unbundle2. CPU container has no GPU devices. Physical GPU5 BDF 0000:95:00.0 and GPU6 BDF 0000:e5:00.0 are exposed only after mt16trim records completion/stopped containers and live idle/process gates pass. No GPU7 use. Authorization ends about 2026-12-09T23:15Z. At least 50 GiB root free space is mandatory.
+
+Shared immutable image: sha256:04d8773313bfc2661b799a554a024c67d0109964c7cddc2fc3bb5fc4f7e5fcb8. Read-only shared mounts: /dev/shm/rkayaith-mi355prep-20261207/rocm at /opt/rocm, env at /env, and pinned Python archives at /venv/archives. No mutable resources or containers from another task are entered. One persistent SSH PTY uses /tmp/unbundle2-persistent-%r@%h-%p for ControlMaster/ControlPersist; transfers reuse its socket.
+
+2026-12-09: All three owned containers are stopped. The final stop audit records physical GPUs 5/6 idle at baseline with no active workload VRAM, and 295.82 GiB root free space. All shared immutable assets remain available. Exact devices, labels and mounts are in results/container-audit.json; final process/VRAM state is in results/stop-audit.json.

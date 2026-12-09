@@ -1,0 +1,796 @@
+--- kernels/32_6144_25600-n25600_look.s
++++ kernels/32_6144_25600-n25600_order.s
+@@ -2401,7 +2401,7 @@
+ v_lshlrev_b32 v94, 12, v93
+ v_add_u32 v3, v92, v94 // A LR: wave*4096 + lane*16
+ v_add_u32 v5, 1024, v3
+-/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5) ===== */
++/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5 ord=fly pro=fly) ===== */
+ s_cmp_eq_u32 s[sgprLoopCounterL], 24
+ s_cbranch_scc0 label_DTV_Fallback
+ label_FlyEntry:
+@@ -2525,16 +2525,6 @@
+ /* DTV iteration 0 */
+ s_waitcnt vmcnt(8) // tile 0 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 5 -> LDS stage 5 */
+-s_add_u32 s91, s95, 40960
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 2 -> VGPR buffer 2 */
+ buffer_load_dwordx4 v[160:163], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[164:167], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -2559,6 +2549,16 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
++/* B tile 5 -> LDS stage 5 */
++s_add_u32 s91, s95, 40960
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ s_waitcnt vmcnt(35) // tile 0 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+@@ -2580,16 +2580,6 @@
+ /* DTV iteration 1 */
+ s_waitcnt vmcnt(16) // tile 1 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 6 -> LDS stage 0 */
+-s_add_u32 s91, s95, 0
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 3 -> VGPR buffer 0 */
+ buffer_load_dwordx4 v[96:99], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[100:103], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -2614,6 +2604,16 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
++/* B tile 6 -> LDS stage 0 */
++s_add_u32 s91, s95, 0
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ s_waitcnt vmcnt(37) // tile 1 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+@@ -2635,16 +2635,6 @@
+ /* DTV iteration 2 */
+ s_waitcnt vmcnt(24) // tile 2 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 7 -> LDS stage 1 */
+-s_add_u32 s91, s95, 8192
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 4 -> VGPR buffer 1 */
+ buffer_load_dwordx4 v[128:131], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[132:135], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -2669,7 +2659,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 2 weights (own wave)
++/* B tile 7 -> LDS stage 1 */
++s_add_u32 s91, s95, 8192
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 2 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -2690,16 +2690,6 @@
+ /* DTV iteration 3 */
+ s_waitcnt vmcnt(32) // tile 3 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 8 -> LDS stage 2 */
+-s_add_u32 s91, s95, 16384
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 5 -> VGPR buffer 2 */
+ buffer_load_dwordx4 v[160:163], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[164:167], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -2724,7 +2714,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 3 weights (own wave)
++/* B tile 8 -> LDS stage 2 */
++s_add_u32 s91, s95, 16384
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 3 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -2745,16 +2745,6 @@
+ /* DTV iteration 4 */
+ s_waitcnt vmcnt(40) // tile 4 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 9 -> LDS stage 3 */
+-s_add_u32 s91, s95, 24576
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 6 -> VGPR buffer 0 */
+ buffer_load_dwordx4 v[96:99], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[100:103], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -2779,7 +2769,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 4 weights (own wave)
++/* B tile 9 -> LDS stage 3 */
++s_add_u32 s91, s95, 24576
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 4 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -2798,18 +2798,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 5 */
+-s_waitcnt vmcnt(48) // tile 5 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 5 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 10 -> LDS stage 4 */
+-s_add_u32 s91, s95, 32768
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 7 -> VGPR buffer 1 */
+ buffer_load_dwordx4 v[128:131], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[132:135], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -2834,7 +2824,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 5 weights (own wave)
++/* B tile 10 -> LDS stage 4 */
++s_add_u32 s91, s95, 32768
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 5 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -2853,18 +2853,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 6 */
+-s_waitcnt vmcnt(48) // tile 6 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 6 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 11 -> LDS stage 5 */
+-s_add_u32 s91, s95, 40960
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 8 -> VGPR buffer 2 */
+ buffer_load_dwordx4 v[160:163], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[164:167], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -2889,7 +2879,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 6 weights (own wave)
++/* B tile 11 -> LDS stage 5 */
++s_add_u32 s91, s95, 40960
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 6 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -2908,18 +2908,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 7 */
+-s_waitcnt vmcnt(48) // tile 7 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 7 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 12 -> LDS stage 0 */
+-s_add_u32 s91, s95, 0
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 9 -> VGPR buffer 0 */
+ buffer_load_dwordx4 v[96:99], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[100:103], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -2944,7 +2934,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 7 weights (own wave)
++/* B tile 12 -> LDS stage 0 */
++s_add_u32 s91, s95, 0
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 7 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -2963,18 +2963,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 8 */
+-s_waitcnt vmcnt(48) // tile 8 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 8 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 13 -> LDS stage 1 */
+-s_add_u32 s91, s95, 8192
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 10 -> VGPR buffer 1 */
+ buffer_load_dwordx4 v[128:131], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[132:135], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -2999,7 +2989,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 8 weights (own wave)
++/* B tile 13 -> LDS stage 1 */
++s_add_u32 s91, s95, 8192
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 8 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -3018,18 +3018,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 9 */
+-s_waitcnt vmcnt(48) // tile 9 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 9 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 14 -> LDS stage 2 */
+-s_add_u32 s91, s95, 16384
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 11 -> VGPR buffer 2 */
+ buffer_load_dwordx4 v[160:163], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[164:167], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -3054,7 +3044,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 9 weights (own wave)
++/* B tile 14 -> LDS stage 2 */
++s_add_u32 s91, s95, 16384
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 9 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -3073,18 +3073,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 10 */
+-s_waitcnt vmcnt(48) // tile 10 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 10 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 15 -> LDS stage 3 */
+-s_add_u32 s91, s95, 24576
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 12 -> VGPR buffer 0 */
+ buffer_load_dwordx4 v[96:99], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[100:103], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -3109,7 +3099,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 10 weights (own wave)
++/* B tile 15 -> LDS stage 3 */
++s_add_u32 s91, s95, 24576
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 10 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -3128,18 +3128,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 11 */
+-s_waitcnt vmcnt(48) // tile 11 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 11 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 16 -> LDS stage 4 */
+-s_add_u32 s91, s95, 32768
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 13 -> VGPR buffer 1 */
+ buffer_load_dwordx4 v[128:131], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[132:135], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -3164,7 +3154,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 11 weights (own wave)
++/* B tile 16 -> LDS stage 4 */
++s_add_u32 s91, s95, 32768
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 11 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -3183,18 +3183,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 12 */
+-s_waitcnt vmcnt(48) // tile 12 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 12 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 17 -> LDS stage 5 */
+-s_add_u32 s91, s95, 40960
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 14 -> VGPR buffer 2 */
+ buffer_load_dwordx4 v[160:163], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[164:167], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -3219,7 +3209,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 12 weights (own wave)
++/* B tile 17 -> LDS stage 5 */
++s_add_u32 s91, s95, 40960
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 12 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -3238,18 +3238,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 13 */
+-s_waitcnt vmcnt(48) // tile 13 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 13 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 18 -> LDS stage 0 */
+-s_add_u32 s91, s95, 0
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 15 -> VGPR buffer 0 */
+ buffer_load_dwordx4 v[96:99], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[100:103], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -3274,7 +3264,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 13 weights (own wave)
++/* B tile 18 -> LDS stage 0 */
++s_add_u32 s91, s95, 0
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 13 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -3293,18 +3293,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 14 */
+-s_waitcnt vmcnt(48) // tile 14 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 14 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 19 -> LDS stage 1 */
+-s_add_u32 s91, s95, 8192
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 16 -> VGPR buffer 1 */
+ buffer_load_dwordx4 v[128:131], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[132:135], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -3329,7 +3319,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 14 weights (own wave)
++/* B tile 19 -> LDS stage 1 */
++s_add_u32 s91, s95, 8192
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 14 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -3348,18 +3348,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 15 */
+-s_waitcnt vmcnt(48) // tile 15 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 15 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 20 -> LDS stage 2 */
+-s_add_u32 s91, s95, 16384
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 17 -> VGPR buffer 2 */
+ buffer_load_dwordx4 v[160:163], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[164:167], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -3384,7 +3374,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 15 weights (own wave)
++/* B tile 20 -> LDS stage 2 */
++s_add_u32 s91, s95, 16384
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 15 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -3403,18 +3403,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 16 */
+-s_waitcnt vmcnt(48) // tile 16 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 16 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 21 -> LDS stage 3 */
+-s_add_u32 s91, s95, 24576
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 18 -> VGPR buffer 0 */
+ buffer_load_dwordx4 v[96:99], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[100:103], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -3439,7 +3429,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 16 weights (own wave)
++/* B tile 21 -> LDS stage 3 */
++s_add_u32 s91, s95, 24576
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 16 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -3458,18 +3458,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 17 */
+-s_waitcnt vmcnt(48) // tile 17 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 17 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 22 -> LDS stage 4 */
+-s_add_u32 s91, s95, 32768
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 19 -> VGPR buffer 1 */
+ buffer_load_dwordx4 v[128:131], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[132:135], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -3494,7 +3484,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 17 weights (own wave)
++/* B tile 22 -> LDS stage 4 */
++s_add_u32 s91, s95, 32768
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 17 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -3513,18 +3513,8 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 18 */
+-s_waitcnt vmcnt(48) // tile 18 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 18 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+-/* B tile 23 -> LDS stage 5 */
+-s_add_u32 s91, s95, 40960
+-s_add_u32 m0, s91, 0
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
+-s_add_u32 m0, s91, 3968
+-s_nop 0 // hazscan: m0-ldsdma
+-buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
+-s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
+-s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
+ /* W tile 20 -> VGPR buffer 2 */
+ buffer_load_dwordx4 v[160:163], v232, s[96:99], 0 offen offset:0 nt // W
+ buffer_load_dwordx4 v[164:167], v232, s[96:99], 0 offen offset:1024 nt // W
+@@ -3549,7 +3539,17 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(20) // tile 18 weights (own wave)
++/* B tile 23 -> LDS stage 5 */
++s_add_u32 s91, s95, 40960
++s_add_u32 m0, s91, 0
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s91, 3968
++s_nop 0 // hazscan: m0-ldsdma
++buffer_load_dwordx4 v7, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 1, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_waitcnt vmcnt(22) // tile 18 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -3568,7 +3568,7 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 19 */
+-s_waitcnt vmcnt(48) // tile 19 activations landed (own loads)
++s_waitcnt vmcnt(40) // tile 19 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 21 -> VGPR buffer 0 */
+ buffer_load_dwordx4 v[96:99], v232, s[96:99], 0 offen offset:0 nt // W
+@@ -3594,7 +3594,7 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(18) // tile 19 weights (own wave)
++s_waitcnt vmcnt(20) // tile 19 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -3613,7 +3613,7 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 20 */
+-s_waitcnt vmcnt(46) // tile 20 activations landed (own loads)
++s_waitcnt vmcnt(38) // tile 20 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 22 -> VGPR buffer 1 */
+ buffer_load_dwordx4 v[128:131], v232, s[96:99], 0 offen offset:0 nt // W
+@@ -3639,7 +3639,7 @@
+ ds_read_b128 v[72:75], v89 offset:4096
+ ds_read_b128 v[76:79], v88 offset:6144
+ ds_read_b128 v[80:83], v89 offset:6144
+-s_waitcnt vmcnt(16) // tile 20 weights (own wave)
++s_waitcnt vmcnt(18) // tile 20 weights (own wave)
+ s_waitcnt lgkmcnt(4)
+ v_mul_u32_u24 v92, 0x101, v92
+ v_mul_u32_u24 v93, 0x101, v93
+@@ -3658,7 +3658,7 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 21 */
+-s_waitcnt vmcnt(44) // tile 21 activations landed (own loads)
++s_waitcnt vmcnt(36) // tile 21 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ /* W tile 23 -> VGPR buffer 2 */
+ buffer_load_dwordx4 v[160:163], v232, s[96:99], 0 offen offset:0 nt // W
+@@ -3703,7 +3703,7 @@
+ s_nop 7
+ s_nop 7 // WAR: MFMA source reads before the next refill / LR
+ /* DTV iteration 22 */
+-s_waitcnt vmcnt(42) // tile 22 activations landed (own loads)
++s_waitcnt vmcnt(34) // tile 22 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 32768, v8
+ v_add_u32 v89, 32768, v10
+@@ -3739,7 +3739,7 @@
+ /* DTV iteration 23 */
+ s_load_dwordx8 s[88:95], s[sgprKernArgAddress:sgprKernArgAddress+1], 160 // lean: scaleA/B, scaleAlphaVec, bias
+ s_load_dword s98, s[sgprKernArgAddress:sgprKernArgAddress+1], 208 // lean: activation type
+-s_waitcnt vmcnt(32) // tile 23 activations landed (own loads)
++s_waitcnt vmcnt(24) // tile 23 activations landed (own loads)
+ s_barrier // activations landed in every wave; earlier stages consumed
+ v_add_u32 v88, 40960, v8
+ v_add_u32 v89, 40960, v10
