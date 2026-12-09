@@ -36,6 +36,10 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             module.add(entry['moves'])
             module.add(SMovB32(dst=sgpr(entry['argType']),src=0))
             module.add(SMovB32(dst=sgpr(entry['gemms']),src=1))
+        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+            from .Mxfp8EarlyWeights import emitEarlyWeights
+            module.add(VMovB32(dst=vgpr('Serial'),src=vgpr(0)))
+            module.add(emitEarlyWeights(writer,kernel,rawWg))
         module.add(SWaitCnt(kmcnt=0))
         module.add(SMovB32(dst=sgpr(bad), src=0))
         fields = [(entry['argType'], 0), (entry['gemms'], 1),
@@ -82,5 +86,8 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         module.add(atom)
     module.add(SBranch(labelName=ready.getLabelName()))
     module.add(fallback)
+    if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+        module.add(SWaitCnt(vlcnt=0))
+        module.add(SMovB32(dst=sgpr('Mxfp8EarlyA'),src=0))
     module.add(SBranch(labelName=entry['ready'].getLabelName()))
     return module

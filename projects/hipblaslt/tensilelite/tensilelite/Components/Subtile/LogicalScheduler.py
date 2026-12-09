@@ -5648,6 +5648,12 @@ class LogicalScheduler:
             scaleInfo = self._emitter.tileInfoMap
             checkScaleFixOrder(module, {scaleInfo[t].scalePermSelVgpr for t in self.config.scaleGroupReadTensors},
                                "%s: %s" % (writer.states.kernelName, label))
+        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+            from .Mxfp8EarlyWeights import recountEarlyWaits
+            if label == 'PRELOOP':
+                writer._mxfp8Issued = list(writer._mxfp8PreloadedRequests)
+            if label == 'PRELOOP' or label.startswith('MXFP8_FIXED'):
+                module = recountEarlyWaits(writer,module)
         return module
 
     def _emit_pgr2_tail_lw_align(self, kernel):
@@ -5726,6 +5732,9 @@ class LogicalScheduler:
         module.add(self._emitFusedFrontGuard(writer, kernel, label, plainLabel))
         module.addComment0(f"{label}_PostLoopInitInNGLL")
         initEmitted = copy.deepcopy(emitted_3d)
+        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+            from .Mxfp8EarlyWeights import copyRequestMetadata
+            copyRequestMetadata(writer,emitted_3d,initEmitted)
         # Stage 2 (init-hoist): compute the fused store's write indices (coord0/1,
         # cinRowPtr, coutRowPtrD) in the owner's PostLoopInitInNGLL arm. This is pure
         # data-independent VALU (reads Serial / WorkGroup0/1 / strides only — see
@@ -5996,6 +6005,9 @@ class LogicalScheduler:
         # The woven store is generated in capture mode first. Its actual ACC-read
         # instructions and Phase1/Phase2 gaps then drive terminal-MFMA placement.
         fusedEmitted = copy.deepcopy(emitted_3d)
+        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+            from .Mxfp8EarlyWeights import copyRequestMetadata
+            copyRequestMetadata(writer,emitted_3d,fusedEmitted)
         # The fused epilogue weaves: the planner moves last-subIterK MFMAs into
         # store gaps. Tiles <=256x256 have occupancy headroom; MT>256x256
         # (256x320 and 320x256) first lends K=0 A/B (+ unused scale) so store
@@ -7387,6 +7399,9 @@ class LogicalScheduler:
         # Operate on a copy so self._preloop_emitted (read by PAP and per-unroll copies)
         # stays untouched.
         preloop_emitted = copy.deepcopy(self._preloop_emitted)
+        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+            from .Mxfp8EarlyWeights import copyRequestMetadata
+            copyRequestMetadata(writer,self._preloop_emitted,preloop_emitted)
 
         # ── Instruction-level filler interleave (clustered preloop) ────────────
         # Single-DU only: rewrite the fast-path preloop into clusters with
@@ -7662,7 +7677,7 @@ class LogicalScheduler:
         for tile in range(3):
             ui = tile % self.unroll_factor
             module.add(self._emitLoop(writer, kernel, "MXFP8_FIXED_MAIN_%u" % tile,
-                                      main[ui]))
+                                      self._mxfp8EarlyMain[tile] if kernel.get("Mxfp8GenKernargPreloadLoads",False) else main[ui]))
             module.add(SSubU32(dst=sgpr("LoopCounterL"), src0=sgpr("LoopCounterL"), src1=1))
         ngll_ui = 3 % self.unroll_factor
         nll_ui = 4 % self.unroll_factor
@@ -8241,7 +8256,9 @@ class LogicalScheduler:
         self.build_nll()
         self.build_tailloop_pgr0()
 
+        emitter._mxfp8Preloop = True
         emitter.populate(self._preloop_emitted, unroll_iter=0)
+        emitter._mxfp8Preloop = False
 
         self._emitted_per_unroll = []
         self._ngll_per_unroll = []
@@ -8269,6 +8286,22 @@ class LogicalScheduler:
                     em_copy = copy.deepcopy(source)
                     emitter.populate(em_copy, unroll_iter=ui)
                     target.append(em_copy)
+            if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+                self._mxfp8EarlyMain = []
+                for t in range(3):
+                    emitter._mxfp8FixedTile = t
+                    em_copy = copy.deepcopy(self._emitted)
+                    emitter.populate(em_copy,unroll_iter=t % self.unroll_factor)
+                    self._mxfp8EarlyMain.append(em_copy)
+                emitter._mxfp8FixedTile = 3
+                em_copy = copy.deepcopy(self._ngll_emitted)
+                emitter.populate(em_copy,unroll_iter=3 % self.unroll_factor)
+                self._mxfp8RingNgll[3 % self.unroll_factor] = em_copy
+                emitter._mxfp8FixedTile = 4
+                em_copy = copy.deepcopy(self._nll_emitted)
+                emitter.populate(em_copy,unroll_iter=4 % self.unroll_factor)
+                self._mxfp8RingNll[4 % self.unroll_factor] = em_copy
+                emitter._mxfp8FixedTile = None
             emitter._mxfp8WholeK = False
 
         # The four-deep tail is built here rather than in build() so it sees the

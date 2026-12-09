@@ -944,8 +944,28 @@ class InstructionEmitter:
     def populate(self, emitted, unroll_iter=0):
         """Walk emitted partitions and fill em.instructions."""
         for partition_emitted in emitted:
-            for emitted_group in partition_emitted:
+            for ki, emitted_group in enumerate(partition_emitted):
                 for em in emitted_group:
                     handler = self._dispatch.get(em.opType)
                     if handler:
                         em.instructions = handler(em, unroll_iter)
+                    if self.kernel.get('Mxfp8GenKernargPreloadLoads',False):
+                        from rocisa.instruction import BufferLoadB128, SBranch
+                        fixed = getattr(self,'_mxfp8FixedTile',None)
+                        preloop = getattr(self,'_mxfp8Preloop',False)
+                        if em.opType == 'gr' and (preloop or fixed is not None):
+                            role = em.source.tensor
+                            tile = em.source.mtIteration + (0 if preloop else fixed)
+                            half = 0 if role in ('SA','SB') else em.source.tiles.subIterK_start
+                            for inst in em.instructions:
+                                if isinstance(inst,BufferLoadB128):
+                                    self.writer._mxfp8Requests[id(inst)] = (inst,(role,tile,half))
+                            if role == 'A' and tile < 3:
+                                skip = Label(self.writer.labels.getNameInc('Mxfp8EarlyAConsumed'), '')
+                                em.instructions = [SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1),
+                                    SCBranchSCC1(labelName=skip.getLabelName()),*em.instructions,skip]
+                        if em.opType == 'wait_gr' and (preloop or fixed is not None):
+                            target = (0,0) if preloop else ((fixed,1) if ki == 0 else (fixed+1,0))
+                            for inst in em.instructions:
+                                if isinstance(inst,SWaitCnt):
+                                    self.writer._mxfp8WaitTargets[id(inst)] = (inst,target)

@@ -4010,6 +4010,9 @@ class KernelWriterAssembly(KernelWriter):
     module.addComment2("Allocate Resources")
     moduleArgs = Module("load arguments")
     moduleRegInit = Module("Init regs")
+    if kernel.get('Mxfp8GenKernargPreloadLoads', False):
+      module.add(self.defineSgpr('Mxfp8EarlyA', 1))
+      self._mxfp8Requests, self._mxfp8WaitTargets = {}, {}
 
     tPM = tPA["tpsMetadata"] if tPA["is_sparse"] else tPB["tpsMetadata"]
 
@@ -4125,6 +4128,8 @@ class KernelWriterAssembly(KernelWriter):
           for i in range(64 - total_inst_dwords):
             moduleArgs.add(SNop(waitState=0, comment=""))
         moduleArgs.add(Label("Preload_Offset_Start", ""))
+        if kernel.get('Mxfp8GenKernargPreloadLoads', False):
+          moduleArgs.add(SMovB32(dst=sgpr('Mxfp8EarlyA'),src=0))
         if kernel.get("Mxfp8GenPreloadEntry", False):
           self._mxfp8GeneratedDirectEntry = Module("Mxfp8 native preload entry")
           self._mxfp8GeneratedDirectFallback = Label(self.labels.getNameInc("Mxfp8NativePreloadFallback"), "")
