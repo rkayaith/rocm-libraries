@@ -1018,6 +1018,7 @@ class InstructionEmitter:
         """Walk emitted partitions and fill em.instructions."""
         for partition_emitted in emitted:
             for ki, emitted_group in enumerate(partition_emitted):
+                byId={em.moduleId:em for em in emitted_group}
                 for em in emitted_group:
                     handler = self._dispatch.get(em.opType)
                     if handler:
@@ -1026,6 +1027,37 @@ class InstructionEmitter:
                         t=self._mxfp8FixedTile
                         self.writer._mxfp8CrossHalfReads.setdefault(t,[]).extend(em.instructions)
                         if t>0:em.instructions=[]
+                    if (self.kernel.get('Mxfp8GenLdsRing',False) and getattr(self,'_mxfp8WholeK',False)
+                            and not getattr(self,'_mxfp8Preloop',False)
+                            and not self.kernel.get('Mxfp8GenKernargPreloadLoads',False) and em.opType=='sync'):
+                        prior=byId.get(em.before)
+                        if prior is None or prior.opType!='wait_gr':
+                            # Each whole-K stage is disjoint: a read-before-overwrite
+                            # rendezvous cannot protect a future write to this stage.
+                            em.instructions=[]
+                    if (self.kernel.get('Mxfp8GenLdsRing',False)
+                            and not self.kernel.get('Mxfp8GenKernargPreloadLoads',False)):
+                        fixed=getattr(self,'_mxfp8FixedTile',None)
+                        preloop=getattr(self,'_mxfp8Preloop',False)
+                        if em.opType=='gr' and (preloop or fixed is not None):
+                            from rocisa.instruction import BufferLoadB128
+                            role=em.source.tensor
+                            tile=em.source.mtIteration+(0 if preloop else fixed)
+                            half=0 if role in ('SA','SB') else em.source.tiles.subIterK_start
+                            for inst in em.instructions:
+                                if isinstance(inst,BufferLoadB128):
+                                    self.writer._mxfp8Requests[id(inst)]=(inst,(role,tile,half))
+                        if fixed is not None and (em.opType=='wait_gr' and ki==0
+                                or em.opType=='sync' and byId.get(em.before) is not None
+                                and byId[em.before].opType=='wait_gr' and ki==0):
+                            # The preceding full-tile frontier already admitted
+                            # both halves of this disjoint LDS stage.
+                            em.instructions=[]
+                        if em.opType=='wait_gr' and (preloop or fixed is not None):
+                            target=(0,1) if preloop else (fixed+1,1)
+                            for inst in em.instructions:
+                                if isinstance(inst,SWaitCnt):
+                                    self.writer._mxfp8WaitTargets[id(inst)]=(inst,target)
                     acceptedPreloop=getattr(self,'_mxfp8AcceptedPreloop',False)
                     if acceptedPreloop and em.opType=='skip':
                         em.instructions=[]

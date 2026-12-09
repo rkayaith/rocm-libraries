@@ -4021,6 +4021,7 @@ class KernelWriterAssembly(KernelWriter):
       self._mxfp8WeightRegs=self.vgprPool.checkOutAligned(80,4,tag='mxfp8WholeKWeightTiles')
     if kernel.get('Mxfp8GenKernargPreloadLoads', False):
       module.add(self.defineSgpr('Mxfp8EarlyA', 1))
+    if kernel.get('Mxfp8GenLdsRing',False):
       self._mxfp8Requests, self._mxfp8WaitTargets = {}, {}
 
     tPM = tPA["tpsMetadata"] if tPA["is_sparse"] else tPB["tpsMetadata"]

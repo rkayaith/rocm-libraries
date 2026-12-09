@@ -112,3 +112,33 @@ def copyRequestMetadata(writer, original, copied):
                         record=table.get(id(src))
                         if record is not None:
                             table[id(dst)]=(dst,record[1])
+
+
+def recountWholeKWaits(writer,module):
+    """Resolve full-stage LDS availability against the emitted request frontier."""
+    out=[]
+    for inst in module.flatitems():
+        record=writer._mxfp8Requests.get(id(inst))
+        if record:writer._mxfp8Issued.append(record[1])
+        record=writer._mxfp8WaitTargets.get(id(inst))
+        if record:
+            target=record[1]
+            last=max((i for i,q in enumerate(writer._mxfp8Issued) if q[1]<=target[0]),default=-1)
+            cnt=min(63,len(writer._mxfp8Issued)-last-1)
+            out.append(SWaitCnt(vlcnt=cnt,comment='native whole-K full-stage request frontier'))
+        else:out.append(inst)
+    module.setItems(out)
+    return module
+
+
+def deferWholeKFrontier(module,emitted):
+    """Keep native spreading while placing next-stage reads after the request tail."""
+    selected={id(inst) for em in emitted if em.opType in ('wait_gr','sync','lr_inc','lr') for inst in em.instructions}
+    items=list(module.flatitems())
+    ready=[inst for inst in items if id(inst) in selected]
+    rest=[inst for inst in items if id(inst) not in selected]
+    loads=[i for i,inst in enumerate(rest) if isinstance(inst,BufferLoadB128)]
+    if loads and ready:
+        end=loads[-1]+1
+        module.setItems(rest[:end]+ready+rest[end:])
+    return module

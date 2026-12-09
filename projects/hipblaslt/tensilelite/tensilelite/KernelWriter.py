@@ -5820,14 +5820,22 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
     if kernel.get("Mxfp8GenSpecializedGenerated", False):
       from .Components.Subtile.Mxfp8GeneratedPrologue import emitGeneratedPrologue
       ready = Label(self.labels.getNameInc("Mxfp8GeneratedLoopSetup"), "")
+      if kernel.get('Mxfp8GenLdsRing',False):
+        self._mxfp8ExactPreloopLabel = Label(self.labels.getNameInc('Mxfp8ExactPreloop'),'')
+        self._mxfp8FixedFallbackLabel = Label(self.labels.getNameInc('Mxfp8FixedFiveFallback'),'')
+        ready = self._mxfp8ExactPreloopLabel
       atoms = mxfp8GeneratedAtoms + [_lraModule, _lraSwapModule, _lraScaleModule]
+      if kernel.get('Mxfp8GenLdsRing',False) and not kernel.get('Mxfp8GenKernargPreloadLoads',False):
+        from .Components.Subtile.Mxfp8ExactGeometry import globalAddresses, localAddresses, scaleGlobalAddresses, localWriteAddresses, scaleLocalAddresses
+        assert len(mxfp8GeneratedAtoms)==4
+        atoms = [localWriteAddresses(self,kernel),globalAddresses(self,kernel),scaleGlobalAddresses(self,kernel),localAddresses(self,kernel),scaleLocalAddresses(self,kernel)]
       self._mxfp8GeneratedEntryModule.add(emitGeneratedPrologue(
           self, kernel, self._mxfp8GeneratedEntryArgs, atoms, ready))
-      if not kernel.get('Mxfp8GenKernargPreloadLoads',False):
+      if not kernel.get('Mxfp8GenKernargPreloadLoads',False) and not kernel.get('Mxfp8GenLdsRing',False):
         module.add(ready)
 
     module.add(self.calculateLoopNumIter(kernel, tensorParametersA, tensorParametersB, self.states.unrollIdx))
-    if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+    if kernel.get('Mxfp8GenKernargPreloadLoads',False) and not kernel.get('Mxfp8GenLdsRing',False):
       module.add(ready)
 
     # Apply StreamK K-offset to TDM global addresses.

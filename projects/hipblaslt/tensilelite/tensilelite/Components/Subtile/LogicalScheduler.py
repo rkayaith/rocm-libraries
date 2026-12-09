@@ -5553,6 +5553,10 @@ class LogicalScheduler:
                         em_list,
                         multiDU=self._is_multi_du(),
                         minGapDsReadToWait=minGapDsReadToWait)
+                    if (kernel.get('Mxfp8GenLdsRing',False) and not kernel.get('Mxfp8GenKernargPreloadLoads',False)
+                            and label.startswith('MXFP8_FIXED_MAIN') and k==1):
+                        from .Mxfp8EarlyWeights import deferWholeKFrontier
+                        scheduled=deferWholeKFrontier(scheduled,em_list)
                     partModule.add(scheduled)
                 else:
                     for em in em_list:
@@ -5654,6 +5658,10 @@ class LogicalScheduler:
             scaleInfo = self._emitter.tileInfoMap
             checkScaleFixOrder(module, {scaleInfo[t].scalePermSelVgpr for t in self.config.scaleGroupReadTensors},
                                "%s: %s" % (writer.states.kernelName, label))
+        if kernel.get('Mxfp8GenLdsRing',False) and not kernel.get('Mxfp8GenKernargPreloadLoads',False) and (label=='MXFP8_ACCEPTED_PRELOOP' or label.startswith('MXFP8_FIXED')):
+            from .Mxfp8EarlyWeights import recountWholeKWaits
+            if label=='MXFP8_ACCEPTED_PRELOOP':writer._mxfp8Issued=[]
+            module=recountWholeKWaits(writer,module)
         if kernel.get('Mxfp8GenKernargPreloadLoads',False):
             from .Mxfp8EarlyWeights import recountEarlyWaits
             if label in ('PRELOOP','MXFP8_ACCEPTED_PRELOOP'):
@@ -5738,7 +5746,7 @@ class LogicalScheduler:
         module.add(self._emitFusedFrontGuard(writer, kernel, label, plainLabel))
         module.addComment0(f"{label}_PostLoopInitInNGLL")
         initEmitted = copy.deepcopy(emitted_3d)
-        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+        if kernel.get('Mxfp8GenLdsRing',False):
             from .Mxfp8EarlyWeights import copyRequestMetadata
             copyRequestMetadata(writer,emitted_3d,initEmitted)
         # Stage 2 (init-hoist): compute the fused store's write indices (coord0/1,
@@ -6016,7 +6024,7 @@ class LogicalScheduler:
         # The woven store is generated in capture mode first. Its actual ACC-read
         # instructions and Phase1/Phase2 gaps then drive terminal-MFMA placement.
         fusedEmitted = copy.deepcopy(emitted_3d)
-        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+        if kernel.get('Mxfp8GenLdsRing',False):
             from .Mxfp8EarlyWeights import copyRequestMetadata
             copyRequestMetadata(writer,emitted_3d,fusedEmitted)
         # The fused epilogue weaves: the planner moves last-subIterK MFMAs into
@@ -7373,6 +7381,7 @@ class LogicalScheduler:
                                          before=None,
                                          source=None))
             self._foldInjectedIntoPreloop = True
+            self._mxfp8FoldModuleId = new_id
 
             # Pre-loop scheduling (Change B): computePostLoopFusedStore may have split the
             # scale-pointer load off from the guard body (isScalarScale + hoist enabled).
@@ -7601,7 +7610,44 @@ class LogicalScheduler:
                 instructions=[writer.a2aPrefetchSegment(kernel, writer.tPA, writer.tPB, 1,
                                                         Label("SkipToNLL", ""))]))
 
-        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+        if kernel.get('Mxfp8GenLdsRing',False):
+            # Exact entry dispatches here after the complete structural guard;
+            # ordinary launches skip the fixed preloop and five-tile owner.
+            ordinary=Label(writer.labels.getNameInc('Mxfp8OrdinaryPreloop'),'')
+            done=Label(writer.labels.getNameInc('Mxfp8PreloopReady'),'')
+            accepted=Module('native entry-dispatched five-tile preloop')
+            accepted.add(SBranch(labelName=ordinary.getLabelName()))
+            accepted.add(writer._mxfp8ExactPreloopLabel)
+            if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+                exact=copy.deepcopy(self._mxfp8AcceptedPreloop)
+                from .Mxfp8EarlyWeights import copyRequestMetadata
+                copyRequestMetadata(writer,self._mxfp8AcceptedPreloop,exact)
+            else:
+                exact=copy.deepcopy(self._preloop_emitted)
+                group=exact[0][0]
+                drain=next(i for i,em in enumerate(group) if em.opType=='wait_gr')
+                prefix=group[:drain]
+                other=[em for em in prefix if em.opType not in ('gr','gr_inc')]
+                weights=[em for em in prefix if em.opType in ('gr','gr_inc') and em.source.tensor=='A']
+                activation=[em for em in prefix if em.opType in ('gr','gr_inc') and em.source.tensor!='A']
+                group[:drain]=activation+weights+other
+                self._emitter._mxfp8WholeK=True
+                self._emitter._mxfp8Preloop=True
+                self._emitter.populate(exact,unroll_iter=0)
+                self._emitter._mxfp8Preloop=False
+                self._emitter._mxfp8WholeK=False
+                for partition in exact:
+                    for group in partition:
+                        for em in group:
+                            if em.opType=='skip':em.instructions=[]
+                            if em.moduleId==getattr(self,'_mxfp8FoldModuleId',None):
+                                em.instructions=([] if kernel.get('Mxfp8GenPreloadEntry',False) else [writer.computePostLoopFusedStore(kernel)])
+            accepted.add(self._emitLoop(writer,kernel,'MXFP8_ACCEPTED_PRELOOP',exact,schedule=False))
+            accepted.add(SBranch(labelName=done.getLabelName()))
+            accepted.add(ordinary)
+            accepted.add(module)
+            module=accepted
+        elif kernel.get('Mxfp8GenKernargPreloadLoads',False):
             # The specialized entry proves the exact owner. Emit its native
             # preloop atoms without per-request early-A tests or short-K exits.
             ordinary=Label(writer.labels.getNameInc('Mxfp8OrdinaryPreloop'),'')
@@ -7622,7 +7668,10 @@ class LogicalScheduler:
             module=accepted
         module.add(self._emitLoop(writer, kernel, "PRELOOP",
                                   preloop_emitted, schedule=False))
-        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+        if kernel.get('Mxfp8GenLdsRing',False):
+            module.add(SBranch(labelName=writer._mxfp8FixedFallbackLabel.getLabelName()))
+            module.add(done)
+        elif kernel.get('Mxfp8GenKernargPreloadLoads',False):
             module.add(done)
         return module
 
@@ -7700,12 +7749,13 @@ class LogicalScheduler:
         from rocisa.instruction import SCmpEQU32, SCBranchSCC0, SSubU32, SBranch, SAddU32
 
         module = Module("Mxfp8FixedFiveTiles")
-        fallback = Label(writer.labels.getNameInc("Mxfp8FixedFiveFallback"), "")
+        fallback = (writer._mxfp8FixedFallbackLabel if kernel.get('Mxfp8GenLdsRing',False)
+                    else Label(writer.labels.getNameInc("Mxfp8FixedFiveFallback"), ""))
         checks = ([("Mxfp8EarlyA",1)] if kernel.get("Mxfp8GenKernargPreloadLoads",False)
                   else [("LoopCounterL", 5), ("StreamKLocalStart", 0),
                         ("StreamKLocalEnd", 5), ("SizeI", 4096),
                         ("SizeJ", 32), ("SizesSum", 1280)])
-        for name, value in checks:
+        for name, value in ([] if kernel.get('Mxfp8GenLdsRing',False) else checks):
             module.add(SCmpEQU32(src0=sgpr(name), src1=value))
             module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
         ring = kernel.get('Mxfp8GenLdsRing', False)
@@ -7731,7 +7781,7 @@ class LogicalScheduler:
         for tile in range(3):
             ui = tile % self.unroll_factor
             body=self._emitLoop(writer, kernel, "MXFP8_FIXED_MAIN_%u" % tile,
-                                      self._mxfp8EarlyMain[tile] if kernel.get("Mxfp8GenKernargPreloadLoads",False) else main[ui])
+                                      self._mxfp8EarlyMain[tile] if ring else main[ui])
             if kernel.get("Mxfp8GenCrossTilePrefetch",False):
                 from .Mxfp8LocalPipeline import prefetchHalf
                 body=prefetchHalf(body,writer._mxfp8CrossHalfReads[tile+1])
@@ -8390,7 +8440,7 @@ class LogicalScheduler:
                     em_copy = copy.deepcopy(source)
                     emitter.populate(em_copy, unroll_iter=ui)
                     target.append(em_copy)
-            if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+            if kernel.get('Mxfp8GenLdsRing',False):
                 self._mxfp8EarlyMain = []
                 for t in range(3):
                     emitter._mxfp8FixedTile = t

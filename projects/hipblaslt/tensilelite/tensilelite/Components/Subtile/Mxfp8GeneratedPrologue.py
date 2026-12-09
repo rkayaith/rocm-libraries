@@ -19,8 +19,9 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
     for reg in [rawWg+1, rawWg+2]:
         module.add(SCmpEQU32(src0=sgpr(reg), src1=0))
         module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
-    prefetchEligibility = (direct and kernel.get('Mxfp8GenKernargPreloadLoads',False)
+    prefetchEligibility = (direct and kernel.get('Mxfp8GenLdsRing',False)
                            and writer._plsinFusedFlagEligible(kernel))
+    overlapGeometry = kernel.get('Mxfp8GenLdsRing',False) and not kernel.get('Mxfp8GenKernargPreloadLoads',False)
     count = 8 if prefetchEligibility else 5
     with writer.allocTmpSgpr(count, alignment=2, tag='mxfp8GeneratedEntry') as tmp:
         available = [v for v in range(tmp.idx, tmp.idx+count) if v not in range(rawWg, rawWg+3)]
@@ -49,6 +50,15 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
                            for name in ('AddressScaleAlphaVec','AddressBias','AddressScaleA','AddressScaleB'))
             assert offsets==list(range(offsets[0],offsets[0]+32,8)), 'native optional pointers must form one 32-byte argument group'
             module.add(writer.argLoader.loadKernArg(tmp.idx,'KernArgAddress',sgprOffset=hex(offsets[0]),dword=8))
+        if overlapGeometry:
+            module.add(SMovB32(dst=sgpr('PersistentIterationEnd'),src=sgpr(rawWg)))
+            module.add(SMovB32(dst=sgpr('PersistentIteration'),src=sgpr(entry['argType'])))
+            module.add(SMovB32(dst=sgpr('StreamKLocalStart'),src=sgpr(entry['gemms'])))
+            module.add(VMovB32(dst=vgpr('Serial'),src=vgpr(0)))
+            for atom in atoms:module.add(atom)
+            module.add(SMovB32(dst=sgpr(rawWg),src=sgpr('PersistentIterationEnd')))
+            module.add(SMovB32(dst=sgpr(entry['argType']),src=sgpr('PersistentIteration')))
+            module.add(SMovB32(dst=sgpr(entry['gemms']),src=sgpr('StreamKLocalStart')))
         if kernel.get('Mxfp8GenKernargPreloadLoads',False):
             from .Mxfp8EarlyWeights import emitEarlyWeights
             module.add(VMovB32(dst=vgpr('Serial'),src=vgpr(0)))
@@ -74,7 +84,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             fields = fields[-3:]
         if kernel.get('Mxfp8GenCompactScales',False):
             fields.append(('StridesMXSA',40))
-        if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+        if kernel.get('Mxfp8GenLdsRing',False):
             fields.append(('Alpha',0x3f800000))
         aliases = {'SizeI': ('SizesFree',0), 'SizeJ': ('SizesFree',1), 'SizeK': ('SizesFree',2),
                    'StrideA0I': ('StridesA',0), 'StrideB1J': ('StridesB',0), 'StrideD1J': ('StridesD',0)}
@@ -119,6 +129,9 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         if 'PersistentWorkGroupIndex' in getattr(writer.states, 'persistentConstVgprs', {}):
             module.add(VMovB32(dst=vgpr(writer.states.persistentConstVgprs['PersistentWorkGroupIndex']), src=sgpr(rawWg)))
         module.add(SMovB32(dst=reg('WorkGroup0'), src=sgpr(rawWg)))
+        if overlapGeometry:
+            for i,rl in enumerate(writer.states.b.tileInfo.localSubtilesRegister):
+                for index in rl:module.add(SMovB32(dst=sgpr(index),src=i*20480))
         for name, value in [('WorkGroup1',0),('WorkGroup2',0),('ArgType',0),
                             ('StaggerU',0),('WGM',0x40010001),('NumWorkGroups0',groups),
                             ('NumWorkGroups1',1),('StreamKLocalStart',0),('StreamKLocalEnd',5),
@@ -145,7 +158,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
     if kernel.get("Mxfp8GenScalePreload",False) and not kernel.get("Mxfp8GenEntryFill",False):
         from .Mxfp8ScalePanels import emitScalePanels, emitPanelReadBases
         module.add(emitScalePanels(writer,kernel))
-    for atom in atoms:
+    for atom in ([] if overlapGeometry else atoms):
         if kernel.get("Mxfp8GenEntryFill",False) and atom is writer._mxfp8EntryGraAtom:
             continue
         module.add(atom)
@@ -158,7 +171,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
     if kernel.get("Mxfp8GenScalePreload",False):
         from .Mxfp8ScalePanels import emitPanelReadBases
         module.add(emitPanelReadBases(writer))
-    if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+    if kernel.get('Mxfp8GenLdsRing',False):
         module.add(SMovB32(dst=sgpr('LoopCounterL'),src=5))
         module.add(SMovB32(dst=sgpr('OrigLoopCounter'),src=5))
     module.add(SBranch(labelName=ready.getLabelName()))
