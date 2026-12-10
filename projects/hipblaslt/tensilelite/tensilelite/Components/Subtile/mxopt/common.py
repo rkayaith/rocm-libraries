@@ -13,6 +13,7 @@ from rocisa.container import sgpr
 from rocisa.instruction import SCmpEQU32, SCBranchSCC0, SBranch
 from rocisa.container import vgpr, mgpr, MUBUFModifiers
 from rocisa.instruction import SMovB32, VAndB32, VLShiftRightB32, VLShiftLeftB32, BufferLoadB32, BufferLoadB128
+from tensilelite.Components.Subtile.SubtileScaleEmit import VAddU32, VXorB32, _applyScaleWavePartitionLROffset, _scaleGroupReadSetup, emitAddLsuVgprOffset, ldsGroupStride
 
 
 # Preserve accepted assembly symbols while removing the former Solution flags.
@@ -350,10 +351,82 @@ def common_advance_global_read_stage(self, tensor, tc, module):
 
 
 
+def common_can_apply_issue_spacing(kernel):
+    """Select the apply issue spacing path."""
+    return mxopt.enabled(kernel, 'k-loop-unroll4') or mxopt.enabled(kernel, 'specialized-prologue')
+
+
 
 
 def common_has_fixed_stage(emitter):
     return getattr(emitter, "_mxfp8WholeK", False)
+
+
+
+def common_build_scale_read_addresses(writer, kernel):
+  module = Module()
+  if not kernel["ProblemType"].get("MXBlockA", 0) and not kernel["ProblemType"].get("MXBlockB", 0):
+    return module
+  tiA_ = writer.states.mxsa.tileInfo
+  tiB_ = writer.states.mxsb.tileInfo
+  module.addComment0("LR Offset Calculation for Scale Tensors")
+  wavesize = kernel["WavefrontSize"]
+  if (mxopt.enabled(kernel, 'k-loop-unroll4')
+          and mxopt.k_loop_unroll4.k_loop_unroll4_can_apply_wave_partitionlr_offset(kernel)
+  ):
+      mxopt.k_loop_unroll4.k_loop_unroll4_clear_one_wave_scale_partition(module, tiA_, tiB_)
+  else:
+    waveIdVgpr = writer.vgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_waveIdVgpr")
+    module.add(VLShiftRightB32(dst=vgpr(waveIdVgpr), shiftHex=hex(wavesize.bit_length()-1), src=vgpr("Serial"), comment="scale: waveId"))
+    _applyScaleWavePartitionLROffset(module, writer, kernel, tiA_, waveIdVgpr)
+    _applyScaleWavePartitionLROffset(module, writer, kernel, tiB_, waveIdVgpr)
+    writer.vgprPool.checkIn(waveIdVgpr)
+  laneOffset = writer.vgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_laneOffset")
+  module.add(VAndB32(dst=vgpr(laneOffset), src0=vgpr("Serial"), src1=wavesize-1, comment="scale: laneId"))
+  module.add(VLShiftLeftB32(dst=vgpr(laneOffset), shiftHex=hex(2), src=vgpr(laneOffset), comment="scale: laneId * 4"))
+  module.add(VAddU32(dst=vgpr(tiA_.sharedVgprLROffset[0]), src0=vgpr(laneOffset), src1=vgpr(tiA_.sharedVgprLROffset[0]), comment="scaleA: lrOffset = laneId * 4"))
+  module.add(VAddU32(dst=vgpr(tiB_.sharedVgprLROffset[0]), src0=vgpr(laneOffset), src1=vgpr(tiB_.sharedVgprLROffset[0]), comment="scaleB: lrOffset = laneId * 4"))
+  tmpSgpr = writer.sgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_tmpSgpr")
+  module.add(SMovB32(dst=sgpr(tmpSgpr), src=hex(writer.ldsStartOffsetMXSA), comment="scale: LDS offset for A scale"))
+  module.add(VAddU32(dst=vgpr(tiA_.sharedVgprLROffset[0]), src0=vgpr(tiA_.sharedVgprLROffset[0]), src1=sgpr(tmpSgpr), comment="scaleA: +=LDS offset"))
+  module.add(SMovB32(dst=sgpr(tmpSgpr), src=hex(writer.ldsStartOffsetMXSB), comment="scale: LDS offset for B scale"))
+  module.add(VAddU32(dst=vgpr(tiB_.sharedVgprLROffset[0]), src0=vgpr(tiB_.sharedVgprLROffset[0]), src1=sgpr(tmpSgpr), comment="scaleB: +=LDS offset"))
+  for ti_, start in ((tiA_, writer.ldsStartOffsetMXSA), (tiB_, writer.ldsStartOffsetMXSB)):
+    if ti_.scaleMode == "modtile":
+      # the mod tile's address: lane dword and region start as for the pair part
+      vMod = ti_.sharedVgprLROffset[1]
+      module.add(VAddU32(dst=vgpr(vMod), src0=vgpr(laneOffset), src1=vgpr(vMod), comment="scale%s mod tile: lrOffset = laneId * 4" % ti_.tc))
+      module.add(SMovB32(dst=sgpr(tmpSgpr), src=hex(start), comment="scale%s: LDS offset" % ti_.tc))
+      module.add(VAddU32(dst=vgpr(vMod), src0=vgpr(vMod), src1=sgpr(tmpSgpr), comment="scale%s mod tile: +=LDS offset" % ti_.tc))
+  writer.vgprPool.checkIn(laneOffset)
+  # Each group reads the scales it wrote, which sit one group block further in
+  # for each group index -- the same displacement the data LDS read base takes.
+  # This runs after the mod tile's register is built, so an odd tile's second
+  # address carries the displacement too, and before the swap VGPRs below,
+  # which are derived from whatever these registers hold.
+  for ti_ in (tiA_, tiB_):
+    emitAddLsuVgprOffset(writer, kernel, module, ti_.sharedVgprLROffset,
+                         ldsGroupStride(writer, ti_.tc),
+                         "%s LDS read base" % ti_.tc)
+  module.add(SMovB32(dst=sgpr(tmpSgpr), src=writer.ldsTotalSize, comment="scale: total LDS size for swap"))
+  for ti_ in [tiA_, tiB_]:
+    if ti_.oddTileScale:
+      continue     # set up with its start parity below
+    for i in range(len(ti_.sharedVgprLROffset)):
+      vgprId     = ti_.sharedVgprLROffset[i]
+      vgprSwapId = ti_.sharedVgprLROffsetSwap[i]
+      module.add(VAddU32(dst=vgpr(vgprSwapId), src0=vgpr(vgprId), src1=sgpr(tmpSgpr), comment="scale%s: LR swap"%ti_.tc))
+      module.add(VXorB32(dst=vgpr(vgprSwapId), src0=vgpr(vgprId), src1=vgpr(vgprSwapId), comment="scale%s: LR swap"%ti_.tc))
+  writer.sgprPool.checkIn(tmpSgpr)
+  for ti_ in [tiA_, tiB_]:
+    if ti_.oddTileScale:
+      module.add(_scaleGroupReadSetup(writer, ti_))
+  return module
+
+
+def common_uses_scale_address_override(kernel):
+    return (mxopt.enabled(kernel, "k-loop-unroll4") and kernel["NumThreads"] == kernel["WavefrontSize"]
+            or mxopt.enabled(kernel, "AIHPBLAS-5999-compact-scales"))
 
 
 def common_capture_entry_atom(atoms, module, writer=None):
