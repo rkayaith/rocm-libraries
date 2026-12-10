@@ -2813,7 +2813,9 @@ class Solution(collections.abc.Mapping):
     pass
     pass
     pass
-    pass
+    if (mxopt.kernarg_preload_loads.kernarg_preload_loads_validate_dependencies(printRejectionReason, state)
+    ):
+        return
     if mxopt.lds_ring.lds_ring_validate_dependencies(printRejectionReason, state): return
 
     if state["ProblemType"].get("OutputPeerD", False):
