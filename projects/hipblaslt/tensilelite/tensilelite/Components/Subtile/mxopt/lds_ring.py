@@ -448,9 +448,22 @@ def lds_ring_can_discard_overwrite_barriers(self, em):
     return getattr(self, '_mxfp8WholeK', False) and (not getattr(self, '_mxfp8Preloop', False)) and (em.opType == 'sync')
 
 
-def lds_ring_can_recount_loop_waits(label):
+def lds_ring_can_track_stage_requests(self):
+    """Select the track stage requests path."""
+    return not mxopt.enabled(self.kernel, 'kernarg-preload-loads')
+
+
+def lds_ring_can_recount_fixed_loop_waits(kernel, label):
     """Select the recount loop waits path."""
-    return label == 'MXFP8_ACCEPTED_PRELOOP' or label.startswith('MXFP8_FIXED')
+    return not mxopt.enabled(
+        kernel,
+        'kernarg-preload-loads',
+    ) and (label == 'MXFP8_ACCEPTED_PRELOOP' or label.startswith('MXFP8_FIXED'))
+
+
+def lds_ring_can_restore_accepted_frontier(kernel):
+    """Select the restore accepted frontier path."""
+    return mxopt.enabled(kernel, 'kernarg-preload-loads')
 
 
 def lds_ring_can_build_preloop(self, isMxf4SubtilePath):
