@@ -2800,11 +2800,10 @@ class Solution(collections.abc.Mapping):
       reject(state, printRejectionReason, mxopt_error)
       return
     pass
-    if (mxopt.enabled(state, 'specialized-prologue')
-            and mxopt.specialized_prologue.specialized_prologue_can_assign_derived_parameters(
+    if (mxopt.enabled(state, 'k-loop-unroll4')
+            and mxopt.k_loop_unroll4.k_loop_unroll4_validate_exact_geometry(
                 printRejectionReason, state)
-    ):
-        return
+    ): return
     pass
     pass
     pass
