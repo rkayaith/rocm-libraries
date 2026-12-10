@@ -1,0 +1,142 @@
+--- previous
++++ generated
+@@ -3297,25 +3297,8 @@
+ /* 16bit dwordx4: lane_group*8 already hoisted out of the batch preamble */
+ 
+ /* bf16 orphan subtile tt0=0: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+-
+-/* compute per-lane orphan vaddr = N_col_off + LG_M_off + wg0_M_off [+ wave offsets] */
+-v_and_b32 v228, 15, v[vgprSerial]                  // col_in_wave = lane_id & 15  (N-column index)
+-v_mul_lo_u32 v229, v228, s[sgprStrideD1J]          // col_in_wave * StrideD1J
+-v_lshlrev_b32 v228, 1, v229                        // N_col_off = col_in_wave * StrideD1J * 2
+-v_add_u32 v228, v228, v231                         // vaddr += LG_M_off (= vLGDelta = LG*4*bpe)
+-s_mul_i32 s74, s[sgprWorkGroup0], 64               // wg0_M_off = WorkGroup0 * MT0 * bpe
+-v_add_u32 v228, v228, s74                          // vaddr += wg0_M_off
+-v_lshrrev_b32 v229, 6, v[vgprSerial]               // waveId = Serial >> 6
+-v_and_b32 v229, 1, v229                            // waveId0 = waveId & 1
+-s_mov_b32 s74, 32                                  // waveM_stride_bpe=32
+-v_mul_lo_u32 v229, v229, s74                       // wave_M_off = waveId0 * 32
+-v_add_u32 v228, v228, v229                         // vaddr += wave_M_off
+-v_cvt_pk_bf16_f32 v226, v112, v113                 // M-row+0/+1 -> bf16
+-v_cvt_pk_bf16_f32 v227, v114, v115                 // M-row+2/+3 -> bf16
+-s_nop 0                                            // delay after pk_bf16
+-
+-/* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[226:227], v228, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
++v_cvt_pk_bf16_f32 v248, v112, v113
++v_cvt_pk_bf16_f32 v249, v114, v115
+ label_subtile_skip_orphan_N0_end:  /// end of N group blockIdxN=0 (M cbranch target)
+ label_subtile_all_stores_end:  /// end of all subtile NonEdge D stores
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+@@ -3339,25 +3322,27 @@
+ s_addc_u32 s[sgprSrdD+1], s[sgprSrdD+1], 0         // incToNextRow(16): gra SRD += inc(upper)
+ 
+ /* bf16 orphan subtile tt0=0: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+-
+-/* compute per-lane orphan vaddr = N_col_off + LG_M_off + wg0_M_off [+ wave offsets] */
+-v_and_b32 v228, 15, v[vgprSerial]                  // col_in_wave = lane_id & 15  (N-column index)
+-v_mul_lo_u32 v229, v228, s[sgprStrideD1J]          // col_in_wave * StrideD1J
+-v_lshlrev_b32 v228, 1, v229                        // N_col_off = col_in_wave * StrideD1J * 2
+-v_add_u32 v228, v228, v231                         // vaddr += LG_M_off (= vLGDelta = LG*4*bpe)
+-s_mul_i32 s74, s[sgprWorkGroup0], 64               // wg0_M_off = WorkGroup0 * MT0 * bpe
+-v_add_u32 v228, v228, s74                          // vaddr += wg0_M_off
+-v_lshrrev_b32 v229, 6, v[vgprSerial]               // waveId = Serial >> 6
+-v_and_b32 v229, 1, v229                            // waveId0 = waveId & 1
+-s_mov_b32 s74, 32                                  // waveM_stride_bpe=32
+-v_mul_lo_u32 v229, v229, s74                       // wave_M_off = waveId0 * 32
+-v_add_u32 v228, v228, v229                         // vaddr += wave_M_off
+-v_cvt_pk_bf16_f32 v226, v116, v117                 // M-row+0/+1 -> bf16
+-v_cvt_pk_bf16_f32 v227, v118, v119                 // M-row+2/+3 -> bf16
+-s_nop 0                                            // delay after pk_bf16
+-
+-/* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[226:227], v228, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
++v_cvt_pk_bf16_f32 v250, v116, v117
++v_cvt_pk_bf16_f32 v251, v118, v119
++s_nop 0                                            // gfx950 pilot dependency issue spacing
++v_permlane16_swap_b32 v248, v250
++v_permlane16_swap_b32 v249, v251
++v_and_b32 v252, 15, v[vgprSerial]
++v_lshlrev_b32 v252, 13, v252
++v_bfe_u32 v253, v[vgprSerial], 4, 1
++v_lshl_add_u32 v252, v253, 17, v252
++v_bfe_u32 v253, v[vgprSerial], 5, 1
++v_lshl_add_u32 v252, v253, 4, v252
++v_lshrrev_b32 v253, 6, v[vgprSerial]
++v_lshl_add_u32 v252, v253, 5, v252
++s_lshl_b32 s38, s[sgprWorkGroup0], 6
++v_add_u32 v252, s38, v252
++s_mov_b64 s[80:81], s[sgprSrdD:sgprSrdD+1]
++s_mov_b64 s[82:83], s[sgprSrdD+2:sgprSrdD+2+1]
++s_sub_u32 s80, s80, 131072
++s_subb_u32 s81, s81, 0
++s_nop 0
++buffer_store_dwordx4 v[248:251], v252, s[80:83], 0 offen offset:0
+ label_subtile_skip_orphan_N1_end:  /// end of N group blockIdxN=1 (M cbranch target)
+ label_subtile_all_stores_end_1:  /// end of all subtile NonEdge D stores
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+@@ -3381,25 +3366,8 @@
+ s_addc_u32 s[sgprSrdD+1], s[sgprSrdD+1], 0         // incToNextRow(16): gra SRD += inc(upper)
+ 
+ /* bf16 orphan subtile tt0=0: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+-
+-/* compute per-lane orphan vaddr = N_col_off + LG_M_off + wg0_M_off [+ wave offsets] */
+-v_and_b32 v228, 15, v[vgprSerial]                  // col_in_wave = lane_id & 15  (N-column index)
+-v_mul_lo_u32 v229, v228, s[sgprStrideD1J]          // col_in_wave * StrideD1J
+-v_lshlrev_b32 v228, 1, v229                        // N_col_off = col_in_wave * StrideD1J * 2
+-v_add_u32 v228, v228, v231                         // vaddr += LG_M_off (= vLGDelta = LG*4*bpe)
+-s_mul_i32 s74, s[sgprWorkGroup0], 64               // wg0_M_off = WorkGroup0 * MT0 * bpe
+-v_add_u32 v228, v228, s74                          // vaddr += wg0_M_off
+-v_lshrrev_b32 v229, 6, v[vgprSerial]               // waveId = Serial >> 6
+-v_and_b32 v229, 1, v229                            // waveId0 = waveId & 1
+-s_mov_b32 s74, 32                                  // waveM_stride_bpe=32
+-v_mul_lo_u32 v229, v229, s74                       // wave_M_off = waveId0 * 32
+-v_add_u32 v228, v228, v229                         // vaddr += wave_M_off
+-v_cvt_pk_bf16_f32 v226, v120, v121                 // M-row+0/+1 -> bf16
+-v_cvt_pk_bf16_f32 v227, v122, v123                 // M-row+2/+3 -> bf16
+-s_nop 0                                            // delay after pk_bf16
+-
+-/* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[226:227], v228, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
++v_cvt_pk_bf16_f32 v248, v120, v121
++v_cvt_pk_bf16_f32 v249, v122, v123
+ label_subtile_skip_orphan_N2_end:  /// end of N group blockIdxN=2 (M cbranch target)
+ label_subtile_all_stores_end_2:  /// end of all subtile NonEdge D stores
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+@@ -3423,25 +3391,17 @@
+ s_addc_u32 s[sgprSrdD+1], s[sgprSrdD+1], 0         // incToNextRow(16): gra SRD += inc(upper)
+ 
+ /* bf16 orphan subtile tt0=0: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2 */
+-
+-/* compute per-lane orphan vaddr = N_col_off + LG_M_off + wg0_M_off [+ wave offsets] */
+-v_and_b32 v228, 15, v[vgprSerial]                  // col_in_wave = lane_id & 15  (N-column index)
+-v_mul_lo_u32 v229, v228, s[sgprStrideD1J]          // col_in_wave * StrideD1J
+-v_lshlrev_b32 v228, 1, v229                        // N_col_off = col_in_wave * StrideD1J * 2
+-v_add_u32 v228, v228, v231                         // vaddr += LG_M_off (= vLGDelta = LG*4*bpe)
+-s_mul_i32 s74, s[sgprWorkGroup0], 64               // wg0_M_off = WorkGroup0 * MT0 * bpe
+-v_add_u32 v228, v228, s74                          // vaddr += wg0_M_off
+-v_lshrrev_b32 v229, 6, v[vgprSerial]               // waveId = Serial >> 6
+-v_and_b32 v229, 1, v229                            // waveId0 = waveId & 1
+-s_mov_b32 s74, 32                                  // waveM_stride_bpe=32
+-v_mul_lo_u32 v229, v229, s74                       // wave_M_off = waveId0 * 32
+-v_add_u32 v228, v228, v229                         // vaddr += wave_M_off
+-v_cvt_pk_bf16_f32 v226, v124, v125                 // M-row+0/+1 -> bf16
+-v_cvt_pk_bf16_f32 v227, v126, v127                 // M-row+2/+3 -> bf16
+-s_nop 0                                            // delay after pk_bf16
+-
+-/* buffer_store_b64: write 4 bf16 M-rows at fixed N-col (orphan subtile) */
+-buffer_store_dwordx2 v[226:227], v228, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
++v_cvt_pk_bf16_f32 v250, v124, v125
++v_cvt_pk_bf16_f32 v251, v126, v127
++s_nop 0                                            // gfx950 pilot dependency issue spacing
++v_permlane16_swap_b32 v248, v250
++v_permlane16_swap_b32 v249, v251
++s_mov_b64 s[80:81], s[sgprSrdD:sgprSrdD+1]
++s_mov_b64 s[82:83], s[sgprSrdD+2:sgprSrdD+2+1]
++s_sub_u32 s80, s80, 131072
++s_subb_u32 s81, s81, 0
++s_nop 0
++buffer_store_dwordx4 v[248:251], v252, s[80:83], 0 offen offset:0
+ label_subtile_skip_orphan_N3_end:  /// end of N group blockIdxN=3 (M cbranch target)
+ label_subtile_all_stores_end_3:  /// end of all subtile NonEdge D stores
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst

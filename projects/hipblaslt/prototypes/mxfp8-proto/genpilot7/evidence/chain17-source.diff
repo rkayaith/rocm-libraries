@@ -1,0 +1,668 @@
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+index 5307dc241b7..3f31fab0be9 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/GlobalParameters.py
+@@ -756,6 +756,8 @@ defaultBenchmarkCommonParameters = [
+ 
+ 
+ defaultBenchmarkCommonParameters.append({"Mxfp8GenDescriptorM": [4096]})
++defaultBenchmarkCommonParameters.append({"Mxfp8GenDescriptorN": [32]})
++defaultBenchmarkCommonParameters.append({"Mxfp8GenWideStore": [False]})
+ defaultBenchmarkCommonParameters.append({"Mxfp8GenLdsRing": [False]})
+ 
+ 
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+index 032d6151f88..3663e2410dd 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+@@ -302,6 +302,8 @@ validParameters = { # we need to make sure this matches develop
+     "Mxfp8GenScalePreload": [False, True],
+     "Mxfp8GenFullUnroll": [False, True],
+     "Mxfp8GenDescriptorM": [4096, 8192],
++    "Mxfp8GenDescriptorN": [32, 128],
++    "Mxfp8GenWideStore": [False, True],
+     "Mxfp8GenLdsRing": [False, True],
+     "Mxfp8GenOutputStoreHint": [False, True],
+     # 0: Global read is along parallel direction in thread level,
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py b/projects/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py
+index 42295dca84a..2e2a78b724c 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/GlobalWriteBatch.py
+@@ -636,7 +636,7 @@ class GlobalWriteBatchWriter:
+     if not isMultiDU:
+       self._emitAdd(module)
+     if (self.kernel.get("Mxfp8GenEpilogueTrim",False)
+-        and self.kernel.get("Mxfp8GenDescriptorM",4096)==8192
++        and (self.kernel.get("Mxfp8GenDescriptorM",4096)==8192 or self.kernel.get("Mxfp8GenDescriptorN",32)==128)
+         and self._fusedFullTileNoGuards()
+         and getattr(self.parentWriter,"_mxfp8FixedStoreOwner",False)):
+       # The exact owner exits after its native stores; bias/SAV are null and
+@@ -1622,7 +1622,7 @@ class GlobalWriteBatchWriter:
+             readInst=replaceHolder(self.codeAccVgprRead.popFirstItem(),dstIdx)
+             if (self.kernel.get("Mxfp8GenEpilogueTrim",False) and self.kernel["MIArchVgpr"]
+                 and self._fusedFullTileNoGuards() and not self.applyAlpha
+-                and (self.kernel["MacroTile0"]==16 or self.kernel.get("Mxfp8GenDescriptorM",4096)==8192 and self.kernel["MacroTile0"]==32)):
++                and (self.kernel["MacroTile0"]==16 or (self.kernel.get("Mxfp8GenDescriptorM",4096)==8192 or self.kernel.get("Mxfp8GenDescriptorN",32)==128) and self.kernel["MacroTile0"]==32)):
+               assert isinstance(readInst,VMovB32)
+               if not hasattr(self,"_mxfp8RawAccumulatorSources"):
+                 self._mxfp8RawAccumulatorSources={}
+@@ -5537,6 +5537,13 @@ class GlobalWriteBatchWriter:
+     VCvtPkF32to16 = VCvtPkF32toFP16 if isFp16 else VCvtPkF32toBF16
+     module.addComment1(f"{typeStr} orphan subtile tt0={tt0}: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2")
+ 
++    if (self.kernel.get("Mxfp8GenWideStore",False)
++        and getattr(self.parentWriter,"_mxfp8FixedStoreOwner",False)
++        and self._fusedFullTileNoGuards()):
++      module.add(self._emitMxfp8WideOrphan([vc(i) for i in range(4)],vPack,vLGDelta,globalOffset,blockIdxN,isGlc,isSlc,isNT))
++      self._epilogScratchFree(tmpInrSgpr)
++      return module
++
+     # Build per-lane vaddr:
+     #   vaddr = (lane_id & 15) * StrideD1J * bpe   [N-col]
+     #         + vLGDelta                            [LG*4 M-rows = LG*8 bytes]
+@@ -5563,7 +5570,7 @@ class GlobalWriteBatchWriter:
+     # N-col byte offset: (lane_id & 15) * StrideD1J * bpe
+     reuseAddress = (self.kernel.get("Mxfp8GenEpilogueTrim", False)
+                     and self._fusedFullTileNoGuards()
+-                    and (self.kernel["MIWaveGroup"] == [1, 1] or self.kernel.get("Mxfp8GenDescriptorM",4096)==8192 and self.kernel["MIWaveGroup"]==[2,1]))
++                    and (self.kernel["MIWaveGroup"] == [1, 1] or (self.kernel.get("Mxfp8GenDescriptorM",4096)==8192 or self.kernel.get("Mxfp8GenDescriptorN",32)==128) and self.kernel["MIWaveGroup"]==[2,1]))
+     if not reuseAddress or not getattr(self, "_mxfp8OrphanAddressReady", False):
+       module.add(VAndB32(dst=vgpr(vPack+2), src0=15, src1=vgpr("Serial"),
+                          comment="col_in_wave = lane_id & 15  (N-column index)"))
+@@ -5702,6 +5709,47 @@ class GlobalWriteBatchWriter:
+     self._epilogScratchFree(tmpInrSgpr)
+     return module
+ 
++  def _emitMxfp8WideOrphan(self,sources,vPack,vLGDelta,globalOffset,blockN,isGlc,isSlc,isNT):
++    """Native adjacent token-subtile packing; retain the fused NLL store owner."""
++    from rocisa.instruction import SSubU32,SSubBU32,VBfeU32,VLShiftLeftAddU32,SLShiftLeftB32
++    m=Module("Mxfp8 native wide orphan store")
++    writer=self.parentWriter
++    if blockN==0:
++      assert not hasattr(writer,"_mxfp8WidePack")
++      writer._mxfp8WidePack=writer.vgprPool.checkOutAligned(6,4,tag="mxfp8WideOrphanPack")
++    pack=writer._mxfp8WidePack
++    off=2 if blockN%2 else 0
++    m.add(VCvtPkF32toBF16(dst=vgpr(pack+off),src0=sources[0],src1=sources[1]))
++    m.add(VCvtPkF32toBF16(dst=vgpr(pack+off+1),src0=sources[2],src1=sources[3]))
++    if blockN%2==0:return m
++    m.add(VPermlane16SwapB32(dst=vgpr(pack),src=vgpr(pack+2)))
++    m.add(VPermlane16SwapB32(dst=vgpr(pack+1),src=vgpr(pack+3)))
++    addr=pack+4;tmp=pack+5
++    if blockN==1:
++      # Two adjacent token subtiles share one address across both wide stores.
++      m.add(VAndB32(dst=vgpr(addr),src0=15,src1=vgpr("Serial")))
++      m.add(VLShiftLeftB32(dst=vgpr(addr),shiftHex=13,src=vgpr(addr)))
++      m.add(VBfeU32(dst=vgpr(tmp),src0=vgpr("Serial"),src1=4,src2=1))
++      m.add(VLShiftLeftAddU32(dst=vgpr(addr),src0=vgpr(tmp),shiftHex=17,src1=vgpr(addr)))
++      m.add(VBfeU32(dst=vgpr(tmp),src0=vgpr("Serial"),src1=5,src2=1))
++      m.add(VLShiftLeftAddU32(dst=vgpr(addr),src0=vgpr(tmp),shiftHex=4,src1=vgpr(addr)))
++      m.add(VLShiftRightB32(dst=vgpr(tmp),shiftHex=6,src=vgpr("Serial")))
++      m.add(VLShiftLeftAddU32(dst=vgpr(addr),src0=vgpr(tmp),shiftHex=5,src1=vgpr(addr)))
++      with writer.allocTmpSgpr(1,tag="mxfp8WideFeatureWG") as st:
++        m.add(SLShiftLeftB32(dst=sgpr(st.idx),src=sgpr("WorkGroup0"),shiftHex=6))
++        m.add(VAddU32(dst=vgpr(addr),src0=sgpr(st.idx),src1=vgpr(addr)))
++    with writer.allocTmpSgpr(4,alignment=4,tag="mxfp8WideOrphanSrd") as st:
++      m.add(SMovB64(dst=sgpr(st.idx,2),src=sgpr("SrdD",2)))
++      m.add(SMovB64(dst=sgpr(st.idx+2,2),src=sgpr("SrdD+2",2)))
++      m.add(SSubU32(dst=sgpr(st.idx),src0=sgpr(st.idx),src1=131072))
++      m.add(SSubBU32(dst=sgpr(st.idx+1),src0=sgpr(st.idx+1),src1=0))
++      m.add(SNop(0))
++      m.add(BufferStoreB128(src=vgpr(pack,4),vaddr=vgpr(addr),saddr=sgpr(st.idx,4),soffset=0,mubuf=MUBUFModifiers(offen=True,offset12=globalOffset,glc=isGlc,slc=isSlc,nt=isNT)))
++    if blockN==3:
++      writer.vgprPool.checkIn(pack)
++      del writer._mxfp8WidePack
++    return m
++
+   def _emitAtomicAdd(self, module: Module):
+     # The GSU slices accumulating into one D element run on different CUs, so on
+     # architectures whose default atomic scope is CU-local the add has to be
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py
+index 5a626f590e5..e3a8cd222a6 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py
+@@ -338,6 +338,8 @@ class InstructionEmitter:
+                     srcReg = ti.sharedVgprLROffset[0]
+                     what = f"group{scaleGroupIdx}"
+                 dsOffset = int(ti.lrSubtileSize) * (scaleGroupIdx * numKGroups + kGroupIdx)
++                if tensor=="SB" and self.kernel.get("Mxfp8GenDescriptorN",32)==128 and self.kernel.get("Mxfp8GenScalePreload",False) and getattr(self,"_mxfp8WholeK",False):
++                    dsOffset=scaleGroupIdx*2048+kGroupIdx*256
+                 vdst = next(iter(vgprTilesScale[tile_map[groupKey]]))
+                 if mxSubtileCompact(self.kernel, tc):
+                     assert dsOffset == 0, "compact scale prototype supports one scale group per wave"
+@@ -1037,7 +1039,7 @@ class InstructionEmitter:
+                     if handler:
+                         em.instructions = handler(em, unroll_iter)
+                     if (self.kernel.get('Mxfp8GenEpilogueTrim',False)
+-                            and self.kernel.get('Mxfp8GenDescriptorM',4096)==8192
++                            and (self.kernel.get('Mxfp8GenDescriptorM',4096)==8192 or self.kernel.get('Mxfp8GenDescriptorN',32)==128)
+                             and getattr(self,'_mxfp8FixedTile',None)==4
+                             and em.opType in ('lr_inc','gr_inc','wait_gr','sync')):
+                         # The terminal fixed stage issues no new global data.
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
+index a7cfbb8a01b..b856362705d 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
+@@ -7642,7 +7642,7 @@ class LogicalScheduler:
+                             if em.opType=='skip':em.instructions=[]
+                             if em.moduleId==getattr(self,'_mxfp8FoldModuleId',None):
+                                 em.instructions=([] if kernel.get('Mxfp8GenPreloadEntry',False) else [writer.computePostLoopFusedStore(kernel)])
+-            if kernel.get('Mxfp8GenRegisterWeights',False) and (kernel.get('Mxfp8GenDescriptorM',4096)==4096 or kernel.get('Mxfp8GenActivationLookahead',False)):
++            if kernel.get('Mxfp8GenRegisterWeights',False) and (kernel.get('Mxfp8GenDescriptorM',4096)==4096 and kernel.get('Mxfp8GenDescriptorN',32)==32 or kernel.get('Mxfp8GenActivationLookahead',False)):
+                 # The third activation stage belongs before the first LDS
+                 # readiness frontier, so B2 latency overlaps tile-0 reads.
+                 group=exact[0][0]
+@@ -7772,7 +7772,10 @@ class LogicalScheduler:
+         if kernel.get("Mxfp8GenWeightWindow",False):
+             from .Mxfp8RegisterWeights import emitRemainingEntryRegisters
+             with writer.allocTmpSgpr(5,alignment=4,tag="mxfp8FinalWindowWeight") as st:
+-                module.add(emitRemainingEntryRegisters(writer,kernel,4,st.idx,initialize=True,record=False))
++                if kernel.get('Mxfp8GenDescriptorN',32)==128:
++                    module.add(emitRemainingEntryRegisters(writer,kernel,3,st.idx,initialize=True,record=False))
++                    module.add(emitRemainingEntryRegisters(writer,kernel,4,st.idx,record=False))
++                else:module.add(emitRemainingEntryRegisters(writer,kernel,4,st.idx,initialize=True,record=False))
+         return module
+ 
+     def _emitMxfp8FixedFiveTiles(self, writer, kernel, endLabel, fusedExitLabel):
+@@ -7793,7 +7796,7 @@ class LogicalScheduler:
+         checks = ([("Mxfp8EarlyA",1)] if kernel.get("Mxfp8GenKernargPreloadLoads",False)
+                   else [("LoopCounterL", 5), ("StreamKLocalStart", 0),
+                         ("StreamKLocalEnd", 5), ("SizeI", kernel.get("Mxfp8GenDescriptorM",4096)),
+-                        ("SizeJ", 32), ("SizesSum", 1280)])
++                        ("SizeJ", kernel.get("Mxfp8GenDescriptorN",32)), ("SizesSum", 1280)])
+         for name, value in ([] if kernel.get('Mxfp8GenLdsRing',False) else checks):
+             module.add(SCmpEQU32(src0=sgpr(name), src1=value))
+             module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+@@ -7846,7 +7849,7 @@ class LogicalScheduler:
+         module.add(fallback)
+         if kernel.get("Mxfp8GenMfmaInterleave",False):
+             from .Mxfp8LocalPipeline import partialWaits
+-            module=partialWaits(module,includeMfmaOperands=kernel.get("Mxfp8GenDescriptorM",4096)==8192)
++            module=partialWaits(module,includeMfmaOperands=kernel.get("Mxfp8GenDescriptorM",4096)==8192 or kernel.get("Mxfp8GenDescriptorN",32)==128)
+         return module
+ 
+     def emitMainAndExitLoops(self, writer, kernel, tensorParametersA=None, tensorParametersB=None):
+@@ -8433,7 +8436,7 @@ class LogicalScheduler:
+             from rocisa.instruction import SAddU32,SAddCU32,SSubU32,SSubBU32,BufferLoadB128
+             from rocisa.container import sgpr
+             savedRequests=list(writer._mxfp8PreloadedRequests)
+-            prefix=8+3
++            prefix=(12 if kernel.get("Mxfp8GenDescriptorN",32)==128 and kernel.get("Mxfp8GenWeightWindow",False) else 8)+3
+             writer._mxfp8PreloadedRequests=savedRequests[:prefix]
+             m=writer._mxfp8EntryBModule
+             from rocisa.code import RegSet
+@@ -8451,7 +8454,7 @@ class LogicalScheduler:
+                             writer._mxfp8PreloadedRequests.append(writer._mxfp8Requests[id(inst)][1])
+                     if kernel.get('Mxfp8GenWeightWindow',False):
+                         from .Mxfp8RegisterWeights import emitRemainingEntryRegisters
+-                        for t in ([tile+2] if kernel.get('Mxfp8GenDescriptorM',4096)==8192 else ([] if tile==0 else [2,3])):
++                        for t in ([] if kernel.get('Mxfp8GenDescriptorN',32)==128 else ([tile+2] if kernel.get('Mxfp8GenDescriptorM',4096)==8192 else ([] if tile==0 else [2,3]))):
+                             m.add(emitRemainingEntryRegisters(writer,kernel,t,st.idx))
+             writer._mxfp8PreloadedRequests.extend(savedRequests[prefix:])
+             m.add(SSubU32(dst=sgpr('SrdB'),src0=sgpr('SrdB'),src1=256))
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8EarlyWeights.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8EarlyWeights.py
+index 8c84d68746c..da3a58f62c8 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8EarlyWeights.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8EarlyWeights.py
+@@ -39,7 +39,7 @@ def emitEarlyWeights(writer, kernel, rawWg):
+         module.add(SLShiftLeftB32(dst=sgpr(wave),shiftHex=11,src=sgpr(wave)))
+         module.add(VLShiftLeftAddU32(dst=vgpr(row),src0=vgpr(bit),shiftHex=4,src1=vgpr(row)))
+         module.add(VMulU32U24(dst=vgpr(row),src0=16 if shuffled else 1280,src1=vgpr(row)))
+-        if shuffled and kernel.get('Mxfp8GenDescriptorM',4096)==8192:
++        if shuffled and (kernel.get('Mxfp8GenDescriptorM',4096)==8192 or kernel.get('Mxfp8GenDescriptorN',32)==128):
+             module.add(VMulU32U24(dst=vgpr(bit),src0=20224,src1=vgpr(bit)))
+             module.add(VAddU32(dst=vgpr(row),src0=vgpr(row),src1=vgpr(bit)))
+         module.add(VLShiftLeftAddU32(dst=vgpr(addr0),src0=vgpr(col),shiftHex=8 if shuffled else 4,src1=vgpr(row)))
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8ExactGeometry.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8ExactGeometry.py
+index c235d68df19..baf91580c30 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8ExactGeometry.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8ExactGeometry.py
+@@ -13,6 +13,8 @@ def exactLdsOffset(writer, tc):
+ 
+ 
+ def exactStageStride(writer, tc):
++    if tc=='B' and writer.states.kernel.get('Mxfp8GenDescriptorN',32)==128 and hasattr(writer,'_mxfp8ExactBStageStride'):
++        return writer._mxfp8ExactBStageStride
+     if tc in ('A','B') and hasattr(writer,'_mxfp8ExactABStageStride'):
+         return writer._mxfp8ExactABStageStride
+     return getattr(writer, '_mxfp8ExactBStageStride', writer.ldsTotalSize) if tc == 'B' else writer.ldsTotalSize
+@@ -35,7 +37,7 @@ def globalAddresses(writer, kernel, bOnly=False):
+         shuffled=kernel.get('Mxfp8GenPreshuffle',False)
+         m.add(VLShiftLeftAddU32(dst=vgpr(base),src0=vgpr(wave),shiftHex=4,src1=vgpr(row)))
+         m.add(VMulU32U24(dst=vgpr(base),src0=16 if shuffled else 1280,src1=vgpr(base)))
+-        if shuffled and kernel.get('Mxfp8GenDescriptorM',4096)==8192:
++        if shuffled and (kernel.get('Mxfp8GenDescriptorM',4096)==8192 or kernel.get('Mxfp8GenDescriptorN',32)==128):
+             m.add(VMulU32U24(dst=vgpr(bit),src0=20224,src1=vgpr(wave)))
+             m.add(VAddU32(dst=vgpr(base),src0=vgpr(base),src1=vgpr(bit)))
+         m.add(VLShiftLeftAddU32(dst=vgpr(ti.sharedVgprGROffset[0]),src0=vgpr(col),shiftHex=8 if shuffled else 4,src1=vgpr(base)))
+@@ -128,6 +130,20 @@ def localWriteAddresses(writer, kernel):
+         return m
+     v=writer.vgprPool.checkOut(1,tag='mxfp8ExactLW')
+     from rocisa.instruction import VReadfirstlaneB32, SNop, SLShiftLeftB32, SAddU32
++    if kernel.get('Mxfp8GenDescriptorN',32)==128:
++        # Keep the wave in its named write-base destination: released argument
++        # temporaries may still have pending SMEM writes during entry overlap.
++        m.add(VLShiftRightB32(dst=vgpr(v),shiftHex=6,src=vgpr('Serial')))
++        m.add(SNop(1,comment='native VALU to readfirstlane spacing'))
++        m.add(VReadfirstlaneB32(dst=sgpr('LocalWriteBaseAddrB'),src=vgpr(v)))
++        m.add(SLShiftLeftB32(dst=sgpr('LocalWriteBaseAddrA'),src=sgpr('LocalWriteBaseAddrB'),shiftHex=11))
++        if exactLdsOffset(writer,'A'):
++            m.add(SAddU32(dst=sgpr('LocalWriteBaseAddrA'),src0=exactLdsOffset(writer,'A'),src1=sgpr('LocalWriteBaseAddrA')))
++        m.add(SLShiftLeftB32(dst=sgpr('LocalWriteBaseAddrB'),src=sgpr('LocalWriteBaseAddrB'),shiftHex=10))
++        for tc in ('MXSA','MXSB','B'):
++            m.add(SAddU32(dst=sgpr('LocalWriteBaseAddr'+tc),src0=exactLdsOffset(writer,tc),src1=sgpr('LocalWriteBaseAddrB')))
++        writer.vgprPool.checkIn(v)
++        return m
+     with writer.allocTmpSgpr(1,tag='mxfp8ExactLWWave') as st:
+         m.add(VLShiftRightB32(dst=vgpr(v),shiftHex=6,src=vgpr('Serial')))
+         m.add(SNop(1,comment='native VALU to readfirstlane spacing'))
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8GeneratedPrologue.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8GeneratedPrologue.py
+index ba8b84d645e..160030bc804 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8GeneratedPrologue.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8GeneratedPrologue.py
+@@ -8,12 +8,27 @@ from rocisa.instruction import (SCmpEQU32, SCmpLtU32, SCBranchSCC0, SBranch,
+                                SXorB32, SOrB32, SCSelectB32, VMovB32)
+ 
+ 
++def mapN128(writer,kernel,module,raw,row,token):
++    from rocisa.instruction import SAndB32,SLShiftRightB32,SLShiftLeftB32
++    if kernel.get('Mxfp8GenPreshuffle',False):
++        module.add(SAndB32(dst=sgpr(row),src0=sgpr(raw),src1=7))
++        module.add(SLShiftLeftB32(dst=sgpr(row),src=sgpr(row),shiftHex=5))
++        module.add(SLShiftRightB32(dst=sgpr(token),src=sgpr(raw),shiftHex=3))
++        module.add(SAddU32(dst=sgpr(row),src0=sgpr(row),src1=sgpr(token)))
++        module.add(SAndB32(dst=sgpr(token),src0=sgpr(row),src1=1))
++        module.add(SLShiftRightB32(dst=sgpr(row),src=sgpr(row),shiftHex=1))
++    else:
++        module.add(SAndB32(dst=sgpr(token),src0=sgpr(raw),src1=1))
++        module.add(SLShiftRightB32(dst=sgpr(row),src=sgpr(raw),shiftHex=1))
++
++
+ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
+     module = Module("Mxfp8GeneratedPrologue")
+     terminal = kernel.get("Mxfp8GenEpilogueTrim",False) and writer.states.postLoopStoreInNll
+     mt0=kernel["MacroTile0"]
+     descriptorM=kernel.get("Mxfp8GenDescriptorM",4096)
+-    groups=descriptorM//mt0
++    n128=kernel.get("Mxfp8GenDescriptorN",32)==128
++    groups=descriptorM//mt0*(2 if n128 else 1)
+     fallback = Label(writer.labels.getNameInc('Mxfp8GeneratedReject'), '')
+     rawFallback = entry.get('rawFallback', entry['ready'])
+     direct = entry.get('direct', False)
+@@ -35,10 +50,11 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
+                 module.add(SOrB32(dst=sgpr(bad),src0=sgpr(rawWg+1),src1=sgpr(rawWg+2)))
+             else:
+                 module.add(SMovB32(dst=sgpr(bad), src=0))
+-            for regIndex, value in [(entry['preload'],1), (entry['preload']+1,0), (entry['preload']+2,0x40010001),
++            commonChecks = [(entry['preload'],1), (entry['preload']+1,0), (entry['preload']+2,0x40010001),
+                                     (entry['preload']+3,groups), (entry['preload']+4,descriptorM),
+-                                    (entry['preload']+5,32), (entry['preload']+6,1),
+-                                    (entry['preload']+7,1280)]:
++                                    (entry['preload']+5,128 if n128 else 32), (entry['preload']+6,1),
++                                    (entry['preload']+7,1280)]
++            for regIndex, value in commonChecks:
+                 module.add(SXorB32(dst=sgpr(off),src0=sgpr(regIndex),src1=value))
+                 module.add(SOrB32(dst=sgpr(bad),src0=sgpr(bad),src1=sgpr(off)))
+             module.add(SCmpEQU32(src0=sgpr(bad),src1=0))
+@@ -55,10 +71,13 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
+                            for name in ('AddressScaleAlphaVec','AddressBias','AddressScaleA','AddressScaleB'))
+             assert offsets==list(range(offsets[0],offsets[0]+32,8)), 'native optional pointers must form one 32-byte argument group'
+             module.add(writer.argLoader.loadKernArg(tmp.idx,'KernArgAddress',sgprOffset=hex(offsets[0]),dword=8))
++        if n128:
++            from rocisa.instruction import SAndB32,SLShiftRightB32
++            mapN128(writer,kernel,module,rawWg,writer.sgprs['WorkGroup0'],writer.sgprs['WorkGroup1'])
+         if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+             from .Mxfp8EarlyWeights import emitEarlyWeights
+             module.add(VMovB32(dst=vgpr('Serial'),src=vgpr(0)))
+-            module.add(emitEarlyWeights(writer,kernel,rawWg))
++            module.add(emitEarlyWeights(writer,kernel,writer.sgprs['WorkGroup0'] if n128 else rawWg))
+         if overlapGeometry:
+             module.add(SMovB32(dst=sgpr('PersistentIterationEnd'),src=sgpr(rawWg)))
+             module.add(SMovB32(dst=sgpr('PersistentIteration'),src=sgpr(entry['argType'])))
+@@ -83,7 +102,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
+         module.add(SMovB32(dst=sgpr(bad), src=0))
+         fields = [(entry['argType'], 0), (entry['gemms'], 1),
+                   (entry['preload']+2, 0x40010001), (entry['preload']+3, groups),
+-                  ('SizeI', descriptorM), ('SizeJ', 32), ('SizeK', 1), ('SizesSum', 1280),
++                  ('SizeI', descriptorM), ('SizeJ', 128 if n128 else 32), ('SizeK', 1), ('SizesSum', 1280),
+                   ('StrideA0I', 1280), ('StrideB1J', 1280), ('StrideD1J', descriptorM)]
+         if direct:
+             fields = fields[-3:]
+@@ -113,20 +132,30 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
+             if mt0==16:
+                 module.add(SLShiftRightB32(dst=sgpr(bad),shiftHex=1,src=sgpr(writer._mxfp8EntrySavedWg)))
+             else:
+-                module.add(SMovB32(dst=sgpr(bad),src=sgpr(writer._mxfp8EntrySavedWg)))
++                if n128:
++                    mapN128(writer,kernel,module,writer._mxfp8EntrySavedWg,bad,off)
++                else:module.add(SMovB32(dst=sgpr(bad),src=sgpr(writer._mxfp8EntrySavedWg)))
+             module.add(SMulI32(dst=sgpr(bad),src0=sgpr(bad),src1=40))
+             module.add(SAddU32(dst=sgpr(writer.sgprs['SrdMXSA']),src0=sgpr(writer.sgprs['AddressMXSA']),src1=sgpr(bad)))
+             module.add(SAddCU32(dst=sgpr(writer.sgprs['SrdMXSA']+1),src0=sgpr(writer.sgprs['AddressMXSA']+1),src1=0))
+             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSA']+2),src=40))
+             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSA']+3),src='Srd127_96'))
+             module.add(SMovB64(dst=sgpr(writer.sgprs['SrdMXSB'],2),src=sgpr(writer.sgprs['AddressMXSB'],2)))
+-            module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+2),src=1280))
++            if n128:
++                module.add(SMulI32(dst=sgpr(off),src0=sgpr('WorkGroup1'),src1=2560))
++                module.add(SAddU32(dst=sgpr(writer.sgprs['SrdMXSB']),src0=sgpr(writer.sgprs['SrdMXSB']),src1=sgpr(off)))
++                module.add(SAddCU32(dst=sgpr(writer.sgprs['SrdMXSB']+1),src0=sgpr(writer.sgprs['SrdMXSB']+1),src1=0))
++            module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+2),src=2560 if n128 else 1280))
+             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+3),src='Srd127_96'))
+             module.add(emitScalePanels(writer,kernel))
+             module.add(SMovB64(dst=sgpr(writer.sgprs['SrdB'],2),src=sgpr(writer.sgprs['AddressB'],2)))
+-            module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+2),src=39936))
++            if n128:
++                module.add(SMulI32(dst=sgpr(off),src0=sgpr('WorkGroup1'),src1=81920))
++                module.add(SAddU32(dst=sgpr(writer.sgprs['SrdB']),src0=sgpr(writer.sgprs['SrdB']),src1=sgpr(off)))
++                module.add(SAddCU32(dst=sgpr(writer.sgprs['SrdB']+1),src0=sgpr(writer.sgprs['SrdB']+1),src1=0))
++            module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+2),src=80896 if n128 else 39936))
+             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+3),src='Srd127_96'))
+-            if kernel.get('Mxfp8GenDescriptorM',4096)==4096:
++            if kernel.get('Mxfp8GenDescriptorM',4096)==4096 and not n128:
+                 module.add(SMovB32(dst=sgpr('LocalWriteBaseAddrB'),src=exactLdsOffset(writer, 'B')))
+             if kernel.get("Mxfp8GenRegisterWeights",False):
+                 # The SMEM overlap already emitted both exact B vector addresses.
+@@ -146,21 +175,24 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
+             module.add(VMovB32(dst=vgpr(writer.states.persistentConstVgprs[name]), src=sgpr(source)))
+         if not terminal and 'PersistentWorkGroupIndex' in getattr(writer.states, 'persistentConstVgprs', {}):
+             module.add(VMovB32(dst=vgpr(writer.states.persistentConstVgprs['PersistentWorkGroupIndex']), src=sgpr(rawWg)))
+-        module.add(SMovB32(dst=reg('WorkGroup0'), src=sgpr(rawWg)))
++        if n128:
++            from rocisa.instruction import SAndB32,SLShiftRightB32
++            mapN128(writer,kernel,module,rawWg,writer.sgprs['WorkGroup0'],writer.sgprs['WorkGroup1'])
++        else:module.add(SMovB32(dst=reg('WorkGroup0'), src=sgpr(rawWg)))
+         if overlapGeometry:
+             for i,rl in enumerate(writer.states.b.tileInfo.localSubtilesRegister):
+                 for index in rl:module.add(SMovB32(dst=sgpr(index),src=i*20480))
+         for name, value in [('WorkGroup1',0),('WorkGroup2',0),('ArgType',0),
+-                            ('StaggerU',0),('WGM',0x40010001),('NumWorkGroups0',groups),
+-                            ('NumWorkGroups1',1),('StreamKLocalStart',0),('StreamKLocalEnd',5),
++                            ('StaggerU',0),('WGM',0x40010001),('NumWorkGroups0',descriptorM//mt0),
++                            ('NumWorkGroups1',2 if n128 else 1),('StreamKLocalStart',0),('StreamKLocalEnd',5),
+                             ('StridesMXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280),('StridesMXSB',1280)]:
+-            if not terminal or name in ('WorkGroup1','WorkGroup2'):
++            if (not terminal or name in ('WorkGroup1','WorkGroup2')) and not (n128 and name in ('WorkGroup0','WorkGroup1')):
+                 module.add(SMovB32(dst=reg(name), src=value))
+         if not terminal:
+-            module.add(SMulI32(dst=reg('PersistentIterationEnd'), src0=reg('WorkGroup0'), src1=5))
++            module.add(SMulI32(dst=reg('PersistentIterationEnd'), src0=sgpr(rawWg) if n128 else reg('WorkGroup0'), src1=5))
+             module.add(SAddU32(dst=reg('PersistentIterationEnd'), src0=reg('PersistentIterationEnd'), src1=5))
+             module.add(SMovB32(dst=reg('PersistentIteration'), src=reg('PersistentIterationEnd')))
+-        for tc, mult, records in [('A',mt0*1280,(mt0-1)*1280+256),('MXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280,40 if kernel.get('Mxfp8GenCompactScales',False) else 256),('B',0,39936),('MXSB',0,256)]:
++        for tc, mult, records in [('A',mt0*1280,(mt0-1)*1280+256),('MXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280,40 if kernel.get('Mxfp8GenCompactScales',False) else 256),('B',64*1280 if n128 else 0,80896 if n128 else 39936),('MXSB',2560 if n128 else 0,2560 if n128 else 256)]:
+             if kernel.get('Mxfp8GenEntryFill',False) and tc in ('B','MXSA','MXSB'):
+                 continue
+             if tc=='A' and kernel.get('Mxfp8GenPreshuffle',False):
+@@ -170,7 +202,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
+                 module.add(SLShiftRightB32(dst=sgpr(off),shiftHex=1,src=reg('WorkGroup0')))
+                 module.add(SMulI32(dst=sgpr(off),src0=sgpr(off),src1=mult))
+             else:
+-                module.add(SMulI32(dst=sgpr(off), src0=reg('WorkGroup0'), src1=mult))
++                module.add(SMulI32(dst=sgpr(off), src0=reg('WorkGroup1' if n128 and tc in ('B','MXSB') else 'WorkGroup0'), src1=mult))
+             module.add(SAddU32(dst=reg('Srd'+tc), src0=reg('Address'+tc), src1=sgpr(off)))
+             module.add(SAddCU32(dst=reg('Srd'+tc,1), src0=reg('Address'+tc,1), src1=0))
+             module.add(SMovB32(dst=reg('Srd'+tc,2), src=records))
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8RegisterWeights.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8RegisterWeights.py
+index 4017db01c3a..f76fa4c83bc 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8RegisterWeights.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8RegisterWeights.py
+@@ -7,7 +7,7 @@ from rocisa.instruction import SMovB32,SMulI32,SAddU32,SAddCU32,VAndB32,VLShiftL
+ 
+ 
+ def address(writer,module,v):
+-    twoWave=writer.states.kernel.get("Mxfp8GenDescriptorM",4096)==8192
++    twoWave=(writer.states.kernel.get("Mxfp8GenDescriptorM",4096)==8192 or writer.states.kernel.get("Mxfp8GenDescriptorN",32)==128)
+     module.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
+     module.add(VLShiftRightB32(dst=vgpr(v+1),shiftHex=4,src=vgpr(v)))
+     module.add(VAndB32(dst=vgpr(v),src0=15,src1=vgpr(v)))
+@@ -37,8 +37,8 @@ def emitEarlyRegisters(writer,kernel,rawWg):
+         module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
+         v=writer._mxfp8WindowAddress
+         address(writer,module,v)
+-        for t in range(2 if kernel.get("Mxfp8GenEntryFill",False) else earlyCount(kernel)):
+-            if t==2 and kernel.get("Mxfp8GenWeightWindow",False):
++        for t in range((3 if kernel.get("Mxfp8GenDescriptorN",32)==128 and kernel.get("Mxfp8GenWeightWindow",False) else 2) if kernel.get("Mxfp8GenEntryFill",False) else earlyCount(kernel)):
++            if t==2 and kernel.get("Mxfp8GenWeightWindow",False) and kernel.get("Mxfp8GenDescriptorN",32)==32:
+                 module.add(SWaitCnt(kmcnt=0,comment="two early weights; fill remaining window after args"))
+             for i in range(4):
+                 module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+t*16+i*4,4),vaddr=vgpr(v),saddr=sgpr(srd,4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024)))
+@@ -68,7 +68,12 @@ def emitRemainingEntryRegisters(writer,kernel,tile,srd,initialize=False,record=T
+     module=Module('native interleaved entry register weights')
+     tmp=srd+4
+     if tile==2 or initialize:
+-        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(writer._mxfp8EntrySavedWg),src1=kernel["MacroTile0"]*1280))
++        if kernel.get('Mxfp8GenDescriptorN',32)==128 and tile<4 and not initialize:
++            from .Mxfp8GeneratedPrologue import mapN128
++            with writer.allocTmpSgpr(1,tag='mxfp8WindowTokenMap') as mapTmp:
++                mapN128(writer,kernel,module,writer._mxfp8EntrySavedWg,tmp,mapTmp.idx)
++            module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(tmp),src1=kernel["MacroTile0"]*1280))
++        else:module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(writer._mxfp8EntrySavedWg),src1=kernel["MacroTile0"]*1280))
+         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(writer.sgprs['AddressA']),src1=sgpr(tmp)))
+         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
+         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(srd),src1=tile*4096))
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8ScalePanels.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8ScalePanels.py
+index 19f8a67f812..94fbde35f69 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8ScalePanels.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8ScalePanels.py
+@@ -11,15 +11,17 @@ from .Mxfp8ExactGeometry import exactLdsOffset
+ 
+ 
+ def hasAPanel(kernel):
+-    return kernel.get("Mxfp8GenScalePreload",False) or (kernel.get("Mxfp8GenDescriptorM",4096)==8192 and kernel.get("Mxfp8GenCompactScales",False))
++    return kernel.get("Mxfp8GenScalePreload",False) or ((kernel.get("Mxfp8GenDescriptorM",4096)==8192 or kernel.get("Mxfp8GenDescriptorN",32)==128) and kernel.get("Mxfp8GenCompactScales",False))
+ 
+ 
+ def emitScalePanels(writer,kernel):
++    if kernel.get("Mxfp8GenDescriptorN",32)==128:
++        return emitN128Panels(writer,kernel)
+     module=Module('Mxfp8 full scale panels')
+     v=writer.vgprPool.checkOut(1,tag='mxfp8ScalePanelAddress')
+     module.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
+     module.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=2,src=vgpr(v)))
+-    if kernel.get('Mxfp8GenDescriptorM',4096)==8192:
++    if (kernel.get('Mxfp8GenDescriptorM',4096)==8192 or kernel.get('Mxfp8GenDescriptorN',32)==128):
+         from rocisa.instruction import SSubU32,SLShiftRightB32,SAddU32
+         with writer.allocTmpSgpr(1,tag='mxfp8PanelWave') as st:
+             module.add(SSubU32(dst=sgpr(st.idx),src0=sgpr('LocalWriteBaseAddrB'),src1=exactLdsOffset(writer,'B')))
+@@ -36,7 +38,7 @@ def emitScalePanels(writer,kernel):
+         return module
+     module.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=2,src=vgpr(v)))
+     module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+2),src=1280))
+-    if kernel.get('Mxfp8GenDescriptorM',4096)==8192:
++    if (kernel.get('Mxfp8GenDescriptorM',4096)==8192 or kernel.get('Mxfp8GenDescriptorN',32)==128):
+         from rocisa.instruction import SSubU32,SLShiftLeftB32,SAddU32
+         with writer.allocTmpSgpr(1,tag='mxfp8PanelWave') as st:
+             module.add(SSubU32(dst=sgpr(st.idx),src0=sgpr('LocalWriteBaseAddrB'),src1=exactLdsOffset(writer,'B')))
+@@ -59,13 +61,13 @@ def emitPanelReadBases(writer):
+     v=ti.sharedVgprLROffset[0]
+     module.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
+     module.add(VLShiftRightB32(dst=vgpr(v),shiftHex=4,src=vgpr(v)))
+-    if writer.states.kernel.get('Mxfp8GenDescriptorM',4096)==8192:
++    if (writer.states.kernel.get('Mxfp8GenDescriptorM',4096)==8192 or writer.states.kernel.get('Mxfp8GenDescriptorN',32)==128):
+         wave=writer.vgprPool.checkOut(1,tag='mxfp8PanelLRWave')
+         module.add(VLShiftRightB32(dst=vgpr(wave),shiftHex=6,src=vgpr('Serial')))
+         module.add(VLShiftLeftB32(dst=vgpr(wave),shiftHex=8,src=vgpr(wave)))
+         module.add(VAddU32(dst=vgpr(v),src0=vgpr(v),src1=vgpr(wave)))
+         module.add(VLShiftLeftB32(dst=vgpr(wave),shiftHex=3,src=vgpr(wave)))
+-        if writer.states.kernel.get('Mxfp8GenScalePreload',False):
++        if writer.states.kernel.get('Mxfp8GenScalePreload',False) and writer.states.kernel.get('Mxfp8GenDescriptorN',32)==32:
+             sb=writer.states.mxsb.tileInfo.sharedVgprLROffset[0]
+             module.add(VAddU32(dst=vgpr(sb),src0=vgpr(sb),src1=vgpr(wave)))
+         writer.vgprPool.checkIn(wave)
+@@ -76,3 +78,33 @@ def emitPanelReadBases(writer):
+         module.add(VAndB32(dst=vgpr(addr+1),src0=3,src1=vgpr(v)))
+         module.add(VLShiftLeftB32(dst=vgpr(addr+1),shiftHex=3,src=vgpr(addr+1)))
+     return module
++
++
++def emitN128Panels(writer,kernel):
++    from rocisa.instruction import VReadfirstlaneB32,SAddU32,SLShiftLeftB32
++    m=Module("native N128 scale panels")
++    v=writer.vgprPool.checkOut(2,tag="mxfp8N128Panel")
++    with writer.allocTmpSgpr(2,tag="mxfp8N128PanelWave") as st:
++        m.add(VLShiftRightB32(dst=vgpr(v+1),shiftHex=6,src=vgpr("Serial")))
++        m.add(SNop(1))
++        m.add(VReadfirstlaneB32(dst=sgpr(st.idx),src=vgpr(v+1)))
++        m.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr("Serial")))
++        m.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=2,src=vgpr(v)))
++        m.add(SLShiftLeftB32(dst=sgpr(st.idx+1),src=sgpr(st.idx),shiftHex=8))
++        m.add(SAddU32(dst=mgpr(0),src0=sgpr(st.idx+1),src1=exactLdsOffset(writer,"MXSA")))
++        m.add(SNop(0))
++        m.add(BufferLoadB32(dst=None,vaddr=vgpr(v),saddr=sgpr(writer.sgprs["SrdMXSA"],4),soffset=0,mubuf=MUBUFModifiers(offen=True,lds=True)))
++        writer._mxfp8PreloadedRequests.append(("SA",0,0))
++        if kernel.get("Mxfp8GenScalePreload",False):
++            from rocisa.instruction import VMulU32U24
++            m.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=2,src=vgpr(v)))
++            m.add(VMulU32U24(dst=vgpr(v+1),src0=1280,src1=vgpr(v+1)))
++            m.add(VAddU32(dst=vgpr(v),src0=vgpr(v),src1=vgpr(v+1)))
++            m.add(SLShiftLeftB32(dst=sgpr(st.idx+1),src=sgpr(st.idx),shiftHex=11))
++            m.add(SAddU32(dst=mgpr(0),src0=sgpr(st.idx+1),src1=exactLdsOffset(writer,"MXSB")))
++            m.add(SNop(0))
++            for off in (0,1024):
++                m.add(BufferLoadB128(dst=None,vaddr=vgpr(v),saddr=sgpr(writer.sgprs["SrdMXSB"],4),soffset=0,mubuf=MUBUFModifiers(offen=True,lds=True,offset12=off)))
++                writer._mxfp8PreloadedRequests.append(("SB",0,0))
++    writer.vgprPool.checkIn(v)
++    return m
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8SpecializedEpilogue.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8SpecializedEpilogue.py
+index cb78b633849..d3ba9a6bd17 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8SpecializedEpilogue.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8SpecializedEpilogue.py
+@@ -33,7 +33,15 @@ def zeroBatch(writer,kernel,normal,channels):
+     if any(ch not in ('C','D') for ch in channels):return normal
+     # WG1=WG2=0 and a whole-K static owner: regular SRDs already point at
+     # the matrix base; native per-lane/orphan vaddr still supplies WG0.
+-    return guarded(writer,normal,Module('Mxfp8 zero batch store origin'))
++    exact=Module('Mxfp8 zero batch store origin')
++    if kernel.get('Mxfp8GenDescriptorN',32)==128:
++        from rocisa.instruction import SLShiftLeftB32,SAddU32,SAddCU32
++        with writer.allocTmpSgpr(1,tag='mxfp8TokenStoreOrigin') as st:
++            exact.add(SLShiftLeftB32(dst=sgpr(st.idx),src=sgpr('WorkGroup1'),shiftHex=19))
++            for ch in channels:
++                exact.add(SAddU32(dst=sgpr('Srd'+ch),src0=sgpr('Srd'+ch),src1=sgpr(st.idx)))
++                exact.add(SAddCU32(dst=sgpr('Srd'+ch+'+1'),src0=sgpr('Srd'+ch+'+1'),src1=0))
++    return guarded(writer,normal,exact)
+ 
+ 
+ def unusedFusedArgs(writer,normal):
+@@ -48,14 +56,15 @@ def storeCoordinates(writer,kernel,normal):
+     from rocisa.container import vgpr
+     from rocisa.instruction import VAndB32,VLShiftRightB32,VLShiftLeftB32,VMulLOU32,SLShiftLeftB32,VAddU32
+     exact=Module('Mxfp8 exact native store coordinates')
+-    assert (kernel['NumThreads']==64 and kernel['MacroTile0']==16 or kernel.get('Mxfp8GenDescriptorM',4096)==8192 and kernel['NumThreads']==128 and kernel['MacroTile0']==32) and kernel['MacroTile1']==32
++    n128=kernel.get("Mxfp8GenDescriptorN",32)==128
++    assert (kernel['NumThreads']==64 and kernel['MacroTile0']==16 or (kernel.get('Mxfp8GenDescriptorM',4096)==8192 or n128) and kernel['NumThreads']==128 and kernel['MacroTile0']==32) and kernel['MacroTile1']==(64 if n128 else 32)
+     row,col=writer.vgprs.coord0,writer.vgprs.coord1
+     exact.add(VAndB32(dst=vgpr(col),src0=15,src1=vgpr('Serial')))
+     if not writer.states.postLoopStoreInNll:
+         exact.add(VMulLOU32(dst=vgpr(writer.vgprs.cinRowPtr),src0=vgpr(col),src1=sgpr('StrideC1J')))
+     exact.add(VLShiftLeftB32(dst=vgpr(writer.vgprs.coutRowPtrD),shiftHex=13 if kernel.get("Mxfp8GenDescriptorM",4096)==8192 else 12,src=vgpr(col)))
+     exact.add(VLShiftRightB32(dst=vgpr(row),shiftHex=4,src=vgpr('Serial')))
+-    if kernel.get('Mxfp8GenDescriptorM',4096)==8192:
++    if kernel.get('Mxfp8GenDescriptorM',4096)==8192 or n128:
+         from rocisa.instruction import VBfeU32,VLShiftLeftAddU32
+         wave=writer.vgprPool.checkOut(1,tag='mxfp8StoreWave')
+         exact.add(VBfeU32(dst=vgpr(row),src0=vgpr('Serial'),src1=4,src2=2))
+@@ -64,6 +73,10 @@ def storeCoordinates(writer,kernel,normal):
+         writer.vgprPool.checkIn(wave)
+     exact.add(VLShiftLeftB32(dst=vgpr(row),shiftHex=2,src=vgpr(row)))
+     with writer.allocTmpSgpr(1,tag='mxfp8ExactStoreWG') as st:
+-        exact.add(SLShiftLeftB32(dst=sgpr(st.idx),shiftHex=5 if kernel.get("Mxfp8GenDescriptorM",4096)==8192 else 4,src=sgpr('WorkGroup0')))
++        exact.add(SLShiftLeftB32(dst=sgpr(st.idx),shiftHex=5 if kernel.get("Mxfp8GenDescriptorM",4096)==8192 or n128 else 4,src=sgpr('WorkGroup0')))
+         exact.add(VAddU32(dst=vgpr(row),src0=sgpr(st.idx),src1=vgpr(row)))
++    if n128:
++        with writer.allocTmpSgpr(1,tag='mxfp8N128StoreTokenWG') as st:
++            exact.add(SLShiftLeftB32(dst=sgpr(st.idx),src=sgpr('WorkGroup1'),shiftHex=6))
++            exact.add(VAddU32(dst=vgpr(col),src0=sgpr(st.idx),src1=vgpr(col)))
+     return exact
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/SubtileGREmit.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/SubtileGREmit.py
+index 6990236266a..172fdb30202 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/SubtileGREmit.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/SubtileGREmit.py
+@@ -704,7 +704,7 @@ def _grComputeOffset_legacy(module, writer, tileInfo, colId, rowId, output):
+   loadWidth = tileInfo.loadWidthGR
+   module.add(VLShiftLeftB32(dst=vgpr(colBytes), shiftHex=hex(loadWidth.bit_length()-1), src=vgpr(colId), comment="scale col_id by load_width"))
+   if tc=="A" and writer.states.kernel.get("Mxfp8GenPreshuffle",False):
+-    if writer.states.kernel.get('Mxfp8GenDescriptorM',4096)==8192:
++    if writer.states.kernel.get('Mxfp8GenDescriptorM',4096)==8192 or writer.states.kernel.get('Mxfp8GenDescriptorN',32)==128:
+       extra=writer.vgprPool.checkOut(1,tag='mxfp8ShuffledWave')
+       from rocisa.instruction import VAndB32,VMulU32U24
+       module.add(VAndB32(dst=vgpr(tmpVgpr),src0=15,src1=vgpr(rowId)))
+@@ -1776,7 +1776,7 @@ def emitSingleBufferLoad(tileInfo, kernel, sId0, sId1, writer=None, ldsStage=Non
+       if ldsStage is not None:
+         from .Mxfp8ExactGeometry import exactLdsOffset, exactStageStride
+         assert tc == 'B' and kernel.get('Mxfp8GenRegisterWeights',False)
+-        if kernel.get('Mxfp8GenDescriptorM',4096)==8192:
++        if kernel.get('Mxfp8GenDescriptorM',4096)==8192 or kernel.get('Mxfp8GenDescriptorN',32)==128:
+           module.add(SAddU32(dst=mgpr(0),src0=sgpr(WriteBaseAddr),src1=ldsStage*exactStageStride(writer,tc)+m0Offset-offsetK))
+         else:
+           module.add(SMovB32(dst=mgpr(0),src=exactLdsOffset(writer,tc)+ldsStage*exactStageStride(writer,tc)+m0Offset-offsetK))
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/SubtileLdsLayout.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/SubtileLdsLayout.py
+index 3446b0ffb56..ae99d51f386 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/SubtileLdsLayout.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/SubtileLdsLayout.py
+@@ -267,7 +267,23 @@ def applyLdsLayout(writer, kernel: dict) -> SubtileLdsLayout:
+   kernel["LdsNumBytes"] = max(1, int(layout.totalSize * kernel["NumLdsBlk"]),
+                               lsuReductionBytes(kernel))
+   if kernel.get("Mxfp8GenLdsRing", False):
+-    if kernel.get("Mxfp8GenRegisterWeights", False):
++    if kernel.get("Mxfp8GenDescriptorN",32)==128:
++      if kernel.get("Mxfp8GenRegisterWeights",False):
++        writer._mxfp8ExactLdsOffsets={"A":0,"B":16384,"MXSA":4096,"MXSB":0}
++        writer._mxfp8ExactBStageStride=16384
++        kernel["LdsNumBytes"]=max(kernel["LdsNumBytes"],98304)
++      elif kernel.get("Mxfp8GenScalePreload",False):
++        writer._mxfp8ExactLdsOffsets={"A":98304,"B":16384,"MXSA":4096,"MXSB":0}
++        writer._mxfp8ExactABStageStride=8192
++        writer._mxfp8ExactBStageStride=16384
++        kernel["LdsNumBytes"]=max(kernel["LdsNumBytes"],139264)
++      else:
++        kernel["LdsNumBytes"]=max(kernel["LdsNumBytes"],5*int(layout.totalSize))
++        if kernel.get("Mxfp8GenCompactScales",False):
++          panel=5*int(layout.totalSize)
++          writer._mxfp8ExactLdsOffsets={"A":layout.offsets["A"],"B":layout.offsets["B"],"MXSA":panel,"MXSB":layout.offsets["MXSB"]}
++          kernel["LdsNumBytes"]=max(kernel["LdsNumBytes"],panel+2048)
++    elif kernel.get("Mxfp8GenRegisterWeights", False):
+       # Exact accepted owner keeps A in VGPRs. Five 8-KiB B stages and
+       # full scale panels fit in 48 KiB; generic double buffering is intact.
+       writer._mxfp8ExactLdsOffsets = {"A": 0, "B": 0, "MXSA": 40960, "MXSB": 43008}
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+index f3a1e7cb8f0..140ce52a4af 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+@@ -2805,12 +2805,16 @@ class Solution(collections.abc.Mapping):
+     dcpAutoSkip=None
+   ):
+     """Derive, stepping auto's pair ranking past a pair the LDS check refuses."""
++    if state.get("Mxfp8GenWideStore",False):
++      if not (state.get("Mxfp8GenDescriptorN",32)==128 and state.get("Mxfp8GenEpilogueTrim",False)):
++        reject(state,printRejectionReason,"Mxfp8GenWideStore requires exact N128 epilogue trim")
++        return
+     if state.get("Mxfp8GenFullUnroll", False) or state.get("Mxfp8GenSpecializedGenerated", False):
+       pt = state["ProblemType"]
+       if not (tuple(state["ISA"]) == (9, 5, 0) and state["UseSubtileImpl"]
+               and state["KernelLanguage"] == "Assembly"
+               and state["MatrixInstruction"] == [16, 16, 128, 1]
+-              and state["MIWaveTile"] == [1, 2]
++              and (state["MIWaveTile"] == [1, 2] or state.get("Mxfp8GenDescriptorN",32)==128 and state["MIWaveTile"]==[1,4] and state.get("Mxfp8GenDescriptorM",4096)==4096)
+               and (state["MIWaveGroup"] == [2,1] or state["MIWaveGroup"]==[1,1] and state.get("Mxfp8GenCompactScales",False))
+               and state["DepthU"] == 256 and state["PrefetchGlobalRead"] == 2
+               and state["LocalSplitU"] == 1 and state["GlobalSplitU"] == 0
+@@ -2838,7 +2842,7 @@ class Solution(collections.abc.Mapping):
+     if state.get("Mxfp8GenSpecializedEpilogue",False) and not (state.get("Mxfp8GenAlignedScaleHoist",False) and state["ProblemType"]["ActivationType"]=="none"):
+       reject(state,printRejectionReason,"Mxfp8GenSpecializedEpilogue requires native aligned-scale one-wave chain and activation none")
+       return
+-    if state.get("Mxfp8GenAlignedScaleHoist",False) and not state.get("Mxfp8GenCrossTilePrefetch",False):
++    if state.get("Mxfp8GenAlignedScaleHoist",False) and not (state.get("Mxfp8GenCrossTilePrefetch",False) or state.get("Mxfp8GenDescriptorN",32)==128 and state.get("Mxfp8GenMfmaInterleave",False)):
+       reject(state,printRejectionReason,"Mxfp8GenAlignedScaleHoist requires native cross-tile prefetch")
+       return
+     if state.get("Mxfp8GenCrossTilePrefetch",False) and not state.get("Mxfp8GenMfmaInterleave",False):
+@@ -2850,7 +2854,7 @@ class Solution(collections.abc.Mapping):
+     if state.get("Mxfp8GenRegisterWeights",False) and not state.get("Mxfp8GenPreshuffle",False):
+       reject(state,printRejectionReason,"Mxfp8GenRegisterWeights requires native COL16_4R16 one-wave chain")
+       return
+-    if state.get("Mxfp8GenPreshuffle",False) and not (not state["ProblemType"].get("SwizzleTensorA",False) and (state.get("Mxfp8GenActivationLookahead",False) and state["MIWaveGroup"]==[1,1] or state.get("Mxfp8GenDescriptorM",4096)==8192 and state["MIWaveGroup"]==[2,1] and state.get("Mxfp8GenScalePreload",False))):
++    if state.get("Mxfp8GenPreshuffle",False) and not (not state["ProblemType"].get("SwizzleTensorA",False) and (state.get("Mxfp8GenActivationLookahead",False) and state["MIWaveGroup"]==[1,1] or (state.get("Mxfp8GenDescriptorM",4096)==8192 or state.get("Mxfp8GenDescriptorN",32)==128) and state["MIWaveGroup"]==[2,1] and state.get("Mxfp8GenScalePreload",False))):
+       reject(state,printRejectionReason,"Mxfp8GenPreshuffle requires native one-wave activation-lookahead and COL16_4R16 host weights")
+       return
+     if state.get("Mxfp8GenActivationLookahead",False) and not state.get("Mxfp8GenScalePreload",False):
