@@ -1769,6 +1769,9 @@ def mainLoop(writer, kernel):
     module.add(SNop(waitState=0, comment="nop after SSetReg"))
 
   module.add(scheduler.emitMainAndExitLoops(writer, kernel, tensorParametersA, tensorParametersB))
+  if (mxopt.enabled(kernel, 'preshuffle-to-registers', exclude_variants=('mt16',))
+  ):
+      mxopt.preshuffle_to_registers.preshuffle_to_registers_release_weight_resources(writer)
 
   # gfx1250: disable expert scheduling mode after NLL.
   if writer.states.archCaps.get("HasWmmaArbStallBit", False):
