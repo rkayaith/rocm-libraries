@@ -18143,6 +18143,9 @@ class KernelWriterAssembly(KernelWriter):
         module.add(component(self, kernel))
       else:
         module.add(component(self, kernel, divisor, tid0Scale, tid1Scale))
+    if kernel.get("Mxfp8GenSpecializedEpilogue",False):
+      from .Components.Subtile.Mxfp8SpecializedEpilogue import storeCoordinates
+      return storeCoordinates(self,kernel,module)
     return module
 
   ##############################################################################
@@ -19007,7 +19010,7 @@ class KernelWriterAssembly(KernelWriter):
       # common numIter>=PGR path keeps the latency-hidden hoisted coords and pays only
       # a scalar compare + (not-taken) branch.
       pgr = kernel["PrefetchGlobalRead"]
-      if pgr >= 2 and not kernel.get("Mxfp8GenEpilogueTrim", False):
+      if pgr >= 2 and not (kernel.get("Mxfp8GenEpilogueTrim", False) or kernel.get("Mxfp8GenSpecializedEpilogue",False) and getattr(self,"_mxfp8FixedStoreOwner",False)):
         depthU = kernel["DepthU"]
         skipRecompute = Label(label=self.labels.getNameInc("PLSIN_coordsValid"), comment="")
         module.addComment1("PLSIN numIter<PGR: refill hoisted store coords when NGLL was skipped")
