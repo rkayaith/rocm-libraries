@@ -243,7 +243,9 @@ def specialized_prologue_build_specialized_entry(writer, kernel, entry, atoms, r
         from tensilelite.Components.Subtile.mxopt.common import common_build_scale_panels
         module.add(common_build_scale_panels(writer,kernel))
     for atom in ([] if overlapGeometry else atoms):
-        if mxopt.enabled(kernel, 'entry-fill') and atom is writer._mxfp8EntryGraAtom:
+        if (mxopt.enabled(kernel, 'entry-fill')
+            and mxopt.entry_fill.entry_fill_skip_entry_address_atom_applies(atom, writer)
+        ):
             continue
         module.add(atom)
 

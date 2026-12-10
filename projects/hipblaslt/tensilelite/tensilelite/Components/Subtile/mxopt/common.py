@@ -492,6 +492,8 @@ def common_build_exact_read_offset(module, writer, tileInfo, colId, rowId, outpu
     subIterKBytes = tileInfo.subIterKBytes
     module.add(VLShiftLeftB32(dst=vgpr(tmpVgpr), shiftHex=hex(subIterKBytes.bit_length()-1),
                               src=vgpr(rowId), comment="%s: rowId * subIterKBytes"%tc))
+  elif tc=="B" and getattr(writer,"_mxfp8ExactEntry",False):
+    module.add(VMulLOU32(dst=vgpr(tmpVgpr),src0=sgpr("StrideB1J"),src1=vgpr(rowId),comment="native exact B byte stride"))
   else:
     strideRef = "StrideA0I" if tc == 'A' else "StrideB1J"
     module.add(VMulLOU32(dst=vgpr(tmpVgpr), src0=sgpr(strideRef), src1=vgpr(rowId), comment="%s: rowId * stride"%tc))
