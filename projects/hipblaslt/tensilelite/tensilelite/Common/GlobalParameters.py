@@ -753,6 +753,11 @@ defaultBenchmarkCommonParameters = [
 ]
 
 # dictionary of defaults comprised of default option for each parameter
+
+
+
+
+
 defaultSolution = {}
 for paramDict in defaultBenchmarkCommonParameters:
     for key, value in paramDict.items():
@@ -1118,3 +1123,5 @@ def setupRestoreClocks():
     atexit.register(restoreClocks)
 
 setupRestoreClocks()
+
+

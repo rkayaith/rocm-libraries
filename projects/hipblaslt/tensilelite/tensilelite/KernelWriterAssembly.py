@@ -76,7 +76,7 @@ from .ir import BranchInstruction, BufferLoadB128, BufferLoadB32, \
 from .Component import Component, TensorDataMover, GL2Prefetch
 from .Components.TensorDataMover import TensorDataMoverLoad
 from .Common.MxScaleLayout import mxFreePhase, mxFreeTile, mxIssueTpList, mxLdsKStride, mxTdmTile0, mxTdmTileM, \
-  mxLraFreeShift, mxSegmentSplit, mxsbRotateSplit
+  mxLraFreeShift, mxSegmentSplit, mxsbRotateSplit, mxSubtileCompact
 from .Components.LraTileAssignment import mx2dFreeOffset
 from .Components.GL2Prefetch import GL2PrefetchLoad
 from .Components.ClusterLoad import ClusterLoadTDM
@@ -2441,8 +2441,8 @@ class KernelWriterAssembly(KernelWriter):
       if kernel["ProblemType"]["Sparse"] and not kernel["DirectToVgprSparseMetadata"]:
         moduleVgprMacro.add(RegSet("v", "vgprG2LMetadata", "vgprBase", self.states.m.startVgprG2L - self.states.startVgpr))
 
-      if ((tPA["bpe"] < 4 and not kernel["UnrollMajorLDSA"]) or                                              \
-          (tPB["bpe"] < 4 and not kernel["UnrollMajorLDSB"]) or                                              \
+      if ((tPA["bpe"] < 4 and not kernel["UnrollMajorLDSA"]) or\
+          (tPB["bpe"] < 4 and not kernel["UnrollMajorLDSB"]) or\
           (kernel["ProblemType"]["Sparse"] and not kernel["UnrollMajorLDSMetadata"] and (kernel["MIInputPerThreadMetadata"] == 4))) \
           and (kernel["ProblemType"]["DataType"].isInt8() or kernel["ProblemType"]["DataType"].is8bitFloat()) or \
           (self.states.asmCaps["HasSWMMAC_gfx1250"] and kernel["ProblemType"]["Sparse"] and not kernel["UnrollMajorLDSMetadata"]):
@@ -2929,10 +2929,10 @@ class KernelWriterAssembly(KernelWriter):
                   comment="sgprOffset -> vgprTmp+2"))
               # offset * stride
               macro.add(VMulLOU32(dst=vgpr("Tmp+0", isMacro=True), \
-                  src0=self.strideRef(tc, indices[i]), src1="v[\\vgprTmp+2]",  \
+                  src0=self.strideRef(tc, indices[i]), src1="v[\\vgprTmp+2]",\
                   comment="other stride mul d%u lower"%i))
               macro.add(VMulHIU32(dst=vgpr("Tmp+1", isMacro=True), \
-                  src0=self.strideRef(tc, indices[i]), src1="v[\\vgprTmp+2]",  \
+                  src0=self.strideRef(tc, indices[i]), src1="v[\\vgprTmp+2]",\
                   comment="mul d%u upper"%i))
               needAdd = 1
 
@@ -4008,6 +4008,12 @@ class KernelWriterAssembly(KernelWriter):
     module.addComment2("Allocate Resources")
     moduleArgs = Module("load arguments")
     moduleRegInit = Module("Init regs")
+    pass
+    pass
+    pass
+    pass
+    pass
+    pass
 
     tPM = tPA["tpsMetadata"] if tPA["is_sparse"] else tPB["tpsMetadata"]
 
@@ -4022,6 +4028,7 @@ class KernelWriterAssembly(KernelWriter):
             self.sgprPool.checkIn(tmpSgpr)
             break
           self.states.preloadGuard.append(tmpSgpr)
+
 
       if kernel["ProblemType"]["StochasticRounding"] and not self.states.asmCaps["v_prng_b32"]:
         module.add(self.defineSgpr("RNDSeed", 1))
@@ -4122,6 +4129,9 @@ class KernelWriterAssembly(KernelWriter):
           for i in range(64 - total_inst_dwords):
             moduleArgs.add(SNop(waitState=0, comment=""))
         moduleArgs.add(Label("Preload_Offset_Start", ""))
+        pass
+        pass
+
         # Common args preload
         preloadSgprStartIdx = self.states.rpga
         moduleArgs.add(SAndB32(dst=sgpr(sgprNumsOfGemm), src0=hex(0x3FFFFFFF), src1=sgpr(preloadSgprStartIdx), comment="Get nums of gemm"))
@@ -4152,17 +4162,24 @@ class KernelWriterAssembly(KernelWriter):
         moduleArgs.add(SAddU32(dst=sgpr("KernArgAddress"), src0=sgpr("KernArgAddress"), src1=hex(self.states.userArgsInfo.commonArgsSize), comment="Shift common args"))
         moduleArgs.add(SAddCU32(dst=sgpr("KernArgAddress+1"), src0=sgpr("KernArgAddress+1"), src1=0))
         self.argLoader.resetOffset()
-        moduleArgs.addModuleAsFlatItems(self.getKernelArgLoadModule(kernel, sgprStart, load, self.states.numSgprPreload - self.states.userArgsInfo.commonArgsNum))
+        preloadLoads = self.getKernelArgLoadModule(kernel, sgprStart, load, self.states.numSgprPreload - self.states.userArgsInfo.commonArgsNum)
+        moduleArgs.addModuleAsFlatItems(preloadLoads)
+        preloadMoves = Module("preloaded argument copies")
+
         i = self.states.userArgsInfo.commonArgsNum
         while i < self.states.numSgprPreload:
           dstIndex = sgprStart+i-self.states.userArgsInfo.commonArgsNum
           srcIndex = preloadSgprStartIdx+i
           if (i + 1 < self.states.numSgprPreload) and (dstIndex % 2 == 0) and (srcIndex % 2 == 0):
-            moduleArgs.add(SMovB64(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum, 2), src=sgpr(preloadSgprStartIdx+i, 2), comment="move preload data to correct sgpr"))
+            preloadMoves.add(SMovB64(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum, 2), src=sgpr(preloadSgprStartIdx+i, 2), comment="move preload data to correct sgpr"))
             i += 2
           else:
-            moduleArgs.add(SMovB32(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum), src=sgpr(preloadSgprStartIdx+i), comment="move preload data to correct sgpr"))
+            preloadMoves.add(SMovB32(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum), src=sgpr(preloadSgprStartIdx+i), comment="move preload data to correct sgpr"))
             i += 1
+        moduleArgs.add(preloadMoves)
+        pass
+
+
         moduleArgs.add(SBranch(labelName=perloadLabelLoadEnd.getLabelName()))
         moduleArgs.add(preloadLabelHBM)
         moduleArgs.add(SMovB64(dst=sgpr("KernArgAddress", 2), src=sgpr(preloadSgprStartIdx+4, 2), comment="Load address of kernel arguments"))
@@ -6289,6 +6306,10 @@ class KernelWriterAssembly(KernelWriter):
             # MX-swizzled scale path.  The dual-period MXFP8 scale path overrides
             # this below with full-tile (numLine+1)*span coverage (see comment there).
             extra_bytes = swizzleBlockSize * (kernel["DepthU"] // swizzleSize1)
+            # PROTOTYPE (compress): a compact 32x32 scale group row holds one
+            # byte per K block; the GR reads 16 bytes per group.
+            if mxSubtileCompact(kernel, tc):
+              extra_bytes = 16
 
             for i in range(0, numDim):
               idx = indices[i]
@@ -6319,6 +6340,7 @@ class KernelWriterAssembly(KernelWriter):
                   # M/N-tile) is bounds-clamped to 0 instead of reading past the
                   # scale allocation and page-faulting at deep K.
                   module.add(SAddU32(dst=sgpr("Srd%s+2"%tc), src0=sgpr(stmp+0), src1=strideF, comment="(numLine+1)*span buffer_load limit for %s"%tc))
+                if (isMxSwizzledScaleLayout) and (False): mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_computeloadsrd_6367(module, stmp, strideF, tc)
                 elif isMxSwizzledScaleLayout:
                   # Legacy swizzled-scale limit (e.g. MXFP4, non-dual-period):
                   # numLine*span + one DepthU K-step.  Unchanged from before.
@@ -6435,8 +6457,8 @@ class KernelWriterAssembly(KernelWriter):
           size =   self.sizeRef(idx)
           # The sizeL of a structure sparsity 2:4 matrix is half of the dense matrix.
           if (idx in kernel["ProblemType"]["IndicesSummation"]):
-            if ((tP["isA"] and kernel["ProblemType"]["Sparse"] == 1) or   \
-                (tP["isB"] and kernel["ProblemType"]["Sparse"] == 2) or    \
+            if ((tP["isA"] and kernel["ProblemType"]["Sparse"] == 1) or\
+                (tP["isB"] and kernel["ProblemType"]["Sparse"] == 2) or\
                 (tP["isM"])) :
               divider = 8 if tP["isM"] else 2
               module.add(SLShiftRightB32(dst=sgpr(stmp), src=size, shiftHex=hex(int(log(divider,2))), comment="(size/%u)"%divider))
@@ -7134,7 +7156,7 @@ class KernelWriterAssembly(KernelWriter):
               module.add(VAddCOU32(
                   dst=vgpr("GlobalReadAddr%s+%u+0"%(tP["tensorChar"], graIdx)), \
                   dst1=VCC(), \
-                  src0=vgpr("GlobalReadAddr%s+%u+0"%(tP["tensorChar"], graIdx)),  \
+                  src0=vgpr("GlobalReadAddr%s+%u+0"%(tP["tensorChar"], graIdx)),\
                   src1=vgpr(tmp+0), \
                   comment=comment+" (lower)"))
               module.add(VAddCCOU32(
@@ -8504,7 +8526,7 @@ class KernelWriterAssembly(KernelWriter):
           imod.add(SMovB32(sgpr(stmp.idx+1), 0))
           imod.add(SSubU64(dst=sgpr("WrapU%s"%tc, 2), src0=sgpr(stmp.idx, stmp.size), src1=sgpr("WrapU%s"%tc, 2), comment="increment-WrapU"))
       else:
-        imod.add(SSubU32(dst=sgpr("WrapU%s+0"%tc),  \
+        imod.add(SSubU32(dst=sgpr("WrapU%s+0"%tc),\
                   src0=sgpr("GlobalReadIncs%s+%u"%(tc,self.states.unrollIdx)), \
                   src1=sgpr("WrapU%s+0"%tc), \
                   comment="remove one iteration"))
@@ -9020,8 +9042,8 @@ class KernelWriterAssembly(KernelWriter):
     imodMisc        = Module("tailLoopAllocValuMiscVgpr")
     vgprBaseMisc    = -1
     numVgprPackTemp = 0
-    if ((tensorParametersA["bpe"] < 4 and not kernel["UnrollMajorLDSA"])                                   \
-        or (tensorParametersB["bpe"] < 4 and not kernel["UnrollMajorLDSB"])                                \
+    if ((tensorParametersA["bpe"] < 4 and not kernel["UnrollMajorLDSA"])\
+        or (tensorParametersB["bpe"] < 4 and not kernel["UnrollMajorLDSB"])\
         or (kernel["ProblemType"]["Sparse"] and not kernel["UnrollMajorLDSMetadata"] and (kernel["MIInputPerThreadMetadata"] == 4))) \
         and (kernel["ProblemType"]["DataType"].isInt8() or kernel["ProblemType"]["DataType"].is8bitFloat()) or \
         (self.states.asmCaps["HasSWMMAC_gfx1250"] and kernel["ProblemType"]["Sparse"] and not kernel["UnrollMajorLDSMetadata"]):
@@ -12122,6 +12144,7 @@ class KernelWriterAssembly(KernelWriter):
     module.add(self.storeShuffleForLDSTrVW(kernel))
 
     keptSgprs = []
+    pass
     # FP32 to FP8 SR without v_prng_b32 needs RNDSeed sgpr preserved
     if kernel["ProblemType"]["DestDataType"].is8bitFloat() and kernel["ProblemType"]["StochasticRounding"] and not self.states.asmCaps["v_prng_b32"]:
       keptSgprs.append("RNDSeed")
@@ -14475,7 +14498,7 @@ class KernelWriterAssembly(KernelWriter):
                 imod.add(VAddCOU32( \
                     dst=vgpr("GlobalReadAddr%s+%u+0"%(tP["tensorChar"], graIdx)), \
                     dst1=VCC(), \
-                    src0=vgpr("GlobalReadAddr%s+%u+0"%(tP["tensorChar"], graIdx)),  \
+                    src0=vgpr("GlobalReadAddr%s+%u+0"%(tP["tensorChar"], graIdx)),\
                     src1=vgpr("GlobalReadIncs%s+%u+0"%(tP["tensorChar"], 2*loopIdx)), \
                     comment="gra += inc%s%s (lower)"%(tP["tensorChar"], loopChar)))
                 imod.add(VAddCCOU32( \
@@ -14489,7 +14512,7 @@ class KernelWriterAssembly(KernelWriter):
                 imod.add(VAddCOU32( \
                     dst=vgpr("GlobalReadAddr%s+%u+0"%(tP["tensorChar"], graIdx)), \
                     dst1=VCC(), \
-                    src0=vgpr("GlobalReadAddr%s+%u+0"%(tP["tensorChar"], graIdx)),  \
+                    src0=vgpr("GlobalReadAddr%s+%u+0"%(tP["tensorChar"], graIdx)),\
                     src1=sgpr("GlobalReadIncs%s+%u"%(tP["tensorChar"], loopIdx)), \
                     comment="gra += inc%s%s (lower)"%(tP["tensorChar"], loopChar)))
                 imod.add(VAddCCOU32( \
@@ -14593,8 +14616,8 @@ class KernelWriterAssembly(KernelWriter):
         if sizeIdxIsSum:
           sizeIdx -= kernel["ProblemType"]["NumIndicesC"]
         # TODO-multiply by largest stride
-        module.addModuleAsFlatItems(self.s_mul_u64_u32(sgpr(maxAddrSgpr+0), sgpr(maxAddrSgpr+1),  \
-                    sgpr("Sizes%s+%u"%("Sum" if sizeIdxIsSum else "Free", sizeIdx)),  \
+        module.addModuleAsFlatItems(self.s_mul_u64_u32(sgpr(maxAddrSgpr+0), sgpr(maxAddrSgpr+1),\
+                    sgpr("Sizes%s+%u"%("Sum" if sizeIdxIsSum else "Free", sizeIdx)),\
                     sgpr("Stride%s%s"%(tc, self.states.indexChars[tP['ia'][-1]])), \
                     comment="64b tensor%s size in elements"%tc))
         module.add(scalarMultiply64Bpe(maxAddrSgpr, maxAddrSgpr, tP["bpeGR"], tmpSgpr, comment="<- tensor%s size in bytes"%tc))
@@ -15036,7 +15059,7 @@ class KernelWriterAssembly(KernelWriter):
                   module.add(VAddCOU32(
                       dst=vgpr("GlobalReadAddr%s+%u+0"%(tP["tensorChar"], graIdx)), \
                       dst1=VCC(), \
-                      src0=vgpr("GlobalReadAddr%s+%u+0"%(tP["tensorChar"], graIdx)),  \
+                      src0=vgpr("GlobalReadAddr%s+%u+0"%(tP["tensorChar"], graIdx)),\
                       src1=bpl, comment="gra += %u element(s) (lower)"%(numElementsPerLoad)))
                   module.add(VAddCCOU32(
                       dst=vgpr("GlobalReadAddr%s+%u+1"%(tP["tensorChar"], graIdx)), \
@@ -18042,6 +18065,7 @@ class KernelWriterAssembly(KernelWriter):
     if noMultipleBuffer:
       if srdWsAvailableCtx:
         self.removeSgprVarFromPool("SrdWS")
+      pass
       return module
 
     gsuComponent = Component.GSU.find(self)
@@ -18066,6 +18090,7 @@ class KernelWriterAssembly(KernelWriter):
     if srdWsAvailableCtx:
       self.removeSgprVarFromPool("SrdWS")
 
+    pass
     return module
 
   ##############################################################################
@@ -18083,6 +18108,7 @@ class KernelWriterAssembly(KernelWriter):
         module.add(component(self, kernel))
       else:
         module.add(component(self, kernel, divisor, tid0Scale, tid1Scale))
+    pass
     return module
 
   ##############################################################################
@@ -18621,6 +18647,9 @@ class KernelWriterAssembly(KernelWriter):
       self.argLoader.setOffset(argOffset) # Restore offset
     return module, definedNames
 
+
+
+
   def buildSubtileFusedStore(self, kernel, tPA, tPB):
     """4d-3a (Option B): emit the beta0/NonEdge D store INSIDE the FUSED NLL.
 
@@ -18825,6 +18854,7 @@ class KernelWriterAssembly(KernelWriter):
                           or self.states.useBias != DataDirection.NONE)
     if fusedNeedsEpilogue:
       _epMod, fusedEpilogueArgs = self.loadFusedEpilogueStoreSgprs(kernel)
+      pass
       module.add(_epMod)
 
     fusedDefinedSrdD = "SrdD" not in self.sgprs
@@ -19367,6 +19397,7 @@ class KernelWriterAssembly(KernelWriter):
     module.add(SMovB32(dst=sgpr("Srd%s+3"%ch), src="Srd127_96", comment="Set bits 127_96 in post-loop SRD"))
     module.add(self.shiftSrd(ch))
     module.addSpaceLine()
+    pass
     return module
 
   def allocPostLoopSrdSuppressRaw(self, ch: str, chAddress: str, labelStr: str, sgprLength) -> Module:
@@ -19646,7 +19677,7 @@ class KernelWriterAssembly(KernelWriter):
     addr0 = vgpr(vTmp)
 
     isGlc, isSlc, isNT, scope, th, nv = decodeNonTemporal(
-        self.states.asmCaps, kernel["NonTemporalD"], _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"))
+        self.states.asmCaps, self.outputStoreNonTemporal(kernel), _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"))
     if kernel["_GlobalAccumulation"] == "MultipleBufferSingleKernel":
       isGlc, isSlc, isNT, scope, th, nv = forceCoherentNonTemporal(
           self.states.asmCaps, isNT, _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"), scope)
@@ -20386,7 +20417,8 @@ class KernelWriterAssembly(KernelWriter):
     # groups; the fused arm is the weaving one, so key off that.
     weaveHint = True if self.states.subtileFusedFullTileStore else None
     vPermAddr = getattr(cvtVgprStruct, "vgprPermAddr", -1)
-    if vPermAddr >= 0 and plsinStorePermlane16Active(kernel, weaveHint):
+    orphanOnly = (False)
+    if vPermAddr >= 0 and plsinStorePermlane16Active(kernel, weaveHint) and not orphanOnly:
       bpeDest = self.states.bpeCexternalGSU1
       module.add(VLShiftRightB32(dst=vgpr(vPermAddr), shiftHex=3, src=vgpr(vLGDelta),
                                  comment="lane_group = vgprLaneGroupDelta >> 3"))
@@ -20685,6 +20717,7 @@ class KernelWriterAssembly(KernelWriter):
                                                       ContinuousRegister(divTmp.idx, 4), 0))
         module.add(SCmpLtU32(src0=sgpr(wgSgpr), src1=sgpr(off), comment="full-tile in %s ?" % dimName))
         module.add(SCSelectB32(dst=sgpr(flag), src0=sgpr(flag), src1=0, comment="partial %s tile -> not fused" % dimName))
+    pass
     return module
 
   ##############################################################################
@@ -20717,6 +20750,7 @@ class KernelWriterAssembly(KernelWriter):
     site keeps the default short branches (its targetLabel is adjacent).
     """
     module = Module("FusedStoreGuard")
+    pass
     depthU = kernel["DepthU"]
     assert (depthU & (depthU - 1)) == 0, \
       "PostLoopStoreInNll assumes DepthU is a power of two"
@@ -23373,6 +23407,10 @@ class KernelWriterAssembly(KernelWriter):
       return Module("Empty load")
     return self.addVecGlobalLoad(dataType, kernel, biasVgpr, addr0, addr1, addrCalc.biasOffset[factorDim], gwvw, comment="Load Bias")
 
+  def outputStoreNonTemporal(self, kernel):
+    """Select the D instruction modifier at emission, preserving workspace hints."""
+    return int(kernel["NonTemporalD"])
+
   def addStore(self, kernel, ss, tc: str, addrCalc, sumIdx, tmpS01, edge, elementIdx=None, batchIdx=None,
                wsOffset=0, overrideAfterPrimerRows=0, comment="addStore", forceSlc: bool = False,
                peerD: bool = False):
@@ -23402,7 +23440,7 @@ class KernelWriterAssembly(KernelWriter):
 
       if tc == 'D':
         isGlc, isSlc, isNT, scope, th, nv = decodeNonTemporal(
-            self.states.asmCaps, kernel["NonTemporalD"], _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"))
+            self.states.asmCaps, self.outputStoreNonTemporal(kernel), _temporalHint(kernel, "D"), _nonVolatile(kernel, "D"))
         isSlc = bool(isSlc or forceSlc)
         bps = self.states.bpeCexternal * ss.cfg.gwvw
         rpv = self.states.bpeCexternal * ss.cfg.gwvw / self.states.bpr
@@ -23427,7 +23465,7 @@ class KernelWriterAssembly(KernelWriter):
         globalOffset = addrCalc.globalOffset
       elif tc == 'TD':
         isGlc, isSlc, isNT, scope, th, nv = decodeNonTemporal(
-            self.states.asmCaps, kernel["NonTemporalD"], _temporalHint(kernel, "TD"), _nonVolatile(kernel, "TD"))
+            self.states.asmCaps, self.outputStoreNonTemporal(kernel), _temporalHint(kernel, "TD"), _nonVolatile(kernel, "TD"))
         isGlc, isSlc, isNT, scope, th, nv = forceCoherentNonTemporal(
             self.states.asmCaps, isNT, _temporalHint(kernel, "TD"), _nonVolatile(kernel, "TD"), scope)
 
@@ -25401,10 +25439,10 @@ class KernelWriterAssembly(KernelWriter):
                 comment="sgprOffset -> vgprTmp+2"))
             # offset * stride
             module.add(VMulLOU32(dst=tmpVgpr0, \
-                src0=self.strideRef(tc, indices[i]), src1=tmpVgpr2,  \
+                src0=self.strideRef(tc, indices[i]), src1=tmpVgpr2,\
                 comment="other stride mul d%u lower"%i))
             module.add(VMulHIU32(dst=tmpVgpr1, \
-                src0=self.strideRef(tc, indices[i]), src1=tmpVgpr2,  \
+                src0=self.strideRef(tc, indices[i]), src1=tmpVgpr2,\
                 comment="mul d%u upper"%i))
             needAdd = 1
 
@@ -28529,3 +28567,5 @@ def _shiftLrElements(dstVgprStr: str, numVgprPerInput: int, tIdx: int) -> Module
     for k in range(3):
       mod.add(VMovB32(vgpr(f"{dstVgprStr}+{r+k-(i+offset)}"), vgpr(f"{dstVgprStr}+{tIdx*vgprPad+r+k}")))
   return mod
+
+from .Components.Subtile import mxopt

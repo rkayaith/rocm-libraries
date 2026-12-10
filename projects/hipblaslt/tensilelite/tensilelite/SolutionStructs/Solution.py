@@ -251,6 +251,9 @@ def _validateMXBlock128Arch(state, asmCaps, printRejectionReason):
     return True
   for tc in ("A", "B"):
     mxBlock = state["ProblemType"][f"MXBlock{tc}"]
+    # PROTOTYPE (compress): gfx950 subtile MXFP8 accepts compact 32x32 scales on
+    # A when every wave's M tile is exactly one 32-row scale group.
+    if ((tc == 'A') and (mxBlock == 32) and (state['ProblemType']['MXBlockFreeA'] == 32) and (state.get('UseSubtileImpl')) and (state['ISA'][:2] == (9, 5)) and (state['MacroTile0'] // state['MIWaveGroup'][0] == 32)) : continue
     if mxBlock == 128 or (mxBlock and state["ProblemType"][f"MXBlockFree{tc}"] > 1):
       reject(state, printRejectionReason,
              f"MXBlock{tc} 128 and 2D MX scales require WMMA_V3 (gfx1250)")
@@ -328,6 +331,10 @@ def _validateMX2DFreeTile(state, printRejectionReason):
   """
   for tc, tile01 in (("A", 0), ("B", 1)):
     mxTile = state["ProblemType"][f"MXBlockFree{tc}"]
+    # PROTOTYPE (compress): the gfx950 subtile compact-32 path does not use the
+    # gfx1250 TDM/LRA 2D addressing this validator protects.
+    if tc == "A" and mxTile == 32 and state.get("UseSubtileImpl") and state["ISA"][:2] == (9, 5):
+      continue
     # 1 is the 1D layout; 2D is validated for [128, 128] only.
     if state["ProblemType"][f"MXBlock{tc}"] and mxTile not in (1, 128):
       reject(state, printRejectionReason,
@@ -1813,9 +1820,9 @@ class Solution(collections.abc.Mapping):
           for field in ("LSC", "LSP", "NumLoadsCoalesced", "NumLoadsPerpendicular", "NumTotalPackedLoads"):
             state["%s%s" % (field, tc)] = 0
 
-      if state["PrefetchGlobalRead"] not in [0, 1, 2]:
+      if state["PrefetchGlobalRead"] not in [0, 1, 2, 3]:
         reject(state, printRejectionReason,
-               "UseSubtileImpl=1 requires PrefetchGlobalRead 0, 1 or 2, got %d" % state["PrefetchGlobalRead"])
+               "UseSubtileImpl=1 requires PrefetchGlobalRead 0, 1, 2 or 3, got %d" % state["PrefetchGlobalRead"])
       if not (state["MatrixInstM"] == 16 and state["MatrixInstN"] == 16):
         reject(state, printRejectionReason, "UseSubtileImpl=1 requires MatrixInst 16x16")
       if state["_ScheduleIterAlg"] == 1 or state["_ScheduleIterAlg"] == 2:
@@ -2795,6 +2802,28 @@ class Solution(collections.abc.Mapping):
     dcpAutoSkip=None
   ):
     """Derive, stepping auto's pair ranking past a pair the LDS check refuses."""
+    mxopt_error = mxopt.validate(state.get('MxOpts', []))
+    if mxopt_error:
+      reject(state, printRejectionReason, mxopt_error)
+      return
+    pass
+    pass
+    pass
+    pass
+    pass
+    pass
+    pass
+    pass
+    pass
+    pass
+    pass
+    pass
+    pass
+    pass
+    pass
+    pass
+    pass
+
     if state["ProblemType"].get("OutputPeerD", False):
       unmet = Solution.outputPeerDUnmet(state)
       if unmet:
@@ -6176,7 +6205,7 @@ class Solution(collections.abc.Mapping):
             if state["ProblemType"]["SwizzleTensorA"] and not swizzleAIsTDM:
               state["GlobalReadVectorWidthA"] = swizzleGeometry(state, "A")["laneSize"]
             elif state["ProblemType"]["DataTypeA"].is6bitFloat():
-              state["GlobalReadVectorWidthA"] = 32	  
+              state["GlobalReadVectorWidthA"] = 32   
             elif state["enableGLTrA"]:
               state["GlobalReadVectorWidthA"] = 8
             else:
@@ -8540,6 +8569,7 @@ class Solution(collections.abc.Mapping):
         reject(state, printRejectionReason, "_WaveTileContiguousA: unsupported read/store layout or padding phase")
         return
 
+    pass
     state["LdsNumBytes"] = ldsNumBytes
     if state["_SeparateEpilogueLds"]:
       overlap = separateEpilogueLdsOverlap(state, epilogueSize)
@@ -9230,3 +9260,5 @@ class Solution(collections.abc.Mapping):
     if result is NotImplemented:
       return result
     return not result
+
+from ..Components.Subtile import mxopt

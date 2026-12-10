@@ -278,6 +278,15 @@ from .SubtileLsu import (
     emitAddLsuVgprOffset, ldsGroupStride, lsuEnabled, wavesPerLsuGroup,
 )
 
+from ...Common.MxScaleLayout import mxSubtileCompact
+
+
+# PROTOTYPE (compress): compact 32x32 scale layout constants. Each 32-row
+# group's K-step chunk is staged at LDS (group * COMPACT_LDS_GROUP_STRIDE); a
+# lane with k_lo = lane / 16 reads bytes k_lo and k_lo + 4 (the two MFMA K steps).
+COMPACT_LDS_GROUP_STRIDE = 16
+COMPACT_KSTEP_BYTES = 8
+
 
 # ---------------------------------------------------------------------------
 # Scale GR load (DTL)
@@ -347,6 +356,8 @@ def emitScaleGRPtrUpdate(ti, writer, kernel, holdOnLastIter=False):
   # next epoch together, so the advance spans the whole tile's K -- the same
   # reason the data operands advance by loopDepthU rather than by depthU.
   inc = int(ti.lrSubtileSize * ti.lrGlobalSubtileGrid[1] * getattr(ti, "lsu", 1))
+  if mxSubtileCompact(kernel, tc):
+    inc = COMPACT_KSTEP_BYTES
   module.addComment0("Scale SRD update: %s += %u" % (tc, inc))
   emitSrdAdvance(module, tc, inc, writer, kernel, holdOnLastIter)
   # Dual-period MXFP8 only: shrink num_records in lock-step with the base advance
@@ -421,6 +432,22 @@ def _graTileAssignmentScaleSwizzledCommon(tc, writer, kernel):
   ti_ = writer.states.mxsa.tileInfo if tc == 'MXSA' else writer.states.mxsb.tileInfo
   loadWidth = ti_.loadWidthGR
   loadWidthShift = loadWidth.bit_length() - 1
+
+  if mxSubtileCompact(kernel, tc):
+    # PROTOTYPE (compress): one 16-byte load per 32-row group; thread t loads
+    # group t % numGroups at the group's current K step. Lane t of each wave
+    # lands at LDS M0 + 16*t, so wave 0's first numGroups lanes stage every
+    # group at COMPACT_LDS_GROUP_STRIDE.
+    numGroups = kernel["MacroTile0"] // 32
+    assert numGroups & (numGroups - 1) == 0
+    stmp = writer.sgprPool.checkOut(1, tag="_graCompact_stmp")
+    module.add(VAndB32(dst=vgpr(ti_.sharedVgprGROffset[0]), src0=hex(numGroups - 1), src1=vgpr("Serial"),
+               comment="%s compact: group = serial %% %u" % (tc, numGroups)))
+    module.add(SMovB32(dst=sgpr(stmp), src=sgpr("ScaleGroupSpan%s"%tc), comment="compact group row bytes"))
+    module.add(VMulLOU32(dst=vgpr(ti_.sharedVgprGROffset[0]), src0=sgpr(stmp), src1=vgpr(ti_.sharedVgprGROffset[0]),
+               comment="%s compact: group * row bytes" % tc))
+    writer.sgprPool.checkIn(stmp)
+    return module
 
   # lrSubtileSize = LR subtile bytes (2x2 MMA tiles = 256B for FP4 scale).
   # This equals the old "2 * subtileSize" (2 M-adjacent [1,2] subtiles).
@@ -516,6 +543,12 @@ def _applyScaleWavePartitionLROffset(module, writer, kernel, ti_, waveId):
   # lrSubtileSize = bytes per LR subtile (2x2 MMA tiles for FP4 scale)
   index = 0 if tc == 'MXSA' else 1
   totalScaleBytes = (int(ti_.lrGlobalSubtileGrid[0]) // kernel["MIWaveGroup"][index]) * int(ti_.lrGlobalSubtileGrid[1]) * int(ti_.lrSubtileSize)
+  if mxSubtileCompact(kernel, tc):
+    assert tc == 'MXSA'
+    totalScaleBytes = COMPACT_LDS_GROUP_STRIDE
+    import os as _os
+    if _os.environ.get("COMPRESS_NEG") == "1":
+      totalScaleBytes = 0  # negative control: every wave reads row group 0
 
   tmpSgpr = writer.sgprPool.checkOut(1, tag="_applyScaleWavePartitionLROffset_tmpSgpr")
   tmp = writer.vgprPool.checkOut(2, tag="_applyScaleWavePartitionLROffset_tmp")
@@ -618,8 +651,14 @@ def _lraTileAssignmentScaleSwizzled_legacy(writer, kernel):
   writer.vgprPool.checkIn(waveIdVgpr)
   laneOffset = writer.vgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_laneOffset")
   module.add(VAndB32(dst=vgpr(laneOffset), src0=vgpr("Serial"), src1=wavesize-1, comment="scale: laneId"))
+  if mxSubtileCompact(kernel, 'MXSA'):
+    compactLane = writer.vgprPool.checkOut(1, tag="_lraCompact_lane")
+    module.add(VLShiftRightB32(dst=vgpr(compactLane), shiftHex=hex(4), src=vgpr(laneOffset), comment="scaleA compact: k_lo = laneId / 16"))
+    module.add(VAddU32(dst=vgpr(tiA_.sharedVgprLROffset[0]), src0=vgpr(compactLane), src1=vgpr(tiA_.sharedVgprLROffset[0]), comment="scaleA compact: lrOffset += k_lo"))
+    writer.vgprPool.checkIn(compactLane)
   module.add(VLShiftLeftB32(dst=vgpr(laneOffset), shiftHex=hex(2), src=vgpr(laneOffset), comment="scale: laneId * 4"))
-  module.add(VAddU32(dst=vgpr(tiA_.sharedVgprLROffset[0]), src0=vgpr(laneOffset), src1=vgpr(tiA_.sharedVgprLROffset[0]), comment="scaleA: lrOffset = laneId * 4"))
+  if not mxSubtileCompact(kernel, 'MXSA'):
+    module.add(VAddU32(dst=vgpr(tiA_.sharedVgprLROffset[0]), src0=vgpr(laneOffset), src1=vgpr(tiA_.sharedVgprLROffset[0]), comment="scaleA: lrOffset = laneId * 4"))
   module.add(VAddU32(dst=vgpr(tiB_.sharedVgprLROffset[0]), src0=vgpr(laneOffset), src1=vgpr(tiB_.sharedVgprLROffset[0]), comment="scaleB: lrOffset = laneId * 4"))
   tmpSgpr = writer.sgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_tmpSgpr")
   module.add(SMovB32(dst=sgpr(tmpSgpr), src=hex(writer.ldsStartOffsetMXSA), comment="scale: LDS offset for A scale"))
@@ -796,6 +835,7 @@ def globalReadScalePtrUpdates(tc, writer, kernel, holdOnLastIter=False):
 def globalReadScaleSwizzledDTLInitCommonSgpr(writer, kernel):
   module = Module()
 
+  pass
   wavesize = kernel["WavefrontSize"]
   vgprWaveId = writer.vgprPool.checkOut(1, tag="globalReadScaleSwizzledDTLInitCommonSgpr_vgprWaveId")
   module.addComment0("Compute shared offsets used by m0 in DTL loads")
@@ -822,3 +862,5 @@ def globalReadScaleSwizzledDTLInitCommonSgpr(writer, kernel):
 
   writer.vgprPool.checkIn(vgprWaveId)
   return module
+
+from ...Components.Subtile import mxopt

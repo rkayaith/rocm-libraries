@@ -256,6 +256,7 @@ def _applyWavePartitionLROffset(module, writer, kernel, tileInfo):
   loadRatioGR == 1.0: 2x2 config, each wave loads half of the subtile
   loadRatioGR == 0.5: 4x1 for A , 1x4 for B. Split in 4 subtiles groups
   """
+  pass
   tc = tileInfo.tc
 
   # TDM handles wave partitioning via descriptors
@@ -995,3 +996,5 @@ def localReadLDSBufferSwap(tc, writer, kernel):
   else:
     ti_ = writer.states.mxsa.tileInfo if tc == 'MXSA' else writer.states.mxsb.tileInfo
     return emitScaleLRLDSSwap(ti_, writer, kernel)
+
+from ...Components.Subtile import mxopt

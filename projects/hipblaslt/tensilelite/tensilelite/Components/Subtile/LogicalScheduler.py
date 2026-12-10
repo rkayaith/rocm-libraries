@@ -509,7 +509,7 @@ class SchedulerConfig:
         return prefix
 
     def __post_init__(self):
-        assert self.pgr in (0, 1, 2), f"pgr must be 0, 1, or 2, got {self.pgr}"
+        assert self.pgr in (0, 1, 2, 3), f"pgr must be 0..3, got {self.pgr}"
         if self.uniformPgrEpoch:
             assert self.pgr == 2, \
                 "uniformPgrEpoch currently requires PrefetchGlobalRead=2"
@@ -5011,8 +5011,9 @@ class LogicalScheduler:
         """
         def _build_initC(emitter):
             from .Kernel import initVgprTilesToZero
-            return initVgprTilesToZero(emitter.writer, emitter.kernel,
-                                       emitter.dtileInfo)
+            normal=initVgprTilesToZero(emitter.writer, emitter.kernel, emitter.dtileInfo)
+            pass
+            return normal
         return InlineModuleOp(build=_build_initC, label="initC_overlap")
 
     def _interleave_preloop_filler(self, em_list, writer) -> bool:
@@ -5336,7 +5337,9 @@ class LogicalScheduler:
             # vmcnt(N_gr1) so both prefetch batches are in flight at once. This
             # is independent of the MT0 clustering above. Off outside MXF4 so
             # other subtile kernels keep develop's emission order.
-            do_reorder = bool(self._kernel) and isMxf4SubtilePath(self._kernel)
+            # Reuse the native two-batch preloop overlap for the exact MXFP8
+            # ring: its five disjoint stages remove the two-stage overwrite.
+            do_reorder = (bool(self._kernel)) and (isMxf4SubtilePath(self._kernel))
             if maxUnroll > 1:
                 preloop_ops = []
                 for uid in range(maxUnroll):
@@ -5547,6 +5550,7 @@ class LogicalScheduler:
                         em_list,
                         multiDU=self._is_multi_du(),
                         minGapDsReadToWait=minGapDsReadToWait)
+                    pass
                     partModule.add(scheduled)
                 else:
                     for em in em_list:
@@ -5648,6 +5652,8 @@ class LogicalScheduler:
             scaleInfo = self._emitter.tileInfoMap
             checkScaleFixOrder(module, {scaleInfo[t].scalePermSelVgpr for t in self.config.scaleGroupReadTensors},
                                "%s: %s" % (writer.states.kernelName, label))
+        pass
+        pass
         return module
 
     def _emit_pgr2_tail_lw_align(self, kernel):
@@ -5715,6 +5721,8 @@ class LogicalScheduler:
 
         plain = self._emitLoop(writer, kernel, label, emitted_3d)
         if not getattr(writer.states, "postLoopStoreInNll", False):
+            # The pilot store computes its own compact lane address, so it has
+            # no use for the paired-store NGLL write-index lease.
             return plain
 
         module = Module(f"{label}_MaybeFused")
@@ -5724,6 +5732,7 @@ class LogicalScheduler:
         module.add(self._emitFusedFrontGuard(writer, kernel, label, plainLabel))
         module.addComment0(f"{label}_PostLoopInitInNGLL")
         initEmitted = copy.deepcopy(emitted_3d)
+        pass
         # Stage 2 (init-hoist): compute the fused store's write indices (coord0/1,
         # cinRowPtr, coutRowPtrD) in the owner's PostLoopInitInNGLL arm. This is pure
         # data-independent VALU (reads Serial / WorkGroup0/1 / strides only — see
@@ -5748,6 +5757,7 @@ class LogicalScheduler:
             # Generate the coord instructions (also checks out the persistent coord
             # VGPRs via the writer register pool — that side effect must happen here).
             coordInsts = list(writer.notLocalSplitUGlobalWriteIndices(kernel).flatitems())
+            pass
             writer.states.subtileHoistedWriteIndices = {
                 "coord0":         writer.vgprs.coord0,
                 "coord1":         writer.vgprs.coord1,
@@ -5994,6 +6004,7 @@ class LogicalScheduler:
         # The woven store is generated in capture mode first. Its actual ACC-read
         # instructions and Phase1/Phase2 gaps then drive terminal-MFMA placement.
         fusedEmitted = copy.deepcopy(emitted_3d)
+        pass
         # The fused epilogue weaves: the planner moves last-subIterK MFMAs into
         # store gaps. Tiles <=256x256 have occupancy headroom; MT>256x256
         # (256x320 and 320x256) first lends K=0 A/B (+ unused scale) so store
@@ -7343,6 +7354,7 @@ class LogicalScheduler:
                                          before=None,
                                          source=None))
             self._foldInjectedIntoPreloop = True
+            self._mxfp8FoldModuleId = new_id
 
             # Pre-loop scheduling (Change B): computePostLoopFusedStore may have split the
             # scale-pointer load off from the guard body (isScalarScale + hoist enabled).
@@ -7385,6 +7397,7 @@ class LogicalScheduler:
         # Operate on a copy so self._preloop_emitted (read by PAP and per-unroll copies)
         # stays untouched.
         preloop_emitted = copy.deepcopy(self._preloop_emitted)
+        pass
 
         # ── Instruction-level filler interleave (clustered preloop) ────────────
         # Single-DU only: rewrite the fast-path preloop into clusters with
@@ -7568,8 +7581,11 @@ class LogicalScheduler:
                 instructions=[writer.a2aPrefetchSegment(kernel, writer.tPA, writer.tPB, 1,
                                                         Label("SkipToNLL", ""))]))
 
+        pass
         module.add(self._emitLoop(writer, kernel, "PRELOOP",
                                   preloop_emitted, schedule=False))
+        pass
+        pass
         return module
 
     def _emitMainloopPhase(self, writer, kernel, plsin, isGfx1250, exitLabels):
@@ -7632,6 +7648,8 @@ class LogicalScheduler:
                     comment="restart mainloop")
             _emitBodySetupBranch(module, loopBody, setupInsts, branch, hoist=isGfx1250)
         return module
+
+
 
     def emitMainAndExitLoops(self, writer, kernel, tensorParametersA=None, tensorParametersB=None):
         """Emit preloop + mainloop + NGLL + NLL exit paths (no tail).
@@ -7736,6 +7754,7 @@ class LogicalScheduler:
             plsinFusedExitLabel = Label("SkipPostLoopStore", "")
 
         module.add(self._emitPreloopPhase(writer, kernel, plsin, endLabel))
+        pass
 
         exitLabels = [Label(f"ExitC{ui}", "") for ui in range(uf - 1)]
         module.add(self._emitMainloopPhase(writer, kernel, plsin,
@@ -7913,7 +7932,9 @@ class LogicalScheduler:
         cfg = self.config
 
         def _tile_vgpr_count(tileInfo, lrGran):
-            return int(math.ceil(tileInfo.mmaTileRegCount * lrGran.k * lrGran.mn))
+            n = int(math.ceil(tileInfo.mmaTileRegCount * lrGran.k * lrGran.mn))
+            # PROTOTYPE (compress): one scale VGPR per MFMA K step.
+            return max(n, 2) if getattr(tileInfo, 'compactScale', False) else n
 
         def _total_for(peaks):
             t = peaks.get('A', 0) * _tile_vgpr_count(tileInfoA, cfg.lrA) \
@@ -7955,7 +7976,9 @@ class LogicalScheduler:
         cfg = self.config
 
         def _tile_vgpr_count(tileInfo, lrGran):
-            return int(math.ceil(tileInfo.mmaTileRegCount * lrGran.k * lrGran.mn))
+            n = int(math.ceil(tileInfo.mmaTileRegCount * lrGran.k * lrGran.mn))
+            # PROTOTYPE (compress): one scale VGPR per MFMA K step.
+            return max(n, 2) if getattr(tileInfo, 'compactScale', False) else n
 
         def _alloc_tiles(count, numRegs):
             return [_checkout_tile(writer.vgprPool, numRegs, "allocVgprTiles_vstart")
@@ -8104,7 +8127,9 @@ class LogicalScheduler:
         info = self._alloc_tile_info
 
         def _tile_vgpr_count(tileInfo, lrGran):
-            return int(math.ceil(tileInfo.mmaTileRegCount * lrGran.k * lrGran.mn))
+            n = int(math.ceil(tileInfo.mmaTileRegCount * lrGran.k * lrGran.mn))
+            # PROTOTYPE (compress): one scale VGPR per MFMA K step.
+            return max(n, 2) if getattr(tileInfo, 'compactScale', False) else n
 
         def _dealloc_all(tiles):
             for tile in tiles:
@@ -8189,7 +8214,13 @@ class LogicalScheduler:
         self.build_nll()
         self.build_tailloop_pgr0()
 
+        writer._mxfp8NativeEntryB={}
+        emitter._mxfp8Preloop = True
+        pass
+        writer._mxfp8NativeEntryB={}
         emitter.populate(self._preloop_emitted, unroll_iter=0)
+        emitter._mxfp8Preloop = False
+        pass
 
         self._emitted_per_unroll = []
         self._ngll_per_unroll = []
@@ -8206,6 +8237,8 @@ class LogicalScheduler:
             nll_copy = copy.deepcopy(self._nll_emitted)
             emitter.populate(nll_copy, unroll_iter=ui)
             self._nll_per_unroll.append(nll_copy)
+
+        pass
 
         # The four-deep tail is built here rather than in build() so it sees the
         # same post-assign_vgpr_tiles state the other variants do. It has no
@@ -8485,3 +8518,5 @@ class LogicalScheduler:
                         src = emitted[idx].source
                         buf.write(f"        [{emitted[idx].moduleId:2d}] {emitted[idx].opType:10s} {src}{self._dep_uid_suffix(src)}\n")
         return buf.getvalue()
+
+from ...Components.Subtile import mxopt

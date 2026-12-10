@@ -605,7 +605,10 @@ class StreamK(TileProcessingStrategy):
             key = "_DepthU%s" % tc
             if key in kernel:
                 _DepthU = kernel[key]
-                if kernel.get("UseSubtileImpl"):
+                # PROTOTYPE (compress): compact 32x32 scales advance one byte
+                # per K block, not one 32-row swizzle column.
+                from ..Common.MxScaleLayout import mxSubtileCompact
+                if kernel.get("UseSubtileImpl") and not mxSubtileCompact(kernel, tc):
                     _DepthU = (_DepthU * 32)
                 # Dual-period MXFP8: _DepthUMXS* counts the full 256-K scale
                 # epoch, but a StreamK iteration is one data-DU (DepthU), and

@@ -22,13 +22,14 @@ from .SubtileScaleEmit import (
 )
 from rocisa.code import Module
 from rocisa.instruction import (
-    SWaitCnt, SBarrier, DSLoadB32, SBitcmp1B32, SCmpEQU32, SCmpLeU32,
+    SWaitCnt, SBarrier, SAddU32, DSLoadB32, DSLoadU8, SBitcmp1B32, SCmpEQU32, SCmpLeU32,
     SCBranchSCC0, SCBranchSCC1, SMovB32, VAddU32, VAndB32, VCmpGEI32, VCmpGTI32, VCmpLeI32,
     VCmpLtI32, VCndMaskB32, VLShiftLeftB32, VLShiftRightB32, VMovB32, VPermB32, VSubI32,
 )
 from rocisa.instruction import SWaitTensorcnt
 from rocisa.container import vgpr, sgpr, DSModifiers, ContinuousRegister
 from rocisa.code import Label
+from ...Common.MxScaleLayout import mxSubtileCompact
 
 
 class SWaitCntEx(SWaitCnt):
@@ -76,6 +77,8 @@ def _zigzag_order(rows, cols):
             for c in range(cols - 1, -1, -1):
                 result.append((r, c))
     return result
+
+from tensilelite.Components.Subtile.mxopt.common import common_has_a_panel
 
 class InstructionEmitter:
     """Emits GPU instructions for each opType in the LogicalScheduler output.
@@ -186,7 +189,9 @@ class InstructionEmitter:
             groupA = (a // self.config.lrA.mn) * self.config.lrA.mn
             groupB = (b // self.config.lrB.mn) * self.config.lrB.mn
             aTile = self.vgprTilesA[tile_maps['A'][groupA]]
+            pass
             bTile = self.vgprTilesB[tile_maps['B'][groupB]]
+            pass
             dTile = self.dtileInfo.vgprTiles[a + b * self.dtileInfo.localMMATileGrid[0]]
 
             if self.hasScale:
@@ -214,14 +219,28 @@ class InstructionEmitter:
                     mSelB = b % SCALE_SUBTILES_PER_GROUP
                 sAsel = mSelA + mShapeA * (scalePhase % kShapeA)
                 sBsel = mSelB + mShapeB * (scalePhase % kShapeB)
+                # PROTOTYPE (compress): compact 32x32 A scales: one VGPR per
+                # MFMA K step holding that step's byte in byte 0 (as FlyDSL feeds
+                # one scale byte per MFMA with opsel 0); both 16-row halves share
+                # the 32-row group.
+                if mxSubtileCompact(self.kernel, 'MXSA'):
+                    kStep = scalePhase % kShapeA
+                    import os as _os
+                    if _os.environ.get("COMPRESS_NEG") == "2":
+                        kStep = 1 - kStep  # negative control: swapped K steps
+                    scaleAVgpr = scaleAVgpr + kStep
+                    sAsel = 0
             else:
                 scaleAVgpr = scaleBVgpr = -1
                 sAsel = sBsel = 0
 
+            epilogue_trim_acc_zero = False
+            pass
             module.add(emitMfmaInstruction(
                 self.writer, self.kernel, aTile, bTile, dTile, dTile,
                 scaleAVgpr=scaleAVgpr, scaleBVgpr=scaleBVgpr,
                 scaleAsel=sAsel, scaleBsel=sBsel,
+                accZero=epilogue_trim_acc_zero,
                 comment=f"MFMA C[{a},{b}] += A[{a},K={scalePhase}] * B[{b},K={scalePhase}]"))
         return list(module.flatitems())
 
@@ -229,6 +248,7 @@ class InstructionEmitter:
         """Emit LR (ds_read) instructions from LRPlacement."""
         module = Module()
         tensor = placement.tensor
+        if (tensor == 'A') and (False): return mxopt.preshuffle_to_registers.preshuffle_to_registers_emit_lr_257()
         tile_map = placement.vgpr_tile_map[unroll_iter] if placement.vgpr_tile_map else {}
 
         if tensor in ('A', 'B'):
@@ -255,6 +275,7 @@ class InstructionEmitter:
                     subtileK = local_k // subtileShapeK
                     subIterK_within = local_k % subtileShapeK
                     dstTile = vgprTiles[tile_map[tileId]]
+                    if (tensor == 'B') and (False): dstTile = mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_emit_lr_285(self, tileId)
                     swizzled = self.writer.states.subtileLdsSwizzle
                     module.add(emitSingleDsRead(
                         ti, tileId, subtileK, subIterK_within, dstTile, swizzled=swizzled))
@@ -306,7 +327,14 @@ class InstructionEmitter:
                     srcReg = ti.sharedVgprLROffset[0]
                     what = f"group{scaleGroupIdx}"
                 dsOffset = int(ti.lrSubtileSize) * (scaleGroupIdx * numKGroups + kGroupIdx)
+                if (tensor == 'SB') and (self.kernel.get('MxDescriptorN', 32) == 128) and (False): dsOffset = mxopt.scale_preload.scale_preload_emit_lr_341(kGroupIdx, scaleGroupIdx)
                 vdst = next(iter(vgprTilesScale[tile_map[groupKey]]))
+                if mxSubtileCompact(self.kernel, tc):
+                    assert dsOffset == 0, "compact scale prototype supports one scale group per wave"
+                    for kStep in range(2):
+                        module.add(DSLoadU8(dst=vgpr(vdst+kStep),src=vgpr(ti.sharedVgprLROffset[0]),
+                            ds=DSModifiers(offset=4*kStep),comment='compact K-half scale byte'))
+                    continue
                 module.add(DSLoadB32(
                     dst=vgpr(vdst),
                     src=vgpr(srcReg),
@@ -353,6 +381,7 @@ class InstructionEmitter:
             tiles = self.vgprTilesSA if tensor == 'SA' else self.vgprTilesSB
             for i, dstId, srcId in perUnroll[unroll_iter % len(perUnroll)]:
                 r, nxt = next(iter(tiles[dstId])), next(iter(tiles[srcId]))
+                if (tensor == 'SA') and (False): mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_emit_scale_fix_410(module, r, self, ti); continue
                 module.add(VPermB32(
                     dst=vgpr(r), src0=vgpr(nxt), src1=vgpr(r), src2=vgpr(ti.scalePermSelVgpr),
                     comment=(f"scale{ti.tc}[modtile]: byte fix-up for the 2nd half of the shared group"
@@ -364,6 +393,7 @@ class InstructionEmitter:
         """Emit GR (buffer_load) instructions from GRPlacement."""
         module = Module()
         tensor = placement.tensor
+        if (tensor == 'A') and (False): return mxopt.preshuffle_to_registers.preshuffle_to_registers_emit_gr_432(placement, self)
         if tensor in ('A', 'B'):
             ti = self.tileInfoMap[tensor]
             grGran = self.config.grA if tensor == 'A' else self.config.grB
@@ -372,8 +402,10 @@ class InstructionEmitter:
             for tileId in range(placement.tiles.tileId_start, placement.tiles.tileId_end, grGran.mn):
                 for k in range(placement.tiles.subIterK_start, placement.tiles.subIterK_end, grGran.k):
                     subtileK = (k - uid_k_base) // subtileShapeK
+                    stage=None
+                    if (tensor == 'B') and (False): stage = mxopt.preshuffle_to_registers.preshuffle_to_registers_emit_gr_444(placement, self)
                     module.add(emitSingleBufferLoad(ti, self.kernel, tileId, subtileK,
-                                                    writer=self.writer))
+                                                    writer=self.writer, ldsStage=stage))
         elif tensor in ('SA', 'SB'):
             # Dual-period MXFP8: one scale epoch (256 K) feeds scaleReuse data
             # iterations.  Prefetch the next epoch's scales (SRD advance + DTL
@@ -466,6 +498,7 @@ class InstructionEmitter:
                          comment="Wait for LR to complete")]
 
     def emit_sync(self):
+        pass
         return [SBarrier(comment="Barrier")]
 
     def emit_inline(self, source):
@@ -478,6 +511,7 @@ class InstructionEmitter:
     def emit_lr_inc(self, source, unroll_iter=0):
         """Emit localReadLDSBufferSwap for a single tensor."""
         tensor = source.tensor
+        if (tensor == 'A') and (False): return mxopt.preshuffle_to_registers.preshuffle_to_registers_emit_lr_inc_565()
         tc = {'A': 'A', 'B': 'B', 'SA': 'MXSA', 'SB': 'MXSB'}.get(tensor, tensor)
         module = Module()
         # Dual-period MXFP8: the scale LDS double-buffer is driven on the 256-K
@@ -488,13 +522,25 @@ class InstructionEmitter:
         if tensor in ('SA', 'SB') and getattr(self.config, 'dualPeriodScale', False) \
                 and unroll_iter > 0:
             return []
-        module.add(localReadLDSBufferSwap(tc, self.writer, self.kernel))
+        scale_preload_advance = None
+        pass
+        if scale_preload_advance is not None: return scale_preload_advance
+        if getattr(self, '_mxfp8WholeK', False):
+            from tensilelite.Components.Subtile.mxopt.common import common_stage_stride
+            ti = self.tileInfoMap[tensor]
+            for v in ti.sharedVgprLROffset:
+                module.add(VAddU32(dst=vgpr(v), src0=common_stage_stride(self.writer, tc),
+                                  src1=vgpr(v), comment='whole-K native LR stage advance'))
+        else:
+            module.add(localReadLDSBufferSwap(tc, self.writer, self.kernel))
         return list(module.flatitems())
 
     def emit_gr_inc(self, source, unroll_iter=0):
         """Emit globalReadPtrUpdates + globalReadLDSBufferSwap for a single tensor."""
         tensor = source.tensor
+        if (tensor == 'A') and (False): return mxopt.prefetch_lookahead.prefetch_lookahead_emit_gr_inc_608()
         tc = {'A': 'A', 'B': 'B', 'SA': 'MXSA', 'SB': 'MXSB'}.get(tensor, tensor)
+        if (tensor == 'SA' and common_has_a_panel(self.kernel)) and (getattr(self, '_mxfp8WholeK', False)): return mxopt.scale_preload.scale_preload_emit_gr_inc_611()
         hold = getattr(source, 'holdOnLastIter', False)
         module = Module()
         if tensor in ('SA', 'SB'):
@@ -508,7 +554,14 @@ class InstructionEmitter:
         else:
             module.add(globalReadPtrUpdates(tc, self.writer, self.kernel, hold,
                                             getattr(source, 'tightenLimit', False)))
-        module.add(globalReadLDSBufferSwap(tc, self.writer, self.kernel))
+        if getattr(self, '_mxfp8WholeK', False):
+            from tensilelite.Components.Subtile.mxopt.common import common_stage_stride
+            module.add(SAddU32(dst=sgpr('LocalWriteBaseAddr'+tc),
+                              src0=sgpr('LocalWriteBaseAddr'+tc),
+                              src1=common_stage_stride(self.writer, tc),
+                              comment='whole-K native GR stage advance'))
+        else:
+            module.add(globalReadLDSBufferSwap(tc, self.writer, self.kernel))
         return list(module.flatitems())
 
     def emit_gl2_prefetch(self):
@@ -909,8 +962,21 @@ class InstructionEmitter:
     def populate(self, emitted, unroll_iter=0):
         """Walk emitted partitions and fill em.instructions."""
         for partition_emitted in emitted:
-            for emitted_group in partition_emitted:
+            for ki, emitted_group in enumerate(partition_emitted):
+                byId={em.moduleId:em for em in emitted_group}
                 for em in emitted_group:
                     handler = self._dispatch.get(em.opType)
                     if handler:
                         em.instructions = handler(em, unroll_iter)
+                    pass
+                    pass
+                    pass
+                    pass
+                    pass
+                    acceptedPreloop=getattr(self,'_mxfp8AcceptedPreloop',False)
+                    if acceptedPreloop and em.opType=='skip':
+                        em.instructions=[]
+                    pass
+                    pass
+
+from ...Components.Subtile import mxopt

@@ -78,7 +78,7 @@ from .Common import printWarning, roundUp, print2, DebugConfig, DataDirection, \
 from .Common.GlobalParameters import globalParameters
 from .Common.ScaleAlphaVec import scaleAlphaSupportsDeviceScalar, scaleAlphaVectorMode
 from .Common.Capabilities import archCapOverrides
-from .Common.MxScaleLayout import mxFreePhase, mxFreeTile, mxsbRotateSplit, splatFirst
+from .Common.MxScaleLayout import mxFreePhase, mxFreeTile, mxsbRotateSplit, splatFirst, mxSubtileCompact
 from .Common.ValidParameters import resolveSwInstructionPrefetch, \
   parseStinkyTofuRegisterAllocation, SW_INSTRUCTION_PREFETCH_AUTO
 from .Common.LdsReadPlan import effective_lrvw_tile, effective_lrvw_unroll, \
@@ -5609,6 +5609,8 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
     module.add(self.scalarPrefetchEnable(kernel))
     module.add(self.defineAndResources(kernel, tensorParametersA, tensorParametersB, tPM))
 
+    mxfp8GeneratedAtoms = []
+
     # Initialize stream-k loop
     module.add(Component.PersistentLoop.find(self).initialize(self, kernel))
     if self.isPrefetchAcrossPersistentEnabled(kernel):
@@ -5646,10 +5648,13 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
                            comment="+ %u - 1"%K_BLOCK_PAD))
         module.add(SLShiftRightB32(sgpr("Strides%s"%tc), K_BLOCK_PAD.bit_length() - 1, sgpr("Strides%s"%tc),
                                    comment="roundUp(K blocks, %u) / %u"%(K_BLOCK_PAD, K_BLOCK_PAD)))
+        # PROTOTYPE (compress): compact 32x32 scales hold one byte per 32-row
+        # group and K block, so the group span is the padded K-block count.
+        groupRowBytes = 1 if mxSubtileCompact(kernel, tc) else SWIZZLE_GROUP_ROWS
         module.add(SLShiftLeftB32(sgpr("Strides%s"%tc),
-                                  (K_BLOCK_PAD * SWIZZLE_GROUP_ROWS).bit_length() - 1,
+                                  (K_BLOCK_PAD * groupRowBytes).bit_length() - 1,
                                   sgpr("Strides%s"%tc),
-                                  comment="* %u blocks * %u bytes"%(K_BLOCK_PAD, SWIZZLE_GROUP_ROWS)))
+                                  comment="* %u blocks * %u bytes"%(K_BLOCK_PAD, groupRowBytes)))
 
     # Open persistent loop
     loopComponent = Component.PersistentLoop.find(self)
@@ -5694,11 +5699,15 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
     #
 
     if not (kernel["enableTDMA"] and kernel["enableTDMB"]):
-      module.add(globalReadDTLInitCommonSgpr(self, kernel))
+      atom = globalReadDTLInitCommonSgpr(self, kernel)
+      module.add(atom)
+      mxfp8GeneratedAtoms.append(atom)
 
     if mxsatileInfo != None and mxsbtileInfo != None:
       if not (kernel["enableTDMA"] and kernel["enableTDMB"]):
-        module.add(globalReadScaleSwizzledDTLInitCommonSgpr(self, kernel))
+        atom = globalReadScaleSwizzledDTLInitCommonSgpr(self, kernel)
+        module.add(atom)
+        mxfp8GeneratedAtoms.append(atom)
 
     # TODOBS: globalWriteWorkGroupInit can be emitted here or later on, check..
     if self.states.doShadowInit:
@@ -5760,7 +5769,11 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
       module.add(tdmGlobalOffsetSubtile(self, kernel, tensorParametersB))
       module.add(initTDMDescriptorSubtile(self, kernel, tensorParametersB))
     if not hasTDM:
-      module.add(graTileAssignment(self, kernel))
+      atom = graTileAssignment(self, kernel)
+      self._mxfp8EntryGraAtom=atom
+      pass
+      module.add(atom)
+      mxfp8GeneratedAtoms.append(atom)
       module.add(emitLsuGroupKOffset(self, kernel))
 
     # Pre-loop scheduling (Change A): the A/B and scale LDS read-address setup
@@ -5790,14 +5803,19 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
       module.add(_lraSwapModule)
 
     if not hasTDM:
-      module.add(graTileAssignmentScaleSwizzled(self, kernel))
+      atom = graTileAssignmentScaleSwizzled(self, kernel)
+      module.add(atom)
+      mxfp8GeneratedAtoms.append(atom)
     _lraScaleModule = lraTileAssignmentScaleSwizzled(self, kernel)
     if _deferLra:
       self._deferredPreloopLraModules = [_lraModule, _lraSwapModule, _lraScaleModule]
     else:
       module.add(_lraScaleModule)
 
+    pass
+
     module.add(self.calculateLoopNumIter(kernel, tensorParametersA, tensorParametersB, self.states.unrollIdx))
+    pass
 
     # Apply StreamK K-offset to TDM global addresses.
     # calculateLoopNumIter sets StreamKLocalStart; offset Address{A,B} so
@@ -6087,6 +6105,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
     module.add(Label("ASM_End", "The end of the kernel"))
 
     moduleKernelBody.addBody(module)
+    pass
     self.checkResources(kernel, moduleKernelBody) # check resource available or not
     self.applyOverflowVerdict(kernel, moduleKernelBody)
 
@@ -9794,7 +9813,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
           # otherwise, put G2L here since it can overlap valu
           if (not kernel["PrefetchGlobalRead"]) and not papEnabled: # g2l can overlap valu
             self.states.mxsa.startVgprG2L = self.states.mxsa.startVgprValu
-            vgprIdx = self.states.mxsa.startVgprValu  \
+            vgprIdx = self.states.mxsa.startVgprValu\
                 + max(numValuMXSA + numVgprValuPackMXSA, self.states.mxsa.numVgprG2LAllocated)
 
       if kernel["ProblemType"]["MXBlockB"]:
@@ -9825,7 +9844,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
           # otherwise, put G2L here since it can overlap valu
           if (not kernel["PrefetchGlobalRead"]) and not papEnabled: # g2l can overlap valu
             self.states.mxsb.startVgprG2L = self.states.mxsb.startVgprValu
-            vgprIdx = self.states.mxsb.startVgprValu  \
+            vgprIdx = self.states.mxsb.startVgprValu\
                 + max(numValuMXSB + numVgprValuPackMXSB, self.states.mxsb.numVgprG2LAllocated)
         if mxsPlan:
           # MXSB scales live in the shared region; its BASE symbol shares the MXSA start.
@@ -10068,7 +10087,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
         # otherwise, put G2L here since it can overlap valu
         if (not kernel["PrefetchGlobalRead"]): # g2l can overlap valu
           self.states.a.startVgprG2L = self.states.a.startVgprValu
-          vgprIdx = self.states.a.startVgprValu  \
+          vgprIdx = self.states.a.startVgprValu\
               + max(self.states.a.numVgprValu + numVgprValuPackA, self.states.a.numVgprG2LAllocated)
 
       # TODO: alignment hack, figure out a better solution
@@ -10111,8 +10130,8 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
           vgprIdx = self.states.b.startVgprValu \
               + max(self.states.b.numVgprValu + numVgprValuPackB, self.states.b.numVgprG2LAllocated)
 
-      if ((tensorParametersA["bpe"] < 4 and not kernel["UnrollMajorLDSA"]) or                                 \
-          (tensorParametersB["bpe"] < 4 and not kernel["UnrollMajorLDSB"]) or                                 \
+      if ((tensorParametersA["bpe"] < 4 and not kernel["UnrollMajorLDSA"]) or\
+          (tensorParametersB["bpe"] < 4 and not kernel["UnrollMajorLDSB"]) or\
           (kernel["ProblemType"]["Sparse"] and not kernel["UnrollMajorLDSMetadata"] and (kernel["MIInputPerThreadMetadata"] == 4))) \
           and (kernel["ProblemType"]["DataType"].isInt8() or kernel["ProblemType"]["DataType"].is8bitFloat()) or \
           (self.states.asmCaps["HasSWMMAC_gfx1250"] and kernel["ProblemType"]["Sparse"] and not kernel["UnrollMajorLDSMetadata"]):
@@ -10155,7 +10174,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
           self.states.m.startVgprG2L = None
           if not kernel["PrefetchGlobalRead"]: # g2l can overlap valu
             self.states.m.startVgprG2L = self.states.m.startVgprValu
-            vgprIdx = self.states.m.startVgprValu  \
+            vgprIdx = self.states.m.startVgprValu\
                 + max(self.states.m.numVgprValu + numVgprValuPackMetadata, self.states.m.numVgprG2LAllocated)
 
       # Registers allocated above this point can be used as temps during setup
@@ -13579,3 +13598,5 @@ class Assert():
                        comment="assert_vector_diff add expectedScalarDiff"))
         module.add(self.eq(vgpr(cmpvtmp), v1, vtmp, cookie))
         return module
+
+from .Components.Subtile import mxopt

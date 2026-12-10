@@ -184,7 +184,7 @@ class AddrCalculation:
         if len(kernel["PackedC1IndicesX"]) == 1:
             strideChar = self.kernelWriter.states.indexChars[kernel["PackedC1IndicesX"][0]]
             if lookahead:
-                module.add(self.addScaled(vgpr(kw.vgprs.cinRowPtr),  vgpr(kw.vgprs.cinRowPtr),  \
+                module.add(self.addScaled(vgpr(kw.vgprs.cinRowPtr),  vgpr(kw.vgprs.cinRowPtr),\
                           sgpr("StrideC%s"%strideChar), rowInc, tmpS01, \
                           comment="cinRowPtr.la: += StrideC%s*rowInc"%strideChar, \
                           comment1="cinRowPtr.la: += StrideC%s"%strideChar, \
@@ -195,7 +195,7 @@ class AddrCalculation:
                           comment1="coutRowPtrD.la: += StrideD%s"%strideChar, \
                           comment2="scale StrideD%s for look-ahead"%strideChar))
             else:
-                module.add(self.addScaled(vgpr(kw.vgprs.cinRowPtr),  vgpr(kw.vgprs.cinRowPtr),  \
+                module.add(self.addScaled(vgpr(kw.vgprs.cinRowPtr),  vgpr(kw.vgprs.cinRowPtr),\
                           sgpr("StrideC%s"%strideChar), rowInc, tmpS01, "ROWINC- Move cinRowPtr to next row"))
                 module.add(self.addScaled(vgpr(kw.vgprs.coutRowPtrD), vgpr(kw.vgprs.coutRowPtrD), \
                           sgpr("StrideD%s"%strideChar), rowInc, tmpS01, "Move coutRowPtrD to next row"))
@@ -376,6 +376,7 @@ class AddrCalculation:
 
         module = Module("emitScaleToBpe")
         kw = self.kernelWriter
+        if (tc == 'D') and (False): return mxopt.epilogue_trim.epilogue_trim_emitscaletobpe_379(module)
         (d1,d0,vc1,vc0) = self.element
         rowPtr = self.getRowPtr(kw, tc)
         addrVgpr = self.getAddrVgpr(kw, tc)
@@ -1098,3 +1099,5 @@ class AddrCalculation:
                     module.add(_buildStrideCompute(primerRows))
 
         return module
+
+from .Components.Subtile import mxopt

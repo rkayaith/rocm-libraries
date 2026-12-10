@@ -1,0 +1,322 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
+"""Shared native hook plumbing and stable emitted-symbol compatibility."""
+from . import enabled, variant
+
+# Preserve accepted assembly symbols while removing the former Solution flags.
+# These are ABI tokens, not parameters or an assembly-text rewrite.
+def common_symbol_tokens(kernel):
+    tokens = [
+        ('activation-lookahead', 'MGAL1'),
+        ('aligned-scale-reads', 'MGASH1'),
+        ('AIHPBLAS-5999-compact-scales', 'MGCS1'),
+        ('cross-tile-lds-prefetch', 'MGCTP1'),
+        ('entry-fill', 'MGEF1'),
+        ('epilogue-trim', 'MGET1'),
+        ('k-loop-unroll4', 'MGFU1'),
+        ('kernarg-preload-loads', 'MGKPL1'),
+        ('lds-ring', 'MGLR1'),
+        ('mfma-lds-interleave', 'MGMI1'),
+        ('specialized-prologue', 'MGPE1'),
+        ('AIHPBLAS-5998-preshuffle', 'MGP1'),
+        ('preshuffle-to-registers', 'MGRW1'),
+        ('scale-preload', 'MGSP1'),
+        ('specialized-epilogue', 'MGSE1'),
+        ('specialized-prologue', 'MGSG1'),
+        ('prefetch-lookahead', 'MGWW1'),
+    ]
+    return [token for opt, token in tokens if enabled(kernel, opt) and not (token == 'MGPE1' and variant(kernel, opt) == 'geometry')]
+
+import re
+from rocisa.code import Label, RegSet
+from rocisa.container import RegisterContainer
+from rocisa.instruction import Instruction, SNop
+
+def common_issue_spacing(writer, module):
+    symbols = {'sgpr'+n:i for n,i in writer.sgprs.items()}
+    symbols['vgprSerial'] = writer.states.startVgprSerial
+    out, producers, clock = [], [], 0
+
+    def resolve(value):
+        if isinstance(value, int):
+            return value
+        if not isinstance(value, str):
+            return None
+        if value in symbols:
+            return symbols[value]
+        m = re.fullmatch(r'([A-Za-z][A-Za-z0-9_]*)(?:\+(\d+))?', value)
+        if m and m[1] in symbols:
+            return symbols[m[1]] + int(m[2] or 0)
+        try:
+            return int(value, 0)
+        except ValueError:
+            return None
+
+    def regs(value):
+        if type(value).__name__.startswith("VCC"):
+            return {("s","vcc")}
+        if type(value).__name__.startswith("EXEC"):
+            return {("exec",0)}
+        if not isinstance(value, RegisterContainer):
+            return set()
+        typ, idx, name = value.regType, value.regIdx, value.regName
+        if name is not None:
+            name = str(name)
+            if name.lower().startswith('exec'):
+                return {('exec',0)}
+            if name.lower().startswith('vcc'):
+                return {('s','vcc')}
+            idx = resolve(('sgpr' if typ == 's' else 'vgpr') + name)
+            if idx is None:
+                return {(typ,name)}
+        return {(typ,idx+i) for i in range(value.regNum)}
+
+    items = list(module.flatitems())
+    for index, item in enumerate(items):
+        if isinstance(item, RegSet):
+            value = resolve(item.ref if item.ref is not None else item.value)
+            if value is not None:
+                symbols[item.name] = value + item.offset
+            out.append(item)
+            continue
+        if not isinstance(item, Instruction):
+            out.append(item)
+            continue
+        kind = type(item).__name__
+        valu = kind.startswith('V') or kind.startswith('MXMFMA')
+        mfma = 'MFMA' in kind
+        salu = kind.startswith('S') and not kind.startswith(('SLoad','SBufferLoad'))
+        vmem = kind.startswith(('Buffer','Global','Flat','Scratch'))
+        defs = regs(getattr(item,'dst',None))
+        uses = set()
+        for src in getattr(item,'srcs',()):
+            uses.update(regs(src))
+        # Memory instructions expose their address operands separately.
+        for attr in ('vaddr','saddr','soffset','src','a','b','acc2','mxsa','mxsb'):
+            uses.update(regs(getattr(item,attr,None)))
+        if kind.lower().startswith('vcmpx'):
+            defs.add(('exec',0))
+        mubuf = getattr(item,'mubuf',None)
+        ldsdma = vmem and bool(getattr(mubuf,'lds',False))
+        if ldsdma:
+            uses.add(('m',0))
+        readlane = kind.startswith(('VReadfirstlane','VReadlane','VWritelane'))
+        if vmem and not uses:
+            # Memory classes do not expose operands through the Python binding.
+            # Conservatively cover a recent VALU-produced scalar address.
+            for _, pvalu, _, _, pdefs in producers:
+                if pvalu:
+                    uses.update((t,i) for t,i in pdefs if t in ('s','m'))
+        needed = 0
+        for when, pvalu, pmfma, psalu, pdefs in producers:
+            distance = clock-when-1
+            if ldsdma and psalu and ('m',0) in pdefs:
+                needed = max(needed,1-distance)
+            if vmem and pvalu and pdefs & uses & {(t,i) for t,i in pdefs if t in ('s','m')}:
+                needed = max(needed,5-distance)
+            if valu and pvalu and not pmfma:
+                if pdefs & uses & {(t,i) for t,i in pdefs if t == 's'}:
+                    needed = max(needed,2-distance)
+                if readlane:
+                    if ('exec',0) in pdefs:
+                        needed = max(needed,4-distance)
+                    if pdefs & uses & {(t,i) for t,i in pdefs if t == 'v'}:
+                        needed = max(needed,1-distance)
+                if mfma and pdefs & uses:
+                    needed = max(needed,2-distance)
+                if kind.startswith('VPermlane') and pdefs & uses:
+                    needed = max(needed,2-distance)
+        if needed > 0:
+            out.append(SNop(waitState=needed-1,comment='gfx950 pilot dependency issue spacing'))
+            clock += needed
+        out.append(item)
+        if defs:
+            producers.append((clock,valu,mfma,salu,defs))
+        clock += getattr(item,'waitState',0)+1 if isinstance(item,SNop) else 1
+        if salu and ('m',0) in defs and (index+1 == len(items) or not isinstance(items[index+1],SNop)):
+            # M0 consumers are opaque memory objects; close the producer itself.
+            out.append(SNop(waitState=0,comment='gfx950 pilot M0 issue spacing'))
+            clock += 1
+        producers = [p for p in producers if clock-p[0] <= 6]
+    module.setItems(out)
+
+
+def common_lds_offset(writer, tc):
+    return getattr(writer, '_mxfp8ExactLdsOffsets', {}).get(tc, getattr(writer, 'ldsStartOffset'+tc))
+
+
+def common_stage_stride(writer, tc):
+    if tc=='B' and writer.states.kernel.get('MxDescriptorN',32)==128 and hasattr(writer,'_mxfp8ExactBStageStride'):
+        return writer._mxfp8ExactBStageStride
+    if tc in ('A','B') and hasattr(writer,'_mxfp8ExactABStageStride'):
+        return writer._mxfp8ExactABStageStride
+    return getattr(writer, '_mxfp8ExactBStageStride', writer.ldsTotalSize) if tc == 'B' else writer.ldsTotalSize
+
+
+def common_copy_requests(writer, original, copied):
+    """Keep semantic request identities through native emitted-schedule copies."""
+    for srcp,dstp in zip(original,copied):
+        for srcg,dstg in zip(srcp,dstp):
+            for srcem,dstem in zip(srcg,dstg):
+                for src,dst in zip(srcem.instructions,dstem.instructions):
+                    for table in (writer._mxfp8Requests,writer._mxfp8WaitTargets):
+                        record=table.get(id(src))
+                        if record is not None:
+                            table[id(dst)]=(dst,record[1])
+
+
+from tensilelite.Components.Subtile import mxopt
+def common_assignderivedparameters_2812(printRejectionReason, state):
+    from tensilelite.SolutionStructs.Solution import reject
+    pt = state["ProblemType"]
+    if not (tuple(state["ISA"]) == (9, 5, 0) and state["UseSubtileImpl"]
+            and state["KernelLanguage"] == "Assembly"
+            and state["MatrixInstruction"] == [16, 16, 128, 1]
+            and (state["MIWaveTile"] == [1, 2] or state.get("MxDescriptorN",32)==128 and state["MIWaveTile"]==[1,4] and state.get("MxDescriptorM",4096)==4096)
+            and (state["MIWaveGroup"] == [2,1] or state["MIWaveGroup"]==[1,1] and mxopt.enabled(state, "AIHPBLAS-5999-compact-scales"))
+            and state["DepthU"] == 256 and state["PrefetchGlobalRead"] == 2
+            and state["LocalSplitU"] == 1 and state["GlobalSplitU"] == 0
+            and state["WavefrontSize"] == 64 and state["PrefetchLocalRead"] == 1
+            and state["DirectToLdsA"] and state["DirectToLdsB"]
+            and not state["SourceSwap"] and pt["TransposeA"] and not pt["TransposeB"]
+            and pt["MXBlockA"] == 32 and pt["MXBlockB"] == 32
+            and pt["MXBlockFreeA"] == (32 if mxopt.enabled(state, "AIHPBLAS-5999-compact-scales") else 1) and pt["MXBlockFreeB"] == 1
+            and state["TileProcessingStrategy"] == "StreamK"
+            and state["WorkAssignment"] == "StaticGrid"
+            and pt["DataType"].isFloat8() and pt["DestDataType"].isBFloat16()
+            and pt["ComputeDataType"].isSingle()):
+      reject(state, printRejectionReason,
+             "k-loop-unroll4 requires gfx950 MXFP8 TN MT(16|32)x32x256 PGR2 StaticGrid LSU1")
+      return True
+    return False
+
+
+def common_guarded_store(writer,normal,exact):
+    if getattr(writer,"_mxfp8FixedStoreOwner",False):
+        return exact
+    module=Module('Mxfp8 specialized-epilogue')
+    generic=Label(writer.labels.getNameInc('Mxfp8GenericStoreSetup'),'')
+    done=Label(writer.labels.getNameInc('Mxfp8StoreSetupDone'),'')
+    module.add(SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1))
+    module.add(SCBranchSCC0(labelName=generic.getLabelName()))
+    module.add(exact);module.add(SBranch(labelName=done.getLabelName()))
+    module.add(generic);module.add(normal);module.add(done)
+    return module
+
+def common_early_weight_count(kernel):
+    return 5 if mxopt.enabled(kernel, "prefetch-lookahead") else (2 if mxopt.enabled(kernel, "entry-fill") else 3)
+
+def common_has_a_panel(kernel):
+    return mxopt.enabled(kernel, "scale-preload") or ((kernel.get("MxDescriptorM",4096)==8192 or kernel.get("MxDescriptorN",32)==128) and mxopt.enabled(kernel, "AIHPBLAS-5999-compact-scales"))
+
+def common_apply_issue_spacing(moduleKernelBody, self):
+    from tensilelite.Components.Subtile.mxopt.common import common_issue_spacing
+    common_issue_spacing(self, moduleKernelBody.body)
+
+from rocisa.code import Module
+from rocisa.container import sgpr
+from rocisa.instruction import SCmpEQU32, SCBranchSCC0, SBranch
+
+def common_scale_lr_advance(self, tensor, tc, module):
+    from rocisa.code import Label
+    from rocisa.container import sgpr, vgpr
+    from rocisa.instruction import VAddU32, SCmpEQU32, SCBranchSCC0
+    from tensilelite.Components.Subtile.SubtileLREmit import localReadLDSBufferSwap
+    ti = self.tileInfoMap[tensor]
+    advance = 8 if tensor == 'SA' else 256
+    if getattr(self,'_mxfp8WholeK',False):
+        return [VAddU32(dst=vgpr(v),src0=advance,src1=vgpr(v),comment='native scale panel LR advance') for v in ti.sharedVgprLROffset]
+    if getattr(self,'_mxfp8Preloop',False):
+        ordinary=Label(self.writer.labels.getNameInc('Mxfp8ScaleOrdinaryLR'),'')
+        done=Label(self.writer.labels.getNameInc('Mxfp8ScalePanelLRDone'),'')
+        module.add(SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1))
+        module.add(SCBranchSCC0(labelName=ordinary.getLabelName()))
+        for v in ti.sharedVgprLROffset:
+            module.add(VAddU32(dst=vgpr(v),src0=advance,src1=vgpr(v)))
+        from rocisa.instruction import SBranch
+        module.add(SBranch(labelName=done.getLabelName()))
+        module.add(ordinary)
+        module.add(localReadLDSBufferSwap(tc,self.writer,self.kernel))
+        module.add(done)
+        return list(module.flatitems())
+    return None
+
+def common_emit_scale_panels(writer,kernel):
+    if kernel.get("MxDescriptorN",32)==128:
+        return common_emit_n128_panels(writer,kernel)
+    module=Module('Mxfp8 full scale panels')
+    v=writer.vgprPool.checkOut(1,tag='mxfp8ScalePanelAddress')
+    module.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
+    module.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=2,src=vgpr(v)))
+    if (kernel.get('MxDescriptorM',4096)==8192 or kernel.get('MxDescriptorN',32)==128):
+        from rocisa.instruction import SSubU32,SLShiftRightB32,SAddU32
+        with writer.allocTmpSgpr(1,tag='mxfp8PanelWave') as st:
+            module.add(SSubU32(dst=sgpr(st.idx),src0=sgpr('LocalWriteBaseAddrB'),src1=common_lds_offset(writer,'B')))
+            module.add(SLShiftRightB32(dst=sgpr(st.idx),shiftHex=2,src=sgpr(st.idx)))
+            module.add(SAddU32(dst=mgpr(0),src0=sgpr(st.idx),src1=common_lds_offset(writer,'MXSA')))
+    else:
+        module.add(SMovB32(dst=mgpr(0),src=common_lds_offset(writer, 'MXSA')))
+    module.add(SNop(waitState=0))
+    module.add(BufferLoadB32(dst=None,vaddr=vgpr(v),saddr=sgpr(writer.sgprs['SrdMXSA'],4),soffset=0,
+        mubuf=MUBUFModifiers(offen=True,lds=True),comment='full 40-byte MXSA panel'))
+    if not mxopt.enabled(kernel, "scale-preload"):
+        writer._mxfp8PreloadedRequests.append(('SA',0,0))
+        writer.vgprPool.checkIn(v)
+        return module
+    module.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=2,src=vgpr(v)))
+    module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+2),src=1280))
+    if (kernel.get('MxDescriptorM',4096)==8192 or kernel.get('MxDescriptorN',32)==128):
+        from rocisa.instruction import SSubU32,SLShiftLeftB32,SAddU32
+        with writer.allocTmpSgpr(1,tag='mxfp8PanelWave') as st:
+            module.add(SSubU32(dst=sgpr(st.idx),src0=sgpr('LocalWriteBaseAddrB'),src1=common_lds_offset(writer,'B')))
+            module.add(SLShiftLeftB32(dst=sgpr(st.idx),shiftHex=1,src=sgpr(st.idx)))
+            module.add(SAddU32(dst=mgpr(0),src0=sgpr(st.idx),src1=common_lds_offset(writer,'MXSB')))
+    else:
+        module.add(SMovB32(dst=mgpr(0),src=common_lds_offset(writer, 'MXSB')))
+    module.add(SNop(waitState=0))
+    for off in (0,1024):
+        module.add(BufferLoadB128(dst=None,vaddr=vgpr(v),saddr=sgpr(writer.sgprs['SrdMXSB'],4),soffset=0,
+            mubuf=MUBUFModifiers(offen=True,lds=True,offset12=off),comment='full MXSB panel'))
+    writer._mxfp8PreloadedRequests.extend([('SA',0,0),('SB',0,0),('SB',0,0)])
+    writer.vgprPool.checkIn(v)
+    return module
+
+def common_emit_panel_read_bases(writer):
+    module=Module('Mxfp8 native panel LR bases')
+    ti=writer.states.mxsa.tileInfo
+    v=ti.sharedVgprLROffset[0]
+    module.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
+    module.add(VLShiftRightB32(dst=vgpr(v),shiftHex=4,src=vgpr(v)))
+    if (writer.states.kernel.get('MxDescriptorM',4096)==8192 or writer.states.kernel.get('MxDescriptorN',32)==128):
+        wave=writer.vgprPool.checkOut(1,tag='mxfp8PanelLRWave')
+        module.add(VLShiftRightB32(dst=vgpr(wave),shiftHex=6,src=vgpr('Serial')))
+        module.add(VLShiftLeftB32(dst=vgpr(wave),shiftHex=8,src=vgpr(wave)))
+        module.add(VAddU32(dst=vgpr(v),src0=vgpr(v),src1=vgpr(wave)))
+        module.add(VLShiftLeftB32(dst=vgpr(wave),shiftHex=3,src=vgpr(wave)))
+        if mxopt.enabled(writer.states.kernel, 'scale-preload') and writer.states.kernel.get('MxDescriptorN', 32) == 32: mxopt.scale_preload.scale_preload_emitpanelreadbases_70(module, wave, writer)
+        writer.vgprPool.checkIn(wave)
+    module.add(VAddU32(dst=vgpr(v),src0=common_lds_offset(writer, 'MXSA'),src1=vgpr(v)))
+    if mxopt.enabled(writer.states.kernel, 'aligned-scale-reads'): mxopt.aligned_scale_reads.aligned_scale_reads_emitpanelreadbases_75(module, v, writer)
+    return module
+
+def common_emit_n128_panels(writer,kernel):
+    from rocisa.instruction import VReadfirstlaneB32,SAddU32,SLShiftLeftB32
+    m=Module("native N128 scale panels")
+    v=writer.vgprPool.checkOut(2,tag="mxfp8N128Panel")
+    with writer.allocTmpSgpr(2,tag="mxfp8N128PanelWave") as st:
+        m.add(VLShiftRightB32(dst=vgpr(v+1),shiftHex=6,src=vgpr("Serial")))
+        m.add(SNop(1))
+        m.add(VReadfirstlaneB32(dst=sgpr(st.idx),src=vgpr(v+1)))
+        m.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr("Serial")))
+        m.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=2,src=vgpr(v)))
+        m.add(SLShiftLeftB32(dst=sgpr(st.idx+1),src=sgpr(st.idx),shiftHex=8))
+        m.add(SAddU32(dst=mgpr(0),src0=sgpr(st.idx+1),src1=common_lds_offset(writer,"MXSA")))
+        m.add(SNop(0))
+        m.add(BufferLoadB32(dst=None,vaddr=vgpr(v),saddr=sgpr(writer.sgprs["SrdMXSA"],4),soffset=0,mubuf=MUBUFModifiers(offen=True,lds=True)))
+        writer._mxfp8PreloadedRequests.append(("SA",0,0))
+        if mxopt.enabled(kernel, 'scale-preload'): mxopt.scale_preload.scale_preload_emitn128panels_98(SAddU32, SLShiftLeftB32, m, st, v, writer)
+    writer.vgprPool.checkIn(v)
+    return m
+
+from rocisa.container import vgpr, mgpr, MUBUFModifiers
+from rocisa.instruction import SMovB32, VAndB32, VLShiftRightB32, VLShiftLeftB32, VAddU32, BufferLoadB32, BufferLoadB128

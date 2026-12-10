@@ -86,6 +86,9 @@ def initSubtileInfo(writer, kernel: dict, tc: str):
   else:
     geometry = selectMXScaleGeometry(kernel, tc)
   matrixInfo.tileInfo = TileInfo(geometry, tc, writer, kernel)
+  # PROTOTYPE (compress): compact 32x32 A scales use one VGPR per MFMA K step.
+  from ...Common.MxScaleLayout import mxSubtileCompact
+  matrixInfo.tileInfo.compactScale = mxSubtileCompact(kernel, tc)
 
 
 def initSubtileInfos(writer, kernel: dict):
@@ -149,7 +152,9 @@ def _mxScaleGroupStride(tileInfo, kernel: dict) -> int:
   the loads that fill it.
   """
   numWaves = kernel["MIWaveGroup"][0] * kernel["MIWaveGroup"][1]
-  return tileInfo.loadWidthGR * kernel["WavefrontSize"] * numWaves
+  size = tileInfo.loadWidthGR * kernel["WavefrontSize"] * numWaves
+  pass
+  return size
 
 
 def _mxScaleRegionSize(tileInfo, kernel: dict) -> int:
@@ -260,6 +265,10 @@ def applyLdsLayout(writer, kernel: dict) -> SubtileLdsLayout:
   # into the LdsNumBytes this line overwrites.
   kernel["LdsNumBytes"] = max(1, int(layout.totalSize * kernel["NumLdsBlk"]),
                               lsuReductionBytes(kernel))
+  pass
+
   if kernel["LdsNumBytes"] > writer.states.archCaps["DeviceLDS"]:
     writer.states.overflowedResources = _LDS_OVERFLOW_RESOURCE_CODE
   return layout
+
+from ...Components.Subtile import mxopt
