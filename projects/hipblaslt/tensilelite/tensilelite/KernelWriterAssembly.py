@@ -75,8 +75,7 @@ from .ir import BranchInstruction, BufferLoadB128, BufferLoadB32, \
 
 from .Component import Component, TensorDataMover, GL2Prefetch
 from .Components.TensorDataMover import TensorDataMoverLoad
-from .Common.MxScaleLayout import mxFreePhase, mxFreeTile, mxIssueTpList, mxLdsKStride, mxTdmTile0, mxTdmTileM, \
-  mxLraFreeShift, mxSegmentSplit, mxsbRotateSplit
+from .Common.MxScaleLayout import mxFreePhase, mxFreeTile, mxIssueTpList, mxLdsKStride, mxTdmTile0, mxTdmTileM, mxLraFreeShift, mxSegmentSplit, mxsbRotateSplit
 from .Components.LraTileAssignment import mx2dFreeOffset
 from .Components.GL2Prefetch import GL2PrefetchLoad
 from .Components.ClusterLoad import ClusterLoadTDM
@@ -6324,6 +6323,10 @@ class KernelWriterAssembly(KernelWriter):
             # MX-swizzled scale path.  The dual-period MXFP8 scale path overrides
             # this below with full-tile (numLine+1)*span coverage (see comment there).
             extra_bytes = swizzleBlockSize * (kernel["DepthU"] // swizzleSize1)
+            # PROTOTYPE (compress): a compact 32x32 scale group row holds one
+            # byte per K block; the GR reads 16 bytes per group.
+            if aihpblas_5999_compact_scales_is_compact_subtile(kernel, tc):
+              extra_bytes = 16
 
             for i in range(0, numDim):
               idx = indices[i]
@@ -6354,6 +6357,18 @@ class KernelWriterAssembly(KernelWriter):
                   # M/N-tile) is bounds-clamped to 0 instead of reading past the
                   # scale allocation and page-faulting at deep K.
                   module.add(SAddU32(dst=sgpr("Srd%s+2"%tc), src0=sgpr(stmp+0), src1=strideF, comment="(numLine+1)*span buffer_load limit for %s"%tc))
+                if (mxopt.enabled(kernel, 'AIHPBLAS-5999-compact-scales')
+                        and mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_can_set_panel_buffer_limit(
+                                isMxSwizzledScaleLayout,
+                                tc,
+                            )
+                ):
+                    mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_set_panel_buffer_limit(
+                        module,
+                        stmp,
+                        strideF,
+                        tc,
+                    )
                 elif isMxSwizzledScaleLayout:
                   # Legacy swizzled-scale limit (e.g. MXFP4, non-dual-period):
                   # numLine*span + one DepthU K-step.  Unchanged from before.
@@ -28581,3 +28596,5 @@ def _shiftLrElements(dstVgprStr: str, numVgprPerInput: int, tIdx: int) -> Module
   return mod
 
 from .Components.Subtile import mxopt
+
+from tensilelite.Components.Subtile.mxopt.aihpblas_5999_compact_scales import aihpblas_5999_compact_scales_is_compact_subtile
