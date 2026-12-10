@@ -322,8 +322,3 @@ def specialized_prologue_can_create_direct_entry(kernel):
 def specialized_prologue_can_check_optional_pointers(kernel):
     """Select the check optional pointers path."""
     return kernel['ProblemType']['UseScaleAlphaVec'] and kernel['ProblemType']['UseBias']
-
-
-def specialized_prologue_can_assign_derived_parameters(printRejectionReason, state):
-    """Select the assign derived parameters path."""
-    return mxopt.common.common_reject_unsupported_exact_geometry(printRejectionReason, state)
