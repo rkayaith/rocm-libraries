@@ -248,6 +248,10 @@ def mapAcctoArchRegs(kernel, maxAgpr=256, write=False, spilledVgprBase=None):
       for r in range(kernel["MIRegPerOut"]):
         destIdx = (acc2arch[i]*complexMultiplier + cm) * kernel["MIRegPerOut"] + r
         srcIdx = ((i * kernel["MIRegPerOut"] + r) + (cm*accImOffset))
+        if mxopt.common.common_uses_arch_accumulator_lease(kernel):
+          itemList[destIdx] = mxopt.common.common_map_accumulator_lease(
+            kernel, spilledVgprBase, srcIdx, destIdx, write)
+          continue
         if not kernel["MIArchVgpr"]:
           def gprfunc(idx):
             if idx >= maxAgpr:
@@ -411,3 +415,5 @@ def moveMIoutToArch(kernel, startVgprAlphaTmp):
   imod = Module("MulAlpha")
   imod.setItems(itemList)
   return imod
+
+from .Components.Subtile import mxopt

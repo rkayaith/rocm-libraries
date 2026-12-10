@@ -876,7 +876,7 @@ class TileInfo:
     maxAgpr = writer.states.regCaps["PhysicalMaxVgpr"] - writer.states.regCaps["MaxVgpr"] if isDTile else 0
 
     for i in range(numMMATiles):
-      if isDTile and writer.agprPool.size() < maxAgpr:
+      if isDTile and not mxopt.common.common_uses_arch_accumulator_lease(kernel) and writer.agprPool.size() < maxAgpr:
         pool = writer.agprPool
         regType = RegisterType.Accvgpr
       else:
@@ -1840,3 +1840,5 @@ def mainLoop(writer, kernel):
       writer.vgprPool.checkIn(unitScaleVgpr)
 
   return module
+
+from ...Components.Subtile import mxopt
