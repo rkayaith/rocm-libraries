@@ -12,7 +12,8 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
     module = Module("Mxfp8GeneratedPrologue")
     terminal = kernel.get("Mxfp8GenEpilogueTrim",False) and writer.states.postLoopStoreInNll
     mt0=kernel["MacroTile0"]
-    groups=4096//mt0
+    descriptorM=kernel.get("Mxfp8GenDescriptorM",4096)
+    groups=descriptorM//mt0
     fallback = Label(writer.labels.getNameInc('Mxfp8GeneratedReject'), '')
     rawFallback = entry.get('rawFallback', entry['ready'])
     direct = entry.get('direct', False)
@@ -35,7 +36,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             else:
                 module.add(SMovB32(dst=sgpr(bad), src=0))
             for regIndex, value in [(entry['preload'],1), (entry['preload']+1,0), (entry['preload']+2,0x40010001),
-                                    (entry['preload']+3,groups), (entry['preload']+4,4096),
+                                    (entry['preload']+3,groups), (entry['preload']+4,descriptorM),
                                     (entry['preload']+5,32), (entry['preload']+6,1),
                                     (entry['preload']+7,1280)]:
                 module.add(SXorB32(dst=sgpr(off),src0=sgpr(regIndex),src1=value))
@@ -82,8 +83,8 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         module.add(SMovB32(dst=sgpr(bad), src=0))
         fields = [(entry['argType'], 0), (entry['gemms'], 1),
                   (entry['preload']+2, 0x40010001), (entry['preload']+3, groups),
-                  ('SizeI', 4096), ('SizeJ', 32), ('SizeK', 1), ('SizesSum', 1280),
-                  ('StrideA0I', 1280), ('StrideB1J', 1280), ('StrideD1J', 4096)]
+                  ('SizeI', descriptorM), ('SizeJ', 32), ('SizeK', 1), ('SizesSum', 1280),
+                  ('StrideA0I', 1280), ('StrideB1J', 1280), ('StrideD1J', descriptorM)]
         if direct:
             fields = fields[-3:]
         if kernel.get('Mxfp8GenCompactScales',False):
@@ -109,7 +110,10 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             from rocisa.instruction import SLShiftRightB32,SMovB64
             writer._mxfp8EntrySavedWg=writer.sgprs['WorkGroup0']
             module.add(SMovB32(dst=sgpr(writer._mxfp8EntrySavedWg),src=sgpr(rawWg)))
-            module.add(SLShiftRightB32(dst=sgpr(bad),shiftHex=1,src=sgpr(writer._mxfp8EntrySavedWg)))
+            if mt0==16:
+                module.add(SLShiftRightB32(dst=sgpr(bad),shiftHex=1,src=sgpr(writer._mxfp8EntrySavedWg)))
+            else:
+                module.add(SMovB32(dst=sgpr(bad),src=sgpr(writer._mxfp8EntrySavedWg)))
             module.add(SMulI32(dst=sgpr(bad),src0=sgpr(bad),src1=40))
             module.add(SAddU32(dst=sgpr(writer.sgprs['SrdMXSA']),src0=sgpr(writer.sgprs['AddressMXSA']),src1=sgpr(bad)))
             module.add(SAddCU32(dst=sgpr(writer.sgprs['SrdMXSA']+1),src0=sgpr(writer.sgprs['AddressMXSA']+1),src1=0))
@@ -122,7 +126,8 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             module.add(SMovB64(dst=sgpr(writer.sgprs['SrdB'],2),src=sgpr(writer.sgprs['AddressB'],2)))
             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+2),src=39936))
             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+3),src='Srd127_96'))
-            module.add(SMovB32(dst=sgpr('LocalWriteBaseAddrB'),src=exactLdsOffset(writer, 'B')))
+            if kernel.get('Mxfp8GenDescriptorM',4096)==4096:
+                module.add(SMovB32(dst=sgpr('LocalWriteBaseAddrB'),src=exactLdsOffset(writer, 'B')))
             if kernel.get("Mxfp8GenRegisterWeights",False):
                 # The SMEM overlap already emitted both exact B vector addresses.
                 # Restore only the cooperative scalar strip after saving raw WG.
@@ -170,7 +175,8 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             module.add(SAddCU32(dst=reg('Srd'+tc,1), src0=reg('Address'+tc,1), src1=0))
             module.add(SMovB32(dst=reg('Srd'+tc,2), src=records))
             module.add(SMovB32(dst=reg('Srd'+tc,3), src='Srd127_96'))
-    if kernel.get("Mxfp8GenScalePreload",False) and not kernel.get("Mxfp8GenEntryFill",False):
+    from .Mxfp8ScalePanels import hasAPanel
+    if hasAPanel(kernel) and not kernel.get("Mxfp8GenEntryFill",False):
         from .Mxfp8ScalePanels import emitScalePanels, emitPanelReadBases
         module.add(emitScalePanels(writer,kernel))
     for atom in ([] if overlapGeometry else atoms):
@@ -183,7 +189,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         # Hardware WG input and the native B strip offset share a slot.
         # The saved WG has now been consumed; restore the native strip offset.
         _grComputeSubtileOffsets_legacy(writer,module,writer.states.b.tileInfo)
-    if kernel.get("Mxfp8GenScalePreload",False):
+    if hasAPanel(kernel):
         from .Mxfp8ScalePanels import emitPanelReadBases
         module.add(emitPanelReadBases(writer))
     if kernel.get('Mxfp8GenLdsRing',False) and not terminal:
