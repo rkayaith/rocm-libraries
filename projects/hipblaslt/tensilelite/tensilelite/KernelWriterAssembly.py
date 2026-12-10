@@ -4012,7 +4012,9 @@ class KernelWriterAssembly(KernelWriter):
     pass
     pass
     pass
-    pass
+    if (mxopt.enabled(kernel, 'kernarg-preload-loads')
+    ):
+        mxopt.kernarg_preload_loads.kernarg_preload_loads_allocate_early_load_flag(module, self)
     if mxopt.enabled(kernel, 'lds-ring'): mxopt.lds_ring.lds_ring_initialize_request_tracking(self)
 
     tPM = tPA["tpsMetadata"] if tPA["is_sparse"] else tPB["tpsMetadata"]
@@ -4128,7 +4130,9 @@ class KernelWriterAssembly(KernelWriter):
           for i in range(64 - total_inst_dwords):
             moduleArgs.add(SNop(waitState=0, comment=""))
         moduleArgs.add(Label("Preload_Offset_Start", ""))
-        pass
+        if (mxopt.enabled(kernel, 'kernarg-preload-loads')
+        ):
+            mxopt.kernarg_preload_loads.kernarg_preload_loads_clear_early_load_flag(moduleArgs)
         if (mxopt.enabled(kernel, 'specialized-prologue')
                 and mxopt.specialized_prologue.specialized_prologue_can_create_direct_entry(kernel)
         ):
@@ -20727,6 +20731,10 @@ class KernelWriterAssembly(KernelWriter):
                                                       ContinuousRegister(divTmp.idx, 4), 0))
         module.add(SCmpLtU32(src0=sgpr(wgSgpr), src1=sgpr(off), comment="full-tile in %s ?" % dimName))
         module.add(SCSelectB32(dst=sgpr(flag), src0=sgpr(flag), src1=0, comment="partial %s tile -> not fused" % dimName))
+    if (mxopt.enabled(kernel, 'kernarg-preload-loads')
+            and mxopt.kernarg_preload_loads.kernarg_preload_loads_can_reuse_entry_eligibility(kernel)
+    ):
+        return mxopt.kernarg_preload_loads.kernarg_preload_loads_reuse_entry_eligibility(module, self)
     return module
 
   ##############################################################################
