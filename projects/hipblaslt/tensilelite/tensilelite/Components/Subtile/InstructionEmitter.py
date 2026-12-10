@@ -331,9 +331,11 @@ class InstructionEmitter:
                 vdst = next(iter(vgprTilesScale[tile_map[groupKey]]))
                 if mxSubtileCompact(self.kernel, tc):
                     assert dsOffset == 0, "compact scale prototype supports one scale group per wave"
-                    for kStep in range(2):
-                        module.add(DSLoadU8(dst=vgpr(vdst+kStep),src=vgpr(ti.sharedVgprLROffset[0]),
-                            ds=DSModifiers(offset=4*kStep),comment='compact K-half scale byte'))
+                    if mxopt.enabled(self.kernel, 'AIHPBLAS-5999-compact-scales'): mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_emit_lr_350(module, ti, vdst)
+                    else:
+                        for kStep in range(2):
+                            module.add(DSLoadU8(dst=vgpr(vdst+kStep),src=vgpr(ti.sharedVgprLROffset[0]),
+                                ds=DSModifiers(offset=4*kStep),comment='compact K-half scale byte'))
                     continue
                 module.add(DSLoadB32(
                     dst=vgpr(vdst),
@@ -381,7 +383,7 @@ class InstructionEmitter:
             tiles = self.vgprTilesSA if tensor == 'SA' else self.vgprTilesSB
             for i, dstId, srcId in perUnroll[unroll_iter % len(perUnroll)]:
                 r, nxt = next(iter(tiles[dstId])), next(iter(tiles[srcId]))
-                if (tensor == 'SA') and (False): mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_emit_scale_fix_410(module, r, self, ti); continue
+                if tensor == 'SA' and mxopt.enabled(self.kernel, 'AIHPBLAS-5999-compact-scales'): mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_emit_scale_fix_410(module, r, self, ti); continue
                 module.add(VPermB32(
                     dst=vgpr(r), src0=vgpr(nxt), src1=vgpr(r), src2=vgpr(ti.scalePermSelVgpr),
                     comment=(f"scale{ti.tc}[modtile]: byte fix-up for the 2nd half of the shared group"
@@ -523,7 +525,7 @@ class InstructionEmitter:
                 and unroll_iter > 0:
             return []
         scale_preload_advance = None
-        pass
+        if (mxopt.enabled(self.kernel, "AIHPBLAS-5999-compact-scales")) and (tensor == 'SA' and common_has_a_panel(self.kernel)): scale_preload_advance = mxopt.common.common_scale_lr_advance(self, tensor, tc, module)
         if scale_preload_advance is not None: return scale_preload_advance
         if getattr(self, '_mxfp8WholeK', False):
             from tensilelite.Components.Subtile.mxopt.common import common_stage_stride

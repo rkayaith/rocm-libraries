@@ -253,7 +253,7 @@ def _validateMXBlock128Arch(state, asmCaps, printRejectionReason):
     mxBlock = state["ProblemType"][f"MXBlock{tc}"]
     # PROTOTYPE (compress): gfx950 subtile MXFP8 accepts compact 32x32 scales on
     # A when every wave's M tile is exactly one 32-row scale group.
-    if ((tc == 'A') and (mxBlock == 32) and (state['ProblemType']['MXBlockFreeA'] == 32) and (state.get('UseSubtileImpl')) and (state['ISA'][:2] == (9, 5)) and (state['MacroTile0'] // state['MIWaveGroup'][0] == 32)) : continue
+    if (tc == 'A' and mxBlock == 32 and (state['ProblemType']['MXBlockFreeA'] == 32) and state.get('UseSubtileImpl') and (state['ISA'][:2] == (9, 5)) and (state['MacroTile0'] // state['MIWaveGroup'][0] == 32 or mxopt.enabled(state, 'AIHPBLAS-5999-compact-scales'))) : continue
     if mxBlock == 128 or (mxBlock and state["ProblemType"][f"MXBlockFree{tc}"] > 1):
       reject(state, printRejectionReason,
              f"MXBlock{tc} 128 and 2D MX scales require WMMA_V3 (gfx1250)")
@@ -2819,7 +2819,7 @@ class Solution(collections.abc.Mapping):
     pass
     pass
     pass
-    pass
+    if (mxopt.enabled(state, 'AIHPBLAS-5999-compact-scales') and (not mxopt.enabled(state, 'kernarg-preload-loads'))) and mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_assignderivedparameters_2866(printRejectionReason, state): return
     if (mxopt.enabled(state, 'kernarg-preload-loads') and (not ((mxopt.enabled(state, 'specialized-prologue') and mxopt.variant(state, 'specialized-prologue') != 'geometry') and mxopt.enabled(state, 'lds-ring')))) and mxopt.kernarg_preload_loads.kernarg_preload_loads_assignderivedparameters_2869(printRejectionReason, state): return
     if ((mxopt.enabled(state, 'specialized-prologue') and mxopt.variant(state, 'specialized-prologue') != 'geometry') and (not mxopt.enabled(state, 'specialized-prologue'))) and mxopt.specialized_prologue.specialized_prologue_assignderivedparameters_2872(printRejectionReason, state): return
     if (mxopt.enabled(state, 'lds-ring') and (not mxopt.enabled(state, 'k-loop-unroll4'))) and mxopt.lds_ring.lds_ring_assignderivedparameters_2875(printRejectionReason, state): return

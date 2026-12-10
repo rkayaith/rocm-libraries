@@ -6340,7 +6340,7 @@ class KernelWriterAssembly(KernelWriter):
                   # M/N-tile) is bounds-clamped to 0 instead of reading past the
                   # scale allocation and page-faulting at deep K.
                   module.add(SAddU32(dst=sgpr("Srd%s+2"%tc), src0=sgpr(stmp+0), src1=strideF, comment="(numLine+1)*span buffer_load limit for %s"%tc))
-                if (isMxSwizzledScaleLayout) and (False): mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_computeloadsrd_6367(module, stmp, strideF, tc)
+                if isMxSwizzledScaleLayout and mxopt.enabled(kernel, 'AIHPBLAS-5999-compact-scales') and (tc == 'MXSA'): mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_computeloadsrd_6367(module, stmp, strideF, tc)
                 elif isMxSwizzledScaleLayout:
                   # Legacy swizzled-scale limit (e.g. MXFP4, non-dual-period):
                   # numLine*span + one DepthU K-step.  Unchanged from before.
