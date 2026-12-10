@@ -13,6 +13,8 @@ def exactLdsOffset(writer, tc):
 
 
 def exactStageStride(writer, tc):
+    if tc in ('A','B') and hasattr(writer,'_mxfp8ExactABStageStride'):
+        return writer._mxfp8ExactABStageStride
     return getattr(writer, '_mxfp8ExactBStageStride', writer.ldsTotalSize) if tc == 'B' else writer.ldsTotalSize
 
 
@@ -33,6 +35,9 @@ def globalAddresses(writer, kernel, bOnly=False):
         shuffled=kernel.get('Mxfp8GenPreshuffle',False)
         m.add(VLShiftLeftAddU32(dst=vgpr(base),src0=vgpr(wave),shiftHex=4,src1=vgpr(row)))
         m.add(VMulU32U24(dst=vgpr(base),src0=16 if shuffled else 1280,src1=vgpr(base)))
+        if shuffled and kernel.get('Mxfp8GenDescriptorM',4096)==8192:
+            m.add(VMulU32U24(dst=vgpr(bit),src0=20224,src1=vgpr(wave)))
+            m.add(VAddU32(dst=vgpr(base),src0=vgpr(base),src1=vgpr(bit)))
         m.add(VLShiftLeftAddU32(dst=vgpr(ti.sharedVgprGROffset[0]),src0=vgpr(col),shiftHex=8 if shuffled else 4,src1=vgpr(base)))
         if len(ti.sharedVgprGROffset)>1:
             m.add(VAndB32(dst=vgpr(bit),src0=4,src1=vgpr(col)))
@@ -84,6 +89,8 @@ def localAddresses(writer, kernel):
     if not kernel.get('Mxfp8GenRegisterWeights', False):
         m.add(VLShiftRightB32(dst=vgpr(bit),shiftHex=6,src=vgpr('Serial')))
         m.add(VLShiftLeftAddU32(dst=vgpr(bit),src0=vgpr(bit),shiftHex=11,src1=vgpr(base)))
+        if exactLdsOffset(writer,'A'):
+            m.add(VAddU32(dst=vgpr(bit),src0=exactLdsOffset(writer,'A'),src1=vgpr(bit)))
         for i,reg in enumerate(writer.states.a.tileInfo.sharedVgprLROffset):
             m.add(VLShiftLeftAddU32(dst=vgpr(reg),src0=vgpr(c0 if i==0 else c1),shiftHex=4,src1=vgpr(bit)))
     if exactLdsOffset(writer, 'B'):
@@ -115,8 +122,7 @@ def scaleGlobalAddresses(writer, kernel):
 
 def localWriteAddresses(writer, kernel):
     m=Module('native exact five-tile LDS write bases')
-    if kernel.get('Mxfp8GenRegisterWeights', False):
-        assert kernel['NumThreads'] == 64
+    if kernel.get('Mxfp8GenRegisterWeights', False) and kernel['NumThreads'] == 64:
         for tc in ('A', 'B', 'MXSA', 'MXSB'):
             m.add(SMovB32(dst=sgpr('LocalWriteBaseAddr'+tc), src=exactLdsOffset(writer, tc)))
         return m
@@ -127,6 +133,8 @@ def localWriteAddresses(writer, kernel):
         m.add(SNop(1,comment='native VALU to readfirstlane spacing'))
         m.add(VReadfirstlaneB32(dst=sgpr(st.idx),src=vgpr(v)))
         m.add(SLShiftLeftB32(dst=sgpr('LocalWriteBaseAddrA'),src=sgpr(st.idx),shiftHex=11))
+        if exactLdsOffset(writer,'A'):
+            m.add(SAddU32(dst=sgpr('LocalWriteBaseAddrA'),src0=exactLdsOffset(writer,'A'),src1=sgpr('LocalWriteBaseAddrA')))
         m.add(SLShiftLeftB32(dst=sgpr(st.idx),src=sgpr(st.idx),shiftHex=10))
         for tc,start in [('B',exactLdsOffset(writer, 'B')),('MXSA',exactLdsOffset(writer, 'MXSA')),('MXSB',exactLdsOffset(writer, 'MXSB'))]:
             m.add(SAddU32(dst=sgpr('LocalWriteBaseAddr'+tc),src0=start,src1=sgpr(st.idx)))

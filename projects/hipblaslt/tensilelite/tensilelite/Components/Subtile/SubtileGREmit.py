@@ -704,7 +704,17 @@ def _grComputeOffset_legacy(module, writer, tileInfo, colId, rowId, output):
   loadWidth = tileInfo.loadWidthGR
   module.add(VLShiftLeftB32(dst=vgpr(colBytes), shiftHex=hex(loadWidth.bit_length()-1), src=vgpr(colId), comment="scale col_id by load_width"))
   if tc=="A" and writer.states.kernel.get("Mxfp8GenPreshuffle",False):
-    module.add(VLShiftLeftB32(dst=vgpr(tmpVgpr),shiftHex=4,src=vgpr(rowId),comment="COL16_4R16 row"))
+    if writer.states.kernel.get('Mxfp8GenDescriptorM',4096)==8192:
+      extra=writer.vgprPool.checkOut(1,tag='mxfp8ShuffledWave')
+      from rocisa.instruction import VAndB32,VMulU32U24
+      module.add(VAndB32(dst=vgpr(tmpVgpr),src0=15,src1=vgpr(rowId)))
+      module.add(VLShiftLeftB32(dst=vgpr(tmpVgpr),shiftHex=4,src=vgpr(tmpVgpr)))
+      module.add(VLShiftRightB32(dst=vgpr(extra),shiftHex=4,src=vgpr(rowId)))
+      module.add(VMulU32U24(dst=vgpr(extra),src0=20480,src1=vgpr(extra)))
+      module.add(VAddU32(dst=vgpr(tmpVgpr),src0=vgpr(tmpVgpr),src1=vgpr(extra)))
+      writer.vgprPool.checkIn(extra)
+    else:
+      module.add(VLShiftLeftB32(dst=vgpr(tmpVgpr),shiftHex=4,src=vgpr(rowId),comment="COL16_4R16 row"))
     module.add(VLShiftLeftB32(dst=vgpr(colBytes),shiftHex=8,src=vgpr(colId),comment="COL16_4R16 K fragment"))
   elif tileInfo.isPreShuffled:
     # The GR enumeration covers one K-subtile at a time, so a row step is that
@@ -1766,7 +1776,10 @@ def emitSingleBufferLoad(tileInfo, kernel, sId0, sId1, writer=None, ldsStage=Non
       if ldsStage is not None:
         from .Mxfp8ExactGeometry import exactLdsOffset, exactStageStride
         assert tc == 'B' and kernel.get('Mxfp8GenRegisterWeights',False)
-        module.add(SMovB32(dst=mgpr(0),src=exactLdsOffset(writer,tc)+ldsStage*exactStageStride(writer,tc)+m0Offset-offsetK))
+        if kernel.get('Mxfp8GenDescriptorM',4096)==8192:
+          module.add(SAddU32(dst=mgpr(0),src0=sgpr(WriteBaseAddr),src1=ldsStage*exactStageStride(writer,tc)+m0Offset-offsetK))
+        else:
+          module.add(SMovB32(dst=mgpr(0),src=exactLdsOffset(writer,tc)+ldsStage*exactStageStride(writer,tc)+m0Offset-offsetK))
       else:
         module.add(SAddU32(dst=mgpr(0), src0=sgpr(WriteBaseAddr), src1=(m0Offset - offsetK)))
       mubuf = MUBUFModifiers(offen=True, offset12=offsetK, glc=isGlc, slc=isSlc, nt=isNT, lds=True)
