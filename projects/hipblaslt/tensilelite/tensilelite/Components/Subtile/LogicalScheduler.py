@@ -7793,7 +7793,7 @@ class LogicalScheduler:
         checks = ([("Mxfp8EarlyA",1)] if kernel.get("Mxfp8GenKernargPreloadLoads",False)
                   else [("LoopCounterL", 5), ("StreamKLocalStart", 0),
                         ("StreamKLocalEnd", 5), ("SizeI", kernel.get("Mxfp8GenDescriptorM",4096)),
-                        ("SizeJ", 32), ("SizesSum", 1280)])
+                        ("SizeJ", kernel.get("Mxfp8GenDescriptorN",32)), ("SizesSum", 1280)])
         for name, value in ([] if kernel.get('Mxfp8GenLdsRing',False) else checks):
             module.add(SCmpEQU32(src0=sgpr(name), src1=value))
             module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
@@ -7846,7 +7846,7 @@ class LogicalScheduler:
         module.add(fallback)
         if kernel.get("Mxfp8GenMfmaInterleave",False):
             from .Mxfp8LocalPipeline import partialWaits
-            module=partialWaits(module,includeMfmaOperands=kernel.get("Mxfp8GenDescriptorM",4096)==8192)
+            module=partialWaits(module,includeMfmaOperands=kernel.get("Mxfp8GenDescriptorM",4096)==8192 or kernel.get("Mxfp8GenDescriptorN",32)==128)
         return module
 
     def emitMainAndExitLoops(self, writer, kernel, tensorParametersA=None, tensorParametersB=None):
