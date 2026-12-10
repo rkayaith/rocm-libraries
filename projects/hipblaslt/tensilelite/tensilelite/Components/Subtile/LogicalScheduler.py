@@ -7642,7 +7642,7 @@ class LogicalScheduler:
                             if em.opType=='skip':em.instructions=[]
                             if em.moduleId==getattr(self,'_mxfp8FoldModuleId',None):
                                 em.instructions=([] if kernel.get('Mxfp8GenPreloadEntry',False) else [writer.computePostLoopFusedStore(kernel)])
-            if kernel.get('Mxfp8GenRegisterWeights',False) and (kernel.get('Mxfp8GenDescriptorM',4096)==4096 or kernel.get('Mxfp8GenActivationLookahead',False)):
+            if kernel.get('Mxfp8GenRegisterWeights',False) and (kernel.get('Mxfp8GenDescriptorM',4096)==4096 and kernel.get('Mxfp8GenDescriptorN',32)==32 or kernel.get('Mxfp8GenActivationLookahead',False)):
                 # The third activation stage belongs before the first LDS
                 # readiness frontier, so B2 latency overlaps tile-0 reads.
                 group=exact[0][0]
