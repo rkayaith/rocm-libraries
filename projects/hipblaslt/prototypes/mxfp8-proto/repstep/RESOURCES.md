@@ -7,3 +7,5 @@ Owned container rkayaith-aiter-custom-hipblaslt-image-proto-fullci-repstep-gpu5,
 Persistent SSH session and control socket /tmp/repstep-%r@%h-%p reused for commands and rsync. Initial remote root free space 179 GiB; all workloads enforce a 50 GiB floor. Local Git operations are confined to round8/repstep/checkout. Frozen input commits are plsinkeep 9a28bfd4, n128chain eb147c62 and finalchk1 b0fea2c2. The final report records immutable links to the exact rebuilt and timed kernels.
 
 Reviewed follow-up finished on the same owned physical GPU 5. The owned container is stopped; results/stop-audit.json records Running=false and 154.9 GiB root free. No other resource was stopped or changed.
+
+The attribution follow-up reused the owned container and physical GPU 5, copied the pinned generator into the task-owned directory, and stopped the container after validation, three paired orders and graph-node counts. No shared source or other container was changed.

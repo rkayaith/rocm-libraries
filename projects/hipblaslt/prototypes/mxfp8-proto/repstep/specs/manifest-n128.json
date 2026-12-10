@@ -6,7 +6,7 @@
     "shape": "128_5120_1152",
     "slots": 64,
     "final": "m128c_pq",
-    "id": "repstep-pruned-128_5120_1152",
+    "id": "repstep-attributed-128_5120_1152",
     "variants": [
       {
         "label": "prod",
@@ -17,7 +17,7 @@
       },
       {
         "label": "initm128_tuned",
-        "spec": "initm128_tuned=plain:/workspace/kernels/128_5120_1152-initm128_tuned.s:144:1073807361:sk=1152/128/5120/32/32/512/1/144,block=64,info0=0",
+        "spec": "initm128_tuned=plain:/workspace/kernels/128_5120_1152-initm128_tuned-attributed.s:144:1073807361:sk=1152/128/5120/32/32/512/1/144,block=64,info0=0",
         "kind": "TensileLite, existing parameters",
         "description": "`tuned-kernels`: MT32x32x512, 1 wave, PGR2, NTA0, WGM1, StreamK",
         "sha256": "3017fe50df691a164417efa2f96ac807ab5c4d0cac2f7d27cd7d7b8c94117ee2",
@@ -25,7 +25,7 @@
       },
       {
         "label": "initm128_base",
-        "spec": "initm128_base=plain:/workspace/kernels/128_5120_1152-initm128_base.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
+        "spec": "initm128_base=plain:/workspace/kernels/128_5120_1152-initm128_base-attributed.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
         "kind": "TensileLite + runtime setting",
         "description": "Chain base, replaces the tuned kernel (`streamk-grid`): MT64x64x256, 4 waves, grid 144 (4-way split K), uniform summation order off",
         "sha256": "d2b70875d6a39e098035ebe0f7c9fd0d892525219fb4b071d57c5755e8c6d6eb",
@@ -33,23 +33,39 @@
       },
       {
         "label": "initm128_reduce",
-        "spec": "initm128_reduce=plain:/workspace/kernels/128_5120_1152-initm128_reduce-pruned.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
+        "spec": "initm128_reduce=plain:/workspace/kernels/128_5120_1152-initm128_reduce-attributed.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
         "kind": "hand-patched assembly",
         "description": "+ `last-arrival-splitk`: split-K reduction",
-        "sha256": "fa3eca04df72116633fd09c2ed9330e9226e64eabbdc32ac4071856cd07b477d",
+        "sha256": "3abc5f6774e7da1b2dea9020bc390fe8ef6e7c19b0a0b3224e1252689723ca66",
+        "kernel_path": "kernels/initm128_reduce.s"
+      },
+      {
+        "label": "initm128_ring3one",
+        "spec": "initm128_ring3one=plain:/workspace/kernels/128_5120_1152-initm128_ring3one-attributed.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
+        "kind": "hand-patched assembly",
+        "description": "+ `last-arrival-splitk`: split-K reduction",
+        "sha256": "ab396f159b33cfb769e411048fe61823150977b8197ba032e198b5ca1d6e087a",
+        "kernel_path": "kernels/initm128_reduce.s"
+      },
+      {
+        "label": "initm128_look2",
+        "spec": "initm128_look2=plain:/workspace/kernels/128_5120_1152-initm128_look2-attributed.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
+        "kind": "hand-patched assembly",
+        "description": "+ `last-arrival-splitk`: split-K reduction",
+        "sha256": "4aa5e26ad99b77febb54ac2f5278625d4c874db97bc488fe141c86d9c772a288",
         "kernel_path": "kernels/initm128_reduce.s"
       },
       {
         "label": "initm128_parallel",
-        "spec": "initm128_parallel=plain:/workspace/kernels/128_5120_1152-initm128_parallel-pruned.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
+        "spec": "initm128_parallel=plain:/workspace/kernels/128_5120_1152-initm128_parallel-attributed.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
         "kind": "hand-patched assembly",
         "description": "+ `parallel-reload`: all 4 partials reloaded at once",
-        "sha256": "45687594a19b698ba2c87fca97485086c0410ad4550ce89eed7f71f061a3654a",
+        "sha256": "c36a61a81037c7fcfe568998d7580d2549c046819bded2e9dc2afe0524967b3f",
         "kernel_path": "kernels/initm128_parallel.s"
       },
       {
         "label": "initm128_fast",
-        "spec": "initm128_fast=plain:/workspace/kernels/128_5120_1152-initm128_fast-pruned.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
+        "spec": "initm128_fast=plain:/workspace/kernels/128_5120_1152-initm128_fast-attributed.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
         "kind": "hand-patched assembly",
         "description": "+ `prologue-trim`: fewer run-time divisions, scalar XCD remap, address setup after the first loads",
         "sha256": "a7d5a59b98310ce812f15bfc585408092ff529a1e51c7e393e0c63a50d500732",
@@ -57,7 +73,7 @@
       },
       {
         "label": "initm128_lean",
-        "spec": "initm128_lean=plain:/workspace/kernels/128_5120_1152-initm128_lean-pruned.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
+        "spec": "initm128_lean=plain:/workspace/kernels/128_5120_1152-initm128_lean-attributed.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
         "kind": "hand-patched assembly",
         "description": "+ `lean-epilogue`",
         "sha256": "805aa666966a3210c61caaf7d47fbfa1e0fd9fab7e25071beb60d0a646e2d939",
@@ -65,7 +81,7 @@
       },
       {
         "label": "initm128_arrival",
-        "spec": "initm128_arrival=plain:/workspace/kernels/128_5120_1152-initm128_arrival-pruned.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
+        "spec": "initm128_arrival=plain:/workspace/kernels/128_5120_1152-initm128_arrival-attributed.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
         "kind": "hand-patched assembly",
         "description": "+ `arrival-signal`: each wave signals its own arrival, with no barrier (FlyDSL waits at a workgroup barrier and signals once per workgroup)",
         "sha256": "c5154a6260404dd476265025b823c97965ea1972e46a6f0b89ef97d218b8bcf5",
@@ -73,7 +89,7 @@
       },
       {
         "label": "initm128_early",
-        "spec": "initm128_early=plain:/workspace/kernels/128_5120_1152-initm128_early-pruned.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
+        "spec": "initm128_early=plain:/workspace/kernels/128_5120_1152-initm128_early-attributed.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
         "kind": "hand-patched assembly",
         "description": "+ `early-partial-store`: partials stored at loop end, reload overlaps the post-loop setup",
         "sha256": "4ea825c14e859d431bf2f4f560d3b725404c409950dd27e1ab7a61206d95ff88",
@@ -81,7 +97,7 @@
       },
       {
         "label": "initm128_p",
-        "spec": "initm128_p=p:/workspace/kernels/128_5120_1152-initm128_p-pruned.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
+        "spec": "initm128_p=p:/workspace/kernels/128_5120_1152-initm128_p-attributed.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
         "kind": "hand-patched assembly",
         "description": "+ `AIHPBLAS-5998-preshuffle`: preshuffled weights (COL16_4R16)",
         "sha256": "e4cc2daee998abb3a4dc008f6a5f094d5b7559b86b57a48ba11bca237238d162",
@@ -89,7 +105,7 @@
       },
       {
         "label": "initm128_special",
-        "spec": "initm128_special=p:/workspace/kernels/128_5120_1152-initm128_special-pruned.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
+        "spec": "initm128_special=p:/workspace/kernels/128_5120_1152-initm128_special-attributed.s:144:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0",
         "kind": "hand-patched assembly",
         "description": "+ `specialized-prologue`: compile-time tile/split map, first loads at entry, generic prologue skipped",
         "sha256": "a65d455ec84d194f8daa973de185e3f54821fac03ac9426381df51d680bf467a",
@@ -97,7 +113,7 @@
       },
       {
         "label": "initm128_xcd",
-        "spec": "initm128_xcd=p:/workspace/kernels/128_5120_1152-initm128_xcd-pruned.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "initm128_xcd=p:/workspace/kernels/128_5120_1152-initm128_xcd-attributed.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `xcd-grouping`: a tile's splits on one XCD (grid 160)",
         "sha256": "44ede59b0a3195be0c896dcedae714a198237e3e93f0818767030c58fd5d30f7",
@@ -105,7 +121,7 @@
       },
       {
         "label": "k_loop_unroll4",
-        "spec": "k_loop_unroll4=p:/workspace/kernels/128_5120_1152-k_loop_unroll4-pruned.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "k_loop_unroll4=p:/workspace/kernels/128_5120_1152-k_loop_unroll4-attributed.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `xcd-grouping`: a tile's splits on one XCD (grid 160)",
         "sha256": "141708c5165abc30f965d66ccab8e0d56334a58c7043c09255596a8a2f5ec1d1",
@@ -113,7 +129,7 @@
       },
       {
         "label": "direct_epilogue_wave0",
-        "spec": "direct_epilogue_wave0=p:/workspace/kernels/128_5120_1152-direct_epilogue_wave0-pruned.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "direct_epilogue_wave0=p:/workspace/kernels/128_5120_1152-direct_epilogue_wave0-attributed.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `direct-epilogue-entry`: the fast path completed: K tiles as straight-line code with exact waits, per-tile scales spread over the 4 waves, every epilogue address computed in the prologue, partial store right after the last MFMA (the `specialized-prologue` row above covered only the prologue)",
         "sha256": "c19c02625f96f14a30e4af76b66262dd9f305f6ef891dc02679d9085e8522554",
@@ -121,7 +137,7 @@
       },
       {
         "label": "m128b_sp",
-        "spec": "m128b_sp=p:/workspace/kernels/128_5120_1152-m128b_sp-pruned.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "m128b_sp=p:/workspace/kernels/128_5120_1152-m128b_sp-attributed.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `direct-epilogue-entry`: the fast path completed: K tiles as straight-line code with exact waits, per-tile scales spread over the 4 waves, every epilogue address computed in the prologue, partial store right after the last MFMA (the `specialized-prologue` row above covered only the prologue)",
         "sha256": "9c55ce0ced193a189ed05bcbcf2fbd7d2a42671325e630572b7e1999d8410ea3",
@@ -129,7 +145,7 @@
       },
       {
         "label": "m128b_pss",
-        "spec": "m128b_pss=p:/workspace/kernels/128_5120_1152-m128b_pss-pruned.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "m128b_pss=p:/workspace/kernels/128_5120_1152-m128b_pss-attributed.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `partial-store-scope`: plain partial stores, device-scope arrival atomic (correct only with a tile's splits on one XCD)",
         "sha256": "0ef56320963091c2f94d7ebb1a0e5714a1fbc629a0d0c2349be8fe5c6e6884e9",
@@ -137,7 +153,7 @@
       },
       {
         "label": "m128b_kp",
-        "spec": "m128b_kp=p:/workspace/kernels/128_5120_1152-m128b_kp-pruned.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "m128b_kp=p:/workspace/kernels/128_5120_1152-m128b_kp-attributed.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `kernarg-preload-loads` (beyond FlyDSL): weight K tiles 0 and 1 before the kernel-argument wait",
         "sha256": "268388adc02a67530ade3ef66521980e2f1626bdf8c1069a6101c7643d8d87cb",
@@ -145,7 +161,7 @@
       },
       {
         "label": "entry_fill_only",
-        "spec": "entry_fill_only=p:/workspace/kernels/128_5120_1152-entry_fill_only-pruned.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "entry_fill_only=p:/workspace/kernels/128_5120_1152-entry_fill_only-attributed.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `kernarg-preload-loads` (beyond FlyDSL): weight K tiles 0 and 1 before the kernel-argument wait",
         "sha256": "54014096ba610b804193e50f687813ea27f6860c62c58ae9db3b41e8f8267f2d",
@@ -153,7 +169,7 @@
       },
       {
         "label": "m128b_spre",
-        "spec": "m128b_spre=p:/workspace/kernels/128_5120_1152-m128b_spre-pruned.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "m128b_spre=p:/workspace/kernels/128_5120_1152-m128b_spre-attributed.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `scale-preload`: each split's scale panels loaded once into LDS",
         "sha256": "eb6e78b9a41df30dc632cffc9ae98c0a22949bae6a06d8e00309c539001e09c7",
@@ -161,7 +177,7 @@
       },
       {
         "label": "m128b_pk",
-        "spec": "m128b_pk=p:/workspace/kernels/128_5120_1152-m128b_pk-pruned.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "m128b_pk=p:/workspace/kernels/128_5120_1152-m128b_pk-attributed.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `staged-packed-sum`: FlyDSL's reduction, each partial added as it lands with packed adds",
         "sha256": "116ecd2deef65588c08e684625f505c4832151a62bb7acea3c4a0e7aaf6f18a8",
@@ -169,7 +185,7 @@
       },
       {
         "label": "m128b_own",
-        "spec": "m128b_own=p:/workspace/kernels/128_5120_1152-m128b_own-pruned.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "m128b_own=p:/workspace/kernels/128_5120_1152-m128b_own-attributed.s:160:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `own-partial-in-registers` (beyond FlyDSL): the last split keeps its own partial in registers and reloads 3 instead of 4",
         "sha256": "e728229ebde9c8323f5beb21ce8f93d3572e847621aaddbab261097c4f79edda",
@@ -177,7 +193,7 @@
       },
       {
         "label": "m128b_pm",
-        "spec": "m128b_pm=p:/workspace/kernels/128_5120_1152-m128b_pm-pruned.s:192:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "m128b_pm=p:/workspace/kernels/128_5120_1152-m128b_pm-attributed.s:192:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `weight-sharing-xcd-map` (beyond FlyDSL, whose map does the opposite): both token tiles of a weight block and all their splits on one XCD, grid 192",
         "sha256": "9c162e766be0f1a4695f175236177748a50da4f2376fe85dbd35e5197a26b285",
@@ -185,7 +201,7 @@
       },
       {
         "label": "m128b_wd",
-        "spec": "m128b_wd=p:/workspace/kernels/128_5120_1152-m128b_wd-pruned.s:192:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "m128b_wd=p:/workspace/kernels/128_5120_1152-m128b_wd-attributed.s:192:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `wide-output-store`: 16-byte BF16 stores, lanes l and l ^ 16 swap halves",
         "sha256": "a217c0a5b8e618a3fcd5066c12dd6c1231602ae13b527578c00b12da919edd62",
@@ -193,7 +209,7 @@
       },
       {
         "label": "m128c_xf",
-        "spec": "m128c_xf=p:/workspace/kernels/128_5120_1152-m128c_xf-pruned.s:192:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "m128c_xf=p:/workspace/kernels/128_5120_1152-m128c_xf-attributed.s:192:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `data-flag-split-exchange` (beyond FlyDSL): no counters or atomics; split j reduces accumulator group j of every wave, the partials carry their own validity (stored as partial + 1, never 0) and readers poll the data",
         "sha256": "0709d12159b2008109f5b48ea51051a85f5174233a393251f2f8deffdb8a807f",
@@ -201,7 +217,7 @@
       },
       {
         "label": "m128c_x5",
-        "spec": "m128c_x5=p:/workspace/kernels/128_5120_1152-m128c_x5-pruned.s:240:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "m128c_x5=p:/workspace/kernels/128_5120_1152-m128c_x5-attributed.s:240:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `five-way-split-k`: 5 splits, grid 240 (split 4 only stores its partials)",
         "sha256": "700314eb3b7c7ee960a53d7d1a85fb252a6b2924b6379eca800e7aa8a4b73938",
@@ -209,7 +225,7 @@
       },
       {
         "label": "m128c_po",
-        "spec": "m128c_po=p:/workspace/kernels/128_5120_1152-m128c_po-pruned.s:240:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "m128c_po=p:/workspace/kernels/128_5120_1152-m128c_po-attributed.s:240:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `output-store-hint`: plain BF16 output stores instead of non-temporal",
         "sha256": "91bfe7321a03a3d6b08ff5572ed71f9b50c6c88ea98c4e5511afef969e163634",
@@ -217,7 +233,7 @@
       },
       {
         "label": "m128c_ed",
-        "spec": "m128c_ed=p:/workspace/kernels/128_5120_1152-m128c_ed-pruned.s:240:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "m128c_ed=p:/workspace/kernels/128_5120_1152-m128c_ed-attributed.s:240:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `epilogue-trim`: output offsets computed before the K loop",
         "sha256": "c3bb2aa24fe689bac69414e43fabe575f5af96c4eda161278ad1e9961ed2038f",
@@ -225,7 +241,7 @@
       },
       {
         "label": "m128c_pq",
-        "spec": "m128c_pq=p:/workspace/kernels/128_5120_1152-m128c_pq-pruned.s:240:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "m128c_pq=p:/workspace/kernels/128_5120_1152-m128c_pq-attributed.s:240:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `pipelined-polls` (beyond FlyDSL): two poll batches in flight",
         "sha256": "6c552c135043da2542c833bbaa7200d4cf3238867adf51f2b0e4cc559aa56e75",
@@ -233,10 +249,10 @@
       },
       {
         "label": "old_final",
-        "spec": "old_final=p:/workspace/kernels/128_5120_1152-old_before_removal.s:240:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
+        "spec": "old_final=p:/workspace/kernels/128_5120_1152-eafad7f0-final.s:240:1073872912:sk=1152/128/5120/64/64/256/0/144,block=256,info0=0,arg.numWG=144",
         "kind": "hand-patched assembly",
         "description": "+ `pipelined-polls` (beyond FlyDSL): two poll batches in flight",
-        "sha256": "682b735f9e5762c8aff32c95ac4b4f9034c8945765a06333f443731e58122fe3",
+        "sha256": "6c552c135043da2542c833bbaa7200d4cf3238867adf51f2b0e4cc559aa56e75",
         "kernel_path": "kernels/m128c_pq.s"
       }
     ],
@@ -251,163 +267,175 @@
         "label": "initm128_tuned",
         "description": "`tuned-kernels`: MT32x32x512, 1 wave, PGR2, NTA0, WGM1, StreamK",
         "produced_by": "generated (TensileLite)",
-        "kernel_path": "kernels/128_5120_1152-initm128_tuned.s"
+        "kernel_path": "kernels/128_5120_1152-initm128_tuned-attributed.s"
       },
       {
         "label": "initm128_base",
-        "description": "Chain base, replaces the tuned kernel (`streamk-grid`): MT64x64x256, 4 waves, grid 144 (4-way split K), uniform summation order off",
+        "description": "Chain base (streamk-grid): generated MT64x64x256, 4 waves, grid 144, four-way split K; PGR1 one tile ahead, two LDS buffers, PLR1, PostLoopStoreInNll=1",
         "produced_by": "generated (TensileLite) + runtime setting",
-        "kernel_path": "kernels/128_5120_1152-initm128_base.s"
+        "kernel_path": "kernels/128_5120_1152-initm128_base-attributed.s"
       },
       {
         "label": "initm128_reduce",
-        "description": "+ `last-arrival-splitk`: split-K reduction",
+        "description": "last-arrival-splitk: replace the split-K reducer; native generated PGR1 one-tile-ahead loop, two LDS buffers, PLR1 and partial publication retained",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-initm128_reduce-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-initm128_reduce-attributed.s"
+      },
+      {
+        "label": "initm128_ring3one",
+        "description": "lds-ring: three 33792-byte LDS stages with one-tile global distance; replace the loop while retaining native PLR1, spread load atoms and the preceding reducer",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_5120_1152-initm128_ring3one-attributed.s"
+      },
+      {
+        "label": "initm128_look2",
+        "description": "prefetch-lookahead: two K tiles ahead in the preceding three-stage ring; add the second initial request and retain the ring and reducer",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/128_5120_1152-initm128_look2-attributed.s"
       },
       {
         "label": "initm128_parallel",
         "description": "+ `parallel-reload`: all 4 partials reloaded at once",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-initm128_parallel-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-initm128_parallel-attributed.s"
       },
       {
         "label": "initm128_fast",
         "description": "+ `prologue-trim`: fewer run-time divisions, scalar XCD remap, address setup after the first loads",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-initm128_fast-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-initm128_fast-attributed.s"
       },
       {
         "label": "initm128_lean",
         "description": "lean-epilogue: replace generic final-D store setup with direct stores in the fixed-split reducer; generated partial publication remains separate.",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-initm128_lean-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-initm128_lean-attributed.s"
       },
       {
         "label": "initm128_arrival",
         "description": "+ `arrival-signal`: each wave signals its own arrival, with no barrier (FlyDSL waits at a workgroup barrier and signals once per workgroup)",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-initm128_arrival-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-initm128_arrival-attributed.s"
       },
       {
         "label": "initm128_early",
         "description": "+ `early-partial-store`: partials stored at loop end, reload overlaps the post-loop setup",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-initm128_early-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-initm128_early-attributed.s"
       },
       {
         "label": "initm128_p",
         "description": "+ `AIHPBLAS-5998-preshuffle`: preshuffled weights (COL16_4R16)",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-initm128_p-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-initm128_p-attributed.s"
       },
       {
         "label": "initm128_special",
         "description": "+ `specialized-prologue`: compile-time tile/split map, first loads at entry, generic prologue skipped",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-initm128_special-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-initm128_special-attributed.s"
       },
       {
         "label": "initm128_xcd",
         "description": "+ `xcd-grouping`: a tile's splits on one XCD (grid 160)",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-initm128_xcd-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-initm128_xcd-attributed.s"
       },
       {
         "label": "k_loop_unroll4",
         "description": "k-loop-unroll4: all five split K tiles in straight-line code with constant stage addresses and exact waits; original wave-0 scale copies and epilogue retained",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-k_loop_unroll4-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-k_loop_unroll4-attributed.s"
       },
       {
         "label": "direct_epilogue_wave0",
         "description": "direct-epilogue-entry: full guarded launch entry and direct partial/reduction epilogue; retains unrolled K tiles and original wave-0 scale copies",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-direct_epilogue_wave0-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-direct_epilogue_wave0-attributed.s"
       },
       {
         "label": "m128b_sp",
         "description": "scale-distribution: per-tile scales split across four waves, sixteen lanes per wave; exact original direct fast-path source",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-m128b_sp-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-m128b_sp-attributed.s"
       },
       {
         "label": "m128b_pss",
         "description": "+ `partial-store-scope`: plain partial stores, device-scope arrival atomic (correct only with a tile's splits on one XCD)",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-m128b_pss-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-m128b_pss-attributed.s"
       },
       {
         "label": "m128b_kp",
         "description": "+ `kernarg-preload-loads` (beyond FlyDSL): weight K tiles 0 and 1 before the kernel-argument wait",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-m128b_kp-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-m128b_kp-attributed.s"
       },
       {
         "label": "entry_fill_only",
         "description": "entry-fill: activation/scale-first fill of the three LDS stages after two early weight requests; two-tile lookahead retained",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-entry_fill_only-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-entry_fill_only-attributed.s"
       },
       {
         "label": "m128b_spre",
         "description": "+ `scale-preload`: each split's scale panels loaded once into LDS",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-m128b_spre-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-m128b_spre-attributed.s"
       },
       {
         "label": "m128b_pk",
         "description": "+ `staged-packed-sum`: FlyDSL's reduction, each partial added as it lands with packed adds",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-m128b_pk-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-m128b_pk-attributed.s"
       },
       {
         "label": "m128b_own",
         "description": "+ `own-partial-in-registers` (beyond FlyDSL): the last split keeps its own partial in registers and reloads 3 instead of 4",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-m128b_own-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-m128b_own-attributed.s"
       },
       {
         "label": "m128b_pm",
         "description": "+ `weight-sharing-xcd-map` (beyond FlyDSL, whose map does the opposite): both token tiles of a weight block and all their splits on one XCD, grid 192",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-m128b_pm-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-m128b_pm-attributed.s"
       },
       {
         "label": "m128b_wd",
         "description": "+ `wide-output-store`: 16-byte BF16 stores, lanes l and l ^ 16 swap halves",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-m128b_wd-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-m128b_wd-attributed.s"
       },
       {
         "label": "m128c_xf",
         "description": "+ `data-flag-split-exchange` (beyond FlyDSL): no counters or atomics; split j reduces accumulator group j of every wave, the partials carry their own validity (stored as partial + 1, never 0) and readers poll the data",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-m128c_xf-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-m128c_xf-attributed.s"
       },
       {
         "label": "m128c_x5",
         "description": "+ `five-way-split-k`: 5 splits, grid 240 (split 4 only stores its partials)",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-m128c_x5-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-m128c_x5-attributed.s"
       },
       {
         "label": "m128c_po",
         "description": "+ `output-store-hint`: plain BF16 output stores instead of non-temporal",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-m128c_po-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-m128c_po-attributed.s"
       },
       {
         "label": "m128c_ed",
         "description": "+ `epilogue-trim`: output offsets computed before the K loop",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-m128c_ed-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-m128c_ed-attributed.s"
       },
       {
         "label": "m128c_pq",
         "description": "+ `pipelined-polls` (beyond FlyDSL): two poll batches in flight",
         "produced_by": "hand-patched assembly",
-        "kernel_path": "kernels/128_5120_1152-m128c_pq-pruned.s"
+        "kernel_path": "kernels/128_5120_1152-m128c_pq-attributed.s"
       }
     ],
     "sustained_required": false,

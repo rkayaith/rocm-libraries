@@ -1,0 +1,3588 @@
+[
+  {
+    "shape": "32_1280_4096",
+    "M": 4096,
+    "N": 32,
+    "K": 1280,
+    "findings": [
+      "Native tuned and generated unroll use two LDS buffers and two-tile global distance. The replacement lds-ring row changes storage to five fixed tile stages; it still initially issues tiles 0 and 1 and refills tile 2 under tile 0 MFMAs.",
+      "The five-stage depth belongs only to lds-ring. No other replacement row silently deepens it. activation-lookahead separately changes activation distance from two to three; prefetch-lookahead separately widens weights to all five K tiles.",
+      "kernarg-preload-loads and entry-fill move requests at entry. They preserve the two-tile steady weight schedule until the explicit prefetch-lookahead row. The emitter annotation la=3 is not the observed activation distance before activation-lookahead. Allocation reductions at scale-preload and preshuffle-to-registers remove scale/weight storage; the activation ring depth stays five."
+    ],
+    "undocumented_stage_or_distance_transitions": [],
+    "rows": [
+      {
+        "label": "tuned",
+        "optimization": "tuned-kernels",
+        "source": "kernels/32_1280_4096-tuned.s",
+        "sha256": "7111ba379f6d434ba56a012b85944c030125803d57f878b644e38f02657d2cee",
+        "schedule": {
+          "lds_operand_stages": 2,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          }
+        ]
+      },
+      {
+        "label": "miarchvgpr_generated",
+        "optimization": "MIArchVgpr",
+        "source": "kernels/32_1280_4096-miarchvgpr_generated.s",
+        "sha256": "09f4deb81fbe2974b6549a955f3cee60c2fa9f06e83af14a051a02cedccffcbc",
+        "schedule": {
+          "lds_operand_stages": 2,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          }
+        ]
+      },
+      {
+        "label": "specialized_generated",
+        "optimization": "specialized-prologue",
+        "source": "kernels/32_1280_4096-specialized_generated.s",
+        "sha256": "8d1e58d21217136405a11b236d9c8ac549dd2666c97fe175382cdee7401a108d",
+        "schedule": {
+          "lds_operand_stages": 2,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          }
+        ]
+      },
+      {
+        "label": "unroll_generated",
+        "optimization": "k-loop-unroll4 (full form)",
+        "source": "kernels/32_1280_4096-unroll_generated.s",
+        "sha256": "08a958b5e09071e236231145db0b262f4740b69084acedfc066ef32878cfd084",
+        "schedule": {
+          "lds_operand_stages": 2,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          }
+        ]
+      },
+      {
+        "label": "ring_step",
+        "optimization": "lds-ring",
+        "source": "kernels/32_1280_4096-ring_step.s",
+        "sha256": "97abee83229a89750d90bc2984db69ba8f47d67b1cde5117023f1ec0a659004e",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 703,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 728,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 828,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 753,
+            "text": "/* weights K tile 0 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 772,
+            "text": "/* weights K tile 1 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 854,
+            "text": "/* weights K tile 2 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 862,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: waves=2 pre=0 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=0 sp=0 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hpo"
+          }
+        ]
+      },
+      {
+        "label": "kernarg_loads",
+        "optimization": "kernarg-preload-loads",
+        "source": "kernels/32_1280_4096-kernarg_loads.s",
+        "sha256": "52df6ec1b1190705e4c35783abe2a9ac58f07710046aaf30cc2268187ebfaf8e",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 760,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 785,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 847,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 589,
+            "text": "/* weights K tile 0 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 608,
+            "text": "/* weights K tile 1 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 627,
+            "text": "/* weights K tile 2 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 861,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=0 sp=0 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= he"
+          }
+        ]
+      },
+      {
+        "label": "compact",
+        "optimization": "AIHPBLAS-5999-compact-scales",
+        "source": "kernels/32_1280_4096-compact.s",
+        "sha256": "ceab406a2dac4712462a84599cf781575b82fe25cd239e278dca42f395140f46",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 772,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 792,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 847,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 589,
+            "text": "/* weights K tile 0 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 608,
+            "text": "/* weights K tile 1 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 627,
+            "text": "/* weights K tile 2 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 861,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=0 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= he"
+          }
+        ]
+      },
+      {
+        "label": "scales",
+        "optimization": "scale-preload",
+        "source": "kernels/32_1280_4096-scales.s",
+        "sha256": "c092db96c59ca0685f604f90143e8b5bb43eb357d25e57323e159cbcd887900b",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 783,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 798,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 846,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 589,
+            "text": "/* weights K tile 0 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 608,
+            "text": "/* weights K tile 1 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 627,
+            "text": "/* weights K tile 2 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 857,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb= bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= he"
+          }
+        ]
+      },
+      {
+        "label": "no_entry_activation",
+        "optimization": "activation-lookahead",
+        "source": "kernels/32_1280_4096-no_entry_activation.s",
+        "sha256": "1931d5d48413f0e4122b5d5d0a91cd3f3f26269ae091602ddbb9c72d9eee7164",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 783,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 798,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 813,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 589,
+            "text": "/* weights K tile 0 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 608,
+            "text": "/* weights K tile 1 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 627,
+            "text": "/* weights K tile 2 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 872,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hp"
+          }
+        ]
+      },
+      {
+        "label": "no_entry_allcu",
+        "optimization": "all-cu-tile",
+        "source": "kernels/32_1280_4096-no_entry_allcu.s",
+        "sha256": "ce9b0e0aec8fe7ec5db3fcbf47fcd3822ef90628327cec558b8fc56a386b99f6",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 446,
+            "text": ".set LdsOneBlockSize, 12800"
+          },
+          {
+            "line": 787,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 814,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 841,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 591,
+            "text": "/* weights K tile 0 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 610,
+            "text": "/* weights K tile 1 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 629,
+            "text": "/* weights K tile 2 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 920,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 527,
+            "text": "/* ===== s5120 fast path: waves=1 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hp"
+          }
+        ]
+      },
+      {
+        "label": "onewave_store_hint",
+        "optimization": "output-store-hint",
+        "source": "kernels/32_1280_4096-onewave_store_hint.s",
+        "sha256": "f731d6b1a6b74fb028169ec34d060580b465a99f5ca124b3ff452bf6d9f350f1",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 446,
+            "text": ".set LdsOneBlockSize, 12800"
+          },
+          {
+            "line": 787,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 814,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 841,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 591,
+            "text": "/* weights K tile 0 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 610,
+            "text": "/* weights K tile 1 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 629,
+            "text": "/* weights K tile 2 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 920,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 527,
+            "text": "/* ===== s5120 fast path: waves=1 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help="
+          }
+        ]
+      },
+      {
+        "label": "preshuffle_lds",
+        "optimization": "AIHPBLAS-5998-preshuffle",
+        "source": "kernels/32_1280_4096-preshuffle_lds.s",
+        "sha256": "329d5b8d60ebb4d63b25646a6a52b3df4a941d6b7d05cf89b78fc64bcbeb1b5e",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 446,
+            "text": ".set LdsOneBlockSize, 12800"
+          },
+          {
+            "line": 827,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 854,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 881,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 619,
+            "text": "/* weights K tile 0 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 642,
+            "text": "/* weights K tile 1 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 665,
+            "text": "/* weights K tile 2 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 960,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 527,
+            "text": "/* ===== s5120 fast path: waves=1 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help="
+          }
+        ]
+      },
+      {
+        "label": "no_entry_register_weights",
+        "optimization": "preshuffle-to-registers",
+        "source": "kernels/32_1280_4096-no_entry_register_weights.s",
+        "sha256": "be5ecafca611b8987febf984a25fb034b093fb2db58853030477ef9be5bfd2c6",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 446,
+            "text": ".set LdsOneBlockSize, 12800"
+          },
+          {
+            "line": 726,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 753,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 780,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 566,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 573,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 580,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 851,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 527,
+            "text": "/* ===== s5120 fast path: waves=1 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help="
+          }
+        ]
+      },
+      {
+        "label": "mfma_interleave",
+        "optimization": "mfma-lds-interleave",
+        "source": "kernels/32_1280_4096-mfma_interleave.s",
+        "sha256": "e34c78dffd7918d513f2dbfb96436b80737d53490c2d95cc6bca099bc3697929",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 446,
+            "text": ".set LdsOneBlockSize, 12800"
+          },
+          {
+            "line": 726,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 753,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 780,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 566,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 573,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 580,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 852,
+            "text": "s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 527,
+            "text": "/* ===== s5120 fast path: waves=1 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=1 xpf=0 xpfs=1 units= grid= help="
+          }
+        ]
+      },
+      {
+        "label": "cross_prefetch",
+        "optimization": "cross-tile-lds-prefetch",
+        "source": "kernels/32_1280_4096-cross_prefetch.s",
+        "sha256": "b08fe757727333c4460f608de55abb888dc8d15617aa067ee1d22a8838971b1c",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 446,
+            "text": ".set LdsOneBlockSize, 12800"
+          },
+          {
+            "line": 726,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 753,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 780,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 566,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 573,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 580,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 852,
+            "text": "s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 527,
+            "text": "/* ===== s5120 fast path: waves=1 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=1 xpf=0 xpfs=1 units= grid= help="
+          }
+        ]
+      },
+      {
+        "label": "aligned_scale_hoist",
+        "optimization": "aligned-scale-reads",
+        "source": "kernels/32_1280_4096-aligned_scale_hoist.s",
+        "sha256": "0981e14ca32ed1d6eb3b44a37d3f3497013303a746a2e50895aac24547dfb0b7",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 446,
+            "text": ".set LdsOneBlockSize, 12800"
+          },
+          {
+            "line": 729,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 756,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 783,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 566,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 573,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 580,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 851,
+            "text": "s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 527,
+            "text": "/* ===== s5120 fast path: waves=1 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=1 xpf=0 xpfs=1 units= grid= help="
+          }
+        ]
+      },
+      {
+        "label": "lean_epilogue",
+        "optimization": "specialized-epilogue",
+        "source": "kernels/32_1280_4096-lean_epilogue.s",
+        "sha256": "565e6fe6f5d8f10fd82c94a9847d88ac83f73a9325e26e44766369d14c6c612e",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 446,
+            "text": ".set LdsOneBlockSize, 12800"
+          },
+          {
+            "line": 729,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 756,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 783,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 566,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 573,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 580,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 851,
+            "text": "s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 527,
+            "text": "/* ===== s5120 fast path: waves=1 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=1 xpf=0 xpfs=1 units= grid= help="
+          }
+        ]
+      },
+      {
+        "label": "entry_fill",
+        "optimization": "entry-fill",
+        "source": "kernels/32_1280_4096-entry_fill.s",
+        "sha256": "250847b68c6aaccc9180678008af05d5974e8213c07d25b1f0807f0e9ec50401",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 446,
+            "text": ".set LdsOneBlockSize, 12800"
+          },
+          {
+            "line": 722,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 749,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 776,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 566,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 573,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 823,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 845,
+            "text": "s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 527,
+            "text": "/* ===== s5120 fast path: du=256 waves=1 pre=2 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord=P+B0+B1+A2+A3+B2+A4 dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=1 xpf=0"
+          }
+        ]
+      },
+      {
+        "label": "weight_window",
+        "optimization": "prefetch-lookahead",
+        "source": "kernels/32_1280_4096-weight_window.s",
+        "sha256": "c715f238c70112817394ab198488ad0ba24c77c44e96a674c4be713c3ebcb5df",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 4,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 446,
+            "text": ".set LdsOneBlockSize, 12800"
+          },
+          {
+            "line": 722,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 749,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 790,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 566,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 573,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 776,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 865,
+            "text": "s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 527,
+            "text": "/* ===== s5120 fast path: du=256 waves=1 pre=2 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord=P+B0+B1+A2+A3+B2+A4 dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=1 xpf=0"
+          }
+        ]
+      },
+      {
+        "label": "epilogue_trim_final",
+        "optimization": "epilogue-trim",
+        "source": "kernels/32_1280_4096-epilogue_trim_final.s",
+        "sha256": "dc0c7ecde6426cbbd1f6e35366ab56930a3274056a2ea1e5cf2a2126a637a082",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 4,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 446,
+            "text": ".set LdsOneBlockSize, 12800"
+          },
+          {
+            "line": 714,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 741,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 782,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 566,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 573,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 768,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 857,
+            "text": "s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 527,
+            "text": "/* ===== s5120 fast path: du=256 waves=1 pre=2 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=plain a1=1 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord=P+B0+B1+A2+A3+B2+A4 dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=1 xpf=0"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "shape": "32_1280_8192",
+    "M": 8192,
+    "N": 32,
+    "K": 1280,
+    "findings": [
+      "Native tuned and generated unroll use two LDS buffers and two-tile global distance. The replacement lds-ring row changes storage to five fixed tile stages; it still initially issues tiles 0 and 1 and refills tile 2 under tile 0 MFMAs.",
+      "The five-stage depth belongs only to lds-ring. No other replacement row silently deepens it. activation-lookahead separately changes activation distance from two to three; prefetch-lookahead separately widens weights to all five K tiles.",
+      "kernarg-preload-loads and entry-fill move requests at entry. They preserve the two-tile steady weight schedule until the explicit prefetch-lookahead row. The emitter annotation la=3 is not the observed activation distance before activation-lookahead. Allocation reductions at scale-preload and preshuffle-to-registers remove scale/weight storage; the activation ring depth stays five."
+    ],
+    "undocumented_stage_or_distance_transitions": [],
+    "rows": [
+      {
+        "label": "tuned",
+        "optimization": "tuned-kernels",
+        "source": "kernels/32_1280_8192-tuned.s",
+        "sha256": "7111ba379f6d434ba56a012b85944c030125803d57f878b644e38f02657d2cee",
+        "schedule": {
+          "lds_operand_stages": 2,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          }
+        ]
+      },
+      {
+        "label": "miarchvgpr_generated",
+        "optimization": "MIArchVgpr",
+        "source": "kernels/32_1280_8192-miarchvgpr_generated.s",
+        "sha256": "09f4deb81fbe2974b6549a955f3cee60c2fa9f06e83af14a051a02cedccffcbc",
+        "schedule": {
+          "lds_operand_stages": 2,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          }
+        ]
+      },
+      {
+        "label": "specialized_generated",
+        "optimization": "specialized-prologue",
+        "source": "kernels/32_1280_8192-specialized_generated.s",
+        "sha256": "09afcff8e666692f62ce0960cd9c77e086841a4f45101df05f37e3fdc88396b8",
+        "schedule": {
+          "lds_operand_stages": 2,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          }
+        ]
+      },
+      {
+        "label": "unroll_generated",
+        "optimization": "k-loop-unroll4 (full form)",
+        "source": "kernels/32_1280_8192-unroll_generated.s",
+        "sha256": "12ff0356da8cbb42c2852cbff421673f98d8d2acd0b74d24d5eccdb6adda6cdc",
+        "schedule": {
+          "lds_operand_stages": 2,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          }
+        ]
+      },
+      {
+        "label": "core_ring_step",
+        "optimization": "lds-ring",
+        "source": "kernels/32_1280_8192-core_ring_step.s",
+        "sha256": "e62bff55e278455eb05a2eafd56ac8a34f0eccdbc3b107d4b4c85e72d88dc7ce",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 711,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 736,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 836,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 761,
+            "text": "/* weights K tile 0 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 780,
+            "text": "/* weights K tile 1 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 862,
+            "text": "/* weights K tile 2 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 870,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: waves=2 pre=0 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=0 sp=0 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=8192 k=1280 nb=5 lb=2 bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hp"
+          }
+        ]
+      },
+      {
+        "label": "core_kernarg_loads",
+        "optimization": "kernarg-preload-loads",
+        "source": "kernels/32_1280_8192-core_kernarg_loads.s",
+        "sha256": "37edf9cfd6ed9c4c1d3017a7b37cfdd0dec0e13e9dd07b9b60749d30b5f33fe2",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 768,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 793,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 855,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 589,
+            "text": "/* weights K tile 0 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 608,
+            "text": "/* weights K tile 1 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 627,
+            "text": "/* weights K tile 2 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 869,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=0 sp=0 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb=2 bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= h"
+          }
+        ]
+      },
+      {
+        "label": "core_compact",
+        "optimization": "AIHPBLAS-5999-compact-scales",
+        "source": "kernels/32_1280_8192-core_compact.s",
+        "sha256": "b8fa7317c08d6544dfb32a327197821bf55aec943739033ce60d579b0e4bd17d",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 780,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 800,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 855,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 589,
+            "text": "/* weights K tile 0 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 608,
+            "text": "/* weights K tile 1 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 627,
+            "text": "/* weights K tile 2 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 869,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=0 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb=2 bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= h"
+          }
+        ]
+      },
+      {
+        "label": "core_scales",
+        "optimization": "scale-preload",
+        "source": "kernels/32_1280_8192-core_scales.s",
+        "sha256": "425aefcbd155b11cb23813e48222b498165d6125e17945a2c059b8b550976d28",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 791,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 806,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 854,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 589,
+            "text": "/* weights K tile 0 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 608,
+            "text": "/* weights K tile 1 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 627,
+            "text": "/* weights K tile 2 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 865,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: du=256 waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=4096 k=1280 nb=5 lb=2 bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= h"
+          }
+        ]
+      },
+      {
+        "label": "core_preshuffle_lds",
+        "optimization": "AIHPBLAS-5998-preshuffle",
+        "source": "kernels/32_1280_8192-core_preshuffle_lds.s",
+        "sha256": "b13cdf271a26c954b113a04eaf326dceaba5226d4a1614757216589274dc1596",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 831,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 846,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 894,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 617,
+            "text": "/* weights K tile 0 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 640,
+            "text": "/* weights K tile 1 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 663,
+            "text": "/* weights K tile 2 -> LDS, generated row-major DTL */"
+          },
+          {
+            "line": 905,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=8192 k=1280 nb=5 lb=2 bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hp"
+          }
+        ]
+      },
+      {
+        "label": "core_no_entry_register_weights",
+        "optimization": "preshuffle-to-registers",
+        "source": "kernels/32_1280_8192-core_no_entry_register_weights.s",
+        "sha256": "1f85999f6cbea4da9a667946b9de40317bcaddfb7102e2c14077f535cbcc026d",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 731,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 746,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 786,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 565,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 572,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 579,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 797,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=8192 k=1280 nb=5 lb=2 bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hp"
+          }
+        ]
+      },
+      {
+        "label": "activation_lookahead",
+        "optimization": "activation-lookahead",
+        "source": "kernels/32_1280_8192-activation_lookahead.s",
+        "sha256": "5633f4a3d459c97982a616eebd879c5a28a05da617dcef372ce03525f2c74577",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 731,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 746,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 761,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 565,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 572,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 579,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 812,
+            "text": "s_waitcnt lgkmcnt(0) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=8192 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=0 xpf=0 xpfs=1 units= grid= help= hp"
+          }
+        ]
+      },
+      {
+        "label": "mfma_interleave",
+        "optimization": "mfma-lds-interleave",
+        "source": "kernels/32_1280_8192-mfma_interleave.s",
+        "sha256": "74a9bdbe874ddd5e3877755a69028dddca3de2d5c83c005348fa1538226d9a3f",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 731,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 746,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 761,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 565,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 572,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 579,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 813,
+            "text": "s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=8192 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=0 lgp=1 xpf=0 xpfs=1 units= grid= help= hp"
+          }
+        ]
+      },
+      {
+        "label": "cross_prefetch",
+        "optimization": "cross-tile-lds-prefetch",
+        "source": "kernels/32_1280_8192-cross_prefetch.s",
+        "sha256": "ca9a4fce3d591f8d9f91e9302f4801dbcb3075ec9093b63f6d18b8bf39581ba8",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 731,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 746,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 761,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 565,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 572,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 579,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 813,
+            "text": "s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=8192 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=1 xpf=0 xpfs=1 units= grid= help= hp"
+          }
+        ]
+      },
+      {
+        "label": "aligned_scale_hoist",
+        "optimization": "aligned-scale-reads",
+        "source": "kernels/32_1280_8192-aligned_scale_hoist.s",
+        "sha256": "59f38651fc8fc3c999837c585ed3d821c4a92a7225a5b63d86e2d8352e375fd4",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 734,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 749,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 764,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 565,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 572,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 579,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 812,
+            "text": "s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=8192 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=1 xpf=0 xpfs=1 units= grid= help= hp"
+          }
+        ]
+      },
+      {
+        "label": "specialized_epilogue",
+        "optimization": "specialized-epilogue",
+        "source": "kernels/32_1280_8192-specialized_epilogue.s",
+        "sha256": "fe8e7713b1dcdd788b5f8f42b6ace320fe17a3ac201c3df3b6c6277a275f9665",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 734,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 749,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 764,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 565,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 572,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 579,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 812,
+            "text": "s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: waves=2 pre=3 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord= dno= m=8192 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=1 xpf=0 xpfs=1 units= grid= help= hp"
+          }
+        ]
+      },
+      {
+        "label": "entry_fill",
+        "optimization": "entry-fill",
+        "source": "kernels/32_1280_8192-entry_fill.s",
+        "sha256": "5b7ed4eaa6fca924f423feb3e0270ae2f5181b315edc78d53444e3b51ce9b865",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 727,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 742,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 757,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 565,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 572,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 793,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 809,
+            "text": "s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: du=256 waves=2 pre=2 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord=P+B0+B1+A2+A3+B2+A4 dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=1 xpf=0 xp"
+          }
+        ]
+      },
+      {
+        "label": "weight_window",
+        "optimization": "prefetch-lookahead",
+        "source": "kernels/32_1280_8192-weight_window.s",
+        "sha256": "7fd19ab6d3df2ab95b245a6407655374a21c1cb0987c5e40d396703a6de315b7",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 4,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 727,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 749,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 771,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 565,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 572,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 742,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 826,
+            "text": "s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: du=256 waves=2 pre=2 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=0 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord=P+B0+B1+A2+A3+B2+A4 dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=1 xpf=0 xp"
+          }
+        ]
+      },
+      {
+        "label": "epilogue_trim_final",
+        "optimization": "epilogue-trim",
+        "source": "kernels/32_1280_8192-epilogue_trim_final.s",
+        "sha256": "f52ce4432927f5f524750c27a3f9898437afb2664dd2dafc677b0314fb756254",
+        "schedule": {
+          "lds_operand_stages": 5,
+          "weight_steady_distance": 4,
+          "activation_steady_distance": 3
+        },
+        "evidence": [
+          {
+            "line": 445,
+            "text": ".set LdsOneBlockSize, 16896"
+          },
+          {
+            "line": 711,
+            "text": "/* B + scales K tile 0 -> stage 0 */"
+          },
+          {
+            "line": 733,
+            "text": "/* B + scales K tile 1 -> stage 1 */"
+          },
+          {
+            "line": 755,
+            "text": "/* B + scales K tile 2 -> stage 2 */"
+          },
+          {
+            "line": 565,
+            "text": "/* weights K tile 0 -> v[128:143] */"
+          },
+          {
+            "line": 572,
+            "text": "/* weights K tile 1 -> v[144:159] */"
+          },
+          {
+            "line": 726,
+            "text": "/* weights K tile 2 -> v[160:175] */"
+          },
+          {
+            "line": 810,
+            "text": "s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1"
+          },
+          {
+            "line": 525,
+            "text": "/* ===== s5120 fast path: du=256 waves=2 pre=2 la=3 post=a strict=1 force=0 neg= nops=1 aw=pre empty=0 lds= vg= preload=1 cs=1 sp=1 st=nt a1=1 vacc=1 wnt=1 bpre=0 bfirst=0 wpol=nt bpol= pa=0 ord=P+B0+B1+A2+A3+B2+A4 dno= m=4096 k=1280 nb=5 lb=3 bo=post stamp=0 ppre=0 pord= brot=0 lrp=1 lgp=1 xpf=0 xp"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "shape": "128_5120_1152",
+    "M": 1152,
+    "N": 128,
+    "K": 5120,
+    "findings": [
+      "Native PGR1 loop retained in last-arrival-splitk. Three-stage/one-tile replacement has its own lds-ring row. Two-tile distance has its own prefetch-lookahead row. All descendants retain that depth/distance.",
+      "PGR2 generator trial is valid but emits two XOR-swapped LDS buffers, not the requested three stages; option (b) selected. Tuned row is PGR2.",
+      "Early reducer ring templates now keep generated LR setup before first requests; prologue-trim introduces the later setup movement in its own row."
+    ],
+    "undocumented_stage_or_distance_transitions": [],
+    "rows": [
+      {
+        "label": "initm128_tuned",
+        "optimization": "tuned-kernels",
+        "source": "kernels/128_5120_1152-initm128_tuned-attributed.s",
+        "sha256": "3017fe50df691a164417efa2f96ac807ab5c4d0cac2f7d27cd7d7b8c94117ee2",
+        "schedule": {
+          "lds_operand_stages": 2,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": []
+      },
+      {
+        "label": "initm128_base",
+        "optimization": "Chain base (streamk-grid)",
+        "source": "kernels/128_5120_1152-initm128_base-attributed.s",
+        "sha256": "d2b70875d6a39e098035ebe0f7c9fd0d892525219fb4b071d57c5755e8c6d6eb",
+        "schedule": {
+          "lds_operand_stages": 2,
+          "weight_steady_distance": 1,
+          "activation_steady_distance": 1
+        },
+        "evidence": []
+      },
+      {
+        "label": "initm128_reduce",
+        "optimization": "last-arrival-splitk",
+        "source": "kernels/128_5120_1152-initm128_reduce-attributed.s",
+        "sha256": "3abc5f6774e7da1b2dea9020bc390fe8ef6e7c19b0a0b3224e1252689723ca66",
+        "schedule": {
+          "lds_operand_stages": 2,
+          "weight_steady_distance": 1,
+          "activation_steady_distance": 1
+        },
+        "evidence": []
+      },
+      {
+        "label": "initm128_ring3one",
+        "optimization": "lds-ring",
+        "source": "kernels/128_5120_1152-initm128_ring3one-attributed.s",
+        "sha256": "ab396f159b33cfb769e411048fe61823150977b8197ba032e198b5ca1d6e087a",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 1,
+          "activation_steady_distance": 1
+        },
+        "evidence": [
+          {
+            "line": 2248,
+            "text": "/* ===== t128 ring hack: 3p1i ===== */"
+          },
+          {
+            "line": 2274,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 2343,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 1 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 2419,
+            "text": "s_waitcnt vmcnt(0) // native next-half availability"
+          }
+        ]
+      },
+      {
+        "label": "initm128_look2",
+        "optimization": "prefetch-lookahead",
+        "source": "kernels/128_5120_1152-initm128_look2-attributed.s",
+        "sha256": "4aa5e26ad99b77febb54ac2f5278625d4c874db97bc488fe141c86d9c772a288",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 2248,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 2274,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 2322,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2393,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 2469,
+            "text": "s_waitcnt vmcnt(0) // native next-half availability"
+          }
+        ]
+      },
+      {
+        "label": "initm128_parallel",
+        "optimization": "parallel-reload",
+        "source": "kernels/128_5120_1152-initm128_parallel-attributed.s",
+        "sha256": "c36a61a81037c7fcfe568998d7580d2549c046819bded2e9dc2afe0524967b3f",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 2248,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 2274,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 2322,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2393,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 2469,
+            "text": "s_waitcnt vmcnt(0) // native next-half availability"
+          }
+        ]
+      },
+      {
+        "label": "initm128_fast",
+        "optimization": "prologue-trim",
+        "source": "kernels/128_5120_1152-initm128_fast-attributed.s",
+        "sha256": "a7d5a59b98310ce812f15bfc585408092ff529a1e51c7e393e0c63a50d500732",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 2242,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 2252,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 2300,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2456,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 2532,
+            "text": "s_waitcnt vmcnt(0) // native next-half availability"
+          }
+        ]
+      },
+      {
+        "label": "initm128_lean",
+        "optimization": "lean-epilogue",
+        "source": "kernels/128_5120_1152-initm128_lean-attributed.s",
+        "sha256": "805aa666966a3210c61caaf7d47fbfa1e0fd9fab7e25071beb60d0a646e2d939",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 2242,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 2252,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 2300,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2456,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 2532,
+            "text": "s_waitcnt vmcnt(0) // native next-half availability"
+          }
+        ]
+      },
+      {
+        "label": "initm128_arrival",
+        "optimization": "arrival-signal",
+        "source": "kernels/128_5120_1152-initm128_arrival-attributed.s",
+        "sha256": "c5154a6260404dd476265025b823c97965ea1972e46a6f0b89ef97d218b8bcf5",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 2242,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 2252,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 2300,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2456,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 2532,
+            "text": "s_waitcnt vmcnt(0) // native next-half availability"
+          }
+        ]
+      },
+      {
+        "label": "initm128_early",
+        "optimization": "early-partial-store",
+        "source": "kernels/128_5120_1152-initm128_early-attributed.s",
+        "sha256": "4ea825c14e859d431bf2f4f560d3b725404c409950dd27e1ab7a61206d95ff88",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 2242,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 2252,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 2300,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2456,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 2532,
+            "text": "s_waitcnt vmcnt(0) // native next-half availability"
+          }
+        ]
+      },
+      {
+        "label": "initm128_p",
+        "optimization": "AIHPBLAS-5998-preshuffle",
+        "source": "kernels/128_5120_1152-initm128_p-attributed.s",
+        "sha256": "e4cc2daee998abb3a4dc008f6a5f094d5b7559b86b57a48ba11bca237238d162",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 2242,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 2260,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 2308,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2468,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 2544,
+            "text": "s_waitcnt vmcnt(0) // native next-half availability"
+          }
+        ]
+      },
+      {
+        "label": "initm128_special",
+        "optimization": "specialized-prologue",
+        "source": "kernels/128_5120_1152-initm128_special-attributed.s",
+        "sha256": "a65d455ec84d194f8daa973de185e3f54821fac03ac9426381df51d680bf467a",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 2571,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 2630,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 2678,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2838,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 2914,
+            "text": "s_waitcnt vmcnt(0) // native next-half availability"
+          }
+        ]
+      },
+      {
+        "label": "initm128_xcd",
+        "optimization": "xcd-grouping",
+        "source": "kernels/128_5120_1152-initm128_xcd-attributed.s",
+        "sha256": "44ede59b0a3195be0c896dcedae714a198237e3e93f0818767030c58fd5d30f7",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 2575,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 2634,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 2682,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2842,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 2918,
+            "text": "s_waitcnt vmcnt(0) // native next-half availability"
+          }
+        ]
+      },
+      {
+        "label": "k_loop_unroll4",
+        "optimization": "k-loop-unroll4",
+        "source": "kernels/128_5120_1152-k_loop_unroll4-attributed.s",
+        "sha256": "141708c5165abc30f965d66ccab8e0d56334a58c7043c09255596a8a2f5ec1d1",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 2573,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 2632,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 2680,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3199,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 2900,
+            "text": "s_waitcnt vmcnt(10) // native next-half availability"
+          }
+        ]
+      },
+      {
+        "label": "direct_epilogue_wave0",
+        "optimization": "direct-epilogue-entry",
+        "source": "kernels/128_5120_1152-direct_epilogue_wave0-attributed.s",
+        "sha256": "c19c02625f96f14a30e4af76b66262dd9f305f6ef891dc02679d9085e8522554",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3428,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3487,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3535,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3676,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 945,
+            "text": "s_waitcnt vmcnt(8) // native next-half availability"
+          },
+          {
+            "line": 893,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 909,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      },
+      {
+        "label": "m128b_sp",
+        "optimization": "scale-distribution",
+        "source": "kernels/128_5120_1152-m128b_sp-attributed.s",
+        "sha256": "9c55ce0ced193a189ed05bcbcf2fbd7d2a42671325e630572b7e1999d8410ea3",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3347,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3406,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3454,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3595,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 900,
+            "text": "s_waitcnt vmcnt(9) // native next-half availability"
+          },
+          {
+            "line": 856,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 872,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      },
+      {
+        "label": "m128b_pss",
+        "optimization": "partial-store-scope",
+        "source": "kernels/128_5120_1152-m128b_pss-attributed.s",
+        "sha256": "0ef56320963091c2f94d7ebb1a0e5714a1fbc629a0d0c2349be8fe5c6e6884e9",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3347,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3406,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3454,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3595,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 900,
+            "text": "s_waitcnt vmcnt(9) // native next-half availability"
+          },
+          {
+            "line": 856,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 872,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      },
+      {
+        "label": "m128b_kp",
+        "optimization": "kernarg-preload-loads (beyond FlyDSL)",
+        "source": "kernels/128_5120_1152-m128b_kp-attributed.s",
+        "sha256": "268388adc02a67530ade3ef66521980e2f1626bdf8c1069a6101c7643d8d87cb",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3347,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3406,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3454,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3595,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 900,
+            "text": "s_waitcnt vmcnt(9) // native next-half availability"
+          },
+          {
+            "line": 856,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 872,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      },
+      {
+        "label": "entry_fill_only",
+        "optimization": "entry-fill",
+        "source": "kernels/128_5120_1152-entry_fill_only-attributed.s",
+        "sha256": "54014096ba610b804193e50f687813ea27f6860c62c58ae9db3b41e8f8267f2d",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3348,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3407,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3455,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3596,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 900,
+            "text": "s_waitcnt vmcnt(9) // native next-half availability"
+          },
+          {
+            "line": 837,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 814,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      },
+      {
+        "label": "m128b_spre",
+        "optimization": "scale-preload",
+        "source": "kernels/128_5120_1152-m128b_spre-attributed.s",
+        "sha256": "eb6e78b9a41df30dc632cffc9ae98c0a22949bae6a06d8e00309c539001e09c7",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3333,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3392,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3440,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3581,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 902,
+            "text": "s_waitcnt vmcnt(8) // native next-half availability"
+          },
+          {
+            "line": 839,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 824,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      },
+      {
+        "label": "m128b_pk",
+        "optimization": "staged-packed-sum",
+        "source": "kernels/128_5120_1152-m128b_pk-attributed.s",
+        "sha256": "116ecd2deef65588c08e684625f505c4832151a62bb7acea3c4a0e7aaf6f18a8",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3295,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3354,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3402,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3543,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 902,
+            "text": "s_waitcnt vmcnt(8) // native next-half availability"
+          },
+          {
+            "line": 839,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 824,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      },
+      {
+        "label": "m128b_own",
+        "optimization": "own-partial-in-registers (beyond FlyDSL)",
+        "source": "kernels/128_5120_1152-m128b_own-attributed.s",
+        "sha256": "e728229ebde9c8323f5beb21ce8f93d3572e847621aaddbab261097c4f79edda",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3455,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3514,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3562,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3703,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 902,
+            "text": "s_waitcnt vmcnt(8) // native next-half availability"
+          },
+          {
+            "line": 839,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 824,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      },
+      {
+        "label": "m128b_pm",
+        "optimization": "weight-sharing-xcd-map (beyond FlyDSL, whose map does the opposite)",
+        "source": "kernels/128_5120_1152-m128b_pm-attributed.s",
+        "sha256": "9c162e766be0f1a4695f175236177748a50da4f2376fe85dbd35e5197a26b285",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3461,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3520,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3568,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3709,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 908,
+            "text": "s_waitcnt vmcnt(8) // native next-half availability"
+          },
+          {
+            "line": 845,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 830,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      },
+      {
+        "label": "m128b_wd",
+        "optimization": "wide-output-store",
+        "source": "kernels/128_5120_1152-m128b_wd-attributed.s",
+        "sha256": "a217c0a5b8e618a3fcd5066c12dd6c1231602ae13b527578c00b12da919edd62",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3483,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3542,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3590,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3731,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 908,
+            "text": "s_waitcnt vmcnt(8) // native next-half availability"
+          },
+          {
+            "line": 845,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 830,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      },
+      {
+        "label": "m128c_xf",
+        "optimization": "data-flag-split-exchange (beyond FlyDSL)",
+        "source": "kernels/128_5120_1152-m128c_xf-attributed.s",
+        "sha256": "0709d12159b2008109f5b48ea51051a85f5174233a393251f2f8deffdb8a807f",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3574,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3633,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3681,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3822,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 916,
+            "text": "s_waitcnt vmcnt(8) // native next-half availability"
+          },
+          {
+            "line": 853,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 838,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      },
+      {
+        "label": "m128c_x5",
+        "optimization": "five-way-split-k",
+        "source": "kernels/128_5120_1152-m128c_x5-attributed.s",
+        "sha256": "700314eb3b7c7ee960a53d7d1a85fb252a6b2924b6379eca800e7aa8a4b73938",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3563,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3622,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3670,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3811,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 900,
+            "text": "s_waitcnt vmcnt(8) // native next-half availability"
+          },
+          {
+            "line": 837,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 822,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      },
+      {
+        "label": "m128c_po",
+        "optimization": "output-store-hint",
+        "source": "kernels/128_5120_1152-m128c_po-attributed.s",
+        "sha256": "91bfe7321a03a3d6b08ff5572ed71f9b50c6c88ea98c4e5511afef969e163634",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3563,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3622,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3670,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3811,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 900,
+            "text": "s_waitcnt vmcnt(8) // native next-half availability"
+          },
+          {
+            "line": 837,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 822,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      },
+      {
+        "label": "m128c_ed",
+        "optimization": "epilogue-trim",
+        "source": "kernels/128_5120_1152-m128c_ed-attributed.s",
+        "sha256": "c3bb2aa24fe689bac69414e43fabe575f5af96c4eda161278ad1e9961ed2038f",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3564,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3623,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3671,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 3812,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 920,
+            "text": "s_waitcnt vmcnt(8) // native next-half availability"
+          },
+          {
+            "line": 837,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 822,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      },
+      {
+        "label": "m128c_pq",
+        "optimization": "pipelined-polls (beyond FlyDSL)",
+        "source": "kernels/128_5120_1152-m128c_pq-attributed.s",
+        "sha256": "6c552c135043da2542c833bbaa7200d4cf3238867adf51f2b0e4cc559aa56e75",
+        "schedule": {
+          "lds_operand_stages": 3,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 3872,
+            "text": "/* ===== t128 ring hack: 3p2i ===== */"
+          },
+          {
+            "line": 3931,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 3979,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 4120,
+            "text": "s_sub_u32 s59, s[sgprLoopCounterL], 2 // steady iterations (issue tile i+P)"
+          },
+          {
+            "line": 920,
+            "text": "s_waitcnt vmcnt(8) // native next-half availability"
+          },
+          {
+            "line": 837,
+            "text": "/* A2 (weights) -> stage 2 */"
+          },
+          {
+            "line": 822,
+            "text": "/* B2 (activations) -> stage 2 */"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "shape": "32_6144_25600",
+    "M": 25600,
+    "N": 32,
+    "K": 6144,
+    "findings": [
+      "Native PGR2 tuned row has two LDS buffers and two-tile distance. The named lds-ring replacement changes storage to three weight/four activation stages with the same two-tile distance.",
+      "preshuffle-to-registers changes weight delivery to three register buffers, preserving two-tile distance and four activation stages. prefetch-lookahead separately changes weights to three-tile distance/four register buffers.",
+      "activation-lookahead separately expands activations from four to six stages and from two to five tiles ahead. No other replacement row silently changes depth/distance. Resource metadata stays at its inherited maximum and must not be mistaken for live ring depth."
+    ],
+    "undocumented_stage_or_distance_transitions": [],
+    "rows": [
+      {
+        "label": "n25600_tuned",
+        "optimization": "tuned-kernels",
+        "source": "kernels/32_6144_25600-n25600_tuned-dual.s",
+        "sha256": "f20423e0ba7d2cf9ff76e3b92241970b3f2422f1078ac47e93a1c2403ec05a82",
+        "schedule": {
+          "lds_weight_stages": 2,
+          "weight_register_buffers": 0,
+          "activation_lds_stages": 2,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          }
+        ]
+      },
+      {
+        "label": "n25600_ring3",
+        "optimization": "lds-ring",
+        "source": "kernels/32_6144_25600-n25600_ring3-dual.s",
+        "sha256": "b4a38d168c4de0eadb87f367f9955cd73f524d26648d1a7fd4ce2a593b4a000d",
+        "schedule": {
+          "lds_weight_stages": 3,
+          "weight_register_buffers": 0,
+          "activation_lds_stages": 4,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2378,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 2438,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "n25600_pre",
+        "optimization": "AIHPBLAS-5998-preshuffle",
+        "source": "kernels/32_6144_25600-n25600_pre-dual.s",
+        "sha256": "3b66bab4c415d15274a9e1a3df20cfd2423a6dae7e850bbf8a016e06d06c7c4d",
+        "schedule": {
+          "lds_weight_stages": 3,
+          "weight_register_buffers": 0,
+          "activation_lds_stages": 4,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2388,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 2448,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "lds_k_loop_unroll4",
+        "optimization": "k-loop-unroll4",
+        "source": "kernels/32_6144_25600-lds_k_loop_unroll4-dual.s",
+        "sha256": "b378a2487f0c6587af0bc94703b3c5a983e22580d27891d312c52072f6f9c817",
+        "schedule": {
+          "lds_weight_stages": 3,
+          "weight_register_buffers": 0,
+          "activation_lds_stages": 4,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2388,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 2448,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "dtv_only",
+        "optimization": "preshuffle-to-registers",
+        "source": "kernels/32_6144_25600-dtv_only-dual.s",
+        "sha256": "0e5ca2e04b1407c8fc9c907c947f2c54f833085182264fc7b9c413cc01ec5d9f",
+        "schedule": {
+          "lds_weight_stages": 0,
+          "weight_register_buffers": 3,
+          "activation_lds_stages": 4,
+          "weight_steady_distance": 2,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 4366,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 4426,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2458,
+            "text": "/* DTV iteration 0 */"
+          },
+          {
+            "line": 2367,
+            "text": "/* ===== s25600 DTV fast path: P=2 NTILES=24 ===== */"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "n25600_dtv3",
+        "optimization": "prefetch-lookahead",
+        "source": "kernels/32_6144_25600-n25600_dtv3-dual.s",
+        "sha256": "8f76a26a0e852de8d4a386f303dff127a2442a64b49e38311d694086961df7b0",
+        "schedule": {
+          "lds_weight_stages": 0,
+          "weight_register_buffers": 4,
+          "activation_lds_stages": 4,
+          "weight_steady_distance": 3,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 4358,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 4418,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2490,
+            "text": "/* DTV iteration 0 */"
+          },
+          {
+            "line": 2367,
+            "text": "/* ===== s25600 DTV fast path: P=3 NTILES=24 ===== */"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "n25600_cs",
+        "optimization": "AIHPBLAS-5999-compact-scales",
+        "source": "kernels/32_6144_25600-n25600_cs-dual.s",
+        "sha256": "b2ddd636e69638d0d63628a9ba905811fe75906fba0d1e7b99daf22cb1bc21fd",
+        "schedule": {
+          "lds_weight_stages": 0,
+          "weight_register_buffers": 4,
+          "activation_lds_stages": 4,
+          "weight_steady_distance": 3,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 4502,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 4562,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2497,
+            "text": "/* DTV iteration 0 */"
+          },
+          {
+            "line": 2367,
+            "text": "/* ===== s25600 DTV fast path: P=3 NTILES=24 ===== */"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "n25600_dec",
+        "optimization": "decoupled-weight-waits",
+        "source": "kernels/32_6144_25600-n25600_dec-dual.s",
+        "sha256": "a1aeabf700c0f0fb9c86e5c793085057bb3bb595f2e905513bbebff8aebae867",
+        "schedule": {
+          "lds_weight_stages": 0,
+          "weight_register_buffers": 4,
+          "activation_lds_stages": 4,
+          "weight_steady_distance": 3,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 4456,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 4516,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 2493,
+            "text": "/* DTV iteration 0 */"
+          },
+          {
+            "line": 2367,
+            "text": "/* ===== s25600 DTV fast path: P=3 NTILES=24 ===== */"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2356,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "n25600_early",
+        "optimization": "prologue-trim",
+        "source": "kernels/32_6144_25600-n25600_early-dual.s",
+        "sha256": "659b9737bd53d4c0c780fef70cb36d8e3cf477085d1b0560de56449cc2b1b235",
+        "schedule": {
+          "lds_weight_stages": 0,
+          "weight_register_buffers": 4,
+          "activation_lds_stages": 4,
+          "weight_steady_distance": 3,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2406,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 4398,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 4458,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 593,
+            "text": "/* W tile 0 -> VGPR buffer 0 */"
+          },
+          {
+            "line": 604,
+            "text": "/* W tile 1 -> VGPR buffer 1 */"
+          },
+          {
+            "line": 615,
+            "text": "/* W tile 2 -> VGPR buffer 2 */"
+          },
+          {
+            "line": 2504,
+            "text": "/* DTV iteration 0 */"
+          },
+          {
+            "line": 2417,
+            "text": "/* ===== s25600 DTV fast path: P=3 NTILES=24 (fly.py early) ===== */"
+          },
+          {
+            "line": 2406,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2406,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "n25600_spre",
+        "optimization": "scale-preload",
+        "source": "kernels/32_6144_25600-n25600_spre-dual.s",
+        "sha256": "c2c9507088f241d47b19130688b4b222f54919eff043b1f90fd1ecdde61b3dda",
+        "schedule": {
+          "lds_weight_stages": 0,
+          "weight_register_buffers": 4,
+          "activation_lds_stages": 4,
+          "weight_steady_distance": 3,
+          "activation_steady_distance": 2
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2406,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 4374,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 4434,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 593,
+            "text": "/* W tile 0 -> VGPR buffer 0 */"
+          },
+          {
+            "line": 604,
+            "text": "/* W tile 1 -> VGPR buffer 1 */"
+          },
+          {
+            "line": 615,
+            "text": "/* W tile 2 -> VGPR buffer 2 */"
+          },
+          {
+            "line": 2519,
+            "text": "/* DTV iteration 0 */"
+          },
+          {
+            "line": 2417,
+            "text": "/* ===== s25600 DTV fast path: P=3 NTILES=24 (fly.py early spre) ===== */"
+          },
+          {
+            "line": 2406,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2406,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "n25600_look",
+        "optimization": "activation-lookahead",
+        "source": "kernels/32_6144_25600-n25600_look-dual.s",
+        "sha256": "d11e65ed5a97074243ffab14ce14b8f360a006fa8ff9323bc9677782c1d0cb12",
+        "schedule": {
+          "lds_weight_stages": 0,
+          "weight_register_buffers": 4,
+          "activation_lds_stages": 6,
+          "weight_steady_distance": 3,
+          "activation_steady_distance": 5
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2406,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 4382,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 4442,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 593,
+            "text": "/* W tile 0 -> VGPR buffer 0 */"
+          },
+          {
+            "line": 604,
+            "text": "/* W tile 1 -> VGPR buffer 1 */"
+          },
+          {
+            "line": 615,
+            "text": "/* W tile 2 -> VGPR buffer 2 */"
+          },
+          {
+            "line": 2539,
+            "text": "/* DTV iteration 0 */"
+          },
+          {
+            "line": 2417,
+            "text": "/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5) ===== */"
+          },
+          {
+            "line": 2406,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2406,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "n25600_wide",
+        "optimization": "whole-line-output-store",
+        "source": "kernels/32_6144_25600-n25600_wide-dual.s",
+        "sha256": "3d51ea8dfabfb66195ff6ce84bcf88c252ba80f4df8bef0ea7c60176af1d4568",
+        "schedule": {
+          "lds_weight_stages": 0,
+          "weight_register_buffers": 4,
+          "activation_lds_stages": 6,
+          "weight_steady_distance": 3,
+          "activation_steady_distance": 5
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2406,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 4254,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 4314,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 593,
+            "text": "/* W tile 0 -> VGPR buffer 0 */"
+          },
+          {
+            "line": 604,
+            "text": "/* W tile 1 -> VGPR buffer 1 */"
+          },
+          {
+            "line": 615,
+            "text": "/* W tile 2 -> VGPR buffer 2 */"
+          },
+          {
+            "line": 2539,
+            "text": "/* DTV iteration 0 */"
+          },
+          {
+            "line": 2417,
+            "text": "/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5 ord=fly pro=fly) ===== */"
+          },
+          {
+            "line": 2406,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2406,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "specialized_guarded_epilogue",
+        "optimization": "specialized-prologue",
+        "source": "kernels/32_6144_25600-specialized_guarded_epilogue-dual.s",
+        "sha256": "8cb637a008f2b77051158b5aa1c0557eb4fe10bf1bcc841e09482f5fca085825",
+        "schedule": {
+          "lds_weight_stages": 0,
+          "weight_register_buffers": 4,
+          "activation_lds_stages": 6,
+          "weight_steady_distance": 3,
+          "activation_steady_distance": 5
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 4365,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 4425,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 596,
+            "text": "/* W tile 0 -> VGPR buffer 0 */"
+          },
+          {
+            "line": 607,
+            "text": "/* W tile 1 -> VGPR buffer 1 */"
+          },
+          {
+            "line": 618,
+            "text": "/* W tile 2 -> VGPR buffer 2 */"
+          },
+          {
+            "line": 2646,
+            "text": "/* DTV iteration 0 */"
+          },
+          {
+            "line": 2524,
+            "text": "/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5 ord=fly pro=fly spro) ===== */"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "native_xcc8",
+        "optimization": "XCD-grouping",
+        "source": "kernels/32_6144_25600-native_xcc8-dual.s",
+        "sha256": "7b8005fe771d8588555b3f4b40293cf03590d631777eaf748f7c54ca358505c1",
+        "schedule": {
+          "lds_weight_stages": 0,
+          "weight_register_buffers": 4,
+          "activation_lds_stages": 6,
+          "weight_steady_distance": 3,
+          "activation_steady_distance": 5
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 4365,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 4425,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 596,
+            "text": "/* W tile 0 -> VGPR buffer 0 */"
+          },
+          {
+            "line": 607,
+            "text": "/* W tile 1 -> VGPR buffer 1 */"
+          },
+          {
+            "line": 618,
+            "text": "/* W tile 2 -> VGPR buffer 2 */"
+          },
+          {
+            "line": 2646,
+            "text": "/* DTV iteration 0 */"
+          },
+          {
+            "line": 2524,
+            "text": "/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5 ord=fly pro=fly spro) ===== */"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "plain_output_store",
+        "optimization": "output-store-hint",
+        "source": "kernels/32_6144_25600-plain_output_store-dual.s",
+        "sha256": "fa1ab128e376bd6b58b8f1afa2b3665a45a715019184871664032cd2a6a4e47b",
+        "schedule": {
+          "lds_weight_stages": 0,
+          "weight_register_buffers": 4,
+          "activation_lds_stages": 6,
+          "weight_steady_distance": 3,
+          "activation_steady_distance": 5
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 4365,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 4425,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 596,
+            "text": "/* W tile 0 -> VGPR buffer 0 */"
+          },
+          {
+            "line": 607,
+            "text": "/* W tile 1 -> VGPR buffer 1 */"
+          },
+          {
+            "line": 618,
+            "text": "/* W tile 2 -> VGPR buffer 2 */"
+          },
+          {
+            "line": 2646,
+            "text": "/* DTV iteration 0 */"
+          },
+          {
+            "line": 2524,
+            "text": "/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5 ord=fly pro=fly spro) ===== */"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "add_copy",
+        "optimization": "copy-issue-order",
+        "source": "kernels/32_6144_25600-add_copy-dual.s",
+        "sha256": "818e080fd2b08260bfa390b365fe140bacadccc200ff5e2284beca80748fcb44",
+        "schedule": {
+          "lds_weight_stages": 0,
+          "weight_register_buffers": 4,
+          "activation_lds_stages": 6,
+          "weight_steady_distance": 3,
+          "activation_steady_distance": 5
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 4189,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 4249,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 596,
+            "text": "/* W tile 0 -> VGPR buffer 0 */"
+          },
+          {
+            "line": 607,
+            "text": "/* W tile 1 -> VGPR buffer 1 */"
+          },
+          {
+            "line": 618,
+            "text": "/* W tile 2 -> VGPR buffer 2 */"
+          },
+          {
+            "line": 2646,
+            "text": "/* DTV iteration 0 */"
+          },
+          {
+            "line": 2524,
+            "text": "/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5 ord=fly pro=fly spro) ===== */"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "add_loadspread",
+        "optimization": "load-spread",
+        "source": "kernels/32_6144_25600-add_loadspread-dual.s",
+        "sha256": "0f2856e53906614a25eb8b6bc19beb50e04b8cce420111c1d23d1e569e6dc636",
+        "schedule": {
+          "lds_weight_stages": 0,
+          "weight_register_buffers": 4,
+          "activation_lds_stages": 6,
+          "weight_steady_distance": 3,
+          "activation_steady_distance": 5
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 4189,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 4249,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 596,
+            "text": "/* W tile 0 -> VGPR buffer 0 */"
+          },
+          {
+            "line": 607,
+            "text": "/* W tile 1 -> VGPR buffer 1 */"
+          },
+          {
+            "line": 618,
+            "text": "/* W tile 2 -> VGPR buffer 2 */"
+          },
+          {
+            "line": 2646,
+            "text": "/* DTV iteration 0 */"
+          },
+          {
+            "line": 2524,
+            "text": "/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5 ord=fly pro=fly spro) ===== */"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      },
+      {
+        "label": "term_trim",
+        "optimization": "epilogue-trim",
+        "source": "kernels/32_6144_25600-term_trim-dual.s",
+        "sha256": "8d8c80bab907469ae46369c8cbca1b10c2bf2a919d5d72a6c9689d937e6c21f1",
+        "schedule": {
+          "lds_weight_stages": 0,
+          "weight_register_buffers": 4,
+          "activation_lds_stages": 6,
+          "weight_steady_distance": 3,
+          "activation_steady_distance": 5
+        },
+        "evidence": [
+          {
+            "line": 462,
+            "text": ".set LdsOneBlockSize, 42240"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 4181,
+            "text": "/* prologue tile 0 */"
+          },
+          {
+            "line": 4241,
+            "text": "/* prologue tile 1 */"
+          },
+          {
+            "line": 596,
+            "text": "/* W tile 0 -> VGPR buffer 0 */"
+          },
+          {
+            "line": 607,
+            "text": "/* W tile 1 -> VGPR buffer 1 */"
+          },
+          {
+            "line": 618,
+            "text": "/* W tile 2 -> VGPR buffer 2 */"
+          },
+          {
+            "line": 2646,
+            "text": "/* DTV iteration 0 */"
+          },
+          {
+            "line": 2524,
+            "text": "/* ===== s25600 DTV fast path: P=2 NTILES=24 (fly.py early spre P=2 A=5 ord=fly pro=fly spro) ===== */"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          },
+          {
+            "line": 2513,
+            "text": "/* ===== s25600 ring: weights=3x32768 activation_scales=4x16384 P=2 ===== */"
+          }
+        ]
+      }
+    ]
+  }
+]
