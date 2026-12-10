@@ -4188,7 +4188,8 @@ class GlobalWriteBatchWriter:
           pairCapture["reads"].append((readInst, srcs[0] if srcs else None))
         if (self.kernel.get("Mxfp8GenEpilogueTrim", False)
             and self.kernel["MIArchVgpr"] and self._fusedFullTileNoGuards()
-            and not self._weaveReadBeforeEpilogue):
+            and (not self._weaveReadBeforeEpilogue
+                 or getattr(self.parentWriter,"_mxfp8FixedStoreOwner",False))):
           assert isinstance(readInst, VMovB32)
           if not hasattr(self, "_mxfp8RawAccumulatorSources"):
             self._mxfp8RawAccumulatorSources = {}
