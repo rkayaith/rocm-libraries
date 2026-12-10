@@ -2808,7 +2808,7 @@ class Solution(collections.abc.Mapping):
       return
     pass
     if (mxopt.enabled(state, 'k-loop-unroll4') or mxopt.enabled(state, 'specialized-prologue')) and mxopt.common.common_assignderivedparameters_2812(printRejectionReason, state): return
-    pass
+    if (mxopt.enabled(state, 'entry-fill') and (not mxopt.enabled(state, 'specialized-epilogue'))) and mxopt.entry_fill.entry_fill_assignderivedparameters_2833(printRejectionReason, state): return
     pass
     pass
     if (mxopt.enabled(state, 'specialized-epilogue') and (not (mxopt.enabled(state, 'aligned-scale-reads') and state['ProblemType']['ActivationType'] == 'none'))) and mxopt.specialized_epilogue.specialized_epilogue_assignderivedparameters_2842(printRejectionReason, state): return

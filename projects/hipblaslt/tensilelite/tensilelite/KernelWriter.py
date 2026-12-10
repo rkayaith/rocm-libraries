@@ -5771,7 +5771,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
     if not hasTDM:
       atom = graTileAssignment(self, kernel)
       self._mxfp8EntryGraAtom=atom
-      pass
+      if mxopt.enabled(kernel, 'entry-fill'): mxopt.entry_fill.entry_fill_kernelbodysubtile_5774(kernel, self)
       module.add(atom)
       mxfp8GeneratedAtoms.append(atom)
       module.add(emitLsuGroupKOffset(self, kernel))
