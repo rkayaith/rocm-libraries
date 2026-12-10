@@ -191,6 +191,13 @@ class InstructionEmitter:
             ):
                 aTile = mxopt.preshuffle_to_registers.preshuffle_to_registers_weight_mfma_registers(self, subIterK)
             bTile = self.vgprTilesB[tile_maps['B'][groupB]]
+            if (mxopt.enabled(self.kernel, 'cross-tile-lds-prefetch')
+                    and mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_can_weight_half_mfma_registers(
+                            subIterK,
+                            self,
+                        )
+            ):
+                bTile = mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_weight_half_mfma_registers(b, self)
             dTile = self.dtileInfo.vgprTiles[a + b * self.dtileInfo.localMMATileGrid[0]]
 
             if self.hasScale:
@@ -273,6 +280,17 @@ class InstructionEmitter:
                     subtileK = local_k // subtileShapeK
                     subIterK_within = local_k % subtileShapeK
                     dstTile = vgprTiles[tile_map[tileId]]
+                    if (mxopt.enabled(self.kernel, 'cross-tile-lds-prefetch')
+                            and mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_can_weight_half_read_registers(
+                                    tensor,
+                                    self,
+                                    placement,
+                                )
+                    ):
+                        dstTile = mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_weight_half_read_registers(
+                                      self,
+                                      tileId,
+                                  )
                     swizzled = self.writer.states.subtileLdsSwizzle
                     module.add(emitSingleDsRead(
                         ti, tileId, subtileK, subIterK_within, dstTile, swizzled=swizzled))
@@ -988,6 +1006,13 @@ class InstructionEmitter:
                     handler = self._dispatch.get(em.opType)
                     if handler:
                         em.instructions = handler(em, unroll_iter)
+                    if (mxopt.enabled(self.kernel, 'cross-tile-lds-prefetch')
+                            and mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_can_retain_weight_half_reads(
+                                    self,
+                                    em,
+                                )
+                    ):
+                        mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_retain_weight_half_reads(em, self)
                     if (mxopt.enabled(self.kernel, 'lds-ring')
                             and mxopt.lds_ring.lds_ring_can_discard_overwrite_barriers(self, em)
                     ):
