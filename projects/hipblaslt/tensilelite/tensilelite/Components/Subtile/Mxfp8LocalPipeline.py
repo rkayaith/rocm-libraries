@@ -3,7 +3,7 @@
 """Operand-aware local completion in the native fixed-owner schedule."""
 from rocisa.code import Label
 from rocisa.container import RegisterContainer
-from rocisa.instruction import SWaitCnt,Instruction,DSLoadB32,DSLoadB64,DSLoadB128
+from rocisa.instruction import SWaitCnt,Instruction,DSLoadB32,DSLoadB64,DSLoadB128,MFMAInstruction,MXMFMAInstruction
 
 
 def regs(arg):
@@ -16,7 +16,7 @@ def reads(inst):
     return set().union(*(regs(r) for r in inst.getParams()[1:]))
 
 
-def partialWaits(module):
+def partialWaits(module, includeMfmaOperands=False):
     items=list(module.flatitems());queue=[];out=[]
     for i,inst in enumerate(items):
         if isinstance(inst,Label):queue=[]
@@ -26,8 +26,13 @@ def partialWaits(module):
             use=set()
             for nxt in items[i+1:]:
                 if isinstance(nxt,Label):break
-                use=reads(nxt)&set().union(*queue) if queue else set()
-                if use:break
+                use |= reads(nxt)&set().union(*queue) if queue else set()
+                # Scale extraction precedes MFMA. Its first SA read is not a
+                # completion frontier for the other SA word and the SB operand.
+                if includeMfmaOperands:
+                    if isinstance(nxt,(MFMAInstruction,MXMFMAInstruction)):break
+                    if isinstance(nxt,(DSLoadB32,DSLoadB64,DSLoadB128,SWaitCnt)):break
+                elif use:break
             last=max((j for j,r in enumerate(queue) if r&use),default=-1)
             if last>=0:
                 cnt=min(15,len(queue)-last-1)
