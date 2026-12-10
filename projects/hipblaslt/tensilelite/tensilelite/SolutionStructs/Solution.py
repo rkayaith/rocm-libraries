@@ -2810,7 +2810,7 @@ class Solution(collections.abc.Mapping):
       if not (tuple(state["ISA"]) == (9, 5, 0) and state["UseSubtileImpl"]
               and state["KernelLanguage"] == "Assembly"
               and state["MatrixInstruction"] == [16, 16, 128, 1]
-              and state["MIWaveTile"] == [1, 2]
+              and (state["MIWaveTile"] == [1, 2] or state.get("Mxfp8GenDescriptorN",32)==128 and state["MIWaveTile"]==[1,4] and state.get("Mxfp8GenDescriptorM",4096)==4096)
               and (state["MIWaveGroup"] == [2,1] or state["MIWaveGroup"]==[1,1] and state.get("Mxfp8GenCompactScales",False))
               and state["DepthU"] == 256 and state["PrefetchGlobalRead"] == 2
               and state["LocalSplitU"] == 1 and state["GlobalSplitU"] == 0
@@ -2838,7 +2838,7 @@ class Solution(collections.abc.Mapping):
     if state.get("Mxfp8GenSpecializedEpilogue",False) and not (state.get("Mxfp8GenAlignedScaleHoist",False) and state["ProblemType"]["ActivationType"]=="none"):
       reject(state,printRejectionReason,"Mxfp8GenSpecializedEpilogue requires native aligned-scale one-wave chain and activation none")
       return
-    if state.get("Mxfp8GenAlignedScaleHoist",False) and not state.get("Mxfp8GenCrossTilePrefetch",False):
+    if state.get("Mxfp8GenAlignedScaleHoist",False) and not (state.get("Mxfp8GenCrossTilePrefetch",False) or state.get("Mxfp8GenDescriptorN",32)==128 and state.get("Mxfp8GenMfmaInterleave",False)):
       reject(state,printRejectionReason,"Mxfp8GenAlignedScaleHoist requires native cross-tile prefetch")
       return
     if state.get("Mxfp8GenCrossTilePrefetch",False) and not state.get("Mxfp8GenMfmaInterleave",False):
@@ -2850,7 +2850,7 @@ class Solution(collections.abc.Mapping):
     if state.get("Mxfp8GenRegisterWeights",False) and not state.get("Mxfp8GenPreshuffle",False):
       reject(state,printRejectionReason,"Mxfp8GenRegisterWeights requires native COL16_4R16 one-wave chain")
       return
-    if state.get("Mxfp8GenPreshuffle",False) and not (not state["ProblemType"].get("SwizzleTensorA",False) and (state.get("Mxfp8GenActivationLookahead",False) and state["MIWaveGroup"]==[1,1] or state.get("Mxfp8GenDescriptorM",4096)==8192 and state["MIWaveGroup"]==[2,1] and state.get("Mxfp8GenScalePreload",False))):
+    if state.get("Mxfp8GenPreshuffle",False) and not (not state["ProblemType"].get("SwizzleTensorA",False) and (state.get("Mxfp8GenActivationLookahead",False) and state["MIWaveGroup"]==[1,1] or (state.get("Mxfp8GenDescriptorM",4096)==8192 or state.get("Mxfp8GenDescriptorN",32)==128) and state["MIWaveGroup"]==[2,1] and state.get("Mxfp8GenScalePreload",False))):
       reject(state,printRejectionReason,"Mxfp8GenPreshuffle requires native one-wave activation-lookahead and COL16_4R16 host weights")
       return
     if state.get("Mxfp8GenActivationLookahead",False) and not state.get("Mxfp8GenScalePreload",False):
