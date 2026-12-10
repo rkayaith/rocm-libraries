@@ -2807,6 +2807,7 @@ class Solution(collections.abc.Mapping):
       reject(state, printRejectionReason, mxopt_error)
       return
     pass
+    if (mxopt.enabled(state, 'specialized-prologue')) and (mxopt.common.common_assignderivedparameters_2812(printRejectionReason, state)): return
     pass
     pass
     pass
@@ -2820,8 +2821,7 @@ class Solution(collections.abc.Mapping):
     pass
     pass
     pass
-    pass
-    pass
+    if ((mxopt.enabled(state, 'specialized-prologue') and mxopt.variant(state, 'specialized-prologue') != 'geometry') and (not mxopt.enabled(state, 'specialized-prologue'))) and mxopt.specialized_prologue.specialized_prologue_assignderivedparameters_2872(printRejectionReason, state): return
     pass
 
     if state["ProblemType"].get("OutputPeerD", False):

@@ -5812,7 +5812,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
     else:
       module.add(_lraScaleModule)
 
-    pass
+    if mxopt.enabled(kernel, 'specialized-prologue'): ready = mxopt.specialized_prologue.specialized_prologue_kernelbodysubtile_5820(_lraModule, _lraScaleModule, _lraSwapModule, kernel, module, mxfp8GeneratedAtoms, self)
 
     module.add(self.calculateLoopNumIter(kernel, tensorParametersA, tensorParametersB, self.states.unrollIdx))
     pass
@@ -6105,7 +6105,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
     module.add(Label("ASM_End", "The end of the kernel"))
 
     moduleKernelBody.addBody(module)
-    pass
+    if mxopt.enabled(kernel, 'specialized-prologue'): mxopt.common.common_apply_issue_spacing(moduleKernelBody, self)
     self.checkResources(kernel, moduleKernelBody) # check resource available or not
     self.applyOverflowVerdict(kernel, moduleKernelBody)
 
