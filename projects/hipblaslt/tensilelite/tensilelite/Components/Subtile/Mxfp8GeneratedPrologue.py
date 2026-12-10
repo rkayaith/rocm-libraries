@@ -16,7 +16,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
     rawFallback = entry.get('rawFallback', entry['ready'])
     direct = entry.get('direct', False)
     rawWg = entry['preload'] + writer.states.numSgprPreload
-    for reg in [rawWg+1, rawWg+2]:
+    for reg in ([] if direct and kernel.get('Mxfp8GenRegisterWeights',False) else [rawWg+1, rawWg+2]):
         module.add(SCmpEQU32(src0=sgpr(reg), src1=0))
         module.add(SCBranchSCC0(labelName=rawFallback.getLabelName()))
     prefetchEligibility = (direct and kernel.get('Mxfp8GenLdsRing',False)
@@ -29,7 +29,10 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             assert len(available)==8, 'native eligibility temporaries overlap hardware workgroup inputs'
         bad, off = available[:2]
         if direct:
-            module.add(SMovB32(dst=sgpr(bad), src=0))
+            if kernel.get('Mxfp8GenRegisterWeights',False):
+                module.add(SOrB32(dst=sgpr(bad),src0=sgpr(rawWg+1),src1=sgpr(rawWg+2)))
+            else:
+                module.add(SMovB32(dst=sgpr(bad), src=0))
             for regIndex, value in [(entry['preload'],1), (entry['preload']+1,0), (entry['preload']+2,0x40010001),
                                     (entry['preload']+3,groups), (entry['preload']+4,4096),
                                     (entry['preload']+5,32), (entry['preload']+6,1),
@@ -86,6 +89,8 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             fields.append(('StridesMXSA',40))
         if kernel.get('Mxfp8GenLdsRing',False):
             fields.append(('Alpha',0x3f800000))
+        if prefetchEligibility and kernel.get('Mxfp8GenRegisterWeights',False):
+            fields.append(('PostLoopFusedStore',1))
         aliases = {'SizeI': ('SizesFree',0), 'SizeJ': ('SizesFree',1), 'SizeK': ('SizesFree',2),
                    'StrideA0I': ('StridesA',0), 'StrideB1J': ('StridesB',0), 'StrideD1J': ('StridesD',0)}
         for name, value in fields:

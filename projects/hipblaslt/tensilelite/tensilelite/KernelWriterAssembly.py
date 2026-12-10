@@ -20799,6 +20799,12 @@ class KernelWriterAssembly(KernelWriter):
     site keeps the default short branches (its targetLabel is adjacent).
     """
     module = Module("FusedStoreGuard")
+    if (kernel.get('Mxfp8GenRegisterWeights',False)
+        and kernel.get('Mxfp8GenPreloadEntry',False)
+        and getattr(self,'_mxfp8FixedStoreOwner',False)):
+      # Exact entry includes the complete native fused eligibility flag.
+      # Other launches dispatch through the original generic owner.
+      return module
     depthU = kernel["DepthU"]
     assert (depthU & (depthU - 1)) == 0, \
       "PostLoopStoreInNll assumes DepthU is a power of two"
