@@ -134,9 +134,8 @@ def preshuffle_to_registers_build_early_register_loads(writer,kernel,rawWg):
                 kernel,
                 'entry-fill',
             ) else common_early_weight_count(kernel)):
-            if (t == 2
-                and mxopt.enabled(kernel, 'prefetch-lookahead')
-                and kernel.get('MxDescriptorN', 32) == 32
+            if (mxopt.enabled(kernel, 'prefetch-lookahead')
+                and mxopt.prefetch_lookahead.prefetch_lookahead_wait_for_early_weights_applies(t, kernel)
             ):
                 mxopt.prefetch_lookahead.prefetch_lookahead_wait_for_early_weights(module)
             for i in range(4):
