@@ -4122,6 +4122,12 @@ class KernelWriterAssembly(KernelWriter):
           for i in range(64 - total_inst_dwords):
             moduleArgs.add(SNop(waitState=0, comment=""))
         moduleArgs.add(Label("Preload_Offset_Start", ""))
+        pass
+        if (mxopt.enabled(kernel, 'specialized-prologue', exclude_variants=('mt16',))
+                and mxopt.specialized_prologue.specialized_prologue_can_create_direct_entry(kernel)
+        ):
+            mxopt.specialized_prologue.specialized_prologue_create_direct_entry(moduleArgs, self)
+
         # Common args preload
         preloadSgprStartIdx = self.states.rpga
         moduleArgs.add(SAndB32(dst=sgpr(sgprNumsOfGemm), src0=hex(0x3FFFFFFF), src1=sgpr(preloadSgprStartIdx), comment="Get nums of gemm"))
@@ -4167,6 +4173,19 @@ class KernelWriterAssembly(KernelWriter):
             preloadMoves.add(SMovB32(dst=sgpr(sgprStart+i-self.states.userArgsInfo.commonArgsNum), src=sgpr(preloadSgprStartIdx+i), comment="move preload data to correct sgpr"))
             i += 1
         moduleArgs.add(preloadMoves)
+        if (mxopt.enabled(kernel, 'specialized-prologue', exclude_variants=('mt16',))
+        ):
+            mxopt.specialized_prologue.specialized_prologue_capture_entry_arguments(
+                kernel,
+                moduleArgs,
+                perloadLabelLoadEnd,
+                preloadLoads,
+                preloadMoves,
+                preloadSgprStartIdx,
+                self,
+                sgprArgType,
+                sgprNumsOfGemm,
+            )
 
 
         moduleArgs.add(SBranch(labelName=perloadLabelLoadEnd.getLabelName()))
@@ -20610,12 +20629,23 @@ class KernelWriterAssembly(KernelWriter):
             + self.states.userArgsInfo.scaleCSize
             + self.states.userArgsInfo.scaleDSize)
           extBias = extSav + self.states.userArgsInfo.scaleAlphaVecSize
-        if kernel["ProblemType"]["UseScaleAlphaVec"]:
-          self._plsinFoldDeferredPtrNull(
-            kernel, m, "AddressScaleAlphaVec", bad, flag, off, extSav)
-        if kernel["ProblemType"]["UseBias"]:
-          self._plsinFoldDeferredPtrNull(
-            kernel, m, "AddressBias", bad, flag, off, extBias)
+        if (mxopt.enabled(kernel, 'specialized-prologue', exclude_variants=('mt16',))
+                and mxopt.specialized_prologue.specialized_prologue_can_check_optional_pointers(kernel)
+        ):
+            mxopt.specialized_prologue.specialized_prologue_check_optional_pointers(
+                bad,
+                extBias,
+                extSav,
+                m,
+                self,
+            )
+        else:
+          if kernel["ProblemType"]["UseScaleAlphaVec"]:
+            self._plsinFoldDeferredPtrNull(
+              kernel, m, "AddressScaleAlphaVec", bad, flag, off, extSav)
+          if kernel["ProblemType"]["UseBias"]:
+            self._plsinFoldDeferredPtrNull(
+              kernel, m, "AddressBias", bad, flag, off, extBias)
         # StreamK: this WG started the tile (LocalStart == 0).
         if useStreamK:
           m.add(SOrB32(dst=sgpr(bad), src0=sgpr("StreamKLocalStart"), src1=sgpr(bad),
