@@ -947,6 +947,8 @@ def _graTileAssignment_rowMajorSingle(writer, kernel, module, tileInfo):
 
 
 def _graTileAssignment_legacy(writer, kernel, useSwizzling=True):
+  if mxopt.enabled(kernel, "entry-fill") and mxopt.entry_fill.entry_fill_is_capturing_assignment(writer):
+    return mxopt.entry_fill.entry_fill_build_tile_assignment(writer, kernel, useSwizzling)
   module = Module()
   module.addComment0("GR Offset Calculation for Subtile Based Tiling")
   tileInfoA = writer.states.a.tileInfo
