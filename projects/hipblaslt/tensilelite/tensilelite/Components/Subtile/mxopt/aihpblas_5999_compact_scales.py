@@ -170,8 +170,6 @@ def aihpblas_5999_compact_scales_validate_dependencies(printRejectionReason, sta
         )
 
 
-
-
 def aihpblas_5999_compact_scales_can_select_scale_bytes(tensor):
     """Select the select scale bytes path."""
     return tensor == 'SA'

@@ -315,7 +315,7 @@ def common_build_n128_scale_panels(writer,kernel):
         m.add(BufferLoadB32(dst=None,vaddr=vgpr(v),saddr=sgpr(writer.sgprs["SrdMXSA"],4),soffset=0,mubuf=MUBUFModifiers(offen=True,lds=True)))
         writer._mxfp8PreloadedRequests.append(("SA",0,0))
         if mxopt.enabled(kernel, 'scale-preload'):
-            mxopt.scale_preload.scale_preload_load_n128_activation_scales(SAddU32, SLShiftLeftB32, m, st, v, writer)
+            mxopt.scale_preload.scale_preload_load_n128_activation_scales(m, st, v, writer)
     writer.vgprPool.checkIn(v)
     return m
 
@@ -456,17 +456,31 @@ def common_uses_scale_address_override(kernel):
             or mxopt.enabled(kernel, "AIHPBLAS-5999-compact-scales"))
 
 
+def common_can_advance_scale_panel(self, tensor):
+    """Select the emit lr inc path."""
+    return (getattr(self, "_mxfp8WholeK", False) or getattr(self, "_mxfp8Preloop", False)) and ((mxopt.enabled(
+            self.kernel,
+            'scale-preload',
+        ) or mxopt.enabled(
+            self.kernel,
+            'AIHPBLAS-5999-compact-scales',
+        )) and (mxopt.enabled(
+            self.kernel,
+            'scale-preload',
+        ) and tensor in ('SA', 'SB') or (tensor == 'SA' and common_has_a_panel(self.kernel))))
+
+
+def common_can_skip_scale_pointer_updates(self, tensor):
+    """Select the emit gr inc path."""
+    return (mxopt.enabled(
+        self.kernel,
+        'scale-preload',
+    ) and tensor in ('SA', 'SB') or (tensor == 'SA' and common_has_a_panel(self.kernel))) and getattr(self, '_mxfp8WholeK', False)
+
+
 def common_capture_entry_atom(atoms, module, writer=None):
     """Retain native address atoms for specialized entry and disjoint LDS stages."""
     atom = module.items()[-1]
     atoms.append(atom)
     if writer is not None:
         writer._mxfp8EntryGraAtom = atom
-
-
-def common_can_advance_scale_panel(self, tensor):
-    return (getattr(self, "_mxfp8WholeK", False) or getattr(self, "_mxfp8Preloop", False)) and (tensor == "SA" and common_has_a_panel(self.kernel))
-
-
-def common_can_skip_scale_pointer_updates(self, tensor):
-    return tensor == "SA" and common_has_a_panel(self.kernel) and getattr(self, "_mxfp8WholeK", False)
