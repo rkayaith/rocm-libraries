@@ -158,7 +158,11 @@ def common_issue_spacing(writer, module):
             clock += int(item.getParams()[0]) + 1
         else:
             clock += getattr(item,'waitState',0)+1 if isinstance(item,SNop) else 1
-        if salu and ('m',0) in defs and (index+1 == len(items) or not isinstance(items[index+1],SNop)):
+        if (salu and ('m',0) in defs
+                and (index+1 == len(items) or not isinstance(items[index+1],SNop))
+                and not (index+1 < len(items)
+                    and mxopt.scale_preload.scale_preload_mt128_m0_has_scalar_gap(
+                        writer.states.kernel, items[index+1]))):
             # M0 consumers are opaque memory objects; close the producer itself.
             out.append(SNop(waitState=0,comment='gfx950 pilot M0 issue spacing'))
             clock += 1
