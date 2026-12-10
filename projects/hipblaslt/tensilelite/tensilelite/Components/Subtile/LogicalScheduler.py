@@ -7772,7 +7772,10 @@ class LogicalScheduler:
         if kernel.get("Mxfp8GenWeightWindow",False):
             from .Mxfp8RegisterWeights import emitRemainingEntryRegisters
             with writer.allocTmpSgpr(5,alignment=4,tag="mxfp8FinalWindowWeight") as st:
-                module.add(emitRemainingEntryRegisters(writer,kernel,4,st.idx,initialize=True,record=False))
+                if kernel.get('Mxfp8GenDescriptorN',32)==128:
+                    module.add(emitRemainingEntryRegisters(writer,kernel,3,st.idx,initialize=True,record=False))
+                    module.add(emitRemainingEntryRegisters(writer,kernel,4,st.idx,record=False))
+                else:module.add(emitRemainingEntryRegisters(writer,kernel,4,st.idx,initialize=True,record=False))
         return module
 
     def _emitMxfp8FixedFiveTiles(self, writer, kernel, endLabel, fusedExitLabel):
@@ -8433,7 +8436,7 @@ class LogicalScheduler:
             from rocisa.instruction import SAddU32,SAddCU32,SSubU32,SSubBU32,BufferLoadB128
             from rocisa.container import sgpr
             savedRequests=list(writer._mxfp8PreloadedRequests)
-            prefix=8+3
+            prefix=(12 if kernel.get("Mxfp8GenDescriptorN",32)==128 and kernel.get("Mxfp8GenWeightWindow",False) else 8)+3
             writer._mxfp8PreloadedRequests=savedRequests[:prefix]
             m=writer._mxfp8EntryBModule
             from rocisa.code import RegSet
@@ -8451,7 +8454,7 @@ class LogicalScheduler:
                             writer._mxfp8PreloadedRequests.append(writer._mxfp8Requests[id(inst)][1])
                     if kernel.get('Mxfp8GenWeightWindow',False):
                         from .Mxfp8RegisterWeights import emitRemainingEntryRegisters
-                        for t in ([tile+2] if kernel.get('Mxfp8GenDescriptorM',4096)==8192 else ([] if tile==0 else [2,3])):
+                        for t in ([] if kernel.get('Mxfp8GenDescriptorN',32)==128 else ([tile+2] if kernel.get('Mxfp8GenDescriptorM',4096)==8192 else ([] if tile==0 else [2,3]))):
                             m.add(emitRemainingEntryRegisters(writer,kernel,t,st.idx))
             writer._mxfp8PreloadedRequests.extend(savedRequests[prefix:])
             m.add(SSubU32(dst=sgpr('SrdB'),src0=sgpr('SrdB'),src1=256))

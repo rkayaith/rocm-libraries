@@ -37,8 +37,8 @@ def emitEarlyRegisters(writer,kernel,rawWg):
         module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
         v=writer._mxfp8WindowAddress
         address(writer,module,v)
-        for t in range(2 if kernel.get("Mxfp8GenEntryFill",False) else earlyCount(kernel)):
-            if t==2 and kernel.get("Mxfp8GenWeightWindow",False):
+        for t in range((3 if kernel.get("Mxfp8GenDescriptorN",32)==128 and kernel.get("Mxfp8GenWeightWindow",False) else 2) if kernel.get("Mxfp8GenEntryFill",False) else earlyCount(kernel)):
+            if t==2 and kernel.get("Mxfp8GenWeightWindow",False) and kernel.get("Mxfp8GenDescriptorN",32)==32:
                 module.add(SWaitCnt(kmcnt=0,comment="two early weights; fill remaining window after args"))
             for i in range(4):
                 module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+t*16+i*4,4),vaddr=vgpr(v),saddr=sgpr(srd,4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024)))
@@ -68,7 +68,12 @@ def emitRemainingEntryRegisters(writer,kernel,tile,srd,initialize=False,record=T
     module=Module('native interleaved entry register weights')
     tmp=srd+4
     if tile==2 or initialize:
-        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(writer._mxfp8EntrySavedWg),src1=kernel["MacroTile0"]*1280))
+        if kernel.get('Mxfp8GenDescriptorN',32)==128 and tile<4 and not initialize:
+            from .Mxfp8GeneratedPrologue import mapN128
+            with writer.allocTmpSgpr(1,tag='mxfp8WindowTokenMap') as mapTmp:
+                mapN128(writer,kernel,module,writer._mxfp8EntrySavedWg,tmp,mapTmp.idx)
+            module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(tmp),src1=kernel["MacroTile0"]*1280))
+        else:module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(writer._mxfp8EntrySavedWg),src1=kernel["MacroTile0"]*1280))
         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(writer.sgprs['AddressA']),src1=sgpr(tmp)))
         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(srd),src1=tile*4096))
