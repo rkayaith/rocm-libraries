@@ -4024,6 +4024,9 @@ class KernelWriterAssembly(KernelWriter):
         mxopt.kernarg_preload_loads.kernarg_preload_loads_allocate_early_load_flag(module, self)
     if mxopt.enabled(kernel, 'lds-ring'): mxopt.lds_ring.lds_ring_initialize_request_tracking(self)
 
+    if mxopt.enabled(kernel, 'prologue-trim') and mxopt.prologue_trim.prologue_trim_mt128_gate(kernel):
+        mxopt.prologue_trim.prologue_trim_mt128_allocate(self, module)
+
     tPM = tPA["tpsMetadata"] if tPA["is_sparse"] else tPB["tpsMetadata"]
 
     sgprNumsOfGemm = None
@@ -4257,6 +4260,9 @@ class KernelWriterAssembly(KernelWriter):
 
       # set Serial id vgpr
       moduleRegInit.add(VMovB32(dst=vgpr("Serial"), src=vgpr(0), comment="thread serial id"))
+      if mxopt.enabled(kernel, 'prologue-trim') and mxopt.prologue_trim.prologue_trim_mt128_gate(kernel):
+          mxopt.prologue_trim.prologue_trim_mt128_issue(self, kernel, moduleRegInit)
+
 
       if self.states.kernel["WavefrontSize"] == 32:
         moduleRegInit.add(SMovB32(dst=VCC(setHi=True), src=0, comment="Ensure hi bits are zero"))
