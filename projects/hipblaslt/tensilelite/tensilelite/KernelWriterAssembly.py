@@ -4013,7 +4013,7 @@ class KernelWriterAssembly(KernelWriter):
     pass
     pass
     pass
-    pass
+    if mxopt.enabled(kernel, 'lds-ring'): mxopt.lds_ring.lds_ring_defineandresources_4022(self)
 
     tPM = tPA["tpsMetadata"] if tPA["is_sparse"] else tPB["tpsMetadata"]
 

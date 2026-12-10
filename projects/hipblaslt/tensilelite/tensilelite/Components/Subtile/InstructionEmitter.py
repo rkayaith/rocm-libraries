@@ -970,8 +970,8 @@ class InstructionEmitter:
                         em.instructions = handler(em, unroll_iter)
                     pass
                     pass
-                    pass
-                    pass
+                    if mxopt.enabled(self.kernel, 'lds-ring') and getattr(self, '_mxfp8WholeK', False) and (not getattr(self, '_mxfp8Preloop', False)) and (em.opType == 'sync'): mxopt.lds_ring.lds_ring_populate_1052(byId, em)
+                    if mxopt.enabled(self.kernel, 'lds-ring'): mxopt.lds_ring.lds_ring_populate_1060(byId, em, ki, self)
                     pass
                     acceptedPreloop=getattr(self,'_mxfp8AcceptedPreloop',False)
                     if acceptedPreloop and em.opType=='skip':

@@ -5339,7 +5339,8 @@ class LogicalScheduler:
             # other subtile kernels keep develop's emission order.
             # Reuse the native two-batch preloop overlap for the exact MXFP8
             # ring: its five disjoint stages remove the two-stage overwrite.
-            do_reorder = (bool(self._kernel)) and (isMxf4SubtilePath(self._kernel))
+            do_reorder = bool(self._kernel) and (isMxf4SubtilePath(self._kernel)
+                or mxopt.enabled(self._kernel, "lds-ring"))
             if maxUnroll > 1:
                 preloop_ops = []
                 for uid in range(maxUnroll):
@@ -5550,7 +5551,7 @@ class LogicalScheduler:
                         em_list,
                         multiDU=self._is_multi_du(),
                         minGapDsReadToWait=minGapDsReadToWait)
-                    pass
+                    if mxopt.enabled(kernel, 'lds-ring') and label.startswith('MXFP8_FIXED_MAIN') and (k == 1): scheduled = mxopt.lds_ring.lds_ring_emitloop_5556(em_list, scheduled)
                     partModule.add(scheduled)
                 else:
                     for em in em_list:
@@ -5652,7 +5653,7 @@ class LogicalScheduler:
             scaleInfo = self._emitter.tileInfoMap
             checkScaleFixOrder(module, {scaleInfo[t].scalePermSelVgpr for t in self.config.scaleGroupReadTensors},
                                "%s: %s" % (writer.states.kernelName, label))
-        pass
+        if (mxopt.enabled(kernel, 'lds-ring')) and (label == 'MXFP8_ACCEPTED_PRELOOP' or label.startswith('MXFP8_FIXED')): module = mxopt.lds_ring.lds_ring_emitloop_5661(label, module, writer)
         pass
         return module
 
@@ -5732,7 +5733,7 @@ class LogicalScheduler:
         module.add(self._emitFusedFrontGuard(writer, kernel, label, plainLabel))
         module.addComment0(f"{label}_PostLoopInitInNGLL")
         initEmitted = copy.deepcopy(emitted_3d)
-        pass
+        if mxopt.enabled(kernel, 'lds-ring'): mxopt.lds_ring.lds_ring_emitngllmaybefused_5749(emitted_3d, initEmitted, writer)
         # Stage 2 (init-hoist): compute the fused store's write indices (coord0/1,
         # cinRowPtr, coutRowPtrD) in the owner's PostLoopInitInNGLL arm. This is pure
         # data-independent VALU (reads Serial / WorkGroup0/1 / strides only — see
@@ -6004,7 +6005,7 @@ class LogicalScheduler:
         # The woven store is generated in capture mode first. Its actual ACC-read
         # instructions and Phase1/Phase2 gaps then drive terminal-MFMA placement.
         fusedEmitted = copy.deepcopy(emitted_3d)
-        pass
+        if mxopt.enabled(kernel, 'lds-ring'): mxopt.lds_ring.lds_ring_emitnllmaybefused_6027(emitted_3d, fusedEmitted, writer)
         # The fused epilogue weaves: the planner moves last-subIterK MFMAs into
         # store gaps. Tiles <=256x256 have occupancy headroom; MT>256x256
         # (256x320 and 320x256) first lends K=0 A/B (+ unused scale) so store
@@ -7581,10 +7582,12 @@ class LogicalScheduler:
                 instructions=[writer.a2aPrefetchSegment(kernel, writer.tPA, writer.tPB, 1,
                                                         Label("SkipToNLL", ""))]))
 
+        if mxopt.enabled(kernel, 'lds-ring'): done, module = mxopt.lds_ring.lds_ring_emitpreloopphase_7613(Label, Module, SBranch, kernel, module, self, writer)
         pass
         module.add(self._emitLoop(writer, kernel, "PRELOOP",
                                   preloop_emitted, schedule=False))
-        pass
+        if (mxopt.enabled(kernel, 'lds-ring')) and (False): mxopt.lds_ring.lds_ring_emitpreloopphase_7681(writer)
+        if mxopt.enabled(kernel, 'lds-ring'): mxopt.lds_ring.lds_ring_emitpreloopphase_7685(SBranch, done, module, writer)
         pass
         return module
 
@@ -8238,7 +8241,7 @@ class LogicalScheduler:
             emitter.populate(nll_copy, unroll_iter=ui)
             self._nll_per_unroll.append(nll_copy)
 
-        pass
+        if mxopt.enabled(kernel, 'lds-ring'): mxopt.lds_ring.lds_ring_populate_instructions_8480(emitter, kernel, self)
 
         # The four-deep tail is built here rather than in build() so it sees the
         # same post-assign_vgpr_tiles state the other variants do. It has no

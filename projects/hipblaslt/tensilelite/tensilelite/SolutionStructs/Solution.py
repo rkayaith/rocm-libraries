@@ -2822,7 +2822,7 @@ class Solution(collections.abc.Mapping):
     pass
     pass
     if ((mxopt.enabled(state, 'specialized-prologue') and mxopt.variant(state, 'specialized-prologue') != 'geometry') and (not mxopt.enabled(state, 'specialized-prologue'))) and mxopt.specialized_prologue.specialized_prologue_assignderivedparameters_2872(printRejectionReason, state): return
-    pass
+    if (mxopt.enabled(state, 'lds-ring') and (not mxopt.enabled(state, 'k-loop-unroll4'))) and mxopt.lds_ring.lds_ring_assignderivedparameters_2875(printRejectionReason, state): return
 
     if state["ProblemType"].get("OutputPeerD", False):
       unmet = Solution.outputPeerDUnmet(state)
@@ -8569,7 +8569,7 @@ class Solution(collections.abc.Mapping):
         reject(state, printRejectionReason, "_WaveTileContiguousA: unsupported read/store layout or padding phase")
         return
 
-    pass
+    if mxopt.enabled(state, 'lds-ring'): ldsNumBytes = mxopt.lds_ring.lds_ring_depthuiteration_8624(ldsNumBytes, state)
     state["LdsNumBytes"] = ldsNumBytes
     if state["_SeparateEpilogueLds"]:
       overlap = separateEpilogueLdsOverlap(state, epilogueSize)
