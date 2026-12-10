@@ -28,7 +28,7 @@ Noise is the largest of the paired inline−AFC1 spread, paired none−AFC1 spre
 
 All 57 generated variants across 19 artifacts pass strict FP32 on every rotated slot (abs(ref)·2^-7 + RMS(ref)·2^-10, relative L2 <5e-3), 20 bitwise determinism repeats, 300 stress launches, wrong-scale negative and input head/tail guards. Every set uses 3 accepted rotated orders; full rotation is 401.4–601.4 MiB. Maximum sampled power is 1201 W of 1400 W. 5 rejected orders are retained.
 
-Timings use GPU events around HIP graph replay; host dispatch and heuristic time are excluded. Quantization and layout preparation occur before the timed call for every side. Standard mode uses30 samples and four alternating passes; all30 accepted orders satisfy the2% pairwise per-kernel drift bound.
+Timings use GPU events around HIP graph replay; host dispatch and heuristic time are excluded. Quantization and layout preparation occur before the timed call for every side. Standard mode uses 30 samples and four alternating passes; all 30 accepted orders satisfy the 2% pairwise per-kernel drift bound.
 
 Raw regenerated parents match the exact case-study sources after normalizing symbol, copyright header and recorded hazard padding. Exact parent padding is preserved. Newly introduced hazard signatures receive padding; all remaining sites match the exact parent’s instruction, producer, rule and required-wait signature. Full source diffs are under diffs/. No chain kernels were rebuilt.
 
