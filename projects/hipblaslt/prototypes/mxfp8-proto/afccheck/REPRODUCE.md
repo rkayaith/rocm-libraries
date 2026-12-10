@@ -1,0 +1,13 @@
+# Reproduce AFC comparison
+
+Use the pinned environment described by the shared MI355X setup, with `/opt/rocm` as the sole consumer prefix. Allocate two idle physical GPUs; the measured assignments are recorded in `specs/manifest-gpu5.json` and `specs/manifest-gpu7.json`. Each GPU must have its own container, venv, caches, captures and results. Container/directory labels are historical: label5 maps to physical GPU7 (BDF f5, KFD node6), and label7 maps to physical GPU5 (BDF95, KFD node9). AFC_GPU selects the container label; the activity gate explicitly queries the mapped physical index. Verify topology before adapting these scripts to another host.
+
+Archive `projects/hipblaslt/tensilelite` from generator revision `0dc576dd7fcbe34f99044e09748805557abd2e05` into `/workspace/generator`. Keep `GENOVERHEAD_FASTPATH=0`. Source file hashes and the archive hash are recorded in `specs/generator-source-hashes.json`.
+
+Place the frozen references, specs, patches, drivers and minimal asmlab runtime under `/workspace`. Run `drivers/generate.py`, `drivers/prepare.py`, `drivers/static_gate.py`, `drivers/finalize_sources.py`, and `drivers/audit_static.py` in the container. Generated parents must match the reference after symbol, comment-header and inherited-hazard-padding normalization. No generator source edits are needed.
+
+Run `AFC_GPU=5 python3 drivers/batch.py specs/manifest-gpu5.json` and the equivalent GPU7 batch from each container’s host-mounted workspace. The host driver checks ownership, idle/foreign activity, VRAM, root free space and per-kernel drift. It creates its own fresh production capture, performs strict FP32, determinism, stress, negative and head/tail validation, and collects three rotated paired orders. Standard timing uses 30 event samples, four alternating passes, graphs containing twice the full slot rotation and five replays per event sample. Board power at 95% of the limit switches the whole set to 3-second sustained windows using the final 2 seconds.
+
+After both batches pass, run `AFC_GPU=5 python3 drivers/count_calls.py manifest-gpu5.json` and the GPU7 equivalent. Count graph nodes for one actual invocation of each callable. Stop both owned containers and retain stop audits.
+
+Copy the two result directories to `gpu5/results` and `gpu7/results`, retaining all accepted orders and validation files. Run `python3 drivers/report.py <source-commit>` to regenerate `RESULTS.md` and `results.json`. Reported deltas are medians of within-order differences. The inline-all AFC0 control changes only ActivationFuncCall. The activation-none control additionally removes the Activation key and sets ActivationType=none; both keep ActivationFused=True.
