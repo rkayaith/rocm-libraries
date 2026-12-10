@@ -7642,7 +7642,7 @@ class LogicalScheduler:
                             if em.opType=='skip':em.instructions=[]
                             if em.moduleId==getattr(self,'_mxfp8FoldModuleId',None):
                                 em.instructions=([] if kernel.get('Mxfp8GenPreloadEntry',False) else [writer.computePostLoopFusedStore(kernel)])
-            if kernel.get('Mxfp8GenRegisterWeights',False):
+            if kernel.get('Mxfp8GenRegisterWeights',False) and (kernel.get('Mxfp8GenDescriptorM',4096)==4096 or kernel.get('Mxfp8GenActivationLookahead',False)):
                 # The third activation stage belongs before the first LDS
                 # readiness frontier, so B2 latency overlaps tile-0 reads.
                 group=exact[0][0]
@@ -7792,7 +7792,7 @@ class LogicalScheduler:
                     else Label(writer.labels.getNameInc("Mxfp8FixedFiveFallback"), ""))
         checks = ([("Mxfp8EarlyA",1)] if kernel.get("Mxfp8GenKernargPreloadLoads",False)
                   else [("LoopCounterL", 5), ("StreamKLocalStart", 0),
-                        ("StreamKLocalEnd", 5), ("SizeI", 4096),
+                        ("StreamKLocalEnd", 5), ("SizeI", kernel.get("Mxfp8GenDescriptorM",4096)),
                         ("SizeJ", 32), ("SizesSum", 1280)])
         for name, value in ([] if kernel.get('Mxfp8GenLdsRing',False) else checks):
             module.add(SCmpEQU32(src0=sgpr(name), src1=value))
@@ -7846,7 +7846,7 @@ class LogicalScheduler:
         module.add(fallback)
         if kernel.get("Mxfp8GenMfmaInterleave",False):
             from .Mxfp8LocalPipeline import partialWaits
-            module=partialWaits(module)
+            module=partialWaits(module,includeMfmaOperands=kernel.get("Mxfp8GenDescriptorM",4096)==8192)
         return module
 
     def emitMainAndExitLoops(self, writer, kernel, tensorParametersA=None, tensorParametersB=None):
@@ -8451,7 +8451,7 @@ class LogicalScheduler:
                             writer._mxfp8PreloadedRequests.append(writer._mxfp8Requests[id(inst)][1])
                     if kernel.get('Mxfp8GenWeightWindow',False):
                         from .Mxfp8RegisterWeights import emitRemainingEntryRegisters
-                        for t in ([] if tile==0 else [2,3]):
+                        for t in ([tile+2] if kernel.get('Mxfp8GenDescriptorM',4096)==8192 else ([] if tile==0 else [2,3])):
                             m.add(emitRemainingEntryRegisters(writer,kernel,t,st.idx))
             writer._mxfp8PreloadedRequests.extend(savedRequests[prefix:])
             m.add(SSubU32(dst=sgpr('SrdB'),src0=sgpr('SrdB'),src1=256))

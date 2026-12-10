@@ -78,6 +78,8 @@ def _zigzag_order(rows, cols):
                 result.append((r, c))
     return result
 
+from .Mxfp8ScalePanels import hasAPanel
+
 class InstructionEmitter:
     """Emits GPU instructions for each opType in the LogicalScheduler output.
 
@@ -440,7 +442,7 @@ class InstructionEmitter:
                     if tensor=='B' and self.kernel.get('Mxfp8GenRegisterWeights',False):
                         fixed=getattr(self,'_mxfp8FixedTile',None)
                         if fixed is not None:
-                            stage=fixed+placement.mtIteration+1
+                            stage=fixed+placement.mtIteration+(1 if self.kernel.get("Mxfp8GenActivationLookahead",False) else 0)
                         elif getattr(self,'_mxfp8AcceptedPreloop',False):
                             stage=placement.mtIteration
                         seed=getattr(self,'_mxfp8BSeedStage',None)
@@ -570,7 +572,7 @@ class InstructionEmitter:
         if tensor in ('SA', 'SB') and getattr(self.config, 'dualPeriodScale', False) \
                 and unroll_iter > 0:
             return []
-        if self.kernel.get('Mxfp8GenScalePreload',False) and tensor in ('SA','SB'):
+        if self.kernel.get('Mxfp8GenScalePreload',False) and tensor in ('SA','SB') or tensor=='SA' and hasAPanel(self.kernel):
             ti = self.tileInfoMap[tensor]
             advance = 8 if tensor == 'SA' else 256
             if getattr(self,'_mxfp8WholeK',False):
@@ -604,7 +606,7 @@ class InstructionEmitter:
         if tensor=='A' and self.kernel.get('Mxfp8GenWeightWindow',False) and getattr(self,'_mxfp8FixedTile',None) is not None:
             return []
         tc = {'A': 'A', 'B': 'B', 'SA': 'MXSA', 'SB': 'MXSB'}.get(tensor, tensor)
-        if self.kernel.get('Mxfp8GenScalePreload',False) and tensor in ('SA','SB') and getattr(self,'_mxfp8WholeK',False):
+        if (self.kernel.get('Mxfp8GenScalePreload',False) and tensor in ('SA','SB') or tensor=='SA' and hasAPanel(self.kernel)) and getattr(self,'_mxfp8WholeK',False):
             return []
         hold = getattr(source, 'holdOnLastIter', False)
         module = Module()
@@ -1034,6 +1036,13 @@ class InstructionEmitter:
                     handler = self._dispatch.get(em.opType)
                     if handler:
                         em.instructions = handler(em, unroll_iter)
+                    if (self.kernel.get('Mxfp8GenEpilogueTrim',False)
+                            and self.kernel.get('Mxfp8GenDescriptorM',4096)==8192
+                            and getattr(self,'_mxfp8FixedTile',None)==4
+                            and em.opType in ('lr_inc','gr_inc','wait_gr','sync')):
+                        # The terminal fixed stage issues no new global data.
+                        # Native NLL/store waits drain its local read operands.
+                        em.instructions=[]
                     if self.kernel.get('Mxfp8GenCrossTilePrefetch',False) and getattr(self,'_mxfp8FixedTile',None) is not None and em.opType=='lr' and em.source.tensor=='B' and em.source.tiles.subIterK_start==1:
                         t=self._mxfp8FixedTile
                         self.writer._mxfp8CrossHalfReads.setdefault(t,[]).extend(em.instructions)
@@ -1100,7 +1109,7 @@ class InstructionEmitter:
                                 self.writer._mxfp8NativeEntryB.setdefault(tile,[]).extend(em.instructions)
                             from .Mxfp8RegisterWeights import earlyCount
                             if (role == 'A' and tile < earlyCount(self.kernel)
-                                or self.kernel.get('Mxfp8GenScalePreload',False) and role in ('SA','SB')
+                                or self.kernel.get('Mxfp8GenScalePreload',False) and role in ('SA','SB') or role=='SA' and hasAPanel(self.kernel)
                                 or self.kernel.get('Mxfp8GenEntryFill',False) and role=='B' and preloop and tile<2):
                                 if fixed is not None or acceptedPreloop:
                                     # The fixed owner is admitted only after the

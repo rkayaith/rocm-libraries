@@ -12,6 +12,7 @@ def emitEarlyWeights(writer, kernel, rawWg):
     if kernel.get('Mxfp8GenRegisterWeights',False):
         from .Mxfp8RegisterWeights import emitEarlyRegisters
         return emitEarlyRegisters(writer,kernel,rawWg)
+    from .Mxfp8ExactGeometry import exactLdsOffset,exactStageStride
     module = Module('Mxfp8 native precomputed early A')
     writer._mxfp8PreloadedRequests = []
     shuffled=kernel.get('Mxfp8GenPreshuffle',False)
@@ -38,6 +39,9 @@ def emitEarlyWeights(writer, kernel, rawWg):
         module.add(SLShiftLeftB32(dst=sgpr(wave),shiftHex=11,src=sgpr(wave)))
         module.add(VLShiftLeftAddU32(dst=vgpr(row),src0=vgpr(bit),shiftHex=4,src1=vgpr(row)))
         module.add(VMulU32U24(dst=vgpr(row),src0=16 if shuffled else 1280,src1=vgpr(row)))
+        if shuffled and kernel.get('Mxfp8GenDescriptorM',4096)==8192:
+            module.add(VMulU32U24(dst=vgpr(bit),src0=20224,src1=vgpr(bit)))
+            module.add(VAddU32(dst=vgpr(row),src0=vgpr(row),src1=vgpr(bit)))
         module.add(VLShiftLeftAddU32(dst=vgpr(addr0),src0=vgpr(col),shiftHex=8 if shuffled else 4,src1=vgpr(row)))
         module.add(VAndB32(dst=vgpr(bit),src0=4,src1=vgpr(col)))
         module.add(VAndB32(dst=vgpr(rot),src0=3,src1=vgpr(col)))
@@ -50,7 +54,7 @@ def emitEarlyWeights(writer, kernel, rawWg):
             module.add(SMovB32(dst=sgpr(tmp),src=tile*(4096 if shuffled else 256)))
             for read,addr in enumerate((addr0,addr1)):
                 for half in range(2):
-                    module.add(SAddU32(dst=mgpr(0),src0=sgpr(wave),src1=tile*writer.ldsTotalSize+read*1024+half*(kernel['MacroTile0']*128-(2048 if shuffled else 128))))
+                    module.add(SAddU32(dst=mgpr(0),src0=sgpr(wave),src1=exactLdsOffset(writer,'A')+tile*exactStageStride(writer,'A')+read*1024+half*(kernel['MacroTile0']*128-(2048 if shuffled else 128))))
                     module.add(SNop(waitState=0))
                     module.add(BufferLoadB128(dst=None,vaddr=vgpr(addr),saddr=sgpr(srd,4),soffset=sgpr(tmp),
                         mubuf=MUBUFModifiers(offen=True,lds=True,nt=True,offset12=half*(2048 if shuffled else 128))))
@@ -63,11 +67,12 @@ def emitEarlyWeights(writer, kernel, rawWg):
 def recountEarlyWaits(writer, module, accepted=False):
     """Recount accepted-path VMEM using the emitter's exact request identities."""
     from .Mxfp8RegisterWeights import earlyCount
+    from .Mxfp8ScalePanels import hasAPanel
     out = []
     for inst in module.flatitems():
         record = writer._mxfp8Requests.get(id(inst))
         request = record[1] if record else None
-        if request and not (request[0] == 'A' and request[1] < earlyCount(writer.states.kernel) and not (writer.states.kernel.get('Mxfp8GenWeightWindow',False) and request[1]==4) or writer.states.kernel.get('Mxfp8GenScalePreload',False) and request[0] in ('SA','SB') or writer.states.kernel.get('Mxfp8GenEntryFill',False) and request[0]=='B' and request[1]<2):
+        if request and not (request[0] == 'A' and request[1] < earlyCount(writer.states.kernel) and not (writer.states.kernel.get('Mxfp8GenWeightWindow',False) and request[1]==4) or writer.states.kernel.get('Mxfp8GenScalePreload',False) and request[0] in ('SA','SB') or request[0]=='SA' and hasAPanel(writer.states.kernel) or writer.states.kernel.get('Mxfp8GenEntryFill',False) and request[0]=='B' and request[1]<2):
             writer._mxfp8Issued.append(request)
         record = writer._mxfp8WaitTargets.get(id(inst))
         target = record[1] if record else None

@@ -7,12 +7,18 @@ from rocisa.instruction import SMovB32,SMulI32,SAddU32,SAddCU32,VAndB32,VLShiftL
 
 
 def address(writer,module,v):
+    twoWave=writer.states.kernel.get("Mxfp8GenDescriptorM",4096)==8192
     module.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
     module.add(VLShiftRightB32(dst=vgpr(v+1),shiftHex=4,src=vgpr(v)))
     module.add(VAndB32(dst=vgpr(v),src0=15,src1=vgpr(v)))
     module.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=4,src=vgpr(v)))
     module.add(VLShiftLeftB32(dst=vgpr(v+1),shiftHex=8,src=vgpr(v+1)))
     module.add(VAddU32(dst=vgpr(v),src0=vgpr(v),src1=vgpr(v+1)))
+    if twoWave:
+        from rocisa.instruction import VMulU32U24
+        module.add(VLShiftRightB32(dst=vgpr(v+1),shiftHex=6,src=vgpr('Serial')))
+        module.add(VMulU32U24(dst=vgpr(v+1),src0=20480,src1=vgpr(v+1)))
+        module.add(VAddU32(dst=vgpr(v),src0=vgpr(v),src1=vgpr(v+1)))
 
 
 def earlyCount(kernel):
@@ -24,10 +30,10 @@ def emitEarlyRegisters(writer,kernel,rawWg):
     writer._mxfp8PreloadedRequests=[]
     with writer.allocTmpSgpr(6,alignment=4,tag='mxfp8RegisterResource') as st:
         srd,tmp=st.idx,st.idx+4
-        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(rawWg),src1=20480))
+        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(rawWg),src1=kernel["MacroTile0"]*1280))
         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(writer.sgprs['AddressA']),src1=sgpr(tmp)))
         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
-        module.add(SMovB32(dst=sgpr(srd+2),src=20480))
+        module.add(SMovB32(dst=sgpr(srd+2),src=kernel["MacroTile0"]*1280))
         module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
         v=writer._mxfp8WindowAddress
         address(writer,module,v)
@@ -62,12 +68,12 @@ def emitRemainingEntryRegisters(writer,kernel,tile,srd,initialize=False,record=T
     module=Module('native interleaved entry register weights')
     tmp=srd+4
     if tile==2 or initialize:
-        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(writer._mxfp8EntrySavedWg),src1=20480))
+        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(writer._mxfp8EntrySavedWg),src1=kernel["MacroTile0"]*1280))
         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(writer.sgprs['AddressA']),src1=sgpr(tmp)))
         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(srd),src1=tile*4096))
         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(srd+1),src1=0))
-        module.add(SMovB32(dst=sgpr(srd+2),src=20480))
+        module.add(SMovB32(dst=sgpr(srd+2),src=kernel["MacroTile0"]*1280))
         module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
     else:
         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(srd),src1=4096))
