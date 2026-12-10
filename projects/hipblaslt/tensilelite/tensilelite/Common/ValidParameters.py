@@ -301,6 +301,7 @@ validParameters = { # we need to make sure this matches develop
     "Mxfp8GenCompactScales": [False, True],
     "Mxfp8GenScalePreload": [False, True],
     "Mxfp8GenFullUnroll": [False, True],
+    "Mxfp8GenDescriptorM": [4096, 8192],
     "Mxfp8GenLdsRing": [False, True],
     "Mxfp8GenOutputStoreHint": [False, True],
     # 0: Global read is along parallel direction in thread level,

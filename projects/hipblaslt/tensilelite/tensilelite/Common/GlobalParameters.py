@@ -755,6 +755,7 @@ defaultBenchmarkCommonParameters = [
 # dictionary of defaults comprised of default option for each parameter
 
 
+defaultBenchmarkCommonParameters.append({"Mxfp8GenDescriptorM": [4096]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenLdsRing": [False]})
 
 
