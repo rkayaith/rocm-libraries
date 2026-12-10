@@ -275,6 +275,19 @@ def applyLdsLayout(writer, kernel: dict) -> SubtileLdsLayout:
       kernel["LdsNumBytes"] = max(kernel["LdsNumBytes"], 49152)
     else:
       kernel["LdsNumBytes"] = max(kernel["LdsNumBytes"], 5 * int(layout.totalSize))
+      if kernel.get("Mxfp8GenDescriptorM",4096)==8192 and kernel.get("Mxfp8GenCompactScales",False):
+        # Full two-wave panels are loop invariant and must not overlap any
+        # live future A/B stage of the exact whole-K schedule.
+        panelBase=5*int(layout.totalSize)
+        writer._mxfp8ExactLdsOffsets={"A":layout.offsets["A"],"B":layout.offsets["B"],"MXSA":panelBase,"MXSB":panelBase+2048 if kernel.get("Mxfp8GenScalePreload",False) else layout.offsets["MXSB"]}
+        kernel["LdsNumBytes"]=max(kernel["LdsNumBytes"],panelBase+(6144 if kernel.get("Mxfp8GenScalePreload",False) else 2048))
+        if kernel.get("Mxfp8GenScalePreload",False):
+          # Five compact B stages follow the full scale panels; five A stages
+          # follow B. Generic double buffering retains its original layout.
+          writer._mxfp8ExactLdsOffsets={"A":49152,"B":8192,"MXSA":4096,"MXSB":0}
+          writer._mxfp8ExactABStageStride=8192
+          kernel["LdsNumBytes"]=max(int(layout.totalSize*kernel["NumLdsBlk"]),90112)
+
   if kernel["LdsNumBytes"] > writer.states.archCaps["DeviceLDS"]:
     writer.states.overflowedResources = _LDS_OVERFLOW_RESOURCE_CODE
   return layout
