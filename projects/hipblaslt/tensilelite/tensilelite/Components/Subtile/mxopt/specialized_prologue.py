@@ -304,7 +304,7 @@ def specialized_prologue_build_panel_read_bases(writer):
         module.add(VAddU32(dst=vgpr(v),src0=vgpr(v),src1=vgpr(wave)))
         module.add(VLShiftLeftB32(dst=vgpr(wave),shiftHex=3,src=vgpr(wave)))
         if (mxopt.enabled(writer.states.kernel, 'scale-preload')
-            and writer.states.kernel.get('MxDescriptorN', 32) == 32
+            and mxopt.scale_preload.scale_preload_add_scale_wave_offset_applies(writer)
         ):
             mxopt.scale_preload.scale_preload_add_scale_wave_offset(module, wave, writer)
         writer.vgprPool.checkIn(wave)
