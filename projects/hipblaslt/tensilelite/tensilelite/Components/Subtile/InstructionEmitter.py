@@ -1039,7 +1039,7 @@ class InstructionEmitter:
                     if handler:
                         em.instructions = handler(em, unroll_iter)
                     if (self.kernel.get('Mxfp8GenEpilogueTrim',False)
-                            and self.kernel.get('Mxfp8GenDescriptorM',4096)==8192
+                            and (self.kernel.get('Mxfp8GenDescriptorM',4096)==8192 or self.kernel.get('Mxfp8GenDescriptorN',32)==128)
                             and getattr(self,'_mxfp8FixedTile',None)==4
                             and em.opType in ('lr_inc','gr_inc','wait_gr','sync')):
                         # The terminal fixed stage issues no new global data.
