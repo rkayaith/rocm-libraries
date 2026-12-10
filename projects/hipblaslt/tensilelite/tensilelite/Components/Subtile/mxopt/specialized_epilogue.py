@@ -109,14 +109,6 @@ def specialized_epilogue_store_coordinates(writer,kernel,normal):
 
 
 
-def specialized_epilogue_can_build_subtile_fused_store(pgr, kernel, self):
-    """Select the build subtile fused store path."""
-    return pgr >= 2 and (not (mxopt.enabled(
-        kernel,
-        'specialized-epilogue',
-    ) and getattr(self, '_mxfp8FixedStoreOwner', False)))
-
-
 def specialized_epilogue_validate_dependencies(printRejectionReason, state):
     """Select the reject incompatible epilogue path."""
     return (mxopt.enabled(

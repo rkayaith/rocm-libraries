@@ -2817,7 +2817,7 @@ class Solution(collections.abc.Mapping):
     if mxopt.k_loop_unroll4.k_loop_unroll4_validate_exact_geometry(printRejectionReason, state): return
     if mxopt.entry_fill.entry_fill_validate_dependencies(printRejectionReason, state): return
     if mxopt.prefetch_lookahead.prefetch_lookahead_validate_dependencies(printRejectionReason, state): return
-    pass
+    if mxopt.epilogue_trim.epilogue_trim_validate_dependencies(printRejectionReason, state): return
     if (mxopt.specialized_epilogue.specialized_epilogue_validate_dependencies(printRejectionReason, state)
     ):
         return

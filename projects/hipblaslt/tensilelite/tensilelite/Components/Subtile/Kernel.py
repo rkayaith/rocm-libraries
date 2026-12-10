@@ -1252,7 +1252,22 @@ def _selectF8F6F4InstType(kernel):
 # Given RegisterTileInfo inputs for A,B,C,D operands
 # emit corresponding mfma instruction
 #
-def emitMfmaInstruction(writer, kernel, vgprTileA, vgprTileB, vgprTileC, vgprTileD, scaleAVgpr=-1, scaleBVgpr=-1, scaleAsel=-1, scaleBsel=-1, comment = ""):
+def emitMfmaInstruction(writer, kernel, vgprTileA, vgprTileB, vgprTileC, vgprTileD, scaleAVgpr=-1, scaleBVgpr=-1, scaleAsel=-1, scaleBsel=-1, comment = "", accZero=False):
+  if mxopt.enabled(kernel, "epilogue-trim") and accZero:
+    return mxopt.epilogue_trim.epilogue_trim_build_zero_accumulator_mfma(
+      writer,
+      kernel,
+      vgprTileA,
+      vgprTileB,
+      vgprTileC,
+      vgprTileD,
+      scaleAVgpr,
+      scaleBVgpr,
+      scaleAsel,
+      scaleBsel,
+      comment,
+      accZero,
+    )
   module = Module()
 
   vgprAStart = vgprTileA.regList.indices[0]
