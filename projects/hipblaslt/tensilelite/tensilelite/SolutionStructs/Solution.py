@@ -2819,7 +2819,10 @@ class Solution(collections.abc.Mapping):
     pass
     pass
     pass
-    pass
+    if (mxopt.enabled(state, 'aligned-scale-reads')
+            and mxopt.aligned_scale_reads.aligned_scale_reads_validate_dependencies(
+                printRejectionReason, state)
+    ): return
     if (mxopt.enabled(state, 'cross-tile-lds-prefetch')
             and mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_validate_dependencies(
                 printRejectionReason, state)
