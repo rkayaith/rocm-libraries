@@ -48,15 +48,22 @@ def storeCoordinates(writer,kernel,normal):
     from rocisa.container import vgpr
     from rocisa.instruction import VAndB32,VLShiftRightB32,VLShiftLeftB32,VMulLOU32,SLShiftLeftB32,VAddU32
     exact=Module('Mxfp8 exact native store coordinates')
-    assert kernel['NumThreads']==64 and kernel['MacroTile0']==16 and kernel['MacroTile1']==32
+    assert (kernel['NumThreads']==64 and kernel['MacroTile0']==16 or kernel.get('Mxfp8GenDescriptorM',4096)==8192 and kernel['NumThreads']==128 and kernel['MacroTile0']==32) and kernel['MacroTile1']==32
     row,col=writer.vgprs.coord0,writer.vgprs.coord1
     exact.add(VAndB32(dst=vgpr(col),src0=15,src1=vgpr('Serial')))
     if not writer.states.postLoopStoreInNll:
         exact.add(VMulLOU32(dst=vgpr(writer.vgprs.cinRowPtr),src0=vgpr(col),src1=sgpr('StrideC1J')))
-    exact.add(VLShiftLeftB32(dst=vgpr(writer.vgprs.coutRowPtrD),shiftHex=12,src=vgpr(col)))
+    exact.add(VLShiftLeftB32(dst=vgpr(writer.vgprs.coutRowPtrD),shiftHex=13 if kernel.get("Mxfp8GenDescriptorM",4096)==8192 else 12,src=vgpr(col)))
     exact.add(VLShiftRightB32(dst=vgpr(row),shiftHex=4,src=vgpr('Serial')))
+    if kernel.get('Mxfp8GenDescriptorM',4096)==8192:
+        from rocisa.instruction import VBfeU32,VLShiftLeftAddU32
+        wave=writer.vgprPool.checkOut(1,tag='mxfp8StoreWave')
+        exact.add(VBfeU32(dst=vgpr(row),src0=vgpr('Serial'),src1=4,src2=2))
+        exact.add(VLShiftRightB32(dst=vgpr(wave),shiftHex=6,src=vgpr('Serial')))
+        exact.add(VLShiftLeftAddU32(dst=vgpr(row),src0=vgpr(wave),shiftHex=2,src1=vgpr(row)))
+        writer.vgprPool.checkIn(wave)
     exact.add(VLShiftLeftB32(dst=vgpr(row),shiftHex=2,src=vgpr(row)))
     with writer.allocTmpSgpr(1,tag='mxfp8ExactStoreWG') as st:
-        exact.add(SLShiftLeftB32(dst=sgpr(st.idx),shiftHex=4,src=sgpr('WorkGroup0')))
+        exact.add(SLShiftLeftB32(dst=sgpr(st.idx),shiftHex=5 if kernel.get("Mxfp8GenDescriptorM",4096)==8192 else 4,src=sgpr('WorkGroup0')))
         exact.add(VAddU32(dst=vgpr(row),src0=sgpr(st.idx),src1=vgpr(row)))
     return exact
