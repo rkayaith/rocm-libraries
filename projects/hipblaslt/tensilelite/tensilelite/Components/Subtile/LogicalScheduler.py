@@ -7642,6 +7642,14 @@ class LogicalScheduler:
                             if em.opType=='skip':em.instructions=[]
                             if em.moduleId==getattr(self,'_mxfp8FoldModuleId',None):
                                 em.instructions=([] if kernel.get('Mxfp8GenPreloadEntry',False) else [writer.computePostLoopFusedStore(kernel)])
+            if kernel.get('Mxfp8GenRegisterWeights',False):
+                # The third activation stage belongs before the first LDS
+                # readiness frontier, so B2 latency overlaps tile-0 reads.
+                group=exact[0][0]
+                frontier=next(i for i,em in enumerate(group) if em.opType=='wait_gr')
+                group.insert(frontier, EmittedModule(
+                    moduleId=max(em.moduleId for em in group)+1,
+                    instructions=list(self._emitMxfp8ActivationSeed(writer,kernel,record=True).flatitems())))
             accepted.add(self._emitLoop(writer,kernel,'MXFP8_ACCEPTED_PRELOOP',exact,schedule=False))
             accepted.add(SBranch(labelName=done.getLabelName()))
             accepted.add(ordinary)
@@ -7736,6 +7744,25 @@ class LogicalScheduler:
             _emitBodySetupBranch(module, loopBody, setupInsts, branch, hoist=isGfx1250)
         return module
 
+    def _emitMxfp8ActivationSeed(self, writer, kernel, record=False):
+        from rocisa.code import Module
+        from rocisa.instruction import BufferLoadB128
+        module=Module('native third activation stage before preloop frontier')
+        emitter=self._emitter
+        emitter._mxfp8WholeK=True
+        for inst in emitter.emit_gr_inc(GRIncOp(tensor='B')):
+            module.add(inst)
+        emitter._mxfp8WholeK=False
+        for gr in self._make_gr_all_tensors(2, {
+                'A': MFMATileRange(0,self.config.numSubIterK,0,self.config.numMFMATilesM),
+                'B': MFMATileRange(0,self.config.numSubIterK,0,self.config.numMFMATilesN)}):
+            if isinstance(gr,GRPlacement) and gr.tensor=='B':
+                for inst in emitter.emit_gr(gr):
+                    module.add(inst)
+                    if record and isinstance(inst,BufferLoadB128):
+                        writer._mxfp8Requests[id(inst)]=(inst,('B',2,gr.tiles.subIterK_start))
+        return module
+
     def _emitMxfp8FixedFiveTiles(self, writer, kernel, endLabel, fusedExitLabel):
         """Unroll one exact five-tile owner using the native scheduler and store.
 
@@ -7761,7 +7788,7 @@ class LogicalScheduler:
         ring = kernel.get('Mxfp8GenLdsRing', False)
         main, ngll, nll = ((self._mxfp8RingMain, self._mxfp8RingNgll, self._mxfp8RingNll)
                            if ring else (self._emitted_per_unroll, self._ngll_per_unroll, self._nll_per_unroll))
-        if kernel.get('Mxfp8GenActivationLookahead',False):
+        if kernel.get('Mxfp8GenActivationLookahead',False) and not kernel.get('Mxfp8GenRegisterWeights',False):
             # Seed B tile 2 with the native mapped atoms, then retain SPREAD
             # in the fixed bodies while advancing B one extra tile ahead.
             emitter=self._emitter
