@@ -1,0 +1,1609 @@
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+index 575518f97c..48d11aea07 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Common/ValidParameters.py
+@@ -296,7 +296,7 @@ def makeValidMatrixInstructions():
+ 
+ validParameters = { # we need to make sure this matches develop
+     "MxOpts": -1,
+-    "MxDescriptorM": [4096, 8192],
++    "MxDescriptorM": [4096, 8192, 5120],
+     "MxDescriptorN": [32, 128],
+     # 0: Global read is along parallel direction in thread level,
+     #     each load instruction stride whole threads.
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/activation_lookahead.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/activation_lookahead.py
+index 01102c53d0..f54a9b9172 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/activation_lookahead.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/activation_lookahead.py
+@@ -2,6 +2,8 @@
+ # SPDX-License-Identifier: MIT
+ """Native activation-lookahead emission hooks."""
+ 
++from rocisa.code import Module
++from rocisa.instruction import BufferLoadB128
+ from tensilelite.Components.Subtile import mxopt
+ from tensilelite.Components.Subtile.LogicalScheduler import GRIncOp, MFMATileRange, GRPlacement
+ 
+@@ -11,9 +13,9 @@ def activation_lookahead_reject_missing_scale_ring(printRejectionReason, state):
+     reject(state,printRejectionReason,"activation-lookahead requires the exact native scale-preload ring")
+     return True
+ 
+-def activation_lookahead_advance_activation_stage(em, tile):
+-    tile += 1
+-    if tile >= 5:
++def activation_lookahead_advance_activation_stage(em, tile, kernel):
++    tile += 4 if mxopt.common.common_has_eight_stage_schedule(kernel) else 1
++    if tile >= mxopt.common.common_k_stages(kernel):
+         em.instructions = []
+     return tile
+ 
+@@ -30,30 +32,28 @@ def activation_lookahead_load_third_activation_stage(module, self, writer):
+             insts=emitter.emit_gr(gr)
+             for inst in insts:
+                 module.add(inst)
+-            from rocisa.instruction import BufferLoadB128
+             writer._mxfp8Issued.extend(('B',2,gr.tiles.subIterK_start) for i in insts if isinstance(i,BufferLoadB128))
+     emitter._mxfp8BSeedStage=None
+ 
+ 
+ def activation_lookahead_build_activation_seed(self, writer, kernel, record=False):
+-    from rocisa.code import Module
+-    from rocisa.instruction import BufferLoadB128
+     module=Module('native third activation stage before preloop frontier')
+     emitter=self._emitter
+-    emitter._mxfp8WholeK=True
+-    for inst in emitter.emit_gr_inc(GRIncOp(tensor='B')):
+-        module.add(inst)
+-    emitter._mxfp8WholeK=False
+-    emitter._mxfp8BSeedStage=2
+-    for gr in self._make_gr_all_tensors(2, {
+-            'A': MFMATileRange(0,self.config.numSubIterK,0,self.config.numMFMATilesM),
+-            'B': MFMATileRange(0,self.config.numSubIterK,0,self.config.numMFMATilesN)}):
+-        if isinstance(gr,GRPlacement) and gr.tensor=='B':
+-            for inst in emitter.emit_gr(gr):
+-                module.add(inst)
+-                if record and isinstance(inst,BufferLoadB128):
+-                    writer._mxfp8Requests[id(inst)]=(inst,('B',2,gr.tiles.subIterK_start))
+-    emitter._mxfp8BSeedStage=None
++    for tile in range(2,6 if mxopt.common.common_has_eight_stage_schedule(kernel) else 3):
++        emitter._mxfp8WholeK=True
++        for inst in emitter.emit_gr_inc(GRIncOp(tensor='B')):
++            module.add(inst)
++        emitter._mxfp8WholeK=False
++        emitter._mxfp8BSeedStage=tile
++        for gr in self._make_gr_all_tensors(tile, {
++                'A': MFMATileRange(0,self.config.numSubIterK,0,self.config.numMFMATilesM),
++                'B': MFMATileRange(0,self.config.numSubIterK,0,self.config.numMFMATilesN)}):
++            if isinstance(gr,GRPlacement) and gr.tensor=='B':
++                for inst in emitter.emit_gr(gr):
++                    module.add(inst)
++                    if record and isinstance(inst,BufferLoadB128):
++                        writer._mxfp8Requests[id(inst)]=(inst,('B',tile,gr.tiles.subIterK_start))
++        emitter._mxfp8BSeedStage=None
+     if mxopt.enabled(kernel, 'prefetch-lookahead'):
+         mxopt.prefetch_lookahead.prefetch_lookahead_fill_final_weight_window(kernel, module, writer)
+     return module
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/aihpblas_5998_preshuffle.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/aihpblas_5998_preshuffle.py
+index 89c7c948ed..d9a8e9a843 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/aihpblas_5998_preshuffle.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/aihpblas_5998_preshuffle.py
+@@ -5,6 +5,8 @@ from rocisa.instruction import SAndB32
+ from rocisa.instruction import SLShiftLeftB32
+ from rocisa.instruction import SLShiftRightB32
+ 
++from rocisa.container import sgpr
++from rocisa.instruction import SAddU32, VAndB32, VMulU32U24
+ from tensilelite.Components.Subtile import mxopt
+ 
+ 
+@@ -13,13 +15,11 @@ def aihpblas_5998_preshuffle_reject_incompatible_weight_layout(printRejectionRea
+     reject(state,printRejectionReason,"AIHPBLAS-5998-preshuffle requires native one-wave activation-lookahead and COL16_4R16 host weights")
+     return True
+ 
+-def aihpblas_5998_preshuffle_weight_panel_records(mt0):
+-    records=mt0*1280
++def aihpblas_5998_preshuffle_weight_panel_records(mt0, kernel):
++    records=mt0*mxopt.common.common_exact_shape_k(kernel)
+     return records
+ 
+ def aihpblas_5998_preshuffle_map_n128_weight_rows(module, raw, row, token):
+-    from rocisa.instruction import SAddU32
+-    from rocisa.container import sgpr
+     module.add(SAndB32(dst=sgpr(row),src0=sgpr(raw),src1=7))
+     module.add(SLShiftLeftB32(dst=sgpr(row),src=sgpr(row),shiftHex=5))
+     module.add(SLShiftRightB32(dst=sgpr(token),src=sgpr(raw),shiftHex=3))
+@@ -33,13 +33,12 @@ def aihpblas_5998_preshuffle_weight_half_offset(offsetK):
+ 
+ def aihpblas_5998_preshuffle_build_weight_byte_offset(colBytes, colId, module, rowId, tmpVgpr, writer):
+     from tensilelite.Components.Subtile.SubtileGREmit import VAddU32, VLShiftLeftB32, VLShiftRightB32, vgpr
+-    if writer.states.kernel.get('MxDescriptorM',4096)==8192 or writer.states.kernel.get('MxDescriptorN',32)==128:
++    if mxopt.common.common_uses_two_wave_layout(writer.states.kernel):
+       extra=writer.vgprPool.checkOut(1,tag='mxfp8ShuffledWave')
+-      from rocisa.instruction import VAndB32,VMulU32U24
+       module.add(VAndB32(dst=vgpr(tmpVgpr),src0=15,src1=vgpr(rowId)))
+       module.add(VLShiftLeftB32(dst=vgpr(tmpVgpr),shiftHex=4,src=vgpr(tmpVgpr)))
+       module.add(VLShiftRightB32(dst=vgpr(extra),shiftHex=4,src=vgpr(rowId)))
+-      module.add(VMulU32U24(dst=vgpr(extra),src0=20480,src1=vgpr(extra)))
++      module.add(VMulU32U24(dst=vgpr(extra),src0=16*mxopt.common.common_exact_shape_k(writer.states.kernel),src1=vgpr(extra)))
+       module.add(VAddU32(dst=vgpr(tmpVgpr),src0=vgpr(tmpVgpr),src1=vgpr(extra)))
+       writer.vgprPool.checkIn(extra)
+     else:
+@@ -48,7 +47,7 @@ def aihpblas_5998_preshuffle_build_weight_byte_offset(colBytes, colId, module, r
+ 
+ 
+ 
+-def aihpblas_5998_preshuffle_validate_dependencies(printRejectionReason, state):
++def aihpblas_5998_preshuffle_can_reject_incompatible_weight_layout(printRejectionReason, state):
+     """Select the reject incompatible weight layout path."""
+     return (mxopt.enabled(
+         state,
+@@ -56,7 +55,7 @@ def aihpblas_5998_preshuffle_validate_dependencies(printRejectionReason, state):
+     ) and (not (not state['ProblemType'].get('SwizzleTensorA', False) and (mxopt.enabled(
+             state,
+             'activation-lookahead',
+-        ) and state['MIWaveGroup'] == [1, 1] or ((state.get('MxDescriptorM', 4096) == 8192 or state.get('MxDescriptorN', 32) == 128) and state['MIWaveGroup'] == [2, 1] and mxopt.enabled(
++        ) and state['MIWaveGroup'] == [1, 1] or ((mxopt.common.common_uses_two_wave_layout(state)) and state['MIWaveGroup'] == [2, 1] and mxopt.enabled(
+             state,
+             'scale-preload',
+         )))))) and mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_reject_incompatible_weight_layout(
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/aihpblas_5999_compact_scales.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/aihpblas_5999_compact_scales.py
+index fc526fadae..0e8a4c8f67 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/aihpblas_5999_compact_scales.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/aihpblas_5999_compact_scales.py
+@@ -2,6 +2,8 @@
+ # SPDX-License-Identifier: MIT
+ """Native AIHPBLAS-5999-compact-scales emission hooks."""
+ 
++from rocisa.container import DSModifiers, sgpr, vgpr
++from rocisa.instruction import DSLoadU8, SMovB32, VAddU32, VAndB32, VLShiftRightB32, VMulLOU32
+ from typing import Mapping
+ from tensilelite.Components.Subtile import mxopt
+ from tensilelite.Common.MxScaleLayout import mxFreeTile
+@@ -18,18 +20,14 @@ def aihpblas_5999_compact_scales_reject_missing_preload_chain(printRejectionReas
+     return True
+ 
+ 
+-def aihpblas_5999_compact_scales_require_scale_stride(fields):
+-    fields.append(('StridesMXSA',40))
++def aihpblas_5999_compact_scales_require_scale_stride(fields, kernel):
++    fields.append(('StridesMXSA',mxopt.common.common_scale_bytes(kernel)))
+ 
+ def aihpblas_5999_compact_scales_convert_panel_lane_offset(m, v):
+-    from rocisa.instruction import VLShiftRightB32
+-    from rocisa.container import vgpr
+     m.add(VLShiftRightB32(dst=vgpr(v),shiftHex=4,src=vgpr(v)))
+ 
+-def aihpblas_5999_compact_scales_set_panel_stride_and_origin(m, reg):
+-    from rocisa.instruction import SMovB32, VAndB32
+-    from rocisa.container import sgpr, vgpr
+-    m.add(SMovB32(dst=sgpr('StridesMXSA'),src=40))
++def aihpblas_5999_compact_scales_set_panel_stride_and_origin(m, reg, kernel):
++    m.add(SMovB32(dst=sgpr('StridesMXSA'),src=mxopt.common.common_scale_bytes(kernel)))
+     m.add(VAndB32(dst=vgpr(reg),src0=0,src1=vgpr('Serial')))
+ 
+ def aihpblas_5999_compact_scales_place_n128_scale_panel(kernel, layout, writer):
+@@ -38,7 +36,8 @@ def aihpblas_5999_compact_scales_place_n128_scale_panel(kernel, layout, writer):
+     kernel["LdsNumBytes"]=max(kernel["LdsNumBytes"],panel+2048)
+ 
+ def aihpblas_5999_compact_scales_place_m8192_scale_panels(kernel, layout, writer):
+-    panelBase=5*int(layout.totalSize)
++    panelBase=(layout.offsets["MXSA"] if mxopt.common.common_has_eight_stage_schedule(kernel)
++               else mxopt.common.common_k_stages(kernel)*int(layout.totalSize))
+     writer._mxfp8ExactLdsOffsets={"A":layout.offsets["A"],"B":layout.offsets["B"],"MXSA":panelBase,"MXSB":panelBase+2048 if mxopt.enabled(
+             kernel,
+             'scale-preload',
+@@ -101,9 +100,6 @@ def aihpblas_5999_compact_scales_mfma_scale_register(scaleAVgpr, scalePhase, kSh
+     return scaleAVgpr, sAsel
+ 
+ def aihpblas_5999_compact_scales_load_subtile_scale(self, module, ti, vdst, dsOffset, placement):
+-    from rocisa.container import vgpr
+-    from rocisa.instruction import DSLoadU8
+-    from rocisa.container import DSModifiers
+     assert dsOffset == 0, "compact scale prototype supports one scale group per wave"
+     if mxopt.enabled(
+         self.kernel,
+@@ -130,8 +126,6 @@ def aihpblas_5999_compact_scales_load_subtile_scale(self, module, ti, vdst, dsOf
+                 ds=DSModifiers(offset=4*kStep),comment='compact K-half scale byte'))
+ 
+ def aihpblas_5999_compact_scales_build_group_offsets(module, kernel, writer, ti_, tc):
+-    from rocisa.container import sgpr, vgpr
+-    from rocisa.instruction import VAndB32, SMovB32, VMulLOU32
+     # PROTOTYPE (compress): one 16-byte load per 32-row group; thread t loads
+     # group t % numGroups at the group's current K step. Lane t of each wave
+     # lands at LDS M0 + 16*t, so wave 0's first numGroups lanes stage every
+@@ -148,8 +142,6 @@ def aihpblas_5999_compact_scales_build_group_offsets(module, kernel, writer, ti_
+     return module
+ 
+ def aihpblas_5999_compact_scales_add_lane_offset(module, writer, tiA_, laneOffset):
+-    from rocisa.container import vgpr
+-    from rocisa.instruction import VLShiftRightB32, VAddU32
+     compactLane = writer.vgprPool.checkOut(1, tag="_lraCompact_lane")
+     module.add(VLShiftRightB32(dst=vgpr(compactLane), shiftHex=hex(4), src=vgpr(laneOffset), comment="scaleA compact: k_lo = laneId / 16"))
+     module.add(VAddU32(dst=vgpr(tiA_.sharedVgprLROffset[0]), src0=vgpr(compactLane), src1=vgpr(tiA_.sharedVgprLROffset[0]), comment="scaleA compact: lrOffset += k_lo"))
+@@ -191,4 +183,4 @@ def aihpblas_5999_compact_scales_can_select_scale_bytes(tensor):
+ 
+ def aihpblas_5999_compact_scales_place_m8192_scale_panels_applies(kernel):
+     """Select place m8192 scale panels for this schedule."""
+-    return kernel.get('MxDescriptorM', 4096) == 8192
++    return mxopt.common.common_has_extended_n32_output(kernel)
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/aligned_scale_reads.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/aligned_scale_reads.py
+index 846b7fac65..d4008909ad 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/aligned_scale_reads.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/aligned_scale_reads.py
+@@ -2,6 +2,8 @@
+ # SPDX-License-Identifier: MIT
+ """Native aligned-scale-reads emission hooks."""
+ 
++from rocisa.container import vgpr
++from rocisa.instruction import DSLoadB64, VAndB32, VLShiftLeftB32
+ from tensilelite.Components.Subtile import mxopt
+ 
+ 
+@@ -14,8 +16,6 @@ def aligned_scale_reads_reject_missing_prefetch(printRejectionReason, state):
+     return True
+ 
+ def aligned_scale_reads_hoist_scale_address_and_shift(module, v, writer):
+-    from rocisa.instruction import VAndB32, VLShiftLeftB32
+-    from rocisa.container import vgpr
+     addr=writer._mxfp8ScaleAddress
+     module.add(VAndB32(dst=vgpr(addr),src0="0xfffffffc",src1=vgpr(v)))
+     module.add(VAndB32(dst=vgpr(addr+1),src0=3,src1=vgpr(v)))
+@@ -27,7 +27,6 @@ def aligned_scale_reads_scale_byte_shift(self):
+ 
+ def aligned_scale_reads_load_aligned_scale_pair(module, placement, self, vdst):
+     from tensilelite.Components.Subtile.InstructionEmitter import DSModifiers, vgpr
+-    from rocisa.instruction import DSLoadB64
+     tile=(getattr(self,'_mxfp8FixedTile',None) or 0)+placement.mtIteration
+     module.add(DSLoadB64(dst=vgpr(vdst,2),src=vgpr(self.writer._mxfp8ScaleAddress),ds=DSModifiers(offset=tile*8),comment='hoisted aligned compact K-half pair'))
+ 
+@@ -44,7 +43,7 @@ def aligned_scale_reads_validate_dependencies(printRejectionReason, state):
+     ) and (not (mxopt.enabled(
+         state,
+         'cross-tile-lds-prefetch',
+-    ) or (state.get('MxDescriptorN', 32) == 128 and mxopt.enabled(
++    ) or (mxopt.common.common_has_n128_output(state) and mxopt.enabled(
+             state,
+             'mfma-lds-interleave',
+         ))))) and mxopt.aligned_scale_reads.aligned_scale_reads_reject_missing_prefetch(
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/common.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/common.py
+index 9ff56def22..b2ec5272ad 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/common.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/common.py
+@@ -2,6 +2,7 @@
+ # SPDX-License-Identifier: MIT
+ """Shared native hook plumbing and stable emitted-symbol compatibility."""
+ 
++from rocisa.instruction import SAddU32, SLShiftLeftB32, SLShiftRightB32, SSubU32, VReadfirstlaneB32
+ from . import enabled, variant
+ import re
+ from rocisa.code import Label, RegSet
+@@ -13,8 +14,9 @@ from rocisa.container import sgpr
+ from rocisa.instruction import SCmpEQU32, SCBranchSCC0, SBranch
+ from rocisa.container import vgpr, mgpr, MUBUFModifiers
+ from rocisa.instruction import SMovB32, VAndB32, VLShiftRightB32, VLShiftLeftB32, BufferLoadB32, BufferLoadB128
+-from tensilelite.Components.Subtile.SubtileScaleEmit import VAddU32, VXorB32, _applyScaleWavePartitionLROffset, _scaleGroupReadSetup, aihpblas_5999_compact_scales_is_compact_subtile, emitAddLsuVgprOffset, ldsGroupStride
++from tensilelite.Components.Subtile.SubtileScaleEmit import VAddU32, VXorB32, _applyScaleWavePartitionLROffset, _scaleGroupReadSetup, emitAddLsuVgprOffset, ldsGroupStride
+ from tensilelite.Components.Subtile.SubtileGREmit import VMulLOU32
++from tensilelite.Common.MxScaleLayout import mxFreeTile
+ 
+ 
+ # Preserve accepted assembly symbols while removing the former Solution flags.
+@@ -156,7 +158,7 @@ def common_lds_offset(writer, tc):
+ 
+ 
+ def common_stage_stride(writer, tc):
+-    if tc=='B' and writer.states.kernel.get('MxDescriptorN',32)==128 and hasattr(writer,'_mxfp8ExactBStageStride'):
++    if tc=='B' and mxopt.common.common_has_n128_output(writer.states.kernel) and hasattr(writer,'_mxfp8ExactBStageStride'):
+         return writer._mxfp8ExactBStageStride
+     if tc in ('A','B') and hasattr(writer,'_mxfp8ExactABStageStride'):
+         return writer._mxfp8ExactABStageStride
+@@ -181,7 +183,7 @@ def common_reject_unsupported_exact_geometry(printRejectionReason, state):
+     if not (tuple(state["ISA"]) == (9, 5, 0) and state["UseSubtileImpl"]
+             and state["KernelLanguage"] == "Assembly"
+             and state["MatrixInstruction"] == [16, 16, 128, 1]
+-            and (state["MIWaveTile"] == [1, 2] or state.get("MxDescriptorN",32)==128 and state["MIWaveTile"]==[1,4] and state.get("MxDescriptorM",4096)==4096)
++            and (state["MIWaveTile"] == [1, 2] or mxopt.common.common_has_n128_output(state) and state["MIWaveTile"]==[1,4] and mxopt.common.common_has_single_n32_grid(state))
+             and (state["MIWaveGroup"] == [2,1] or state["MIWaveGroup"]==[1,1] and mxopt.enabled(
+                     state,
+                     'AIHPBLAS-5999-compact-scales',
+@@ -225,7 +227,7 @@ def common_has_a_panel(kernel):
+     return mxopt.enabled(
+         kernel,
+         'scale-preload',
+-    ) or ((kernel.get("MxDescriptorM",4096)==8192 or kernel.get("MxDescriptorN",32)==128) and mxopt.enabled(
++    ) or ((mxopt.common.common_uses_two_wave_layout(kernel)) and mxopt.enabled(
+             kernel,
+             'AIHPBLAS-5999-compact-scales',
+         ))
+@@ -236,9 +238,6 @@ def common_apply_issue_spacing(moduleKernelBody, self):
+ 
+ 
+ def common_scale_lr_advance(self, tensor, tc, module):
+-    from rocisa.code import Label
+-    from rocisa.container import sgpr, vgpr
+-    from rocisa.instruction import VAddU32, SCmpEQU32, SCBranchSCC0
+     from tensilelite.Components.Subtile.SubtileLREmit import localReadLDSBufferSwap
+     ti = self.tileInfoMap[tensor]
+     advance = 8 if tensor == 'SA' else 256
+@@ -251,7 +250,6 @@ def common_scale_lr_advance(self, tensor, tc, module):
+         module.add(SCBranchSCC0(labelName=ordinary.getLabelName()))
+         for v in ti.sharedVgprLROffset:
+             module.add(VAddU32(dst=vgpr(v),src0=advance,src1=vgpr(v)))
+-        from rocisa.instruction import SBranch
+         module.add(SBranch(labelName=done.getLabelName()))
+         module.add(ordinary)
+         module.add(localReadLDSBufferSwap(tc,self.writer,self.kernel))
+@@ -260,14 +258,13 @@ def common_scale_lr_advance(self, tensor, tc, module):
+     return None
+ 
+ def common_build_scale_panels(writer,kernel):
+-    if kernel.get("MxDescriptorN",32)==128:
++    if mxopt.common.common_has_n128_output(kernel):
+         return common_build_n128_scale_panels(writer,kernel)
+     module=Module('Mxfp8 full scale panels')
+     v=writer.vgprPool.checkOut(1,tag='mxfp8ScalePanelAddress')
+     module.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
+     module.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=2,src=vgpr(v)))
+-    if (kernel.get('MxDescriptorM',4096)==8192 or kernel.get('MxDescriptorN',32)==128):
+-        from rocisa.instruction import SSubU32,SLShiftRightB32,SAddU32
++    if (mxopt.common.common_uses_two_wave_layout(kernel)):
+         with writer.allocTmpSgpr(1,tag='mxfp8PanelWave') as st:
+             module.add(SSubU32(dst=sgpr(st.idx),src0=sgpr('LocalWriteBaseAddrB'),src1=common_lds_offset(writer,'B')))
+             module.add(SLShiftRightB32(dst=sgpr(st.idx),shiftHex=2,src=sgpr(st.idx)))
+@@ -282,9 +279,8 @@ def common_build_scale_panels(writer,kernel):
+         writer.vgprPool.checkIn(v)
+         return module
+     module.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=2,src=vgpr(v)))
+-    module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+2),src=1280))
+-    if (kernel.get('MxDescriptorM',4096)==8192 or kernel.get('MxDescriptorN',32)==128):
+-        from rocisa.instruction import SSubU32,SLShiftLeftB32,SAddU32
++    module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+2),src=common_exact_shape_k(kernel)))
++    if (mxopt.common.common_uses_two_wave_layout(kernel)):
+         with writer.allocTmpSgpr(1,tag='mxfp8PanelWave') as st:
+             module.add(SSubU32(dst=sgpr(st.idx),src0=sgpr('LocalWriteBaseAddrB'),src1=common_lds_offset(writer,'B')))
+             module.add(SLShiftLeftB32(dst=sgpr(st.idx),shiftHex=1,src=sgpr(st.idx)))
+@@ -301,7 +297,6 @@ def common_build_scale_panels(writer,kernel):
+ 
+ 
+ def common_build_n128_scale_panels(writer,kernel):
+-    from rocisa.instruction import VReadfirstlaneB32,SAddU32,SLShiftLeftB32
+     m=Module("native N128 scale panels")
+     v=writer.vgprPool.checkOut(2,tag="mxfp8N128Panel")
+     with writer.allocTmpSgpr(2,tag="mxfp8N128PanelWave") as st:
+@@ -322,8 +317,6 @@ def common_build_n128_scale_panels(writer,kernel):
+ 
+ 
+ def common_advance_local_read_stage(self, tensor, tc, module):
+-    from rocisa.container import vgpr
+-    from rocisa.instruction import VAddU32
+     from tensilelite.Components.Subtile.SubtileLREmit import localReadLDSBufferSwap
+     if getattr(self, '_mxfp8WholeK', False):
+         from tensilelite.Components.Subtile.mxopt.common import common_stage_stride
+@@ -335,8 +328,6 @@ def common_advance_local_read_stage(self, tensor, tc, module):
+         module.add(localReadLDSBufferSwap(tc, self.writer, self.kernel))
+ 
+ def common_advance_global_read_stage(self, tensor, tc, module):
+-    from rocisa.container import sgpr
+-    from rocisa.instruction import SAddU32
+     from tensilelite.Components.Subtile.SubtileGREmit import globalReadLDSBufferSwap
+     if getattr(self, '_mxfp8WholeK', False):
+         from tensilelite.Components.Subtile.mxopt.common import common_stage_stride
+@@ -380,6 +371,7 @@ def common_has_fixed_stage(emitter):
+ 
+ def common_build_scale_read_addresses(writer, kernel):
+   module = Module()
++  compact = kernel.get("UseSubtileImpl") and mxFreeTile(kernel, "MXSA") == 32
+   if not kernel["ProblemType"].get("MXBlockA", 0) and not kernel["ProblemType"].get("MXBlockB", 0):
+     return module
+   tiA_ = writer.states.mxsa.tileInfo
+@@ -398,10 +390,10 @@ def common_build_scale_read_addresses(writer, kernel):
+     writer.vgprPool.checkIn(waveIdVgpr)
+   laneOffset = writer.vgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_laneOffset")
+   module.add(VAndB32(dst=vgpr(laneOffset), src0=vgpr("Serial"), src1=wavesize-1, comment="scale: laneId"))
+-  if aihpblas_5999_compact_scales_is_compact_subtile(kernel, 'MXSA'):
++  if compact:
+       mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_add_lane_offset(module, writer, tiA_, laneOffset)
+   module.add(VLShiftLeftB32(dst=vgpr(laneOffset), shiftHex=hex(2), src=vgpr(laneOffset), comment="scale: laneId * 4"))
+-  if not aihpblas_5999_compact_scales_is_compact_subtile(kernel, 'MXSA'):
++  if not compact:
+     module.add(VAddU32(dst=vgpr(tiA_.sharedVgprLROffset[0]), src0=vgpr(laneOffset), src1=vgpr(tiA_.sharedVgprLROffset[0]), comment="scaleA: lrOffset = laneId * 4"))
+   module.add(VAddU32(dst=vgpr(tiB_.sharedVgprLROffset[0]), src0=vgpr(laneOffset), src1=vgpr(tiB_.sharedVgprLROffset[0]), comment="scaleB: lrOffset = laneId * 4"))
+   tmpSgpr = writer.sgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_tmpSgpr")
+@@ -518,3 +510,55 @@ def common_capture_entry_atom(atoms, module, writer=None):
+     atoms.append(atom)
+     if writer is not None:
+         writer._mxfp8EntryGraAtom = atom
++
++
++def common_exact_shape_k(kernel):
++    """Exact-shape K table: Solution has runtime K, not a concrete problem size.
++
++    DepthU/LoopIters describe one native tile, not the whole GEMM. The entry
++    guards check this table's K before selecting the specialized schedule.
++    """
++    return {5120: 2048}.get(kernel.get("MxDescriptorM", 4096), 1280)
++
++
++def common_k_stages(kernel):
++    return common_exact_shape_k(kernel)//256
++
++
++def common_scale_bytes(kernel):
++    return common_exact_shape_k(kernel)//32
++
++
++def common_has_eight_stage_schedule(kernel):
++    """M5120 selects the eight-stage exact owner."""
++    return kernel.get("MxDescriptorM", 4096) == 5120
++
++
++def common_has_extended_n32_output(kernel):
++    """M5120/M8192 use the extended N32 output geometry."""
++    return kernel.get("MxDescriptorM", 4096) in (5120, 8192)
++
++
++def common_has_n128_output(kernel):
++    """N128 selects two cooperative token strips."""
++    return kernel.get("MxDescriptorN", 32) == 128
++
++
++def common_has_n32_output(kernel):
++    """N32 selects the single token strip."""
++    return kernel.get("MxDescriptorN", 32) == 32
++
++
++def common_has_double_n32_grid(kernel):
++    """M8192 selects the doubled feature grid."""
++    return kernel.get("MxDescriptorM", 4096) == 8192
++
++
++def common_has_single_n32_grid(kernel):
++    """M4096 selects the original feature grid."""
++    return kernel.get("MxDescriptorM", 4096) == 4096
++
++
++def common_uses_two_wave_layout(kernel):
++    """Extended N32 owners and N128 share wave-local addresses and stores."""
++    return common_has_extended_n32_output(kernel) or common_has_n128_output(kernel)
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/cross_tile_lds_prefetch.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/cross_tile_lds_prefetch.py
+index 7f476c979f..5ff2e5c8e4 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/cross_tile_lds_prefetch.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/cross_tile_lds_prefetch.py
+@@ -2,6 +2,7 @@
+ # SPDX-License-Identifier: MIT
+ """Native cross-tile-lds-prefetch emission hooks."""
+ 
++from rocisa.instruction import MFMAInstruction, MXMFMAInstruction
+ from tensilelite.Components.Subtile import mxopt
+ 
+ 
+@@ -42,12 +43,11 @@ def cross_tile_lds_prefetch_insert_next_weight_half(body, tile, writer):
+     return body
+ 
+ def cross_tile_lds_prefetch_append_final_weight_half(body, writer):
+-    for inst in writer._mxfp8CrossHalfReads[4]:
++    for inst in writer._mxfp8CrossHalfReads[mxopt.common.common_k_stages(writer.states.kernel)-1]:
+         body.add(inst)
+ 
+ def cross_tile_lds_prefetch_prefetch_half(module,reads):
+     """Place the next half's native mapped atoms after its LR base advances."""
+-    from rocisa.instruction import MFMAInstruction,MXMFMAInstruction
+     items=list(module.flatitems())
+     last=max(i for i,x in enumerate(items) if isinstance(x,(MFMAInstruction,MXMFMAInstruction)))
+     items[last:last]=reads
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/entry_fill.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/entry_fill.py
+index ca5b5c43df..56f74d96ce 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/entry_fill.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/entry_fill.py
+@@ -2,6 +2,9 @@
+ # SPDX-License-Identifier: MIT
+ """Native entry-fill emission hooks."""
+ 
++from rocisa.code import RegSet
++from rocisa.container import sgpr
++from rocisa.instruction import BufferLoadB128, SAddCU32, SAddU32, SLShiftRightB32, SMovB32, SMovB64, SMulI32, SSubBU32, SSubU32
+ from tensilelite.Components.Subtile import mxopt
+ from tensilelite.Components.Subtile.SubtileGREmit import Module, VAndB32, VLShiftRightB32, _addPreShuffleCorrectionToGROffsets, _grComputeAllOffsets_legacy, _grComputeRowPartition_legacy, _grComputeSubtileOffsets_legacy, _grComputeSubtileOffsets_tlu, _grRowTiling, _grSwizzleColIds, _graTileAssignment_rowMajorSingle, _graTileAssignment_tlu, _isGRTLU1, vgpr
+ 
+@@ -26,13 +29,9 @@ def entry_fill_restore_activation_strip_offset(module, writer):
+     _grComputeSubtileOffsets_legacy(writer,module,writer.states.b.tileInfo)
+ 
+ def entry_fill_load_entry_activation_tiles(bad, kernel, module, mt0, n128, off, rawWg, writer):
+-    from rocisa.code import Module
+-    from rocisa.instruction import SAddCU32, SAddU32, SMovB32, SMulI32
+     from tensilelite.Components.Subtile.mxopt.specialized_prologue import specialized_prologue_map_n128
+-    from rocisa.container import sgpr
+     from tensilelite.Components.Subtile.mxopt.common import common_lds_offset
+     from tensilelite.Components.Subtile.mxopt.common import common_build_scale_panels
+-    from rocisa.instruction import SLShiftRightB32,SMovB64
+     writer._mxfp8EntrySavedWg=writer.sgprs['WorkGroup0']
+     module.add(SMovB32(dst=sgpr(writer._mxfp8EntrySavedWg),src=sgpr(rawWg)))
+     if mt0==16:
+@@ -41,17 +40,17 @@ def entry_fill_load_entry_activation_tiles(bad, kernel, module, mt0, n128, off,
+         if n128:
+             specialized_prologue_map_n128(writer,kernel,module,writer._mxfp8EntrySavedWg,bad,off)
+         else:module.add(SMovB32(dst=sgpr(bad),src=sgpr(writer._mxfp8EntrySavedWg)))
+-    module.add(SMulI32(dst=sgpr(bad),src0=sgpr(bad),src1=40))
++    module.add(SMulI32(dst=sgpr(bad),src0=sgpr(bad),src1=mxopt.common.common_scale_bytes(kernel)))
+     module.add(SAddU32(dst=sgpr(writer.sgprs['SrdMXSA']),src0=sgpr(writer.sgprs['AddressMXSA']),src1=sgpr(bad)))
+     module.add(SAddCU32(dst=sgpr(writer.sgprs['SrdMXSA']+1),src0=sgpr(writer.sgprs['AddressMXSA']+1),src1=0))
+-    module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSA']+2),src=40))
++    module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSA']+2),src=mxopt.common.common_scale_bytes(kernel)))
+     module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSA']+3),src='Srd127_96'))
+     module.add(SMovB64(dst=sgpr(writer.sgprs['SrdMXSB'],2),src=sgpr(writer.sgprs['AddressMXSB'],2)))
+     if n128:
+         module.add(SMulI32(dst=sgpr(off),src0=sgpr('WorkGroup1'),src1=2560))
+         module.add(SAddU32(dst=sgpr(writer.sgprs['SrdMXSB']),src0=sgpr(writer.sgprs['SrdMXSB']),src1=sgpr(off)))
+         module.add(SAddCU32(dst=sgpr(writer.sgprs['SrdMXSB']+1),src0=sgpr(writer.sgprs['SrdMXSB']+1),src1=0))
+-    module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+2),src=2560 if n128 else 1280))
++    module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+2),src=2560 if n128 else mxopt.common.common_exact_shape_k(kernel)))
+     module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+3),src='Srd127_96'))
+     module.add(common_build_scale_panels(writer,kernel))
+     module.add(SMovB64(dst=sgpr(writer.sgprs['SrdB'],2),src=sgpr(writer.sgprs['AddressB'],2)))
+@@ -59,9 +58,9 @@ def entry_fill_load_entry_activation_tiles(bad, kernel, module, mt0, n128, off,
+         module.add(SMulI32(dst=sgpr(off),src0=sgpr('WorkGroup1'),src1=81920))
+         module.add(SAddU32(dst=sgpr(writer.sgprs['SrdB']),src0=sgpr(writer.sgprs['SrdB']),src1=sgpr(off)))
+         module.add(SAddCU32(dst=sgpr(writer.sgprs['SrdB']+1),src0=sgpr(writer.sgprs['SrdB']+1),src1=0))
+-    module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+2),src=80896 if n128 else 39936))
++    module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+2),src=80896 if n128 else 31*mxopt.common.common_exact_shape_k(kernel)+256))
+     module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+3),src='Srd127_96'))
+-    if kernel.get('MxDescriptorM',4096)==4096 and not n128:
++    if mxopt.common.common_has_single_n32_grid(kernel) and not n128:
+         module.add(SMovB32(dst=sgpr('LocalWriteBaseAddrB'),src=common_lds_offset(writer, 'B')))
+     if mxopt.enabled(
+         kernel,
+@@ -81,16 +80,15 @@ def entry_fill_retain_entry_activation_reads(em, self, tile):
+ 
+ def entry_fill_fill_entry_weight_window(kernel, writer):
+     from tensilelite.Components.Subtile.mxopt.common import common_stage_stride
+-    from rocisa.instruction import SAddU32,SAddCU32,SSubU32,SSubBU32,BufferLoadB128
+-    from rocisa.container import sgpr
+     savedRequests=list(writer._mxfp8PreloadedRequests)
+-    prefix=(12 if kernel.get("MxDescriptorN",32)==128 and mxopt.enabled(kernel, "prefetch-lookahead") else 8)+3
++    prefix=(12 if mxopt.common.common_has_n128_output(kernel) and mxopt.enabled(kernel, "prefetch-lookahead") else 8)+3
+     writer._mxfp8PreloadedRequests=savedRequests[:prefix]
+     m=writer._mxfp8EntryBModule
+-    from rocisa.code import RegSet
+     m.add(RegSet('s','sgprSrdB',writer.sgprs['SrdB']))
+     with writer.allocTmpSgpr(5,alignment=4,tag='mxfp8RemainingEntryWeights') as st:
+         assert not st.idx <= writer._mxfp8EntrySavedWg < st.idx+5
++        if mxopt.enabled(kernel, 'prefetch-lookahead') and mxopt.prefetch_lookahead.prefetch_lookahead_can_front_weight_tiles(kernel):
++            mxopt.prefetch_lookahead.prefetch_lookahead_fill_interleaved_weight_tiles(kernel, m, st, -1, writer)
+         for tile in range(2):
+             if tile:
+                 m.add(SAddU32(dst=sgpr('SrdB'),src0=sgpr('SrdB'),src1=256))
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/epilogue_trim.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/epilogue_trim.py
+index 2ce9c1483b..2fa778a328 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/epilogue_trim.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/epilogue_trim.py
+@@ -167,7 +167,7 @@ def epilogue_trim_store_orphan_rows(self, addrCalc, sumIdx0: int, prefixOffset:
+   # N-col byte offset: (lane_id & 15) * StrideD1J * bpe
+   reuseAddress = (mxopt.enabled(self.kernel, "epilogue-trim")
+                   and self._fusedFullTileNoGuards()
+-                  and (self.kernel["MIWaveGroup"] == [1, 1] or (self.kernel.get("MxDescriptorM",4096)==8192 or self.kernel.get("MxDescriptorN",32)==128) and self.kernel["MIWaveGroup"]==[2,1]))
++                  and (self.kernel["MIWaveGroup"] == [1, 1] or (mxopt.common.common_uses_two_wave_layout(self.kernel)) and self.kernel["MIWaveGroup"]==[2,1]))
+   if not reuseAddress or not getattr(self, "_mxfp8OrphanAddressReady", False):
+     module.add(VAndB32(dst=vgpr(vPack+2), src0=15, src1=vgpr("Serial"),
+                        comment="col_in_wave = lane_id & 15  (N-column index)"))
+@@ -311,19 +311,9 @@ def epilogue_trim_store_orphan_rows(self, addrCalc, sumIdx0: int, prefixOffset:
+ 
+ def epilogue_trim_can_skip_store_lane_math(self, kernel):
+     """Select the emit subtile store lane math path."""
+-    return kernel.get('MxDescriptorM', 4096) == 8192 and kernel['MIWaveTile'][0] == 1 and self._plsinFusedNoGuards()
++    return mxopt.common.common_has_extended_n32_output(kernel) and kernel['MIWaveTile'][0] == 1 and self._plsinFusedNoGuards()
+ 
+ 
+-def epilogue_trim_can_build_subtile_fused_store(pgr, kernel, self):
+-    """Select the build subtile fused store path."""
+-    return pgr >= 2 and (not (mxopt.enabled(
+-        kernel,
+-        'epilogue-trim',
+-    ) or (mxopt.enabled(
+-        kernel,
+-        'specialized-epilogue',
+-    ) and getattr(self, '_mxfp8FixedStoreOwner', False))))
+-
+ 
+ def epilogue_trim_can_skip_output_scale(tc, kw):
+     """Select the emit scale to bpe path."""
+@@ -346,7 +336,7 @@ def epilogue_trim_validate_dependencies(printRejectionReason, state):
+ 
+ def epilogue_trim_can_skip_cross_wave_barrier(self):
+     """Select the emit path."""
+-    return (self.kernel.get('MxDescriptorM', 4096) == 8192 or self.kernel.get('MxDescriptorN', 32) == 128) and self._fusedFullTileNoGuards() and getattr(self.parentWriter, '_mxfp8FixedStoreOwner', False)
++    return (mxopt.common.common_uses_two_wave_layout(self.kernel)) and self._fusedFullTileNoGuards() and getattr(self.parentWriter, '_mxfp8FixedStoreOwner', False)
+ 
+ 
+ def epilogue_trim_can_capture_orphan_accumulator_source(self):
+@@ -356,12 +346,12 @@ def epilogue_trim_can_capture_orphan_accumulator_source(self):
+ 
+ def epilogue_trim_can_capture_accumulator_source(self):
+     """Select the capture accumulator source path."""
+-    return self.kernel['MIArchVgpr'] and self._fusedFullTileNoGuards() and (not self.applyAlpha) and (self.kernel['MacroTile0'] == 16 or ((self.kernel.get('MxDescriptorM', 4096) == 8192 or self.kernel.get('MxDescriptorN', 32) == 128) and self.kernel['MacroTile0'] == 32))
++    return self.kernel['MIArchVgpr'] and self._fusedFullTileNoGuards() and (not self.applyAlpha) and (self.kernel['MacroTile0'] == 16 or ((mxopt.common.common_uses_two_wave_layout(self.kernel)) and self.kernel['MacroTile0'] == 32))
+ 
+ 
+ def epilogue_trim_can_discard_final_stage_updates(self, em):
+     """Select the discard final stage updates path."""
+-    return (self.kernel.get('MxDescriptorM', 4096) == 8192 or self.kernel.get('MxDescriptorN', 32) == 128) and getattr(self, '_mxfp8FixedTile', None) == 4 and (em.opType in ('lr_inc', 'gr_inc', 'wait_gr', 'sync'))
++    return (mxopt.common.common_uses_two_wave_layout(self.kernel)) and getattr(self, '_mxfp8FixedTile', None) == mxopt.common.common_k_stages(self.kernel)-1 and (em.opType in ('lr_inc', 'gr_inc', 'wait_gr', 'sync'))
+ 
+ 
+ def epilogue_trim_build_zero_accumulator_mfma(writer, kernel, vgprTileA, vgprTileB, vgprTileC, vgprTileD, scaleAVgpr=-1, scaleBVgpr=-1, scaleAsel=-1, scaleBsel=-1, comment = "", accZero=False):
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/k_loop_unroll4.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/k_loop_unroll4.py
+index 493e76ec1d..7f94590261 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/k_loop_unroll4.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/k_loop_unroll4.py
+@@ -2,6 +2,9 @@
+ # SPDX-License-Identifier: MIT
+ """Native k-loop-unroll4 emission hooks."""
+ 
++from rocisa.code import Label, Module
++from rocisa.container import sgpr
++from rocisa.instruction import SBranch, SCBranchSCC0, SCmpEQU32, SSubU32
+ from tensilelite.Components.Subtile import mxopt
+ 
+ 
+@@ -45,17 +48,15 @@ def k_loop_unroll4_build_fixed_k_tiles(self, writer, kernel, endLabel, fusedExit
+     replace the loop-back control with three consecutive mainloop copies.
+     Other launch shapes keep the original mainloop and tail paths below.
+     """
+-    from rocisa.code import Module, Label
+-    from rocisa.container import sgpr
+-    from rocisa.instruction import SCmpEQU32, SCBranchSCC0, SSubU32, SBranch
+ 
++    stages=mxopt.common.common_k_stages(kernel)
+     module = Module("Mxfp8FixedFiveTiles")
+     fallback = (writer._mxfp8FixedFallbackLabel if mxopt.enabled(kernel, "lds-ring")
+                 else Label(writer.labels.getNameInc("Mxfp8FixedFiveFallback"), ""))
+     checks = ([("Mxfp8EarlyA",1)] if mxopt.enabled(kernel, "kernarg-preload-loads")
+-              else [("LoopCounterL", 5), ("StreamKLocalStart", 0),
+-                    ("StreamKLocalEnd", 5), ("SizeI", kernel.get("MxDescriptorM",4096)),
+-                    ("SizeJ", kernel.get("MxDescriptorN",32)), ("SizesSum", 1280)])
++              else [("LoopCounterL", stages), ("StreamKLocalStart", 0),
++                    ("StreamKLocalEnd", stages), ("SizeI", kernel.get("MxDescriptorM",4096)),
++                    ("SizeJ", kernel.get("MxDescriptorN",32)), ("SizesSum", mxopt.common.common_exact_shape_k(kernel))])
+     for name, value in ([] if mxopt.enabled(kernel, "lds-ring") else checks):
+         module.add(SCmpEQU32(src0=sgpr(name), src1=value))
+         module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
+@@ -68,7 +69,7 @@ def k_loop_unroll4_build_fixed_k_tiles(self, writer, kernel, endLabel, fusedExit
+         mxopt.activation_lookahead.activation_lookahead_load_third_activation_stage(module, self, writer)
+     # Native preloop leaves GR bases at stage 1; each fixed body's
+     # native GR advance selects stage 2, then 3, then 4.
+-    for tile in range(3):
++    for tile in range(stages-2):
+         ui = tile % self.unroll_factor
+         body=self._emitLoop(writer, kernel, "MXFP8_FIXED_MAIN_%u" % tile,
+                                   self._mxfp8EarlyMain[tile] if ring else main[ui])
+@@ -76,8 +77,8 @@ def k_loop_unroll4_build_fixed_k_tiles(self, writer, kernel, endLabel, fusedExit
+             body = mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_insert_next_weight_half(body, tile, writer)
+         module.add(body)
+         module.add(SSubU32(dst=sgpr("LoopCounterL"), src0=sgpr("LoopCounterL"), src1=1))
+-    ngll_ui = 3 % self.unroll_factor
+-    nll_ui = 4 % self.unroll_factor
++    ngll_ui = (stages-2) % self.unroll_factor
++    nll_ui = (stages-1) % self.unroll_factor
+     writer._mxfp8FixedStoreOwner=True
+     body=self._emitNgllMaybeFused(writer, kernel, "MXFP8_FIXED_NGLL",ngll[ngll_ui])
+     if mxopt.enabled(kernel, 'cross-tile-lds-prefetch'):
+@@ -103,7 +104,7 @@ def k_loop_unroll4_validate_exact_geometry(printRejectionReason, state):
+     ) or mxopt.enabled(
+         state,
+         'specialized-prologue',
+-    )) and mxopt.common.common_reject_unsupported_exact_geometry(
++    )) and mxopt.specialized_prologue.specialized_prologue_can_assign_derived_parameters(
+             printRejectionReason,
+             state,
+         )
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/kernarg_preload_loads.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/kernarg_preload_loads.py
+index 882d8383dd..8469704e61 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/kernarg_preload_loads.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/kernarg_preload_loads.py
+@@ -2,6 +2,7 @@
+ # SPDX-License-Identifier: MIT
+ """Native kernarg-preload-loads emission hooks."""
+ 
++from rocisa.instruction import SLShiftLeftB32, VBfeU32, VLShiftLeftAddU32, VMovB32, VMulU32U24, VXorB32
+ from tensilelite.Components.Subtile import mxopt
+ from rocisa.code import Module, Label
+ from rocisa.container import sgpr, vgpr, mgpr, MUBUFModifiers
+@@ -34,14 +35,10 @@ def kernarg_preload_loads_reject_missing_direct_entry(printRejectionReason, stat
+     return True
+ 
+ def kernarg_preload_loads_drain_early_loads(module):
+-    from rocisa.instruction import SMovB32, SWaitCnt
+-    from rocisa.container import sgpr
+     module.add(SWaitCnt(vlcnt=0))
+     module.add(SMovB32(dst=sgpr('Mxfp8EarlyA'),src=0))
+ 
+ def kernarg_preload_loads_load_weights_before_arguments(kernel, module, n128, rawWg, writer):
+-    from rocisa.instruction import VMovB32
+-    from rocisa.container import vgpr
+     from tensilelite.Components.Subtile.mxopt.kernarg_preload_loads import kernarg_preload_loads_build_early_weight_loads
+     module.add(VMovB32(dst=vgpr('Serial'),src=vgpr(0)))
+     module.add(kernarg_preload_loads_build_early_weight_loads(writer,kernel,writer.sgprs['WorkGroup0'] if n128 else rawWg))
+@@ -53,7 +50,6 @@ def kernarg_preload_loads_discard_first_stage_waits(byId, em):
+ def kernarg_preload_loads_track_preloaded_requests(acceptedPreloop, em, ki, self):
+     from tensilelite.Components.Subtile.InstructionEmitter import SWaitCnt
+     from tensilelite.Components.Subtile.mxopt.common import common_has_a_panel
+-    from rocisa.instruction import BufferLoadB128
+     fixed = getattr(self,'_mxfp8FixedTile',None)
+     preloop = getattr(self,'_mxfp8Preloop',False)
+     if em.opType == 'gr' and (preloop or fixed is not None):
+@@ -62,7 +58,9 @@ def kernarg_preload_loads_track_preloaded_requests(acceptedPreloop, em, ki, self
+         if (mxopt.enabled(self.kernel, 'activation-lookahead')
+             and mxopt.activation_lookahead.activation_lookahead_advance_activation_stage_applies(role, fixed)
+         ):
+-            tile = mxopt.activation_lookahead.activation_lookahead_advance_activation_stage(em, tile)
++            tile = mxopt.activation_lookahead.activation_lookahead_advance_activation_stage(em, tile, self.kernel)
++        if role == 'A' and mxopt.enabled(self.kernel, 'prefetch-lookahead'):
++            tile = mxopt.prefetch_lookahead.prefetch_lookahead_weight_stage(self.kernel, fixed, tile)
+         half = 0 if role in ('SA','SB') else em.source.tiles.subIterK_start
+         for inst in em.instructions:
+             if isinstance(inst,BufferLoadB128):
+@@ -127,10 +125,9 @@ def kernarg_preload_loads_dispatch_accepted_preloop(kernel, module, self, writer
+     ordinary=Label(writer.labels.getNameInc('Mxfp8OrdinaryPreloop'),'')
+     done=Label(writer.labels.getNameInc('Mxfp8PreloopReady'),'')
+     accepted=Module('native accepted preloop')
+-    from rocisa.instruction import SCBranchSCC0
+     accepted.add(SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1))
+     accepted.add(SCBranchSCC0(labelName=ordinary.getLabelName()))
+-    accepted.add(SCmpEQU32(src0=sgpr('LoopCounterL'),src1=5))
++    accepted.add(SCmpEQU32(src0=sgpr('LoopCounterL'),src1=mxopt.common.common_k_stages(kernel)))
+     accepted.add(SCBranchSCC0(labelName=ordinary.getLabelName()))
+     exact=copy.deepcopy(self._mxfp8AcceptedPreloop)
+     from tensilelite.Components.Subtile.mxopt.common import common_copy_requests
+@@ -156,16 +153,14 @@ def kernarg_preload_loads_build_early_weight_loads(writer, kernel, rawWg):
+     module = Module('Mxfp8 native precomputed early A')
+     writer._mxfp8PreloadedRequests = []
+     shuffled=mxopt.enabled(kernel, "AIHPBLAS-5998-preshuffle")
+-    from rocisa.instruction import (VBfeU32,VXorB32,VLShiftLeftAddU32,
+-        VMulU32U24,SLShiftLeftB32)
+     with writer.allocTmpSgpr(6,alignment=4,tag='mxfp8EarlyAResource') as st:
+         srd,wave,tmp=st.idx,st.idx+4,st.idx+5
+         v=writer.vgprPool.checkOut(7,tag='mxfp8EarlyAPrecomputedGeometry')
+         addr0,addr1,lane,col,row,bit,rot=range(v,v+7)
+-        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(rawWg),src1=kernel['MacroTile0']*1280))
++        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(rawWg),src1=kernel['MacroTile0']*mxopt.common.common_exact_shape_k(kernel)))
+         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(writer.sgprs['AddressA']),src1=sgpr(tmp)))
+         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
+-        module.add(SMovB32(dst=sgpr(srd+2),src=kernel['MacroTile0']*1280))
++        module.add(SMovB32(dst=sgpr(srd+2),src=kernel['MacroTile0']*mxopt.common.common_exact_shape_k(kernel)))
+         module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
+         module.add(VAndB32(dst=vgpr(lane),src0=63,src1=vgpr('Serial')))
+         module.add(VAndB32(dst=vgpr(col),src0=7,src1=vgpr(lane)))
+@@ -178,9 +173,9 @@ def kernarg_preload_loads_build_early_weight_loads(writer, kernel, rawWg):
+         module.add(VReadfirstlaneB32(dst=sgpr(wave),src=vgpr(bit)))
+         module.add(SLShiftLeftB32(dst=sgpr(wave),shiftHex=11,src=sgpr(wave)))
+         module.add(VLShiftLeftAddU32(dst=vgpr(row),src0=vgpr(bit),shiftHex=4,src1=vgpr(row)))
+-        module.add(VMulU32U24(dst=vgpr(row),src0=16 if shuffled else 1280,src1=vgpr(row)))
+-        if shuffled and (kernel.get('MxDescriptorM',4096)==8192 or kernel.get('MxDescriptorN',32)==128):
+-            module.add(VMulU32U24(dst=vgpr(bit),src0=20224,src1=vgpr(bit)))
++        module.add(VMulU32U24(dst=vgpr(row),src0=16 if shuffled else mxopt.common.common_exact_shape_k(kernel),src1=vgpr(row)))
++        if shuffled and (mxopt.common.common_uses_two_wave_layout(kernel)):
++            module.add(VMulU32U24(dst=vgpr(bit),src0=16*mxopt.common.common_exact_shape_k(kernel)-256,src1=vgpr(bit)))
+             module.add(VAddU32(dst=vgpr(row),src0=vgpr(row),src1=vgpr(bit)))
+         module.add(VLShiftLeftAddU32(dst=vgpr(addr0),src0=vgpr(col),shiftHex=8 if shuffled else 4,src1=vgpr(row)))
+         module.add(VAndB32(dst=vgpr(bit),src0=4,src1=vgpr(col)))
+@@ -188,7 +183,7 @@ def kernarg_preload_loads_build_early_weight_loads(writer, kernel, rawWg):
+         module.add(VAddU32(dst=vgpr(rot),src0=2,src1=vgpr(rot)))
+         module.add(VAndB32(dst=vgpr(rot),src0=3,src1=vgpr(rot)))
+         module.add(VAddU32(dst=vgpr(rot),src0=vgpr(rot),src1=vgpr(bit)))
+-        module.add(VAddU32(dst=vgpr(row),src0=128 if shuffled else 10240,src1=vgpr(row)))
++        module.add(VAddU32(dst=vgpr(row),src0=128 if shuffled else 8*mxopt.common.common_exact_shape_k(kernel),src1=vgpr(row)))
+         module.add(VLShiftLeftAddU32(dst=vgpr(addr1),src0=vgpr(rot),shiftHex=8 if shuffled else 4,src1=vgpr(row)))
+         for tile in range(3):
+             module.add(SMovB32(dst=sgpr(tmp),src=tile*(4096 if shuffled else 256)))
+@@ -214,7 +209,7 @@ def kernarg_preload_loads_recount_early_waits(writer, module, accepted=False):
+         if request and not (request[0] == 'A' and request[1] < common_early_weight_count(writer.states.kernel) and not (mxopt.enabled(
+                 writer.states.kernel,
+                 'prefetch-lookahead',
+-            ) and request[1]==4) or mxopt.enabled(
++            ) and (request[1]>=4 if mxopt.common.common_has_eight_stage_schedule(writer.states.kernel) else request[1]==4)) or mxopt.enabled(
+                 writer.states.kernel,
+                 'scale-preload',
+             ) and request[0] in ('SA','SB') or request[0]=='SA' and common_has_a_panel(writer.states.kernel) or mxopt.enabled(
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/lds_ring.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/lds_ring.py
+index 503453c666..1c7105b46f 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/lds_ring.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/lds_ring.py
+@@ -4,6 +4,7 @@
+ from rocisa.code import Label
+ from rocisa.instruction import SBranch
+ 
++from rocisa.instruction import SAddU32, SLShiftLeftB32, SNop, VMulLOU32, VReadfirstlaneB32
+ from tensilelite.Components.Subtile import mxopt
+ from rocisa.instruction import VBfeU32, VLShiftLeftAddU32, VLShiftLeftOrB32, VXorB32, VMulU32U24, VMovB32
+ from rocisa.code import Module
+@@ -29,7 +30,7 @@ def lds_ring_initialize_request_tracking(self):
+     self._mxfp8Requests, self._mxfp8WaitTargets = {}, {}
+ 
+ def lds_ring_reserve_five_lds_stages(ldsNumBytes, state):
+-    ldsNumBytes = max(ldsNumBytes, 5 * state["LdsOffsetA_Blk"])
++    ldsNumBytes = max(ldsNumBytes, mxopt.common.common_k_stages(state) * state["LdsOffsetA_Blk"])
+     return ldsNumBytes
+ 
+ def lds_ring_reject_missing_unroll(printRejectionReason, state):
+@@ -40,14 +41,12 @@ def lds_ring_reject_missing_unroll(printRejectionReason, state):
+ def lds_ring_require_unit_alpha(fields):
+     fields.append(('Alpha',0x3f800000))
+ 
+-def lds_ring_set_fixed_k_counters(module):
+-    from rocisa.instruction import SMovB32
+-    from rocisa.container import sgpr
+-    module.add(SMovB32(dst=sgpr('LoopCounterL'),src=5))
+-    module.add(SMovB32(dst=sgpr('OrigLoopCounter'),src=5))
++def lds_ring_set_fixed_k_counters(module, kernel):
++    module.add(SMovB32(dst=sgpr('LoopCounterL'),src=mxopt.common.common_k_stages(kernel)))
++    module.add(SMovB32(dst=sgpr('OrigLoopCounter'),src=mxopt.common.common_k_stages(kernel)))
+ 
+ def lds_ring_reserve_stage_layout(kernel, layout, writer):
+-    if kernel.get("MxDescriptorN",32)==128:
++    if mxopt.common.common_has_n128_output(kernel):
+       if mxopt.enabled(
+           kernel,
+           'preshuffle-to-registers',
+@@ -75,7 +74,7 @@ def lds_ring_reserve_stage_layout(kernel, layout, writer):
+             writer,
+         )
+     else:
+-      kernel["LdsNumBytes"] = max(kernel["LdsNumBytes"], 5 * int(layout.totalSize))
++      kernel["LdsNumBytes"] = max(kernel["LdsNumBytes"], mxopt.common.common_k_stages(kernel) * int(layout.totalSize))
+       if (mxopt.enabled(kernel, 'AIHPBLAS-5999-compact-scales')
+           and mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_place_m8192_scale_panels_applies(kernel)
+       ):
+@@ -97,7 +96,6 @@ def lds_ring_track_stage_requests(byId, em, ki, self):
+     fixed=getattr(self,'_mxfp8FixedTile',None)
+     preloop=getattr(self,'_mxfp8Preloop',False)
+     if em.opType=='gr' and (preloop or fixed is not None):
+-        from rocisa.instruction import BufferLoadB128
+         role=em.source.tensor
+         tile=em.source.mtIteration+(0 if preloop else fixed)
+         half=0 if role in ('SA','SB') else em.source.tiles.subIterK_start
+@@ -144,20 +142,21 @@ def lds_ring_branch_to_generic_loop(done, module, writer):
+ 
+ def lds_ring_populate_fixed_k_stages(emitter, self):
+     from tensilelite.Components.Subtile.LogicalScheduler import copy
++    stages=mxopt.common.common_k_stages(emitter.kernel)
+     self._mxfp8EarlyMain = []
+-    for t in range(3):
++    for t in range(stages-2):
+         emitter._mxfp8FixedTile = t
+         em_copy = copy.deepcopy(self._emitted)
+         emitter.populate(em_copy,unroll_iter=t % self.unroll_factor)
+         self._mxfp8EarlyMain.append(em_copy)
+-    emitter._mxfp8FixedTile = 3
++    emitter._mxfp8FixedTile = stages-2
+     em_copy = copy.deepcopy(self._ngll_emitted)
+-    emitter.populate(em_copy,unroll_iter=3 % self.unroll_factor)
+-    self._mxfp8RingNgll[3 % self.unroll_factor] = em_copy
+-    emitter._mxfp8FixedTile = 4
++    emitter.populate(em_copy,unroll_iter=(stages-2) % self.unroll_factor)
++    self._mxfp8RingNgll[(stages-2) % self.unroll_factor] = em_copy
++    emitter._mxfp8FixedTile = stages-1
+     em_copy = copy.deepcopy(self._nll_emitted)
+-    emitter.populate(em_copy,unroll_iter=4 % self.unroll_factor)
+-    self._mxfp8RingNll[4 % self.unroll_factor] = em_copy
++    emitter.populate(em_copy,unroll_iter=(stages-1) % self.unroll_factor)
++    self._mxfp8RingNll[(stages-1) % self.unroll_factor] = em_copy
+     emitter._mxfp8FixedTile = None
+ 
+ def lds_ring_populate_ring_schedules(emitter, kernel, self):
+@@ -269,9 +268,9 @@ def lds_ring_global_addresses(writer, kernel, bOnly=False):
+         ti=writer.states.a.tileInfo
+         shuffled=mxopt.enabled(kernel, "AIHPBLAS-5998-preshuffle")
+         m.add(VLShiftLeftAddU32(dst=vgpr(base),src0=vgpr(wave),shiftHex=4,src1=vgpr(row)))
+-        m.add(VMulU32U24(dst=vgpr(base),src0=16 if shuffled else 1280,src1=vgpr(base)))
+-        if shuffled and (kernel.get('MxDescriptorM',4096)==8192 or kernel.get('MxDescriptorN',32)==128):
+-            m.add(VMulU32U24(dst=vgpr(bit),src0=20224,src1=vgpr(wave)))
++        m.add(VMulU32U24(dst=vgpr(base),src0=16 if shuffled else mxopt.common.common_exact_shape_k(kernel),src1=vgpr(base)))
++        if shuffled and (mxopt.common.common_uses_two_wave_layout(kernel)):
++            m.add(VMulU32U24(dst=vgpr(bit),src0=16*mxopt.common.common_exact_shape_k(kernel)-256,src1=vgpr(wave)))
+             m.add(VAddU32(dst=vgpr(base),src0=vgpr(base),src1=vgpr(bit)))
+         m.add(VLShiftLeftAddU32(dst=vgpr(ti.sharedVgprGROffset[0]),src0=vgpr(col),shiftHex=8 if shuffled else 4,src1=vgpr(base)))
+         if len(ti.sharedVgprGROffset)>1:
+@@ -280,7 +279,7 @@ def lds_ring_global_addresses(writer, kernel, bOnly=False):
+             m.add(VAddU32(dst=vgpr(rot),src0=2,src1=vgpr(rot)))
+             m.add(VAndB32(dst=vgpr(rot),src0=3,src1=vgpr(rot)))
+             m.add(VAddU32(dst=vgpr(rot),src0=vgpr(rot),src1=vgpr(bit)))
+-            m.add(VAddU32(dst=vgpr(base),src0=128 if shuffled else 10240,src1=vgpr(base)))
++            m.add(VAddU32(dst=vgpr(base),src0=128 if shuffled else 8*mxopt.common.common_exact_shape_k(kernel),src1=vgpr(base)))
+             m.add(VLShiftLeftAddU32(dst=vgpr(ti.sharedVgprGROffset[1]),src0=vgpr(rot),shiftHex=8 if shuffled else 4,src1=vgpr(base)))
+     ti=writer.states.b.tileInfo
+     m.add(VAndB32(dst=vgpr(bit),src0=4,src1=vgpr(col)))
+@@ -291,7 +290,7 @@ def lds_ring_global_addresses(writer, kernel, bOnly=False):
+     m.add(VAndB32(dst=vgpr(col),src0=3,src1=vgpr(col)))
+     m.add(VAddU32(dst=vgpr(col),src0=vgpr(col),src1=vgpr(bit)))
+     m.add(VLShiftLeftAddU32(dst=vgpr(base),src0=vgpr(wave),shiftHex=3,src1=vgpr(row)))
+-    m.add(VMulU32U24(dst=vgpr(base),src0=1280,src1=vgpr(base)))
++    m.add(VMulU32U24(dst=vgpr(base),src0=mxopt.common.common_exact_shape_k(kernel),src1=vgpr(base)))
+     m.add(VLShiftLeftAddU32(dst=vgpr(ti.sharedVgprGROffset[0]),src0=vgpr(col),shiftHex=4,src1=vgpr(base)))
+     if len(ti.sharedVgprGROffset)>1:
+         m.add(VAndB32(dst=vgpr(bit),src0=4,src1=vgpr(col)))
+@@ -299,11 +298,11 @@ def lds_ring_global_addresses(writer, kernel, bOnly=False):
+         m.add(VAddU32(dst=vgpr(rot),src0=2,src1=vgpr(rot)))
+         m.add(VAndB32(dst=vgpr(rot),src0=3,src1=vgpr(rot)))
+         m.add(VAddU32(dst=vgpr(rot),src0=vgpr(rot),src1=vgpr(bit)))
+-        m.add(VAddU32(dst=vgpr(base),src0=10240,src1=vgpr(base)))
++        m.add(VAddU32(dst=vgpr(base),src0=8*mxopt.common.common_exact_shape_k(kernel),src1=vgpr(base)))
+         m.add(VLShiftLeftAddU32(dst=vgpr(ti.sharedVgprGROffset[1]),src0=vgpr(rot),shiftHex=4,src1=vgpr(base)))
+     for i,rl in enumerate(ti.localSubtilesRegister):
+         assert rl.is_sgpr
+-        for reg in rl:m.add(SMovB32(dst=sgpr(reg),src=i*20480))
++        for reg in rl:m.add(SMovB32(dst=sgpr(reg),src=i*16*mxopt.common.common_exact_shape_k(kernel)))
+     writer.vgprPool.checkIn(v)
+     return m
+ 
+@@ -347,10 +346,11 @@ def lds_ring_scale_global_addresses(writer, kernel):
+         ): mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_set_panel_stride_and_origin(
+                 m,
+                 reg,
++                kernel,
+             )
+         else:
+             m.add(VLShiftRightB32(dst=vgpr(v),shiftHex=4,src=vgpr('Serial')))
+-            m.add(VMulU32U24(dst=vgpr(v),src0=1280,src1=vgpr(v)))
++            m.add(VMulU32U24(dst=vgpr(v),src0=mxopt.common.common_exact_shape_k(kernel),src1=vgpr(v)))
+             m.add(VAndB32(dst=vgpr(v+1),src0=15,src1=vgpr('Serial')))
+             m.add(VLShiftLeftAddU32(dst=vgpr(reg),src0=vgpr(v+1),shiftHex=4,src1=vgpr(v)))
+     writer.vgprPool.checkIn(v)
+@@ -361,8 +361,7 @@ def lds_ring_local_write_addresses(writer, kernel):
+     if mxopt.enabled(kernel, 'preshuffle-to-registers') and kernel['NumThreads'] == 64:
+         return mxopt.preshuffle_to_registers.preshuffle_to_registers_initialize_lds_write_bases(m, writer)
+     v=writer.vgprPool.checkOut(1,tag='mxfp8ExactLW')
+-    from rocisa.instruction import VReadfirstlaneB32, SNop, SLShiftLeftB32, SAddU32
+-    if kernel.get('MxDescriptorN',32)==128:
++    if mxopt.common.common_has_n128_output(kernel):
+         # Keep the wave in its named write-base destination: released argument
+         # temporaries may still have pending SMEM writes during entry overlap.
+         m.add(VLShiftRightB32(dst=vgpr(v),shiftHex=6,src=vgpr('Serial')))
+@@ -412,7 +411,6 @@ def lds_ring_scale_local_addresses(writer, kernel):
+             m.add(VAndB32(dst=vgpr(ti.scalePermSelVgpr),src0=1,src1=sgpr('PersistentIterationEnd')))
+         else:
+             m.add(VLShiftRightB32(dst=vgpr(ti.scalePermSelVgpr),shiftHex=6,src=vgpr('Serial')))
+-        from rocisa.instruction import VMulLOU32
+         from tensilelite.Components.Subtile.SubtileScaleEmit import SCALE_PERM_SEL_DELTA,SCALE_PERM_SEL_IDENTITY
+         m.add(VMovB32(dst=vgpr(v+1),src=hex(SCALE_PERM_SEL_DELTA)))
+         m.add(VMulLOU32(dst=vgpr(ti.scalePermSelVgpr),src0=vgpr(v+1),src1=vgpr(ti.scalePermSelVgpr)))
+@@ -452,7 +450,7 @@ def lds_ring_can_recount_fixed_loop_waits(kernel, label):
+     return not mxopt.enabled(
+         kernel,
+         'kernarg-preload-loads',
+-    ) and (label == 'MXFP8_ACCEPTED_PRELOOP' or label.startswith('MXFP8_FIXED'))
++    ) and lds_ring_can_recount_loop_waits(label)
+ 
+ 
+ def lds_ring_can_restore_accepted_frontier(kernel):
+@@ -468,3 +466,8 @@ def lds_ring_can_build_preloop(self, isMxf4SubtilePath):
+ def lds_ring_can_defer_stage_frontier(k, label):
+     """Select the defer stage frontier path."""
+     return label.startswith('MXFP8_FIXED_MAIN') and k == 1
++
++
++def lds_ring_can_recount_loop_waits(label):
++    """Identify the native fixed schedules before kernarg preload hooks."""
++    return label == 'MXFP8_ACCEPTED_PRELOOP' or label.startswith('MXFP8_FIXED')
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/mfma_lds_interleave.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/mfma_lds_interleave.py
+index cefb5e2fce..3ecb7858a3 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/mfma_lds_interleave.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/mfma_lds_interleave.py
+@@ -15,7 +15,7 @@ def mfma_lds_interleave_reject_missing_register_weights(printRejectionReason, st
+ 
+ def mfma_lds_interleave_relax_operand_waits(kernel, module):
+     from tensilelite.Components.Subtile.mxopt.mfma_lds_interleave import mfma_lds_interleave_partial_waits
+-    module=mfma_lds_interleave_partial_waits(module,includeMfmaOperands=kernel.get("MxDescriptorM",4096)==8192 or kernel.get("MxDescriptorN",32)==128)
++    module=mfma_lds_interleave_partial_waits(module,includeMfmaOperands=mxopt.common.common_uses_two_wave_layout(kernel))
+     return module
+ 
+ def mfma_lds_interleave_regs(arg):
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/prefetch_lookahead.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/prefetch_lookahead.py
+index a197a02ceb..cbad3882ef 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/prefetch_lookahead.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/prefetch_lookahead.py
+@@ -2,6 +2,8 @@
+ # SPDX-License-Identifier: MIT
+ """Native prefetch-lookahead emission hooks."""
+ 
++from rocisa.container import MUBUFModifiers, sgpr, vgpr
++from rocisa.instruction import BufferLoadB128, SWaitCnt, VAddU32
+ from tensilelite.Components.Subtile import mxopt
+ 
+ 
+@@ -11,19 +13,29 @@ def prefetch_lookahead_reject_missing_entry_fill(printRejectionReason, state):
+     return True
+ 
+ def prefetch_lookahead_wait_for_early_weights(module):
+-    from rocisa.instruction import SWaitCnt
+     module.add(SWaitCnt(kmcnt=0,comment="two early weights; fill remaining window after args"))
+ 
+ 
+ def prefetch_lookahead_fill_interleaved_weight_tiles(kernel, m, st, tile, writer):
+     from tensilelite.Components.Subtile.mxopt.preshuffle_to_registers import preshuffle_to_registers_load_remaining_entry_weights
+-    for t in ([] if kernel.get('MxDescriptorN',32)==128 else ([tile+2] if kernel.get('MxDescriptorM',4096)==8192 else ([] if tile==0 else [2,3]))):
++    if mxopt.common.common_has_eight_stage_schedule(kernel):
++        tiles = [2,3] if tile==-1 else []
++    elif mxopt.common.common_has_n128_output(kernel):
++        tiles = []
++    elif mxopt.common.common_has_double_n32_grid(kernel):
++        tiles = [tile+2]
++    else:
++        tiles = [] if tile==0 else [2,3]
++    for t in tiles:
+         m.add(preshuffle_to_registers_load_remaining_entry_weights(writer,kernel,t,st.idx))
+ 
+ def prefetch_lookahead_fill_final_weight_window(kernel, module, writer):
+     from tensilelite.Components.Subtile.mxopt.preshuffle_to_registers import preshuffle_to_registers_load_remaining_entry_weights
+     with writer.allocTmpSgpr(5,alignment=4,tag="mxfp8FinalWindowWeight") as st:
+-        if kernel.get('MxDescriptorN',32)==128:
++        if mxopt.common.common_has_eight_stage_schedule(kernel):
++            module.add(preshuffle_to_registers_load_remaining_entry_weights(writer,kernel,4,st.idx,initialize=True,record=False))
++            module.add(VAddU32(dst=vgpr(writer._mxfp8WindowAddress), src0=8192, src1=vgpr(writer._mxfp8WindowAddress)))
++        elif mxopt.common.common_has_n128_output(kernel):
+             module.add(preshuffle_to_registers_load_remaining_entry_weights(writer,kernel,3,st.idx,initialize=True,record=False))
+             module.add(preshuffle_to_registers_load_remaining_entry_weights(writer,kernel,4,st.idx,record=False))
+         else:module.add(preshuffle_to_registers_load_remaining_entry_weights(writer,kernel,4,st.idx,initialize=True,record=False))
+@@ -46,9 +58,29 @@ def prefetch_lookahead_validate_dependencies(printRejectionReason, state):
+ 
+ def prefetch_lookahead_can_skip_weight_pointer_updates(tensor, self):
+     """Select the emit gr inc path."""
+-    return tensor == 'A' and getattr(self, '_mxfp8FixedTile', None) is not None
++    return tensor == 'A' and not mxopt.common.common_has_eight_stage_schedule(self.kernel) and getattr(self, '_mxfp8FixedTile', None) is not None
+ 
+ 
+ def prefetch_lookahead_wait_for_early_weights_applies(t, kernel):
+     """Select wait for early weights for this schedule."""
+-    return t == 2 and kernel.get('MxDescriptorN', 32) == 32
++    return t == 2 and mxopt.common.common_has_n32_output(kernel)
++
++
++def prefetch_lookahead_weight_stage(kernel, fixed, native_stage):
++    """Reuse a consumed tile four stages before the weight is needed."""
++    return native_stage + 2 if mxopt.common.common_has_eight_stage_schedule(kernel) and fixed is not None else native_stage
++
++
++def prefetch_lookahead_load_rolling_weights(writer, kernel, placement, fixed):
++    tile = prefetch_lookahead_weight_stage(kernel, fixed, fixed + placement.mtIteration)
++    if tile < 5 or tile >= 8 or placement.tiles.subIterK_start:
++        return []
++    return [BufferLoadB128(
++        dst=vgpr(writer._mxfp8WeightRegs+(tile%5)*16+i*4,4),
++        vaddr=vgpr(writer._mxfp8WindowAddress), saddr=sgpr('SrdA',4), soffset=0,
++        mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024),
++    ) for i in range(4)]
++
++
++def prefetch_lookahead_can_front_weight_tiles(kernel):
++    return mxopt.common.common_has_eight_stage_schedule(kernel)
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/preshuffle_to_registers.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/preshuffle_to_registers.py
+index c0043fad9d..f25146ef46 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/preshuffle_to_registers.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/preshuffle_to_registers.py
+@@ -2,6 +2,9 @@
+ # SPDX-License-Identifier: MIT
+ """Native preshuffle-to-registers emission hooks."""
+ 
++from rocisa.code import Label
++from rocisa.container import mgpr
++from rocisa.instruction import SCBranchSCC1, SCmpEQU32, SOrB32, VMulU32U24
+ from tensilelite.Components.Subtile import mxopt
+ from rocisa.code import Module
+ from rocisa.container import sgpr, vgpr, MUBUFModifiers
+@@ -25,21 +28,15 @@ def preshuffle_to_registers_require_fused_store(fields):
+     fields.append(('PostLoopFusedStore',1))
+ 
+ def preshuffle_to_registers_combine_unused_workgroup_ids(bad, module, rawWg):
+-    from rocisa.instruction import SOrB32
+-    from rocisa.container import sgpr
+     module.add(SOrB32(dst=sgpr(bad),src0=sgpr(rawWg+1),src1=sgpr(rawWg+2)))
+ 
+ def preshuffle_to_registers_set_activation_strip_offsets(module, writer):
+-    from rocisa.instruction import SMovB32
+-    from rocisa.container import sgpr
+     for i,rl in enumerate(writer.states.b.tileInfo.localSubtilesRegister):
+-        for index in rl:module.add(SMovB32(dst=sgpr(index),src=i*20480))
++        for index in rl:module.add(SMovB32(dst=sgpr(index),src=i*16*mxopt.common.common_exact_shape_k(writer.states.kernel)))
+ 
+ 
+ def preshuffle_to_registers_initialize_lds_write_bases(m, writer):
+     from tensilelite.Components.Subtile.mxopt.common import common_lds_offset
+-    from rocisa.instruction import SMovB32
+-    from rocisa.container import sgpr
+     for tc in ('A', 'B', 'MXSA', 'MXSB'):
+         m.add(SMovB32(dst=sgpr('LocalWriteBaseAddr'+tc), src=common_lds_offset(writer, tc)))
+     return m
+@@ -50,9 +47,10 @@ def preshuffle_to_registers_place_n128_weight_tiles(kernel, writer):
+     kernel["LdsNumBytes"]=max(kernel["LdsNumBytes"],98304)
+ 
+ def preshuffle_to_registers_place_n32_weight_tiles(kernel, writer):
+-    writer._mxfp8ExactLdsOffsets = {"A": 0, "B": 0, "MXSA": 40960, "MXSB": 43008}
++    panel=mxopt.common.common_k_stages(kernel)*8192
++    writer._mxfp8ExactLdsOffsets = {"A": 0, "B": 0, "MXSA": panel, "MXSB": panel+2048}
+     writer._mxfp8ExactBStageStride = 8192
+-    kernel["LdsNumBytes"] = max(kernel["LdsNumBytes"], 49152)
++    kernel["LdsNumBytes"] = max(kernel["LdsNumBytes"], panel+8192)
+ 
+ 
+ 
+@@ -64,14 +62,14 @@ def preshuffle_to_registers_weight_mfma_registers(self, subIterK):
+     from tensilelite.Components.Subtile.Kernel import RegisterTileInfo
+     aTile=RegisterTileInfo(self.writer.vgprPool)
+     for r in range(8):
+-        aTile.append(self.writer._mxfp8WeightRegs+self._mxfp8FixedTile*16+subIterK*8+r)
++        aTile.append(self.writer._mxfp8WeightRegs+(self._mxfp8FixedTile%5 if mxopt.common.common_has_eight_stage_schedule(self.kernel) else self._mxfp8FixedTile)*16+subIterK*8+r)
+     return aTile
+ 
+ def preshuffle_to_registers_activation_read_stage(placement, self):
+     stage = None
+     fixed=getattr(self,'_mxfp8FixedTile',None)
+     if fixed is not None:
+-        stage=fixed+placement.mtIteration+(1 if mxopt.enabled(self.kernel, "activation-lookahead") else 0)
++        stage=fixed+placement.mtIteration+((4 if mxopt.common.common_has_eight_stage_schedule(self.kernel) else 1) if mxopt.enabled(self.kernel, "activation-lookahead") else 0)
+     elif getattr(self,'_mxfp8AcceptedPreloop',False):
+         stage=placement.mtIteration
+     seed=getattr(self,'_mxfp8BSeedStage',None)
+@@ -101,7 +99,7 @@ def preshuffle_to_registers_insert_activation_seed(exact, kernel, self, writer):
+                           ))))
+ 
+ def preshuffle_to_registers_address(writer,module,v):
+-    twoWave=(writer.states.kernel.get("MxDescriptorM",4096)==8192 or writer.states.kernel.get("MxDescriptorN",32)==128)
++    twoWave=(mxopt.common.common_uses_two_wave_layout(writer.states.kernel))
+     module.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
+     module.add(VLShiftRightB32(dst=vgpr(v+1),shiftHex=4,src=vgpr(v)))
+     module.add(VAndB32(dst=vgpr(v),src0=15,src1=vgpr(v)))
+@@ -109,9 +107,8 @@ def preshuffle_to_registers_address(writer,module,v):
+     module.add(VLShiftLeftB32(dst=vgpr(v+1),shiftHex=8,src=vgpr(v+1)))
+     module.add(VAddU32(dst=vgpr(v),src0=vgpr(v),src1=vgpr(v+1)))
+     if twoWave:
+-        from rocisa.instruction import VMulU32U24
+         module.add(VLShiftRightB32(dst=vgpr(v+1),shiftHex=6,src=vgpr('Serial')))
+-        module.add(VMulU32U24(dst=vgpr(v+1),src0=20480,src1=vgpr(v+1)))
++        module.add(VMulU32U24(dst=vgpr(v+1),src0=16*mxopt.common.common_exact_shape_k(writer.states.kernel),src1=vgpr(v+1)))
+         module.add(VAddU32(dst=vgpr(v),src0=vgpr(v),src1=vgpr(v+1)))
+ 
+ 
+@@ -120,14 +117,14 @@ def preshuffle_to_registers_build_early_register_loads(writer,kernel,rawWg):
+     writer._mxfp8PreloadedRequests=[]
+     with writer.allocTmpSgpr(6,alignment=4,tag='mxfp8RegisterResource') as st:
+         srd,tmp=st.idx,st.idx+4
+-        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(rawWg),src1=kernel["MacroTile0"]*1280))
++        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(rawWg),src1=kernel["MacroTile0"]*mxopt.common.common_exact_shape_k(kernel)))
+         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(writer.sgprs['AddressA']),src1=sgpr(tmp)))
+         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
+-        module.add(SMovB32(dst=sgpr(srd+2),src=kernel["MacroTile0"]*1280))
++        module.add(SMovB32(dst=sgpr(srd+2),src=kernel["MacroTile0"]*mxopt.common.common_exact_shape_k(kernel)))
+         module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
+         v=writer._mxfp8WindowAddress
+         preshuffle_to_registers_address(writer,module,v)
+-        for t in range((3 if kernel.get("MxDescriptorN",32)==128 and mxopt.enabled(
++        for t in range((3 if mxopt.common.common_has_n128_output(kernel) and mxopt.enabled(
+             kernel,
+             'prefetch-lookahead',
+         ) else 2) if mxopt.enabled(
+@@ -139,7 +136,7 @@ def preshuffle_to_registers_build_early_register_loads(writer,kernel,rawWg):
+             ):
+                 mxopt.prefetch_lookahead.prefetch_lookahead_wait_for_early_weights(module)
+             for i in range(4):
+-                module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+t*16+i*4,4),vaddr=vgpr(v),saddr=sgpr(srd,4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024)))
++                module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+(t%5 if mxopt.common.common_has_eight_stage_schedule(kernel) else t)*16+i*4,4),vaddr=vgpr(v),saddr=sgpr(srd,4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024)))
+                 writer._mxfp8PreloadedRequests.append(('A',t,i//2))
+             module.add(SAddU32(dst=sgpr(srd),src0=sgpr(srd),src1=4096))
+             module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(srd+1),src1=0))
+@@ -147,8 +144,10 @@ def preshuffle_to_registers_build_early_register_loads(writer,kernel,rawWg):
+     return module
+ 
+ def preshuffle_to_registers_build_register_weight_read(writer,kernel,placement,fixed):
++    if mxopt.enabled(kernel, "prefetch-lookahead") and mxopt.common.common_has_eight_stage_schedule(kernel):
++        return mxopt.prefetch_lookahead.prefetch_lookahead_load_rolling_weights(writer, kernel, placement, fixed)
+     t=fixed+placement.mtIteration
+-    if t<common_early_weight_count(kernel) or t>=5:return []
++    if t<common_early_weight_count(kernel) or t>=mxopt.common.common_k_stages(kernel):return []
+     module=Module('Mxfp8 native spread register weight read')
+     v=writer._mxfp8WindowAddress
+     h=placement.tiles.subIterK_start
+@@ -156,7 +155,7 @@ def preshuffle_to_registers_build_register_weight_read(writer,kernel,placement,f
+     # spread placement. Its second placement then has no remaining request.
+     if h:return []
+     for i in range(4):
+-        module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+t*16+i*4,4),vaddr=vgpr(v),saddr=sgpr('SrdA',4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024)))
++        module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+(t%5 if mxopt.common.common_has_eight_stage_schedule(kernel) else t)*16+i*4,4),vaddr=vgpr(v),saddr=sgpr('SrdA',4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024)))
+     return list(module.flatitems())
+ 
+ def preshuffle_to_registers_load_remaining_entry_weights(writer,kernel,tile,srd,initialize=False,record=True):
+@@ -164,23 +163,23 @@ def preshuffle_to_registers_load_remaining_entry_weights(writer,kernel,tile,srd,
+     module=Module('native interleaved entry register weights')
+     tmp=srd+4
+     if tile==2 or initialize:
+-        if kernel.get('MxDescriptorN',32)==128 and tile<4 and not initialize:
++        if mxopt.common.common_has_n128_output(kernel) and tile<4 and not initialize:
+             from tensilelite.Components.Subtile.mxopt.specialized_prologue import specialized_prologue_map_n128
+             with writer.allocTmpSgpr(1,tag='mxfp8WindowTokenMap') as mapTmp:
+                 specialized_prologue_map_n128(writer,kernel,module,writer._mxfp8EntrySavedWg,tmp,mapTmp.idx)
+-            module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(tmp),src1=kernel["MacroTile0"]*1280))
+-        else:module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(writer._mxfp8EntrySavedWg),src1=kernel["MacroTile0"]*1280))
++            module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(tmp),src1=kernel["MacroTile0"]*mxopt.common.common_exact_shape_k(kernel)))
++        else:module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(writer._mxfp8EntrySavedWg),src1=kernel["MacroTile0"]*mxopt.common.common_exact_shape_k(kernel)))
+         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(writer.sgprs['AddressA']),src1=sgpr(tmp)))
+         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
+         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(srd),src1=tile*4096))
+         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(srd+1),src1=0))
+-        module.add(SMovB32(dst=sgpr(srd+2),src=kernel["MacroTile0"]*1280))
++        module.add(SMovB32(dst=sgpr(srd+2),src=kernel["MacroTile0"]*mxopt.common.common_exact_shape_k(kernel)))
+         module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
+     else:
+         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(srd),src1=4096))
+         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(srd+1),src1=0))
+     for i in range(4):
+-        inst=BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+tile*16+i*4,4),vaddr=vgpr(writer._mxfp8WindowAddress),saddr=sgpr(srd,4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024))
++        inst=BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+(tile%5 if mxopt.common.common_has_eight_stage_schedule(kernel) else tile)*16+i*4,4),vaddr=vgpr(writer._mxfp8WindowAddress),saddr=sgpr(srd,4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024))
+         module.add(inst)
+         if record:writer._mxfp8PreloadedRequests.append(('A',tile,i//2))
+         else:writer._mxfp8Requests[id(inst)]=(inst,('A',tile,i//2))
+@@ -190,9 +189,6 @@ def preshuffle_to_registers_load_remaining_entry_weights(writer,kernel,tile,srd,
+ 
+ 
+ def preshuffle_to_registers_skip_preloop_lr(self, em, acceptedPreloop):
+-    from rocisa.code import Label
+-    from rocisa.container import sgpr
+-    from rocisa.instruction import SCmpEQU32, SCBranchSCC1
+     if acceptedPreloop:
+         em.instructions=[]
+         return True
+@@ -254,19 +250,17 @@ def preshuffle_to_registers_can_skip_preloop_lr(self, em, acceptedPreloop):
+ 
+ 
+ def preshuffle_to_registers_stage_write_base(kernel, writer, tensor, stage, write_base, m0_offset, k_offset):
+-    from rocisa.container import mgpr
+-    from rocisa.instruction import SAddU32
+     from .common import common_lds_offset, common_stage_stride
+     assert tensor == "B" and mxopt.enabled(kernel, "preshuffle-to-registers")
+     offset = stage * common_stage_stride(writer, tensor) + m0_offset - k_offset
+-    if kernel.get("MxDescriptorM", 4096) == 8192 or kernel.get("MxDescriptorN", 32) == 128:
++    if mxopt.common.common_uses_two_wave_layout(kernel):
+         return SAddU32(dst=mgpr(0), src0=sgpr(write_base), src1=offset)
+     return SMovB32(dst=mgpr(0), src=common_lds_offset(writer, tensor) + offset)
+ 
+ 
+ def preshuffle_to_registers_insert_activation_seed_applies(kernel):
+     """Select insert activation seed for this schedule."""
+-    return kernel.get('MxDescriptorM', 4096) == 4096 and kernel.get('MxDescriptorN', 32) == 32 or mxopt.enabled(
++    return mxopt.common.common_has_single_n32_grid(kernel) and mxopt.common.common_has_n32_output(kernel) or mxopt.enabled(
+         kernel,
+         'activation-lookahead',
+     )
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/scale_preload.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/scale_preload.py
+index e6864aab99..3b6d961d16 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/scale_preload.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/scale_preload.py
+@@ -4,6 +4,8 @@
+ from rocisa.instruction import SAddU32
+ from rocisa.instruction import SLShiftLeftB32
+ 
++from rocisa.container import MUBUFModifiers, mgpr, sgpr, vgpr
++from rocisa.instruction import BufferLoadB128, SNop, VAddU32, VLShiftLeftB32, VMulU32U24
+ from tensilelite.Components.Subtile import mxopt
+ 
+ 
+@@ -13,16 +15,11 @@ def scale_preload_reject_missing_compact_scales(printRejectionReason, state):
+     return True
+ 
+ def scale_preload_add_scale_wave_offset(module, wave, writer):
+-    from rocisa.instruction import VAddU32
+-    from rocisa.container import vgpr
+     sb=writer.states.mxsb.tileInfo.sharedVgprLROffset[0]
+     module.add(VAddU32(dst=vgpr(sb),src0=vgpr(sb),src1=vgpr(wave)))
+ 
+ def scale_preload_load_n128_activation_scales(m, st, v, writer):
+-    from rocisa.instruction import BufferLoadB128, SNop, VAddU32, VLShiftLeftB32
+-    from rocisa.container import MUBUFModifiers, mgpr, sgpr, vgpr
+     from tensilelite.Components.Subtile.mxopt.common import common_lds_offset
+-    from rocisa.instruction import VMulU32U24
+     m.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=2,src=vgpr(v)))
+     m.add(VMulU32U24(dst=vgpr(v+1),src0=1280,src1=vgpr(v+1)))
+     m.add(VAddU32(dst=vgpr(v),src0=vgpr(v),src1=vgpr(v+1)))
+@@ -38,9 +35,10 @@ def scale_preload_scale_panel_stride(size):
+     return size
+ 
+ def scale_preload_place_m8192_stage_layout(kernel, layout, writer):
+-    writer._mxfp8ExactLdsOffsets={"A":49152,"B":8192,"MXSA":4096,"MXSB":0}
++    stages=mxopt.common.common_k_stages(kernel)
++    writer._mxfp8ExactLdsOffsets={"A":(stages+1)*8192,"B":8192,"MXSA":4096,"MXSB":0}
+     writer._mxfp8ExactABStageStride=8192
+-    kernel["LdsNumBytes"]=max(int(layout.totalSize*kernel["NumLdsBlk"]),90112)
++    kernel["LdsNumBytes"]=max(int(layout.totalSize*kernel["NumLdsBlk"]),(2*stages+1)*8192)
+ 
+ def scale_preload_place_n128_stage_layout(kernel, writer):
+     writer._mxfp8ExactLdsOffsets={"A":98304,"B":16384,"MXSA":4096,"MXSB":0}
+@@ -79,9 +77,9 @@ def scale_preload_can_scale_panel_stride(tileInfo):
+ 
+ def scale_preload_can_scale_panel_read_offset(tensor, self):
+     """Select the scale panel read offset path."""
+-    return tensor == 'SB' and self.kernel.get('MxDescriptorN', 32) == 128 and getattr(self, '_mxfp8WholeK', False)
++    return tensor == 'SB' and mxopt.common.common_has_n128_output(self.kernel) and getattr(self, '_mxfp8WholeK', False)
+ 
+ 
+ def scale_preload_add_scale_wave_offset_applies(writer):
+     """Select add scale wave offset for this schedule."""
+-    return writer.states.kernel.get('MxDescriptorN', 32) == 32
++    return mxopt.common.common_has_n32_output(writer.states.kernel)
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/specialized_epilogue.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/specialized_epilogue.py
+index 5ac3cf6b81..fec803df74 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/specialized_epilogue.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/specialized_epilogue.py
+@@ -2,6 +2,8 @@
+ # SPDX-License-Identifier: MIT
+ """Native specialized-epilogue emission hooks."""
+ 
++from rocisa.container import vgpr
++from rocisa.instruction import SAddCU32, SAddU32, SEndpgm, SLShiftLeftB32, VAddU32, VAndB32, VBfeU32, VLShiftLeftAddU32, VLShiftLeftB32, VLShiftRightB32, VMulLOU32
+ from rocisa.code import Module
+ from rocisa.container import sgpr
+ from rocisa.instruction import SMovB32, SMovB64
+@@ -42,7 +44,6 @@ def specialized_epilogue_reject_incompatible_epilogue(printRejectionReason, stat
+     return True
+ 
+ def specialized_epilogue_finish_fixed_store_owner(module):
+-    from rocisa.instruction import SEndpgm
+     module.add(SEndpgm(comment="native fixed owner exhausted after fused store"))
+ 
+ 
+@@ -60,8 +61,7 @@ def specialized_epilogue_zero_batch(writer,kernel,normal,channels):
+     # WG1=WG2=0 and a whole-K static owner: regular SRDs already point at
+     # the matrix base; native per-lane/orphan vaddr still supplies WG0.
+     exact=Module('Mxfp8 zero batch store origin')
+-    if kernel.get('MxDescriptorN',32)==128:
+-        from rocisa.instruction import SLShiftLeftB32,SAddU32,SAddCU32
++    if mxopt.common.common_has_n128_output(kernel):
+         with writer.allocTmpSgpr(1,tag='mxfp8TokenStoreOrigin') as st:
+             exact.add(SLShiftLeftB32(dst=sgpr(st.idx),src=sgpr('WorkGroup1'),shiftHex=19))
+             for ch in channels:
+@@ -77,19 +77,19 @@ def specialized_epilogue_unused_fused_args(writer,normal):
+ def specialized_epilogue_store_coordinates(writer,kernel,normal):
+     """Exact one-wave coordinate atoms using the native store's allocations."""
+     if not getattr(writer,"_mxfp8FixedStoreOwner",False):return normal
+-    from rocisa.container import vgpr
+-    from rocisa.instruction import VAndB32,VLShiftRightB32,VLShiftLeftB32,VMulLOU32,SLShiftLeftB32,VAddU32
+     exact=Module('Mxfp8 exact native store coordinates')
+-    n128=kernel.get("MxDescriptorN",32)==128
+-    assert (kernel['NumThreads']==64 and kernel['MacroTile0']==16 or (kernel.get('MxDescriptorM',4096)==8192 or n128) and kernel['NumThreads']==128 and kernel['MacroTile0']==32) and kernel['MacroTile1']==(64 if n128 else 32)
++    n128=mxopt.common.common_has_n128_output(kernel)
++    assert (kernel['NumThreads']==64 and kernel['MacroTile0']==16 or (mxopt.common.common_uses_two_wave_layout(kernel)) and kernel['NumThreads']==128 and kernel['MacroTile0']==32) and kernel['MacroTile1']==(64 if n128 else 32)
+     row,col=writer.vgprs.coord0,writer.vgprs.coord1
+     exact.add(VAndB32(dst=vgpr(col),src0=15,src1=vgpr('Serial')))
+     if not writer.states.postLoopStoreInNll:
+         exact.add(VMulLOU32(dst=vgpr(writer.vgprs.cinRowPtr),src0=vgpr(col),src1=sgpr('StrideC1J')))
+-    exact.add(VLShiftLeftB32(dst=vgpr(writer.vgprs.coutRowPtrD),shiftHex=13 if kernel.get("MxDescriptorM",4096)==8192 else 12,src=vgpr(col)))
++    if mxopt.common.common_has_eight_stage_schedule(kernel):
++        exact.add(VMulLOU32(dst=vgpr(writer.vgprs.coutRowPtrD),src0=sgpr("StrideD1J"),src1=vgpr(col)))
++    else:
++        exact.add(VLShiftLeftB32(dst=vgpr(writer.vgprs.coutRowPtrD),shiftHex=13 if mxopt.common.common_has_double_n32_grid(kernel) else 12,src=vgpr(col)))
+     exact.add(VLShiftRightB32(dst=vgpr(row),shiftHex=4,src=vgpr('Serial')))
+-    if kernel.get('MxDescriptorM',4096)==8192 or n128:
+-        from rocisa.instruction import VBfeU32,VLShiftLeftAddU32
++    if mxopt.common.common_uses_two_wave_layout(kernel):
+         wave=writer.vgprPool.checkOut(1,tag='mxfp8StoreWave')
+         exact.add(VBfeU32(dst=vgpr(row),src0=vgpr('Serial'),src1=4,src2=2))
+         exact.add(VLShiftRightB32(dst=vgpr(wave),shiftHex=6,src=vgpr('Serial')))
+@@ -97,7 +97,7 @@ def specialized_epilogue_store_coordinates(writer,kernel,normal):
+         writer.vgprPool.checkIn(wave)
+     exact.add(VLShiftLeftB32(dst=vgpr(row),shiftHex=2,src=vgpr(row)))
+     with writer.allocTmpSgpr(1,tag='mxfp8ExactStoreWG') as st:
+-        exact.add(SLShiftLeftB32(dst=sgpr(st.idx),shiftHex=5 if kernel.get("MxDescriptorM",4096)==8192 or n128 else 4,src=sgpr('WorkGroup0')))
++        exact.add(SLShiftLeftB32(dst=sgpr(st.idx),shiftHex=5 if mxopt.common.common_uses_two_wave_layout(kernel) else 4,src=sgpr('WorkGroup0')))
+         exact.add(VAddU32(dst=vgpr(row),src0=sgpr(st.idx),src1=vgpr(row)))
+     if n128:
+         with writer.allocTmpSgpr(1,tag='mxfp8N128StoreTokenWG') as st:
+@@ -134,3 +134,14 @@ def specialized_epilogue_finish_store_path(module, plain_label, plain, done_labe
+     module.add(plain)
+     module.add(done_label)
+     return module
++
++
++def specialized_epilogue_can_build_subtile_fused_store(pgr, kernel, self):
++    """Select the build subtile fused store path."""
++    return pgr >= 2 and (not (mxopt.enabled(
++        kernel,
++        'epilogue-trim',
++    ) or (mxopt.enabled(
++        kernel,
++        'specialized-epilogue',
++    ) and getattr(self, '_mxfp8FixedStoreOwner', False))))
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/specialized_prologue.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/specialized_prologue.py
+index 6bbc788957..7be0bdbeb9 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/specialized_prologue.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/specialized_prologue.py
+@@ -2,6 +2,7 @@
+ # SPDX-License-Identifier: MIT
+ """Native specialized-prologue emission hooks."""
+ 
++from rocisa.instruction import SAndB32, SCBranchSCC1, SLShiftRightB32, VAddU32, VAndB32, VLShiftLeftB32, VLShiftRightB32
+ from tensilelite.Components.Subtile import mxopt
+ from rocisa.code import Module, Label
+ from rocisa.container import sgpr, vgpr
+@@ -64,7 +65,6 @@ def specialized_prologue_capture_entry_arguments(kernel, moduleArgs, perloadLabe
+ 
+ 
+ def specialized_prologue_map_n128(writer,kernel,module,raw,row,token):
+-    from rocisa.instruction import SAndB32, SLShiftRightB32
+     if mxopt.enabled(
+         kernel,
+         'AIHPBLAS-5998-preshuffle',
+@@ -83,7 +83,10 @@ def specialized_prologue_build_specialized_entry(writer, kernel, entry, atoms, r
+     terminal = mxopt.enabled(kernel, "epilogue-trim") and writer.states.postLoopStoreInNll
+     mt0=kernel["MacroTile0"]
+     descriptorM=kernel.get("MxDescriptorM",4096)
+-    n128=kernel.get("MxDescriptorN",32)==128
++    k=mxopt.common.common_exact_shape_k(kernel)
++    stages=mxopt.common.common_k_stages(kernel)
++    scaleBytes=mxopt.common.common_scale_bytes(kernel)
++    n128=mxopt.common.common_has_n128_output(kernel)
+     groups=descriptorM//mt0*(2 if n128 else 1)
+     fallback = Label(writer.labels.getNameInc('Mxfp8GeneratedReject'), '')
+     rawFallback = entry.get('rawFallback', entry['ready'])
+@@ -115,7 +118,7 @@ def specialized_prologue_build_specialized_entry(writer, kernel, entry, atoms, r
+             commonChecks = [(entry['preload'],1), (entry['preload']+1,0), (entry['preload']+2,0x40010001),
+                                     (entry['preload']+3,groups), (entry['preload']+4,descriptorM),
+                                     (entry['preload']+5,128 if n128 else 32), (entry['preload']+6,1),
+-                                    (entry['preload']+7,1280)]
++                                    (entry['preload']+7,k)]
+             for regIndex, value in commonChecks:
+                 module.add(SXorB32(dst=sgpr(off),src0=sgpr(regIndex),src1=value))
+                 module.add(SOrB32(dst=sgpr(bad),src0=sgpr(bad),src1=sgpr(off)))
+@@ -167,12 +170,12 @@ def specialized_prologue_build_specialized_entry(writer, kernel, entry, atoms, r
+         module.add(SMovB32(dst=sgpr(bad), src=0))
+         fields = [(entry['argType'], 0), (entry['gemms'], 1),
+                   (entry['preload']+2, 0x40010001), (entry['preload']+3, groups),
+-                  ('SizeI', descriptorM), ('SizeJ', 128 if n128 else 32), ('SizeK', 1), ('SizesSum', 1280),
+-                  ('StrideA0I', 1280), ('StrideB1J', 1280), ('StrideD1J', descriptorM)]
++                  ('SizeI', descriptorM), ('SizeJ', 128 if n128 else 32), ('SizeK', 1), ('SizesSum', k),
++                  ('StrideA0I', k), ('StrideB1J', k), ('StrideD1J', descriptorM)]
+         if direct:
+             fields = fields[-3:]
+         if mxopt.enabled(kernel, 'AIHPBLAS-5999-compact-scales'):
+-            mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_require_scale_stride(fields)
++            mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_require_scale_stride(fields, kernel)
+         if mxopt.enabled(kernel, 'lds-ring'):
+             mxopt.lds_ring.lds_ring_require_unit_alpha(fields)
+         if prefetchEligibility and mxopt.enabled(kernel, 'preshuffle-to-registers'):
+@@ -203,33 +206,32 @@ def specialized_prologue_build_specialized_entry(writer, kernel, entry, atoms, r
+         else:module.add(SMovB32(dst=reg('WorkGroup0'), src=sgpr(rawWg)))
+         if overlapGeometry:
+             for i,rl in enumerate(writer.states.b.tileInfo.localSubtilesRegister):
+-                for index in rl:module.add(SMovB32(dst=sgpr(index),src=i*20480))
++                for index in rl:module.add(SMovB32(dst=sgpr(index),src=i*16*k))
+         for name, value in [('WorkGroup1',0),('WorkGroup2',0),('ArgType',0),
+                             ('StaggerU',0),('WGM',0x40010001),('NumWorkGroups0',descriptorM//mt0),
+-                            ('NumWorkGroups1',2 if n128 else 1),('StreamKLocalStart',0),('StreamKLocalEnd',5),
+-                            ('StridesMXSA',40 if mxopt.enabled(
++                            ('NumWorkGroups1',2 if n128 else 1),('StreamKLocalStart',0),('StreamKLocalEnd',stages),
++                            ('StridesMXSA',scaleBytes if mxopt.enabled(
+                                 kernel,
+                                 'AIHPBLAS-5999-compact-scales',
+-                            ) else 1280),('StridesMXSB',1280)]:
++                            ) else k),('StridesMXSB',k)]:
+             if (not terminal or name in ('WorkGroup1','WorkGroup2')) and not (n128 and name in ('WorkGroup0','WorkGroup1')):
+                 module.add(SMovB32(dst=reg(name), src=value))
+         if not terminal:
+-            module.add(SMulI32(dst=reg('PersistentIterationEnd'), src0=sgpr(rawWg) if n128 else reg('WorkGroup0'), src1=5))
+-            module.add(SAddU32(dst=reg('PersistentIterationEnd'), src0=reg('PersistentIterationEnd'), src1=5))
++            module.add(SMulI32(dst=reg('PersistentIterationEnd'), src0=sgpr(rawWg) if n128 else reg('WorkGroup0'), src1=stages))
++            module.add(SAddU32(dst=reg('PersistentIterationEnd'), src0=reg('PersistentIterationEnd'), src1=stages))
+             module.add(SMovB32(dst=reg('PersistentIteration'), src=reg('PersistentIterationEnd')))
+-        for tc, mult, records in [('A',mt0*1280,(mt0-1)*1280+256),('MXSA',40 if mxopt.enabled(
++        for tc, mult, records in [('A',mt0*k,(mt0-1)*k+256),('MXSA',scaleBytes if mxopt.enabled(
+                 kernel,
+                 'AIHPBLAS-5999-compact-scales',
+-            ) else 1280,40 if mxopt.enabled(
++            ) else k,scaleBytes if mxopt.enabled(
+                 kernel,
+                 'AIHPBLAS-5999-compact-scales',
+-            ) else 256),('B',64*1280 if n128 else 0,80896 if n128 else 39936),('MXSB',2560 if n128 else 0,2560 if n128 else 256)]:
++            ) else 256),('B',64*k if n128 else 0,80896 if n128 else 31*k+256),('MXSB',2560 if n128 else 0,2560 if n128 else 256)]:
+             if mxopt.enabled(kernel, 'entry-fill') and tc in ('B', 'MXSA', 'MXSB'):
+                 continue
+             if tc == 'A' and mxopt.enabled(kernel, 'AIHPBLAS-5998-preshuffle'):
+-                records = mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_weight_panel_records(mt0)
++                records = mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_weight_panel_records(mt0, kernel)
+             if tc=='MXSA' and mt0==16:
+-                from rocisa.instruction import SLShiftRightB32
+                 module.add(SLShiftRightB32(dst=sgpr(off),shiftHex=1,src=reg('WorkGroup0')))
+                 module.add(SMulI32(dst=sgpr(off),src0=sgpr(off),src1=mult))
+             else:
+@@ -254,7 +256,7 @@ def specialized_prologue_build_specialized_entry(writer, kernel, entry, atoms, r
+     if common_has_a_panel(kernel):
+                 module.add(specialized_prologue_build_panel_read_bases(writer))
+     if mxopt.enabled(kernel, 'lds-ring') and (not terminal):
+-        mxopt.lds_ring.lds_ring_set_fixed_k_counters(module)
++        mxopt.lds_ring.lds_ring_set_fixed_k_counters(module, kernel)
+     module.add(SBranch(labelName=ready.getLabelName()))
+     module.add(fallback)
+     if mxopt.enabled(kernel, 'kernarg-preload-loads'):
+@@ -264,7 +266,6 @@ def specialized_prologue_build_specialized_entry(writer, kernel, entry, atoms, r
+ 
+ def specialized_prologue_fold_optional_pointers(writer,kernel,module,bad,extSav,extBias):
+     """Issue native SAV/bias/scalar-scale eligibility reads together; keep generic ABI routing."""
+-    from rocisa.instruction import SCBranchSCC1
+     fields=('AddressScaleAlphaVec','AddressBias','AddressScaleA','AddressScaleB')
+     names,sizes=writer.states.numStoreSgprNames,writer.states.numStoreSgprNameSizes
+     with writer.allocTmpSgpr(8,alignment=2,tag='mxfp8OptionalPointerFold') as st:
+@@ -287,16 +288,13 @@ def specialized_prologue_fold_optional_pointers(writer,kernel,module,bad,extSav,
+ 
+ 
+ def specialized_prologue_build_panel_read_bases(writer):
+-    from rocisa.code import Module
+-    from rocisa.container import vgpr
+-    from rocisa.instruction import VAndB32, VLShiftRightB32, VLShiftLeftB32, VAddU32
+     from .common import common_lds_offset
+     module=Module('Mxfp8 native panel LR bases')
+     ti=writer.states.mxsa.tileInfo
+     v=ti.sharedVgprLROffset[0]
+     module.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
+     module.add(VLShiftRightB32(dst=vgpr(v),shiftHex=4,src=vgpr(v)))
+-    if (writer.states.kernel.get('MxDescriptorM',4096)==8192 or writer.states.kernel.get('MxDescriptorN',32)==128):
++    if (mxopt.common.common_uses_two_wave_layout(writer.states.kernel)):
+         wave=writer.vgprPool.checkOut(1,tag='mxfp8PanelLRWave')
+         module.add(VLShiftRightB32(dst=vgpr(wave),shiftHex=6,src=vgpr('Serial')))
+         module.add(VLShiftLeftB32(dst=vgpr(wave),shiftHex=8,src=vgpr(wave)))
+@@ -321,3 +319,8 @@ def specialized_prologue_can_create_direct_entry(kernel):
+ def specialized_prologue_can_check_optional_pointers(kernel):
+     """Select the check optional pointers path."""
+     return kernel['ProblemType']['UseScaleAlphaVec'] and kernel['ProblemType']['UseBias']
++
++
++def specialized_prologue_can_assign_derived_parameters(printRejectionReason, state):
++    """Validate the fixed owner before K-loop hooks are installed."""
++    return mxopt.common.common_reject_unsupported_exact_geometry(printRejectionReason, state)
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/wide_output_store.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/wide_output_store.py
+index d3f972bddf..795aeeea06 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/wide_output_store.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/wide_output_store.py
+@@ -2,6 +2,7 @@
+ # SPDX-License-Identifier: MIT
+ """Native wide-output-store emission hooks."""
+ 
++from rocisa.instruction import SLShiftLeftB32, SSubBU32, SSubU32, VBfeU32, VLShiftLeftAddU32
+ from tensilelite.Components.Subtile import mxopt
+ from rocisa.code import Module
+ from rocisa.container import vgpr, sgpr, MUBUFModifiers
+@@ -10,7 +11,7 @@ from rocisa.instruction import VCvtPkF32toBF16, VPermlane16SwapB32, VAndB32, VLS
+ 
+ def wide_output_store_reject_incompatible_store(printRejectionReason, state):
+     from tensilelite.SolutionStructs.Solution import reject
+-    if not (state.get("MxDescriptorN",32)==128 and mxopt.enabled(state, "epilogue-trim")):
++    if not (mxopt.common.common_has_n128_output(state) and mxopt.enabled(state, "epilogue-trim")):
+       reject(state,printRejectionReason,"wide-output-store requires exact N128 epilogue trim")
+       return True
+     return False
+@@ -33,7 +34,6 @@ def wide_output_store_store_adjacent_token_rows(blockIdxN, globalOffset, isGlc,
+ 
+ def wide_output_store_build_wide_orphan_store(self,sources,vPack,vLGDelta,globalOffset,blockN,isGlc,isSlc,isNT):
+   """Native adjacent token-subtile packing; retain the fused NLL store owner."""
+-  from rocisa.instruction import SSubU32,SSubBU32,VBfeU32,VLShiftLeftAddU32,SLShiftLeftB32
+   m=Module("Mxfp8 native wide orphan store")
+   writer=self.parentWriter
+   if blockN==0:
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+index b742402ace..368e27637c 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+@@ -19024,7 +19024,7 @@ class KernelWriterAssembly(KernelWriter):
+       # common numIter>=PGR path keeps the latency-hidden hoisted coords and pays only
+       # a scalar compare + (not-taken) branch.
+       pgr = kernel["PrefetchGlobalRead"]
+-      if mxopt.epilogue_trim.epilogue_trim_can_build_subtile_fused_store(pgr, kernel, self):
++      if mxopt.specialized_epilogue.specialized_epilogue_can_build_subtile_fused_store(pgr, kernel, self):
+         depthU = kernel["DepthU"]
+         skipRecompute = Label(label=self.labels.getNameInc("PLSIN_coordsValid"), comment="")
+         module.addComment1("PLSIN numIter<PGR: refill hoisted store coords when NGLL was skipped")
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+index 9e47c0a89e..fd6c6888ea 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/SolutionStructs/Solution.py
+@@ -2834,7 +2834,7 @@ class Solution(collections.abc.Mapping):
+     if (mxopt.preshuffle_to_registers.preshuffle_to_registers_validate_dependencies(printRejectionReason, state)
+     ):
+         return
+-    if (mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_validate_dependencies(printRejectionReason, state)
++    if (mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_can_reject_incompatible_weight_layout(printRejectionReason, state)
+     ):
+         return
+     if (mxopt.activation_lookahead.activation_lookahead_validate_dependencies(printRejectionReason, state)
