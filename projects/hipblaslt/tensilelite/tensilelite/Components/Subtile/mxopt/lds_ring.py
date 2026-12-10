@@ -212,18 +212,10 @@ def lds_ring_dispatch_ring_preloop(kernel, module, self, writer):
                                 kernel,
                                 'specialized-prologue',
                             ) != "geometry") else [writer.computePostLoopFusedStore(kernel)])
-    if mxopt.enabled(
-        kernel,
-        'preshuffle-to-registers',
-    ) and (kernel.get('MxDescriptorM', 4096) == 4096 and kernel.get('MxDescriptorN', 32) == 32 or mxopt.enabled(
-            kernel,
-            'activation-lookahead',
-        )): mxopt.preshuffle_to_registers.preshuffle_to_registers_insert_activation_seed(
-            exact,
-            kernel,
-            self,
-            writer,
-        )
+    if (mxopt.enabled(kernel, 'preshuffle-to-registers')
+        and mxopt.preshuffle_to_registers.preshuffle_to_registers_insert_activation_seed_applies(kernel)
+    ):
+        mxopt.preshuffle_to_registers.preshuffle_to_registers_insert_activation_seed(exact, kernel, self, writer)
     accepted.add(self._emitLoop(writer,kernel,'MXFP8_ACCEPTED_PRELOOP',exact,schedule=False))
     if mxopt.enabled(kernel, 'kernarg-preload-loads'):
         mxopt.kernarg_preload_loads.kernarg_preload_loads_save_accepted_request_frontier(writer)

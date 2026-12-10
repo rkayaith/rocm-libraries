@@ -2822,7 +2822,9 @@ class Solution(collections.abc.Mapping):
     pass
     pass
     pass
-    pass
+    if (mxopt.preshuffle_to_registers.preshuffle_to_registers_validate_dependencies(printRejectionReason, state)
+    ):
+        return
     if (mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_can_reject_incompatible_weight_layout(
             printRejectionReason,
             state,
