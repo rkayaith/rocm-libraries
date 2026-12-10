@@ -10,6 +10,7 @@ from rocisa.instruction import (SCmpEQU32, SCmpLtU32, SCBranchSCC0, SBranch,
 
 def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
     module = Module("Mxfp8GeneratedPrologue")
+    terminal = kernel.get("Mxfp8GenEpilogueTrim",False) and writer.states.postLoopStoreInNll
     mt0=kernel["MacroTile0"]
     groups=4096//mt0
     fallback = Label(writer.labels.getNameInc('Mxfp8GeneratedReject'), '')
@@ -136,9 +137,9 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             return sgpr(writer.sgprs[name]+offset)
         module.add(VMovB32(dst=vgpr('Serial'), src=vgpr(0)))
         # Preserve the native persistent constants before SRDs reuse their SGPRs.
-        for name, source in entry['consts'].items():
+        for name, source in ([] if terminal else entry['consts'].items()):
             module.add(VMovB32(dst=vgpr(writer.states.persistentConstVgprs[name]), src=sgpr(source)))
-        if 'PersistentWorkGroupIndex' in getattr(writer.states, 'persistentConstVgprs', {}):
+        if not terminal and 'PersistentWorkGroupIndex' in getattr(writer.states, 'persistentConstVgprs', {}):
             module.add(VMovB32(dst=vgpr(writer.states.persistentConstVgprs['PersistentWorkGroupIndex']), src=sgpr(rawWg)))
         module.add(SMovB32(dst=reg('WorkGroup0'), src=sgpr(rawWg)))
         if overlapGeometry:
@@ -148,10 +149,12 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
                             ('StaggerU',0),('WGM',0x40010001),('NumWorkGroups0',groups),
                             ('NumWorkGroups1',1),('StreamKLocalStart',0),('StreamKLocalEnd',5),
                             ('StridesMXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280),('StridesMXSB',1280)]:
-            module.add(SMovB32(dst=reg(name), src=value))
-        module.add(SMulI32(dst=reg('PersistentIterationEnd'), src0=reg('WorkGroup0'), src1=5))
-        module.add(SAddU32(dst=reg('PersistentIterationEnd'), src0=reg('PersistentIterationEnd'), src1=5))
-        module.add(SMovB32(dst=reg('PersistentIteration'), src=reg('PersistentIterationEnd')))
+            if not terminal or name in ('WorkGroup1','WorkGroup2'):
+                module.add(SMovB32(dst=reg(name), src=value))
+        if not terminal:
+            module.add(SMulI32(dst=reg('PersistentIterationEnd'), src0=reg('WorkGroup0'), src1=5))
+            module.add(SAddU32(dst=reg('PersistentIterationEnd'), src0=reg('PersistentIterationEnd'), src1=5))
+            module.add(SMovB32(dst=reg('PersistentIteration'), src=reg('PersistentIterationEnd')))
         for tc, mult, records in [('A',mt0*1280,(mt0-1)*1280+256),('MXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280,40 if kernel.get('Mxfp8GenCompactScales',False) else 256),('B',0,39936),('MXSB',0,256)]:
             if kernel.get('Mxfp8GenEntryFill',False) and tc in ('B','MXSA','MXSB'):
                 continue
@@ -183,7 +186,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
     if kernel.get("Mxfp8GenScalePreload",False):
         from .Mxfp8ScalePanels import emitPanelReadBases
         module.add(emitPanelReadBases(writer))
-    if kernel.get('Mxfp8GenLdsRing',False):
+    if kernel.get('Mxfp8GenLdsRing',False) and not terminal:
         module.add(SMovB32(dst=sgpr('LoopCounterL'),src=5))
         module.add(SMovB32(dst=sgpr('OrigLoopCounter'),src=5))
     module.add(SBranch(labelName=ready.getLabelName()))
