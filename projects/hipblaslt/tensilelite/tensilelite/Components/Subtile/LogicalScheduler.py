@@ -7642,7 +7642,7 @@ class LogicalScheduler:
                             if em.opType=='skip':em.instructions=[]
                             if em.moduleId==getattr(self,'_mxfp8FoldModuleId',None):
                                 em.instructions=([] if kernel.get('Mxfp8GenPreloadEntry',False) else [writer.computePostLoopFusedStore(kernel)])
-            if kernel.get('Mxfp8GenRegisterWeights',False) and not kernel.get('Mxfp8GenEntryFill',False):
+            if kernel.get('Mxfp8GenRegisterWeights',False) and not kernel.get('Mxfp8GenWeightWindow',False):
                 # The third activation stage belongs before the first LDS
                 # readiness frontier, so B2 latency overlaps tile-0 reads.
                 group=exact[0][0]
@@ -7796,7 +7796,7 @@ class LogicalScheduler:
         ring = kernel.get('Mxfp8GenLdsRing', False)
         main, ngll, nll = ((self._mxfp8RingMain, self._mxfp8RingNgll, self._mxfp8RingNll)
                            if ring else (self._emitted_per_unroll, self._ngll_per_unroll, self._nll_per_unroll))
-        if kernel.get('Mxfp8GenActivationLookahead',False) and (not kernel.get('Mxfp8GenRegisterWeights',False) or kernel.get('Mxfp8GenEntryFill',False)):
+        if kernel.get('Mxfp8GenActivationLookahead',False) and (not kernel.get('Mxfp8GenRegisterWeights',False) or kernel.get('Mxfp8GenWeightWindow',False)):
             # Seed B tile 2 with the native mapped atoms, then retain SPREAD
             # in the fixed bodies while advancing B one extra tile ahead.
             emitter=self._emitter
