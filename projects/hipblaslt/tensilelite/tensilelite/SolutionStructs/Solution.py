@@ -2813,7 +2813,7 @@ class Solution(collections.abc.Mapping):
     pass
     pass
     pass
-    pass
+    if (mxopt.enabled(state, 'cross-tile-lds-prefetch') and (not mxopt.enabled(state, 'mfma-lds-interleave'))) and mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_assignderivedparameters_2848(printRejectionReason, state): return
     if (mxopt.enabled(state, 'mfma-lds-interleave') and (not mxopt.enabled(state, 'preshuffle-to-registers'))) and mxopt.mfma_lds_interleave.mfma_lds_interleave_assignderivedparameters_2851(printRejectionReason, state): return
     if (mxopt.enabled(state, 'preshuffle-to-registers') and (not mxopt.enabled(state, 'AIHPBLAS-5998-preshuffle'))) and mxopt.preshuffle_to_registers.preshuffle_to_registers_assignderivedparameters_2854(printRejectionReason, state): return
     if (mxopt.enabled(state, 'AIHPBLAS-5998-preshuffle') and (not (not state['ProblemType'].get('SwizzleTensorA', False) and (mxopt.enabled(state, 'activation-lookahead') and state['MIWaveGroup'] == [1, 1] or ((state.get('MxDescriptorM', 4096) == 8192 or state.get('MxDescriptorN', 32) == 128) and state['MIWaveGroup'] == [2, 1] and mxopt.enabled(state, 'scale-preload')))))) and mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_assignderivedparameters_2857(printRejectionReason, state): return

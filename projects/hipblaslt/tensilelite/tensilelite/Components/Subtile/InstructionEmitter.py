@@ -191,7 +191,7 @@ class InstructionEmitter:
             aTile = self.vgprTilesA[tile_maps['A'][groupA]]
             if mxopt.enabled(self.kernel, 'preshuffle-to-registers') and getattr(self, '_mxfp8FixedTile', None) is not None: aTile = mxopt.preshuffle_to_registers.preshuffle_to_registers_emit_mfma_192(self, subIterK)
             bTile = self.vgprTilesB[tile_maps['B'][groupB]]
-            pass
+            if mxopt.enabled(self.kernel, 'cross-tile-lds-prefetch') and getattr(self, '_mxfp8FixedTile', None) is not None and (subIterK == 1): bTile = mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_emit_mfma_198(b, self)
             dTile = self.dtileInfo.vgprTiles[a + b * self.dtileInfo.localMMATileGrid[0]]
 
             if self.hasScale:
@@ -275,7 +275,7 @@ class InstructionEmitter:
                     subtileK = local_k // subtileShapeK
                     subIterK_within = local_k % subtileShapeK
                     dstTile = vgprTiles[tile_map[tileId]]
-                    if (tensor == 'B') and (False): dstTile = mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_emit_lr_285(self, tileId)
+                    if tensor == 'B' and mxopt.enabled(self.kernel, 'cross-tile-lds-prefetch') and (getattr(self, '_mxfp8FixedTile', None) is not None) and (placement.tiles.subIterK_start == 1): dstTile = mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_emit_lr_285(self, tileId)
                     swizzled = self.writer.states.subtileLdsSwizzle
                     module.add(emitSingleDsRead(
                         ti, tileId, subtileK, subIterK_within, dstTile, swizzled=swizzled))
@@ -972,7 +972,7 @@ class InstructionEmitter:
                     if handler:
                         em.instructions = handler(em, unroll_iter)
                     pass
-                    pass
+                    if mxopt.enabled(self.kernel, 'cross-tile-lds-prefetch') and getattr(self, '_mxfp8FixedTile', None) is not None and (em.opType == 'lr') and (em.source.tensor == 'B') and (em.source.tiles.subIterK_start == 1): mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_populate_1048(em, self)
                     if mxopt.enabled(self.kernel, 'lds-ring') and getattr(self, '_mxfp8WholeK', False) and (not getattr(self, '_mxfp8Preloop', False)) and (em.opType == 'sync'): mxopt.lds_ring.lds_ring_populate_1052(byId, em)
                     if mxopt.enabled(self.kernel, 'lds-ring') and (not mxopt.enabled(self.kernel, 'kernarg-preload-loads')): mxopt.lds_ring.lds_ring_populate_1060(byId, em, ki, self)
                     if mxopt.enabled(self.kernel, 'kernarg-preload-loads') and getattr(self, '_mxfp8FixedTile', None) is not None and (ki == 0): mxopt.kernarg_preload_loads.kernarg_preload_loads_populate_1083(byId, em)
