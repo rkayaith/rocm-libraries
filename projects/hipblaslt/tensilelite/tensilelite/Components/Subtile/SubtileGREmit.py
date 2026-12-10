@@ -420,7 +420,7 @@ def _emitGRPtrUpdate_TLU0(tag, tile, ti, writer, kernel, holdOnLastIter=False,
   module = Module(f"GR Ptr Update ({tc})")
   # Host-pre-shuffled data interleaves one K tile across all rows of an MFMA
   # tile, so advancing one DepthU consumes 16 contiguous row fragments.
-  rowMultiplier = ti.mmaTileShape[0] if (ti.isPreShuffled) or ((tc=="A") and (False)) else 1
+  rowMultiplier = ti.mmaTileShape[0] if ti.isPreShuffled or tc=="A" and mxopt.enabled(kernel, "AIHPBLAS-5998-preshuffle") else 1
   inc = int(ti.loopDepthUBytes * rowMultiplier)
   emitSrdAdvance(module, tc, inc, writer, kernel, holdOnLastIter, tightenLimit)
   return module
@@ -499,7 +499,7 @@ def emitLsuGroupKOffset(writer, kernel):
     assert not kernel.get("enableTDM%s" % tc, False), \
         "TDM with LocalSplitU>1 is rejected in Solution.py; the TDM descriptor " \
         "carries its own copy of the global address and is not displaced here"
-    rowMultiplier = ti.mmaTileShape[0] if (ti.isPreShuffled) or ((tc=="A") and (False)) else 1
+    rowMultiplier = ti.mmaTileShape[0] if ti.isPreShuffled or tc=="A" and mxopt.enabled(kernel, "AIHPBLAS-5998-preshuffle") else 1
     groupBytes = int(ti.depthUBytes * rowMultiplier)
     strideK = writer.strideRef(tc, kernel["ProblemType"]["IndexUnroll"])
     emitLsuGlobalKOffset(writer, kernel, module, tc, groupBytes,
@@ -703,7 +703,7 @@ def _grComputeOffset_legacy(module, writer, tileInfo, colId, rowId, output):
   colBytes = tmpVgpr + 1
   loadWidth = tileInfo.loadWidthGR
   module.add(VLShiftLeftB32(dst=vgpr(colBytes), shiftHex=hex(loadWidth.bit_length()-1), src=vgpr(colId), comment="scale col_id by load_width"))
-  if (tc == 'A') and (False): mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_grcomputeoffset_legacy_706(colBytes, colId, module, rowId, tmpVgpr, writer)
+  if tc == 'A' and mxopt.enabled(writer.states.kernel, 'AIHPBLAS-5998-preshuffle'): mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_grcomputeoffset_legacy_706(colBytes, colId, module, rowId, tmpVgpr, writer)
   elif tileInfo.isPreShuffled:
     # The GR enumeration covers one K-subtile at a time, so a row step is that
     # subtile's K-extent, not the whole DepthU window.  They are equal only when
@@ -1695,7 +1695,7 @@ def emitSingleBufferLoad(tileInfo, kernel, sId0, sId1, writer=None, ldsStage=Non
   offsetK = sId1 * int(tileInfo.mmaTileShape[1] * tileInfo.subtileShape[1] * tileInfo.bpe)
   if tileInfo.isPreShuffled:
     offsetK = _preShuffledKStepBytes(tileInfo, offsetK)
-  if (tileInfo.tc == 'A') and (False): offsetK = mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_emitsinglebufferload_1712(offsetK)
+  if tileInfo.tc == 'A' and mxopt.enabled(kernel, 'AIHPBLAS-5998-preshuffle'): offsetK = mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_emitsinglebufferload_1712(offsetK)
 
   subtileOffset = int(math.ceil(tileInfo.loadRatioGR*tileInfo.subtileSize))
   # loadRatioGR folds in grLoadWaves, so subtileOffset is the bytes one
