@@ -7,7 +7,7 @@ from rocisa.instruction import SMovB32,SMulI32,SAddU32,SAddCU32,VAndB32,VLShiftL
 
 
 def address(writer,module,v):
-    twoWave=writer.states.kernel.get("Mxfp8GenDescriptorM",4096)==8192
+    twoWave=(writer.states.kernel.get("Mxfp8GenDescriptorM",4096)==8192 or writer.states.kernel.get("Mxfp8GenDescriptorN",32)==128)
     module.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
     module.add(VLShiftRightB32(dst=vgpr(v+1),shiftHex=4,src=vgpr(v)))
     module.add(VAndB32(dst=vgpr(v),src0=15,src1=vgpr(v)))

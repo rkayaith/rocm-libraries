@@ -704,7 +704,7 @@ def _grComputeOffset_legacy(module, writer, tileInfo, colId, rowId, output):
   loadWidth = tileInfo.loadWidthGR
   module.add(VLShiftLeftB32(dst=vgpr(colBytes), shiftHex=hex(loadWidth.bit_length()-1), src=vgpr(colId), comment="scale col_id by load_width"))
   if tc=="A" and writer.states.kernel.get("Mxfp8GenPreshuffle",False):
-    if writer.states.kernel.get('Mxfp8GenDescriptorM',4096)==8192:
+    if writer.states.kernel.get('Mxfp8GenDescriptorM',4096)==8192 or writer.states.kernel.get('Mxfp8GenDescriptorN',32)==128:
       extra=writer.vgprPool.checkOut(1,tag='mxfp8ShuffledWave')
       from rocisa.instruction import VAndB32,VMulU32U24
       module.add(VAndB32(dst=vgpr(tmpVgpr),src0=15,src1=vgpr(rowId)))
@@ -1776,7 +1776,7 @@ def emitSingleBufferLoad(tileInfo, kernel, sId0, sId1, writer=None, ldsStage=Non
       if ldsStage is not None:
         from .Mxfp8ExactGeometry import exactLdsOffset, exactStageStride
         assert tc == 'B' and kernel.get('Mxfp8GenRegisterWeights',False)
-        if kernel.get('Mxfp8GenDescriptorM',4096)==8192:
+        if kernel.get('Mxfp8GenDescriptorM',4096)==8192 or kernel.get('Mxfp8GenDescriptorN',32)==128:
           module.add(SAddU32(dst=mgpr(0),src0=sgpr(WriteBaseAddr),src1=ldsStage*exactStageStride(writer,tc)+m0Offset-offsetK))
         else:
           module.add(SMovB32(dst=mgpr(0),src=exactLdsOffset(writer,tc)+ldsStage*exactStageStride(writer,tc)+m0Offset-offsetK))

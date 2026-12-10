@@ -39,7 +39,7 @@ def emitEarlyWeights(writer, kernel, rawWg):
         module.add(SLShiftLeftB32(dst=sgpr(wave),shiftHex=11,src=sgpr(wave)))
         module.add(VLShiftLeftAddU32(dst=vgpr(row),src0=vgpr(bit),shiftHex=4,src1=vgpr(row)))
         module.add(VMulU32U24(dst=vgpr(row),src0=16 if shuffled else 1280,src1=vgpr(row)))
-        if shuffled and kernel.get('Mxfp8GenDescriptorM',4096)==8192:
+        if shuffled and (kernel.get('Mxfp8GenDescriptorM',4096)==8192 or kernel.get('Mxfp8GenDescriptorN',32)==128):
             module.add(VMulU32U24(dst=vgpr(bit),src0=20224,src1=vgpr(bit)))
             module.add(VAddU32(dst=vgpr(row),src0=vgpr(row),src1=vgpr(bit)))
         module.add(VLShiftLeftAddU32(dst=vgpr(addr0),src0=vgpr(col),shiftHex=8 if shuffled else 4,src1=vgpr(row)))
