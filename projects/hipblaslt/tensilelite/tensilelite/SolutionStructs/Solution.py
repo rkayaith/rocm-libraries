@@ -2823,7 +2823,12 @@ class Solution(collections.abc.Mapping):
     pass
     pass
     pass
-    pass
+    if (mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_can_reject_incompatible_weight_layout(
+            printRejectionReason,
+            state,
+        )
+    ):
+        return
     pass
     if mxopt.scale_preload.scale_preload_validate_dependencies(printRejectionReason, state): return
     if (mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_validate_dependencies(

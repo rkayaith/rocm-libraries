@@ -64,14 +64,11 @@ def specialized_prologue_capture_entry_arguments(kernel, moduleArgs, perloadLabe
 
 
 def specialized_prologue_map_n128(writer,kernel,module,raw,row,token):
-    from rocisa.instruction import SAndB32,SLShiftRightB32,SLShiftLeftB32
+    from rocisa.instruction import SAndB32, SLShiftRightB32
     if mxopt.enabled(
         kernel,
         'AIHPBLAS-5998-preshuffle',
     ): mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_map_n128_weight_rows(
-            SAndB32,
-            SLShiftLeftB32,
-            SLShiftRightB32,
             module,
             raw,
             row,
