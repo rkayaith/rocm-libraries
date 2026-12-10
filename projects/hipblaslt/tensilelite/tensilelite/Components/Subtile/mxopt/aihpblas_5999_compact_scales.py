@@ -143,6 +143,7 @@ def aihpblas_5999_compact_scales_add_lane_offset(module, writer, tiA_, laneOffse
     writer.vgprPool.checkIn(compactLane)
 
 
+
 def aihpblas_5999_compact_scales_can_set_panel_buffer_limit(isMxSwizzledScaleLayout, tc):
     """Select the set panel buffer limit path."""
     return isMxSwizzledScaleLayout and tc == 'MXSA'

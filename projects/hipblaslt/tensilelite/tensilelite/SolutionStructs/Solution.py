@@ -2820,7 +2820,9 @@ class Solution(collections.abc.Mapping):
     pass
     pass
     pass
-    pass
+    if (mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_validate_dependencies(printRejectionReason, state)
+    ):
+        return
     if (mxopt.mfma_lds_interleave.mfma_lds_interleave_validate_dependencies(printRejectionReason, state)
     ):
         return
