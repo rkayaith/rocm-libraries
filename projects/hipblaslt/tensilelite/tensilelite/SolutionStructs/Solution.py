@@ -2821,7 +2821,11 @@ class Solution(collections.abc.Mapping):
     pass
     pass
     pass
-    pass
+    if (mxopt.enabled(state, 'mfma-lds-interleave')
+            and mxopt.mfma_lds_interleave.mfma_lds_interleave_validate_dependencies(
+                printRejectionReason, state)
+    ):
+        return
     if (mxopt.enabled(state, 'preshuffle-to-registers')
             and mxopt.preshuffle_to_registers.preshuffle_to_registers_validate_dependencies(
                 printRejectionReason, state)
