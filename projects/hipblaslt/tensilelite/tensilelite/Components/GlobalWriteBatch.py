@@ -635,7 +635,7 @@ class GlobalWriteBatchWriter:
       (isMultiDU or isLastBatch or not isMxf4SubtilePath(self.kernel))
     if not isMultiDU:
       self._emitAdd(module)
-    pass
+    if mxopt.enabled(self.kernel, 'epilogue-trim') and (self.kernel.get('MxDescriptorM', 4096) == 8192 or self.kernel.get('MxDescriptorN', 32) == 128) and self._fusedFullTileNoGuards() and getattr(self.parentWriter, '_mxfp8FixedStoreOwner', False): needsCrossWaveBarrier = mxopt.epilogue_trim.epilogue_trim_emit_638()
     if needsCrossWaveBarrier:
       module.add(SWaitCnt(dscnt=0, comment="drain bias/SAV LDS reads"))
       module.add(SBarrier(comment="sync waves before subtile paired stores"))
@@ -1614,7 +1614,9 @@ class GlobalWriteBatchWriter:
           for rIdx in range(0, regsPerScalar):
             dstIdx=self._epilogueStagingReg(elementIdx,vi,rIdx)
             readInst=replaceHolder(self.codeAccVgprRead.popFirstItem(),dstIdx)
-            module.add(readInst)
+            if mxopt.enabled(self.kernel, 'epilogue-trim') and self.kernel['MIArchVgpr'] and self._fusedFullTileNoGuards() and (not self.applyAlpha) and (self.kernel['MacroTile0'] == 16 or ((self.kernel.get('MxDescriptorM', 4096) == 8192 or self.kernel.get('MxDescriptorN', 32) == 128) and self.kernel['MacroTile0'] == 32)): mxopt.epilogue_trim.epilogue_trim_prolog_1623(dstIdx, readInst, self)
+            else:
+              module.add(readInst)
 
       if self.kernel["MIArchVgpr"] and self.kernel["LocalSplitU"] > 1:
         self.parentWriter.states.c.startVgprValu = tmpStartVgprValuC
@@ -4179,7 +4181,9 @@ class GlobalWriteBatchWriter:
         if pairCapture is not None:
           srcs = getattr(readInst, "srcs", None)
           pairCapture["reads"].append((readInst, srcs[0] if srcs else None))
-        module.add(readInst)
+        if mxopt.enabled(self.kernel, 'epilogue-trim') and self.kernel['MIArchVgpr'] and self._fusedFullTileNoGuards() and (not self._weaveReadBeforeEpilogue or getattr(self.parentWriter, '_mxfp8FixedStoreOwner', False)): mxopt.epilogue_trim.epilogue_trim_popsubtileaccvgprreads_4196(dstIdx, readInst, self)
+        else:
+          module.add(readInst)
     return module
 
   def _weaveReadForEpilogue(self, module, elementIdx: int):
@@ -5540,7 +5544,9 @@ class GlobalWriteBatchWriter:
     module.addComment1("compute per-lane orphan vaddr = N_col_off + LG_M_off + wg0_M_off [+ wave offsets]")
 
     # N-col byte offset: (lane_id & 15) * StrideD1J * bpe
-    reuseAddress = (False)
+    reuseAddress = (mxopt.enabled(self.kernel, "epilogue-trim")
+                    and self._fusedFullTileNoGuards()
+                    and (self.kernel["MIWaveGroup"] == [1, 1] or (self.kernel.get("MxDescriptorM",4096)==8192 or self.kernel.get("MxDescriptorN",32)==128) and self.kernel["MIWaveGroup"]==[2,1]))
     if not reuseAddress or not getattr(self, "_mxfp8OrphanAddressReady", False):
       module.add(VAndB32(dst=vgpr(vPack+2), src0=15, src1=vgpr("Serial"),
                          comment="col_in_wave = lane_id & 15  (N-column index)"))

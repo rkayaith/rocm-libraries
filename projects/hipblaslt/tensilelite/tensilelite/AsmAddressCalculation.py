@@ -376,7 +376,7 @@ class AddrCalculation:
 
         module = Module("emitScaleToBpe")
         kw = self.kernelWriter
-        if (tc == 'D') and (False): return mxopt.epilogue_trim.epilogue_trim_emitscaletobpe_379(module)
+        if tc == 'D' and mxopt.enabled(kernel, 'epilogue-trim') and kw._plsinFusedNoGuards(): return mxopt.epilogue_trim.epilogue_trim_emitscaletobpe_379(module)
         (d1,d0,vc1,vc0) = self.element
         rowPtr = self.getRowPtr(kw, tc)
         addrVgpr = self.getAddrVgpr(kw, tc)

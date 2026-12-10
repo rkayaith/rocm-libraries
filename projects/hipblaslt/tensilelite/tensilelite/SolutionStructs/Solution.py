@@ -2810,7 +2810,7 @@ class Solution(collections.abc.Mapping):
     if (mxopt.enabled(state, 'k-loop-unroll4') or mxopt.enabled(state, 'specialized-prologue')) and mxopt.common.common_assignderivedparameters_2812(printRejectionReason, state): return
     if (mxopt.enabled(state, 'entry-fill') and (not mxopt.enabled(state, 'specialized-epilogue'))) and mxopt.entry_fill.entry_fill_assignderivedparameters_2833(printRejectionReason, state): return
     if (mxopt.enabled(state, 'prefetch-lookahead') and (not mxopt.enabled(state, 'entry-fill'))) and mxopt.prefetch_lookahead.prefetch_lookahead_assignderivedparameters_2836(printRejectionReason, state): return
-    pass
+    if (mxopt.enabled(state, 'epilogue-trim') and (not mxopt.enabled(state, 'prefetch-lookahead'))) and mxopt.epilogue_trim.epilogue_trim_assignderivedparameters_2839(printRejectionReason, state): return
     if (mxopt.enabled(state, 'specialized-epilogue') and (not (mxopt.enabled(state, 'aligned-scale-reads') and state['ProblemType']['ActivationType'] == 'none'))) and mxopt.specialized_epilogue.specialized_epilogue_assignderivedparameters_2842(printRejectionReason, state): return
     if (mxopt.enabled(state, 'aligned-scale-reads') and (not (mxopt.enabled(state, 'cross-tile-lds-prefetch') or (state.get('MxDescriptorN', 32) == 128 and mxopt.enabled(state, 'mfma-lds-interleave'))))) and mxopt.aligned_scale_reads.aligned_scale_reads_assignderivedparameters_2845(printRejectionReason, state): return
     if (mxopt.enabled(state, 'cross-tile-lds-prefetch') and (not mxopt.enabled(state, 'mfma-lds-interleave'))) and mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_assignderivedparameters_2848(printRejectionReason, state): return

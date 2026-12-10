@@ -5012,7 +5012,7 @@ class LogicalScheduler:
         def _build_initC(emitter):
             from .Kernel import initVgprTilesToZero
             normal=initVgprTilesToZero(emitter.writer, emitter.kernel, emitter.dtileInfo)
-            pass
+            if mxopt.enabled(emitter.kernel, 'epilogue-trim'): return mxopt.epilogue_trim.epilogue_trim_build_initc_5015(emitter, normal)
             return normal
         return InlineModuleOp(build=_build_initC, label="initC_overlap")
 
@@ -5758,7 +5758,7 @@ class LogicalScheduler:
             # Generate the coord instructions (also checks out the persistent coord
             # VGPRs via the writer register pool — that side effect must happen here).
             coordInsts = list(writer.notLocalSplitUGlobalWriteIndices(kernel).flatitems())
-            pass
+            if mxopt.enabled(kernel, 'epilogue-trim'): coordInsts = mxopt.epilogue_trim.epilogue_trim_emitngllmaybefused_5776()
             writer.states.subtileHoistedWriteIndices = {
                 "coord0":         writer.vgprs.coord0,
                 "coord1":         writer.vgprs.coord1,

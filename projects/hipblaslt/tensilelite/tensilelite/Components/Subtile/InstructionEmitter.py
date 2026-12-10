@@ -235,7 +235,7 @@ class InstructionEmitter:
                 sAsel = sBsel = 0
 
             epilogue_trim_acc_zero = False
-            pass
+            if mxopt.enabled(self.kernel, "epilogue-trim"): epilogue_trim_acc_zero = mxopt.epilogue_trim.epilogue_trim_initializes_c(self, subIterK)
             module.add(emitMfmaInstruction(
                 self.writer, self.kernel, aTile, bTile, dTile, dTile,
                 scaleAVgpr=scaleAVgpr, scaleBVgpr=scaleBVgpr,
@@ -972,7 +972,7 @@ class InstructionEmitter:
                     handler = self._dispatch.get(em.opType)
                     if handler:
                         em.instructions = handler(em, unroll_iter)
-                    pass
+                    if mxopt.enabled(self.kernel, 'epilogue-trim') and (self.kernel.get('MxDescriptorM', 4096) == 8192 or self.kernel.get('MxDescriptorN', 32) == 128) and (getattr(self, '_mxfp8FixedTile', None) == 4) and (em.opType in ('lr_inc', 'gr_inc', 'wait_gr', 'sync')): mxopt.epilogue_trim.epilogue_trim_populate_1041(em)
                     if mxopt.enabled(self.kernel, 'cross-tile-lds-prefetch') and getattr(self, '_mxfp8FixedTile', None) is not None and (em.opType == 'lr') and (em.source.tensor == 'B') and (em.source.tiles.subIterK_start == 1): mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_populate_1048(em, self)
                     if mxopt.enabled(self.kernel, 'lds-ring') and getattr(self, '_mxfp8WholeK', False) and (not getattr(self, '_mxfp8Preloop', False)) and (em.opType == 'sync'): mxopt.lds_ring.lds_ring_populate_1052(byId, em)
                     if mxopt.enabled(self.kernel, 'lds-ring') and (not mxopt.enabled(self.kernel, 'kernarg-preload-loads')): mxopt.lds_ring.lds_ring_populate_1060(byId, em, ki, self)
