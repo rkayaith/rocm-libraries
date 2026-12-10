@@ -635,6 +635,13 @@ class GlobalWriteBatchWriter:
       (isMultiDU or isLastBatch or not isMxf4SubtilePath(self.kernel))
     if not isMultiDU:
       self._emitAdd(module)
+    if (self.kernel.get("Mxfp8GenEpilogueTrim",False)
+        and self.kernel.get("Mxfp8GenDescriptorM",4096)==8192
+        and self._fusedFullTileNoGuards()
+        and getattr(self.parentWriter,"_mxfp8FixedStoreOwner",False)):
+      # The exact owner exits after its native stores; bias/SAV are null and
+      # no sibling wave can restage LDS after this batch.
+      needsCrossWaveBarrier = False
     if needsCrossWaveBarrier:
       module.add(SWaitCnt(dscnt=0, comment="drain bias/SAV LDS reads"))
       module.add(SBarrier(comment="sync waves before subtile paired stores"))
@@ -1615,7 +1622,7 @@ class GlobalWriteBatchWriter:
             readInst=replaceHolder(self.codeAccVgprRead.popFirstItem(),dstIdx)
             if (self.kernel.get("Mxfp8GenEpilogueTrim",False) and self.kernel["MIArchVgpr"]
                 and self._fusedFullTileNoGuards() and not self.applyAlpha
-                and self.kernel["MacroTile0"]==16):
+                and (self.kernel["MacroTile0"]==16 or self.kernel.get("Mxfp8GenDescriptorM",4096)==8192 and self.kernel["MacroTile0"]==32)):
               assert isinstance(readInst,VMovB32)
               if not hasattr(self,"_mxfp8RawAccumulatorSources"):
                 self._mxfp8RawAccumulatorSources={}
@@ -5556,7 +5563,7 @@ class GlobalWriteBatchWriter:
     # N-col byte offset: (lane_id & 15) * StrideD1J * bpe
     reuseAddress = (self.kernel.get("Mxfp8GenEpilogueTrim", False)
                     and self._fusedFullTileNoGuards()
-                    and self.kernel["MIWaveGroup"] == [1, 1])
+                    and (self.kernel["MIWaveGroup"] == [1, 1] or self.kernel.get("Mxfp8GenDescriptorM",4096)==8192 and self.kernel["MIWaveGroup"]==[2,1]))
     if not reuseAddress or not getattr(self, "_mxfp8OrphanAddressReady", False):
       module.add(VAndB32(dst=vgpr(vPack+2), src0=15, src1=vgpr("Serial"),
                          comment="col_in_wave = lane_id & 15  (N-column index)"))

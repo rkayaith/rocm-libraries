@@ -20458,7 +20458,10 @@ class KernelWriterAssembly(KernelWriter):
     # groups; the fused arm is the weaving one, so key off that.
     weaveHint = True if self.states.subtileFusedFullTileStore else None
     vPermAddr = getattr(cvtVgprStruct, "vgprPermAddr", -1)
-    if vPermAddr >= 0 and plsinStorePermlane16Active(kernel, weaveHint):
+    orphanOnly = (kernel.get("Mxfp8GenEpilogueTrim",False)
+                  and kernel.get("Mxfp8GenDescriptorM",4096)==8192
+                  and kernel["MIWaveTile"][0]==1 and self._plsinFusedNoGuards())
+    if vPermAddr >= 0 and plsinStorePermlane16Active(kernel, weaveHint) and not orphanOnly:
       bpeDest = self.states.bpeCexternalGSU1
       module.add(VLShiftRightB32(dst=vgpr(vPermAddr), shiftHex=3, src=vgpr(vLGDelta),
                                  comment="lane_group = vgprLaneGroupDelta >> 3"))
