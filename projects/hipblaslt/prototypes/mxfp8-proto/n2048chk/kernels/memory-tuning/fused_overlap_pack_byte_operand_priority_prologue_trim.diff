@@ -1,0 +1,82 @@
+--- kernels/operand-priority/fused_overlap_pack_byte_operand_priority.s
++++ kernels/memory-tuning/fused_overlap_pack_byte_operand_priority_prologue_trim.s
+@@ -718,7 +718,6 @@
+ v_lshlrev_b32 v193, 4, v193
+ v_add3_u32 v192, v192, v193, v191                    // 2w*16K + 256*(l/16) + 16*(l%16)
+ s_lshl_b32 s94, s93, 10                           // B LDS-DMA wave base (1 KB per wave)
+-s_lshl_b32 s95, s93, 10                           // scale LDS-DMA wave base
+ buffer_load_dwordx4 v[20:23], v192, s[88:91], 0 offen offset:0   // W(0) kh0 i0 h0
+ buffer_load_dwordx4 v[24:27], v192, s[88:91], 0 offen offset:1024   // W(0) kh0 i0 h1
+ buffer_load_dwordx4 v[28:31], v192, s[88:91], s92 offen offset:0   // W(0) kh0 i1 h0
+@@ -749,61 +748,23 @@
+ v_add_u32 v217, 0x14000, v7                    // + 16 rows (K = 5120)
+ v_and_b32 v194, 63, v0
+ v_lshrrev_b32 v194, 4, v194   // q = l/16
+-v_lshlrev_b32 v219, 8, v193   // 256 p
+-v_add_u32 v218, 0, v194
+-v_xor_b32 v218, v218, v193
++/* Closed-form XOR swizzle: p^q, then flip the row-block bits. */
++v_lshlrev_b32 v219, 8, v193
++v_xor_b32 v218, v193, v194
+ v_lshlrev_b32 v218, 4, v218
+ v_add_u32 v200, v218, v219
+-v_add_u32 v218, 4, v194
+-v_xor_b32 v218, v218, v193
+-v_lshlrev_b32 v218, 4, v218
+-v_add_u32 v201, v218, v219
+-v_add_u32 v218, 8, v194
+-v_xor_b32 v218, v218, v193
+-v_lshlrev_b32 v218, 4, v218
+-v_add_u32 v202, v218, v219
+-v_add_u32 v218, 12, v194
+-v_xor_b32 v218, v218, v193
+-v_lshlrev_b32 v218, 4, v218
+-v_add_u32 v203, v218, v219
+-v_add_u32 v218, 0, v194
+-v_xor_b32 v218, v218, v193
+-v_lshlrev_b32 v218, 4, v218
+-v_add_u32 v204, v218, v219
+-v_add_u32 v204, 49152, v204
+-v_add_u32 v218, 4, v194
+-v_xor_b32 v218, v218, v193
+-v_lshlrev_b32 v218, 4, v218
+-v_add_u32 v205, v218, v219
+-v_add_u32 v205, 49152, v205
+-v_add_u32 v218, 8, v194
+-v_xor_b32 v218, v218, v193
+-v_lshlrev_b32 v218, 4, v218
+-v_add_u32 v206, v218, v219
+-v_add_u32 v206, 49152, v206
+-v_add_u32 v218, 12, v194
+-v_xor_b32 v218, v218, v193
+-v_lshlrev_b32 v218, 4, v218
+-v_add_u32 v207, v218, v219
+-v_add_u32 v207, 49152, v207
++v_xor_b32 v201, 64, v200
++v_xor_b32 v202, 128, v200
++v_xor_b32 v203, 192, v200
++v_add_u32 v204, 49152, v200
++v_add_u32 v205, 49152, v201
++v_add_u32 v206, 49152, v202
++v_add_u32 v207, 49152, v203
+ v_and_b32 v197, 63, v0
+ v_lshlrev_b32 v197, 2, v197
+-s_mul_i32 s96, s93, 5120
+-v_add_u32 v198, 98304, v197
+-v_add_u32 v198, s96, v198
+ v_add_u32 v199, 118784, v197
+ v_and_b32 v197, 63, v0
+ v_lshlrev_b32 v197, 4, v197   // panel LDS-DMA lane offset 16*l
+-v_add_u32 v208, 0, v197
+-v_add_u32 v209, 1024, v197
+-v_add_u32 v210, 2048, v197
+-v_add_u32 v211, 3072, v197
+-v_add_u32 v212, 4096, v197
+-v_add_u32 v208, s96, v208
+-v_add_u32 v209, s96, v209
+-v_add_u32 v210, s96, v210
+-v_add_u32 v211, s96, v211
+-v_add_u32 v212, s96, v212
+ s_mov_b32 s[sgprSrdMXSA+2], 640                // compact: 4 groups x 160 B
+ s_mul_i32 s98, s[sgprWorkGroup1], 96
+ s_sub_u32 s98, s[sgprSizesFree+1], s98

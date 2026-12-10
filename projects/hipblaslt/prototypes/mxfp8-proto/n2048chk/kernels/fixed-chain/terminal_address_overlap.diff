@@ -1,0 +1,52 @@
+--- kernels/fixed-chain/specialized_epilogue.s
++++ kernels/fixed-chain/terminal_address_overlap.s
+@@ -2751,6 +2751,24 @@
+ s_branch label_Summation_End_26
+ label_PLSKEEP_Fused_Loop:
+ /* PLSKEEP fused terminal tile; generated MFMA/read interleave */
++
++v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[160:167], a[48:55], a[0:3], v19, v151 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[8:11], v[160:167], a[56:63], a[8:11], v19, v151 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[16:19], v[160:167], a[64:71], a[16:19], v19, v152 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[24:27], v[160:167], a[72:79], a[24:27], v19, v152 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[32:35], v[160:167], a[80:87], a[32:35], v19, v153 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[40:43], v[160:167], a[88:95], a[40:43], v19, v153 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[4:7], v[168:175], a[48:55], a[4:7], v19, v151 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[12:15], v[168:175], a[56:63], a[12:15], v19, v151 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[20:23], v[168:175], a[64:71], a[20:23], v19, v152 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[28:31], v[168:175], a[72:79], a[28:31], v19, v152 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[36:39], v[168:175], a[80:87], a[36:39], v19, v153 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[168:175], a[88:95], a[44:47], v19, v153 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[176:183], a[96:103], a[0:3], v221, v151 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[8:11], v[176:183], a[104:111], a[8:11], v221, v151 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[4:7], v[184:191], a[96:103], a[4:7], v221, v151 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
++v_mfma_scale_f32_16x16x128_f8f6f4 a[12:15], v[184:191], a[104:111], a[12:15], v221, v151 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
++
+ s_mov_b32 m0, 0x30000
+ /* specialized-epilogue: full-tile D address, no per-batch/general size math */
+ s_mul_i32 s8, s[sgprWorkGroup1], 221184
+@@ -2780,24 +2798,6 @@
+ v_lshlrev_b32 v195, 1, v195   // D byte offset (k = 0)
+ s_mul_i32 s9, s[sgprStridesD], 32          // 16 tokens (bytes) per k step
+ 
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[160:167], a[48:55], a[0:3], v19, v151 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[8:11], v[160:167], a[56:63], a[8:11], v19, v151 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[16:19], v[160:167], a[64:71], a[16:19], v19, v152 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[24:27], v[160:167], a[72:79], a[24:27], v19, v152 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[32:35], v[160:167], a[80:87], a[32:35], v19, v153 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[40:43], v[160:167], a[88:95], a[40:43], v19, v153 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[4:7], v[168:175], a[48:55], a[4:7], v19, v151 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[12:15], v[168:175], a[56:63], a[12:15], v19, v151 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[20:23], v[168:175], a[64:71], a[20:23], v19, v152 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[28:31], v[168:175], a[72:79], a[28:31], v19, v152 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[36:39], v[168:175], a[80:87], a[36:39], v19, v153 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[168:175], a[88:95], a[44:47], v19, v153 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[176:183], a[96:103], a[0:3], v221, v151 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[8:11], v[176:183], a[104:111], a[8:11], v221, v151 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[4:7], v[184:191], a[96:103], a[4:7], v221, v151 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+-v_mfma_scale_f32_16x16x128_f8f6f4 a[12:15], v[184:191], a[104:111], a[12:15], v221, v151 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_nop 7 // hazscan: mfma-raw
+-s_nop 0 // hazscan: mfma-raw
+ v_accvgpr_read_b32 v52, acc0
+ s_nop 7 // hazscan: mfma-raw
+ v_accvgpr_read_b32 v53, acc1

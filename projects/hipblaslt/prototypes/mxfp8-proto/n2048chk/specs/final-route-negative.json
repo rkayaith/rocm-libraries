@@ -1,0 +1,177 @@
+[
+  {
+    "shape": "2048_5120_1152",
+    "M": 1152,
+    "N": 2048,
+    "K": 5120,
+    "id": "final-route-negative",
+    "slots": 26,
+    "sustained_required": true,
+    "variants": [
+      {
+        "label": "negative_route_guard",
+        "spec": "negative_route_guard=pc:/workspace/kernels/final-route/negative_route_guard.s:198:0x2008:info0=0",
+        "sha256": "29ce0ab086c48ba244590a9f392a179ef2d3fd1696bc54471ab0b06bab93468c",
+        "kind": "hand-patched assembly",
+        "historical_label": "nt",
+        "hazard_scan": {
+          "sites": 0,
+          "counts": {}
+        },
+        "audit_parent": "kernels/fused-tail/fused_tail.s",
+        "parent_sha256": "b52e54d065b146f0d2f7f22b8f0e7854aa845579b2b3265b07509916ce7245a4"
+      }
+    ],
+    "path_rows": [],
+    "final": "fused_tail",
+    "tuned_label": "n2048b-original-chain_base",
+    "source_commit": "0abe81bc9dd26a0f2a942c8f2e74c7bcc3eb2ba6",
+    "physical_gpu": 7,
+    "bdf": "0000:f5:00.0",
+    "source_task": "sepopt",
+    "orders": 3,
+    "native_removed": {
+      "lds_read_prefetch_only": "Basic double-buffered LDS prefetch/interleave now present at first re-emission; no extra waits/barriers or dependent.",
+      "load_spread_even2": "Even broad spreading is native; baseline uses first available MFMA slot. The former one-slot offset adds no necessary independent feature; all descendants retain their weight/copy ordering.",
+      "n2048b-final1_d": "Eligible generated NLL already enters terminal store directly; original direct branch changed only partial tiles, now handled by correct generic fallback."
+    },
+    "candidate_path_rows": [
+      {
+        "label": "prod",
+        "description": "hipBLASLt default (`hipb_mm`, fresh selected-kernel replay)",
+        "produced_by": "shipped develop library",
+        "kernel_path": "kernels/default/2048_5120_1152.disasm"
+      },
+      {
+        "label": "n2048b-original-chain_base",
+        "description": "`tuned-kernels`: FlyDSL's orientation, MT128x96x256, 4 waves (`MIWaveTile` [2,6], `MIWaveGroup` [4,1]), PGR2, grid 198",
+        "produced_by": "TensileLite on requested branch, recovered config, source defaults; hazard padding only",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_base.s"
+      },
+      {
+        "label": "preshuffle_lds",
+        "description": "AIHPBLAS-5998-preshuffle: COL16_4R16 weights delivered through LDS; original LDS lane map, reads and issue placement retained",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-preshuffle_lds.s"
+      },
+      {
+        "label": "n2048b-original-chain_Pdtv",
+        "description": "preshuffle-to-registers: move COL16_4R16 weights from LDS delivery to direct register loads, retaining the existing weight issue schedule",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Pdtv.s"
+      },
+      {
+        "label": "n2048b-original-chain_Px4",
+        "description": "wide-output-store: paired 16-byte lane stores with register lane swaps and a direct scalar address map; preserve generated terminal MFMA/read/store order",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Px4.s"
+      },
+      {
+        "label": "n2048b-final1_ds",
+        "description": "+ `whole-line-output-store` (replaces the lane swap): tile staged in LDS, every store instruction writes 4 whole 256-byte token rows (FlyDSL's `store_tile`)",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-final1_ds.s"
+      },
+      {
+        "label": "decoupled_barriers",
+        "description": "decoupled-weight-waits: one publication/reuse barrier per K tile and one-tile weight lookahead; preserve double-buffered LDS read interleave, broad native GR spreading, aligned group scales and fused terminal store",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-decoupled_barriers.s"
+      },
+      {
+        "label": "n2048b-final1_e2t",
+        "description": "prefetch-lookahead: two-tile weight lookahead in three register buffers; preserve LDS prefetch/interleave, GR spreading, aligned scales and fused terminal store",
+        "produced_by": "hand-written loop (assembly)",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2t.s"
+      },
+      {
+        "label": "n2048b-final1_e2d",
+        "description": "+ `scale-preload`: whole-K scale panels in LDS, per-tile scale loads removed",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2d.s"
+      },
+      {
+        "label": "n2048b-final1_e3ws",
+        "description": "+ `specialized-prologue`: generic prologue replaced by closed-form setup, first two weight K tiles issued first",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e3ws.s"
+      },
+      {
+        "label": "rotgap-timex1-chain-n2048_b2",
+        "description": "lds-ring: final 4-stage activation ring, relocated scale panels and output staging; applied once from 2 stages",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/2048_5120_1152-rotgap-timex1-chain-n2048_b2.s"
+      },
+      {
+        "label": "widerow-JN-fwd_w1_fixed",
+        "description": "+ `wide-row-activation-copies`: 6 copies per wave of 4 token rows \u00d7 the whole 256-byte K tile, instead of 8 rows \u00d7 the generated layout's 128-byte K halves",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1_fixed.s",
+        "correctness_fix": "Activation setup scratch v194 is disjoint from pending W(1) v160:191; this repairs the earliest failing wide-row implementation."
+      },
+      {
+        "label": "widerow-JN-fwd_w1f_fixed",
+        "description": "+ `copy-issue-order`: weight loads before the activation copies within the spread (FlyDSL's weights-first order)",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1f_fixed.s"
+      },
+      {
+        "label": "widerow-JN-fwd_w1fc_fixed",
+        "description": "AIHPBLAS-5999-compact-scales: aligned compact scale dwords with both lane-byte selections at the current LDS frontier before next-tile reads; preserve native PLR and fused terminal store",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1fc_fixed.s"
+      },
+      {
+        "label": "nt2048-r1-2048_5120_1152_nt_fixed",
+        "description": "+ `output-store-hint`: non-temporal output stores",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/fixed-chain/nt2048-r1-2048_5120_1152_nt_fixed.s"
+      },
+      {
+        "label": "final_load_spread_fixed",
+        "description": "load-spread: move ordered global-read cohorts one MFMA later while preserving native PLR and fused terminal store",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/fixed-chain/final_load_spread_fixed.s"
+      },
+      {
+        "label": "epilogue_overlap_fixed",
+        "description": "epilogue-argument-overlap: issue live raw-ABI argument reads before K tile18 after the last operand refills; distribute unchanged setup across tile18 MFMAs; retain terminal generated MFMA/read/store interleave (beyond FlyDSL)",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/fixed-chain/epilogue_overlap_fixed.s"
+      },
+      {
+        "label": "specialized_epilogue",
+        "description": "specialized-epilogue: launch-specialize argument reads and generated store setup; keep generated fused terminal stores and generic fallback",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/fixed-chain/specialized_epilogue.s"
+      },
+      {
+        "label": "terminal_address_overlap",
+        "description": "terminal-address-overlap: move unchanged generated output address setup after first terminal MFMA group to cover accumulator-read latency (beyond FlyDSL)",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/fixed-chain/terminal_address_overlap.s"
+      },
+      {
+        "label": "terminal_pack_direct",
+        "description": "terminal-pack-direct: convert finite terminal accumulators directly to BF16, matching FlyDSL; retain generated MFMA/read/pack/LDS/store interleave",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/fixed-chain/terminal_pack_direct.s"
+      },
+      {
+        "label": "terminal_pack_byte_sa",
+        "description": "compact-SA-byte-reads: replace aligned compact SA reads and lane shifts with byte reads; retain SB alignment and PLR",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/fixed-chain/terminal_pack_byte_sa.s"
+      }
+    ],
+    "final_candidates": [
+      "fused_tail"
+    ],
+    "fused_tail": true,
+    "final_removal_controls": {
+      "terminal_address_overlap": "fused_pack_only_tail",
+      "terminal_pack_direct": "fused_address_overlap_tail"
+    },
+    "bitwise_pairs": []
+  }
+]

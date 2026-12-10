@@ -1,0 +1,20 @@
+--- kernels/rebuilt/epilogue_overlap.s
++++ kernels/collision-replay/collision_write_replay_1.s
+@@ -741,6 +741,17 @@
+ s_addc_u32 s89, s89, 0
+ v_and_b32 v193, 63, v0
+ v_lshrrev_b32 v191, 4, v193
++/* Diagnostic: replay a completed W(1) word arriving inside live v191 address setup in the first observed failing tile/wave. */
++s_cmp_eq_u32 s2, 7
++s_cbranch_scc0 label_CollisionReplaySkip_1
++s_cmp_eq_u32 s3, 9
++s_cbranch_scc0 label_CollisionReplaySkip_1
++s_cmp_eq_u32 s93, 2
++s_cbranch_scc0 label_CollisionReplaySkip_1
++s_sub_u32 s98, s92, 4096
++buffer_load_dwordx4 v[188:191], v192, s[88:91], s98 offen offset:3072
++s_waitcnt vmcnt(0)
++label_CollisionReplaySkip_1:
+ v_lshl_add_u32 v191, s93, 2, v191   // r16 = 4w + l/16
+ v_and_b32 v193, 15, v193
+ v_xor_b32 v218, v193, v191

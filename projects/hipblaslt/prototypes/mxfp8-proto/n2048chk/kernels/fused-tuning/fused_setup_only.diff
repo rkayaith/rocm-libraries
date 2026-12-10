@@ -1,0 +1,32 @@
+--- kernels/fixed-chain/epilogue_overlap_fixed.s
++++ kernels/fused-tuning/fused_setup_only.s
+@@ -2675,6 +2675,8 @@
+ s_cmp_lt_u32 s3, 21
+ s_cselect_b32 s98, s98, 1
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[36:39], v[44:51], v[132:139], a[36:39], v220, v150 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
++s_cmp_eq_u32 s52, 1152
++s_cselect_b32 s98, s98, 1
+ s_cmp_eq_u32 s98, 0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[40:43], v[36:43], v[140:147], a[40:43], v220, v150 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ s_cselect_b32 s10, 1, 0
+@@ -2716,16 +2718,11 @@
+ label_PLSKEEP_Fused_Loop:
+ /* PLSKEEP fused terminal tile; generated MFMA/read interleave */
+ s_mov_b32 m0, 0x30000
+-s_mul_i32 s8, s[sgprWorkGroup1], 96
+-s_sub_u32 s9, s[sgprSizesFree+1], s8   // tokens left
+-s_min_u32 s9, s9, 96
+-s_mul_i32 s9, s9, s[sgprStridesD]
+-s_lshl_b32 s14, s9, 1   // num_records
+-s_mul_i32 s8, s8, s[sgprStridesD]
+-s_mul_hi_u32 s9, s8, 2
+-s_lshl_b32 s8, s8, 1
++/* Specialized generated output address setup; full tiles and stride1152 guarded. */
++s_mul_i32 s8, s[sgprWorkGroup1], 221184
++s_mov_b32 s14, 221184
+ s_add_u32 s12, s[sgprAddressD], s8
+-s_addc_u32 s13, s[sgprAddressD+1], s9
++s_addc_u32 s13, s[sgprAddressD+1], 0
+ s_mov_b32 s15, Srd127_96
+ v_and_b32 v192, 63, v[vgprSerial]
+ v_and_b32 v194, 15, v192

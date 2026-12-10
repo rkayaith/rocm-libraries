@@ -1,0 +1,294 @@
+{
+  "root_cause": "Prefetched W(1) v[188:191] aliases v191 address scratch used after issue and before tile1 consumes W(1). Early completion corrupts address scratch or later scratch writes corrupt the weight word. The wide-row rewrite moved W(1) ahead of that setup, introducing the overlap.",
+  "repair": "Use v194 for all post-W(1) preloop address scratch. v194 is disjoint from all prefetched W banks and is reinitialized before terminal stores.",
+  "cause_reproduced": true,
+  "deterministic_trigger": "Wait for W(1) before old scratch setup:450482 wrong elements in the first all-slot check. The same wait with disjoint scratch returns the correct captured output.",
+  "passing_orders": 3,
+  "strict_slot_checks_per_positive": 234000,
+  "stress_launches_per_positive": 150000,
+  "orders": [
+    {
+      "run_file": "results/extended-v191-forward.json",
+      "gate": {
+        "returncode": 0,
+        "foreign_vram_max": 0,
+        "foreign_gfx_ns_growth": 0,
+        "pass_": false
+      },
+      "expected_negative": "epilogue_overlap_v191_trigger",
+      "positive_labels": [
+        "epilogue_overlap_v191_fixed",
+        "epilogue_overlap_v191_fixed_trigger"
+      ],
+      "checks": {
+        "epilogue_overlap_v191_fixed": {
+          "ok": true,
+          "rel_l2": 0.0016603816766291857,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4821814000606537,
+          "strict_slot_checks": 78000,
+          "all_slot_rounds": 3000,
+          "slot_order": "forward",
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": true,
+          "out_sha256": "cf30b0b7f69c8951",
+          "stress_reference": "production",
+          "stress_launches": 50000,
+          "stress_mismatches": 0
+        },
+        "epilogue_overlap_v191_trigger": {
+          "ok": false,
+          "rel_l2": 0.045042701065540314,
+          "bad_elems": 450482,
+          "max_err_over_bound": 882.6643676757812,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.045042701065540314,
+            "bad_elems": 450482,
+            "max_err_over_bound": 882.6643676757812
+          },
+          "strict_slot_checks": 1,
+          "all_slot_rounds": 3000,
+          "slot_order": "forward",
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": false,
+          "out_sha256": "372104a787a0d60b",
+          "stress_reference": "own slot-0 output",
+          "stress_launches": 50000,
+          "stress_mismatches": 0
+        },
+        "epilogue_overlap_v191_fixed_trigger": {
+          "ok": true,
+          "rel_l2": 0.0016603816766291857,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4821814000606537,
+          "strict_slot_checks": 78000,
+          "all_slot_rounds": 3000,
+          "slot_order": "forward",
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": true,
+          "out_sha256": "cf30b0b7f69c8951",
+          "stress_reference": "production",
+          "stress_launches": 50000,
+          "stress_mismatches": 0
+        },
+        "flydsl": {
+          "ok": true,
+          "rel_l2": 0.0016603816766291857,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4821814000606537,
+          "equal_to_unbound_fixture": true,
+          "deterministic": true,
+          "stress_launches": 50000,
+          "stress_mismatches": 0,
+          "kernel_name": null
+        }
+      }
+    },
+    {
+      "run_file": "results/extended-v191-reverse.json",
+      "gate": {
+        "returncode": 0,
+        "foreign_vram_max": 0,
+        "foreign_gfx_ns_growth": 0,
+        "pass_": false
+      },
+      "expected_negative": "epilogue_overlap_v191_trigger",
+      "positive_labels": [
+        "epilogue_overlap_v191_fixed",
+        "epilogue_overlap_v191_fixed_trigger"
+      ],
+      "checks": {
+        "epilogue_overlap_v191_fixed": {
+          "ok": true,
+          "rel_l2": 0.0016603816766291857,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4821814000606537,
+          "strict_slot_checks": 78000,
+          "all_slot_rounds": 3000,
+          "slot_order": "reverse",
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": true,
+          "out_sha256": "cf30b0b7f69c8951",
+          "stress_reference": "production",
+          "stress_launches": 50000,
+          "stress_mismatches": 0
+        },
+        "epilogue_overlap_v191_trigger": {
+          "ok": false,
+          "rel_l2": 0.045042701065540314,
+          "bad_elems": 450482,
+          "max_err_over_bound": 882.6643676757812,
+          "failing_slot": 25,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.045042701065540314,
+            "bad_elems": 450482,
+            "max_err_over_bound": 882.6643676757812
+          },
+          "strict_slot_checks": 1,
+          "all_slot_rounds": 3000,
+          "slot_order": "reverse",
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": false,
+          "out_sha256": "372104a787a0d60b",
+          "stress_reference": "own slot-0 output",
+          "stress_launches": 50000,
+          "stress_mismatches": 0
+        },
+        "epilogue_overlap_v191_fixed_trigger": {
+          "ok": true,
+          "rel_l2": 0.0016603816766291857,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4821814000606537,
+          "strict_slot_checks": 78000,
+          "all_slot_rounds": 3000,
+          "slot_order": "reverse",
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": true,
+          "out_sha256": "cf30b0b7f69c8951",
+          "stress_reference": "production",
+          "stress_launches": 50000,
+          "stress_mismatches": 0
+        },
+        "flydsl": {
+          "ok": true,
+          "rel_l2": 0.0016603816766291857,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4821814000606537,
+          "equal_to_unbound_fixture": true,
+          "deterministic": true,
+          "stress_launches": 50000,
+          "stress_mismatches": 0,
+          "kernel_name": null
+        }
+      }
+    },
+    {
+      "run_file": "results/extended-v191-random-load.json",
+      "gate": {
+        "returncode": 0,
+        "foreign_vram_max": 0,
+        "foreign_gfx_ns_growth": 0,
+        "pass_": false
+      },
+      "expected_negative": "epilogue_overlap_v191_trigger",
+      "positive_labels": [
+        "epilogue_overlap_v191_fixed",
+        "epilogue_overlap_v191_fixed_trigger"
+      ],
+      "checks": {
+        "epilogue_overlap_v191_fixed": {
+          "ok": true,
+          "rel_l2": 0.0016603816766291857,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4821814000606537,
+          "strict_slot_checks": 78000,
+          "all_slot_rounds": 3000,
+          "slot_order": "random",
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": true,
+          "out_sha256": "cf30b0b7f69c8951",
+          "stress_reference": "production",
+          "stress_launches": 50000,
+          "stress_mismatches": 0
+        },
+        "epilogue_overlap_v191_trigger": {
+          "ok": false,
+          "rel_l2": 0.045042701065540314,
+          "bad_elems": 450482,
+          "max_err_over_bound": 882.6643676757812,
+          "failing_slot": 6,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.045042701065540314,
+            "bad_elems": 450482,
+            "max_err_over_bound": 882.6643676757812
+          },
+          "strict_slot_checks": 1,
+          "all_slot_rounds": 3000,
+          "slot_order": "random",
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": false,
+          "out_sha256": "372104a787a0d60b",
+          "stress_reference": "own slot-0 output",
+          "stress_launches": 50000,
+          "stress_mismatches": 0
+        },
+        "epilogue_overlap_v191_fixed_trigger": {
+          "ok": true,
+          "rel_l2": 0.0016603816766291857,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4821814000606537,
+          "strict_slot_checks": 78000,
+          "all_slot_rounds": 3000,
+          "slot_order": "random",
+          "deterministic": true,
+          "repeat": 20,
+          "bitwise_equal_capture": true,
+          "out_sha256": "cf30b0b7f69c8951",
+          "stress_reference": "production",
+          "stress_launches": 50000,
+          "stress_mismatches": 0
+        },
+        "flydsl": {
+          "ok": true,
+          "rel_l2": 0.0016603816766291857,
+          "bad_elems": 0,
+          "max_err_over_bound": 0.4821814000606537,
+          "equal_to_unbound_fixture": true,
+          "deterministic": true,
+          "stress_launches": 50000,
+          "stress_mismatches": 0,
+          "kernel_name": null
+        }
+      }
+    }
+  ],
+  "independent_schedule_repair": [
+    {
+      "run_file": "results/extended-deferred-forward.json",
+      "gate": {
+        "returncode": 0,
+        "foreign_vram_max": 0,
+        "foreign_gfx_ns_growth": 0,
+        "pass_": true
+      }
+    },
+    {
+      "run_file": "results/extended-deferred-reverse.json",
+      "gate": {
+        "returncode": 0,
+        "foreign_vram_max": 0,
+        "foreign_gfx_ns_growth": 0,
+        "pass_": true
+      }
+    },
+    {
+      "run_file": "results/extended-deferred-random-load.json",
+      "gate": {
+        "returncode": 0,
+        "foreign_vram_max": 0,
+        "foreign_gfx_ns_growth": 0,
+        "pass_": true
+      }
+    }
+  ],
+  "supplementary_static_audit": "results/scratch-lifetime-audit.json",
+  "intermittent_first_failure": "results/failure-analysis.json",
+  "intermittent_wave_analysis": "results/tagged-failure-wave-analysis.json",
+  "collision_replay_analysis": "results/collision-replay-analysis.json",
+  "limitation": "Targeted write-arrival replays are separate causal probes. They need not reproduce the exact originally observed bit pattern; see the retained tensor comparisons."
+}

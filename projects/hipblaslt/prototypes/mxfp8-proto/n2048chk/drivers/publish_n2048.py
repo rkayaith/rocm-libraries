@@ -9,7 +9,7 @@ def copy(p):
 for n in ['REPRODUCE.md','RESOURCES.md','STATUS.md','input-audit.json']:
  if (w/n).exists():copy(n)
 for name in ['RESULTS.md','results.json']:
- if (w/name).exists():copy(name)
+ if '--sources-only' not in sys.argv and (w/name).exists():copy(name)
 for sub in ['asmlab','patches']:
  for p in (w/sub).rglob('*'):
   if p.is_file() and '__pycache__' not in p.parts and p.suffix not in ['.so','.pyc','.bin']:copy(p.relative_to(w))
@@ -17,12 +17,14 @@ for p in (w/'drivers').glob('*'):
  if p.is_file() and p.suffix in ['.py','.sh']:copy(p.relative_to(w))
 for p in (w/'specs').glob('*.json'):copy(p.relative_to(w))
 paths=set()
-for name in ['complete-manifest.json','race-controls.json','scale-controls.json','completion-controls.json','drain-controls.json','unaligned-controls.json','unaligned-chain.json','preceding-controls.json','fullwait-controls.json','mfma31-controls.json','panel-controls.json','lifetime-controls.json','survivor-chain.json','lifetime-endpoints.json','acc-controls.json','acc-endpoints.json','safe-manifest.json']:
+for name in ['complete-manifest.json','race-controls.json','scale-controls.json','completion-controls.json','drain-controls.json','unaligned-controls.json','unaligned-chain.json','preceding-controls.json','fullwait-controls.json','mfma31-controls.json','panel-controls.json','lifetime-controls.json','survivor-chain.json','lifetime-endpoints.json','acc-controls.json','acc-endpoints.json','safe-manifest.json','v191-controls.json','fixed-chain.json','collision-replay.json','collision-write-replay.json','fused-tuning.json','deferred-proof.json','operand-priority.json','memory-tuning.json','fused-tail.json','vgpr-handoff.json','final-chain.json','repair-extended.json','final-route.json','final-route-negative.json']:
  if not (w/'specs'/name).exists():continue
  for r in json.loads((w/'specs'/name).read_text()):
   paths.update(q['kernel_path'] for q in r.get('path_rows',[]))
   for v in r['variants']:
    if v['label']!='prod':paths.add(v['spec'].split(':')[1].removeprefix('/workspace/'))
+epoch='kernels/v191-controls/direct_terminal_v191_fixed_random_epoch.s'
+if (w/epoch).exists():paths.add(epoch)
 for name in paths:
  copy(name)
  for ext in ['.diff','.hazard.diff']:
