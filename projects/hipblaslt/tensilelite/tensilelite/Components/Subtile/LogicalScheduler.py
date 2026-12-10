@@ -8388,6 +8388,7 @@ class LogicalScheduler:
         emitter.populate(self._preloop_emitted, unroll_iter=0)
         emitter._mxfp8Preloop = False
         if kernel.get('Mxfp8GenEntryFill',False):
+            from .Mxfp8ExactGeometry import exactStageStride
             from rocisa.instruction import SAddU32,SAddCU32,SSubU32,SSubBU32,BufferLoadB128
             from rocisa.container import sgpr
             savedRequests=list(writer._mxfp8PreloadedRequests)
@@ -8402,7 +8403,7 @@ class LogicalScheduler:
                     if tile:
                         m.add(SAddU32(dst=sgpr('SrdB'),src0=sgpr('SrdB'),src1=256))
                         m.add(SAddCU32(dst=sgpr('SrdB+1'),src0=sgpr('SrdB+1'),src1=0))
-                        m.add(SAddU32(dst=sgpr('LocalWriteBaseAddrB'),src0=sgpr('LocalWriteBaseAddrB'),src1=writer.ldsTotalSize))
+                        m.add(SAddU32(dst=sgpr('LocalWriteBaseAddrB'),src0=sgpr('LocalWriteBaseAddrB'),src1=exactStageStride(writer, 'B')))
                     for inst in writer._mxfp8NativeEntryB[tile]:
                         m.add(inst)
                         if isinstance(inst,BufferLoadB128):
@@ -8414,7 +8415,7 @@ class LogicalScheduler:
             writer._mxfp8PreloadedRequests.extend(savedRequests[prefix:])
             m.add(SSubU32(dst=sgpr('SrdB'),src0=sgpr('SrdB'),src1=256))
             m.add(SSubBU32(dst=sgpr('SrdB+1'),src0=sgpr('SrdB+1'),src1=0))
-            m.add(SSubU32(dst=sgpr('LocalWriteBaseAddrB'),src0=sgpr('LocalWriteBaseAddrB'),src1=writer.ldsTotalSize))
+            m.add(SSubU32(dst=sgpr('LocalWriteBaseAddrB'),src0=sgpr('LocalWriteBaseAddrB'),src1=exactStageStride(writer, 'B')))
 
         self._emitted_per_unroll = []
         self._ngll_per_unroll = []

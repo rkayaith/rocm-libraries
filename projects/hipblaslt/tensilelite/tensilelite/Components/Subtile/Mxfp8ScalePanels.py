@@ -7,18 +7,21 @@ from rocisa.instruction import (SMovB32, VAndB32, VLShiftLeftB32, VLShiftRightB3
     VAddU32, BufferLoadB32, BufferLoadB128, SNop)
 
 
+from .Mxfp8ExactGeometry import exactLdsOffset
+
+
 def emitScalePanels(writer,kernel):
     module=Module('Mxfp8 full scale panels')
     v=writer.vgprPool.checkOut(1,tag='mxfp8ScalePanelAddress')
     module.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
     module.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=2,src=vgpr(v)))
-    module.add(SMovB32(dst=mgpr(0),src=writer.ldsStartOffsetMXSA))
+    module.add(SMovB32(dst=mgpr(0),src=exactLdsOffset(writer, 'MXSA')))
     module.add(SNop(waitState=0))
     module.add(BufferLoadB32(dst=None,vaddr=vgpr(v),saddr=sgpr(writer.sgprs['SrdMXSA'],4),soffset=0,
         mubuf=MUBUFModifiers(offen=True,lds=True),comment='full 40-byte MXSA panel'))
     module.add(VLShiftLeftB32(dst=vgpr(v),shiftHex=2,src=vgpr(v)))
     module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+2),src=1280))
-    module.add(SMovB32(dst=mgpr(0),src=writer.ldsStartOffsetMXSB))
+    module.add(SMovB32(dst=mgpr(0),src=exactLdsOffset(writer, 'MXSB')))
     module.add(SNop(waitState=0))
     for off in (0,1024):
         module.add(BufferLoadB128(dst=None,vaddr=vgpr(v),saddr=sgpr(writer.sgprs['SrdMXSB'],4),soffset=0,
@@ -34,7 +37,7 @@ def emitPanelReadBases(writer):
     v=ti.sharedVgprLROffset[0]
     module.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
     module.add(VLShiftRightB32(dst=vgpr(v),shiftHex=4,src=vgpr(v)))
-    module.add(VAddU32(dst=vgpr(v),src0=writer.ldsStartOffsetMXSA,src1=vgpr(v)))
+    module.add(VAddU32(dst=vgpr(v),src0=exactLdsOffset(writer, 'MXSA'),src1=vgpr(v)))
     if writer.states.kernel.get('Mxfp8GenAlignedScaleHoist',False):
         addr=writer._mxfp8ScaleAddress
         module.add(VAndB32(dst=vgpr(addr),src0="0xfffffffc",src1=vgpr(v)))

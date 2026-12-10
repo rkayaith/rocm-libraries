@@ -8,6 +8,14 @@ from rocisa.instruction import (VAndB32, VBfeU32, VLShiftRightB32,
     VAddU32, VMulU32U24, SMovB32, VMovB32)
 
 
+def exactLdsOffset(writer, tc):
+    return getattr(writer, '_mxfp8ExactLdsOffsets', {}).get(tc, getattr(writer, 'ldsStartOffset'+tc))
+
+
+def exactStageStride(writer, tc):
+    return getattr(writer, '_mxfp8ExactBStageStride', writer.ldsTotalSize) if tc == 'B' else writer.ldsTotalSize
+
+
 def globalAddresses(writer, kernel, bOnly=False):
     m=Module('native exact five-tile GR geometry')
     v=writer.vgprPool.checkOut(7,tag='mxfp8ExactGRGeometry')
@@ -76,7 +84,7 @@ def localAddresses(writer, kernel):
     m.add(VLShiftLeftAddU32(dst=vgpr(bit),src0=vgpr(bit),shiftHex=11,src1=vgpr(base)))
     for i,reg in enumerate(writer.states.a.tileInfo.sharedVgprLROffset):
         m.add(VLShiftLeftAddU32(dst=vgpr(reg),src0=vgpr(c0 if i==0 else c1),shiftHex=4,src1=vgpr(bit)))
-    m.add(VAddU32(dst=vgpr(base),src0=writer.ldsStartOffsetB,src1=vgpr(base)))
+    m.add(VAddU32(dst=vgpr(base),src0=exactLdsOffset(writer, 'B'),src1=vgpr(base)))
     for i,reg in enumerate(writer.states.b.tileInfo.sharedVgprLROffset):
         m.add(VLShiftLeftAddU32(dst=vgpr(reg),src0=vgpr(c0 if i==0 else c1),shiftHex=4,src1=vgpr(base)))
     writer.vgprPool.checkIn(v)
@@ -110,7 +118,7 @@ def localWriteAddresses(writer, kernel):
         m.add(VReadfirstlaneB32(dst=sgpr(st.idx),src=vgpr(v)))
         m.add(SLShiftLeftB32(dst=sgpr('LocalWriteBaseAddrA'),src=sgpr(st.idx),shiftHex=11))
         m.add(SLShiftLeftB32(dst=sgpr(st.idx),src=sgpr(st.idx),shiftHex=10))
-        for tc,start in [('B',writer.ldsStartOffsetB),('MXSA',writer.ldsStartOffsetMXSA),('MXSB',writer.ldsStartOffsetMXSB)]:
+        for tc,start in [('B',exactLdsOffset(writer, 'B')),('MXSA',exactLdsOffset(writer, 'MXSA')),('MXSB',exactLdsOffset(writer, 'MXSB'))]:
             m.add(SAddU32(dst=sgpr('LocalWriteBaseAddr'+tc),src0=start,src1=sgpr(st.idx)))
     writer.vgprPool.checkIn(v)
     return m
@@ -122,13 +130,13 @@ def scaleLocalAddresses(writer, kernel):
     m.add(VAndB32(dst=vgpr(v),src0=63,src1=vgpr('Serial')))
     m.add(VLShiftLeftB32(dst=vgpr(v+1),shiftHex=2,src=vgpr(v)))
     ti=writer.states.mxsb.tileInfo
-    m.add(VAddU32(dst=vgpr(ti.sharedVgprLROffset[0]),src0=writer.ldsStartOffsetMXSB,src1=vgpr(v+1)))
+    m.add(VAddU32(dst=vgpr(ti.sharedVgprLROffset[0]),src0=exactLdsOffset(writer, 'MXSB'),src1=vgpr(v+1)))
     ti=writer.states.mxsa.tileInfo
     if kernel.get('Mxfp8GenCompactScales',False):
         m.add(VLShiftRightB32(dst=vgpr(v),shiftHex=4,src=vgpr(v)))
     else:
         m.add(VMovB32(dst=vgpr(v),src=vgpr(v+1)))
-    m.add(VAddU32(dst=vgpr(ti.sharedVgprLROffset[0]),src0=writer.ldsStartOffsetMXSA,src1=vgpr(v)))
+    m.add(VAddU32(dst=vgpr(ti.sharedVgprLROffset[0]),src0=exactLdsOffset(writer, 'MXSA'),src1=vgpr(v)))
     if ti.scalePermSelVgpr is not None:
         if kernel['MacroTile0']==16 and kernel['NumThreads']==64:
             m.add(VAndB32(dst=vgpr(ti.scalePermSelVgpr),src0=1,src1=sgpr('PersistentIterationEnd')))

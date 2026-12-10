@@ -267,7 +267,14 @@ def applyLdsLayout(writer, kernel: dict) -> SubtileLdsLayout:
   kernel["LdsNumBytes"] = max(1, int(layout.totalSize * kernel["NumLdsBlk"]),
                               lsuReductionBytes(kernel))
   if kernel.get("Mxfp8GenLdsRing", False):
-    kernel["LdsNumBytes"] = max(kernel["LdsNumBytes"], 5 * int(layout.totalSize))
+    if kernel.get("Mxfp8GenRegisterWeights", False):
+      # Exact accepted owner keeps A in VGPRs. Five 8-KiB B stages and
+      # full scale panels fit in 48 KiB; generic double buffering is intact.
+      writer._mxfp8ExactLdsOffsets = {"A": 0, "B": 0, "MXSA": 40960, "MXSB": 43008}
+      writer._mxfp8ExactBStageStride = 8192
+      kernel["LdsNumBytes"] = max(kernel["LdsNumBytes"], 49152)
+    else:
+      kernel["LdsNumBytes"] = max(kernel["LdsNumBytes"], 5 * int(layout.totalSize))
   if kernel["LdsNumBytes"] > writer.states.archCaps["DeviceLDS"]:
     writer.states.overflowedResources = _LDS_OVERFLOW_RESOURCE_CODE
   return layout

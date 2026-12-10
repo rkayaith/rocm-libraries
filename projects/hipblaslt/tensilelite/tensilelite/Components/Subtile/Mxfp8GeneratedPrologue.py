@@ -98,6 +98,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         module.add(SCmpLtU32(src0=sgpr(rawWg), src1=groups))
         module.add(SCBranchSCC0(labelName=fallback.getLabelName()))
         if kernel.get('Mxfp8GenEntryFill',False):
+            from .Mxfp8ExactGeometry import exactLdsOffset
             from .Mxfp8ScalePanels import emitScalePanels
             from rocisa.instruction import SLShiftRightB32,SMovB64
             writer._mxfp8EntrySavedWg=writer.sgprs['WorkGroup0']
@@ -115,7 +116,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             module.add(SMovB64(dst=sgpr(writer.sgprs['SrdB'],2),src=sgpr(writer.sgprs['AddressB'],2)))
             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+2),src=39936))
             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+3),src='Srd127_96'))
-            module.add(SMovB32(dst=sgpr('LocalWriteBaseAddrB'),src=writer.ldsStartOffsetB))
+            module.add(SMovB32(dst=sgpr('LocalWriteBaseAddrB'),src=exactLdsOffset(writer, 'B')))
             module.add(writer._mxfp8AcceptedGraAtom)
             writer._mxfp8EntryBModule=Module('native early interleaved window requests')
             module.add(writer._mxfp8EntryBModule)

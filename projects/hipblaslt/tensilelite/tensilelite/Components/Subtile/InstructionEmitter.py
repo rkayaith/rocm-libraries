@@ -580,9 +580,10 @@ class InstructionEmitter:
                 module.add(done)
                 return list(module.flatitems())
         if getattr(self, '_mxfp8WholeK', False):
+            from .Mxfp8ExactGeometry import exactStageStride
             ti = self.tileInfoMap[tensor]
             for v in ti.sharedVgprLROffset:
-                module.add(VAddU32(dst=vgpr(v), src0=self.writer.ldsTotalSize,
+                module.add(VAddU32(dst=vgpr(v), src0=exactStageStride(self.writer, tc),
                                   src1=vgpr(v), comment='whole-K native LR stage advance'))
         else:
             module.add(localReadLDSBufferSwap(tc, self.writer, self.kernel))
@@ -610,10 +611,11 @@ class InstructionEmitter:
             module.add(globalReadPtrUpdates(tc, self.writer, self.kernel, hold,
                                             getattr(source, 'tightenLimit', False)))
         if getattr(self, '_mxfp8WholeK', False):
+            from .Mxfp8ExactGeometry import exactStageStride
             if not (tensor=='A' and self.kernel.get('Mxfp8GenRegisterWeights',False) and getattr(self,'_mxfp8FixedTile',None) is not None):
                 module.add(SAddU32(dst=sgpr('LocalWriteBaseAddr'+tc),
                                   src0=sgpr('LocalWriteBaseAddr'+tc),
-                                  src1=self.writer.ldsTotalSize,
+                                  src1=exactStageStride(self.writer, tc),
                                   comment='whole-K native GR stage advance'))
         else:
             module.add(globalReadLDSBufferSwap(tc, self.writer, self.kernel))
