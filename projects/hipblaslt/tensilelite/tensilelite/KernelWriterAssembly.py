@@ -4008,7 +4008,7 @@ class KernelWriterAssembly(KernelWriter):
     module.addComment2("Allocate Resources")
     moduleArgs = Module("load arguments")
     moduleRegInit = Module("Init regs")
-    pass
+    if mxopt.enabled(kernel, 'aligned-scale-reads'): mxopt.aligned_scale_reads.aligned_scale_reads_defineandresources_4011(self)
     if mxopt.enabled(kernel, 'cross-tile-lds-prefetch'): mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_defineandresources_4013(self)
     if mxopt.enabled(kernel, 'preshuffle-to-registers'): mxopt.preshuffle_to_registers.preshuffle_to_registers_defineandresources_4016(self)
     if mxopt.enabled(kernel, 'preshuffle-to-registers'): mxopt.preshuffle_to_registers.preshuffle_to_registers_defineandresources_4018(self)

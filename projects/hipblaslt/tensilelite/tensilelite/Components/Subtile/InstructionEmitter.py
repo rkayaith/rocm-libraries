@@ -331,7 +331,8 @@ class InstructionEmitter:
                 vdst = next(iter(vgprTilesScale[tile_map[groupKey]]))
                 if mxSubtileCompact(self.kernel, tc):
                     assert dsOffset == 0, "compact scale prototype supports one scale group per wave"
-                    if mxopt.enabled(self.kernel, 'AIHPBLAS-5999-compact-scales'): mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_emit_lr_350(module, ti, vdst)
+                    if mxopt.enabled(self.kernel, 'aligned-scale-reads') and (getattr(self, '_mxfp8FixedTile', None) is not None or getattr(self, '_mxfp8AcceptedPreloop', False)): mxopt.aligned_scale_reads.aligned_scale_reads_emit_lr_346(module, placement, self, vdst)
+                    elif mxopt.enabled(self.kernel, 'AIHPBLAS-5999-compact-scales'): mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_emit_lr_350(module, ti, vdst)
                     else:
                         for kStep in range(2):
                             module.add(DSLoadU8(dst=vgpr(vdst+kStep),src=vgpr(ti.sharedVgprLROffset[0]),

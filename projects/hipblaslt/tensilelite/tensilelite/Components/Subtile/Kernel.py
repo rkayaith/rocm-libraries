@@ -1769,7 +1769,7 @@ def mainLoop(writer, kernel):
     module.add(SNop(waitState=0, comment="nop after SSetReg"))
 
   module.add(scheduler.emitMainAndExitLoops(writer, kernel, tensorParametersA, tensorParametersB))
-  pass
+  if mxopt.enabled(kernel, 'aligned-scale-reads'): mxopt.aligned_scale_reads.aligned_scale_reads_mainloop_1772(writer)
   if mxopt.enabled(kernel, 'cross-tile-lds-prefetch'): mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_mainloop_1774(writer)
   if mxopt.enabled(kernel, 'preshuffle-to-registers'): mxopt.preshuffle_to_registers.preshuffle_to_registers_mainloop_1776(writer)
 
