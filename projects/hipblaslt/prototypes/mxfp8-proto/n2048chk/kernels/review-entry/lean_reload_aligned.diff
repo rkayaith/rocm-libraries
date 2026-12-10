@@ -1,0 +1,21 @@
+--- kernels/fixed-chain/final_load_spread_fixed.s
++++ kernels/review-entry/lean_reload_aligned.s
+@@ -2686,8 +2686,7 @@
+ s_cselect_b32 s10, 1, 0
+ s_add_u32 s0, s0, 16
+ s_addc_u32 s1, s1, 0
+-s_cmp_eq_u32 s10, 1
+-s_cbranch_scc1 label_PLSKEEP_Fused_Loop
++/* lean-epilogue: complete terminal MFMAs and enter the clipped hand store. */
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[0:3], v[160:167], a[48:55], a[0:3], v19, v151 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[4:7], v[168:175], a[48:55], a[4:7], v19, v151 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[8:11], v[160:167], a[56:63], a[8:11], v19, v151 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+@@ -2712,7 +2711,7 @@
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[36:39], v[184:191], a[128:135], a[36:39], v221, v153 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[40:43], v[176:183], a[136:143], a[40:43], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+ v_mfma_scale_f32_16x16x128_f8f6f4 a[44:47], v[184:191], a[136:143], a[44:47], v221, v153 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_branch label_Summation_End_26
++s_branch label_SkipToEnd
+ label_PLSKEEP_Fused_Loop:
+ /* PLSKEEP fused terminal tile; generated MFMA/read interleave */
+ s_mov_b32 m0, 0x30000

@@ -1,0 +1,929 @@
+[
+  {
+    "shape": "2048_5120_1152",
+    "M": 1152,
+    "N": 2048,
+    "K": 5120,
+    "id": "review-route-v2",
+    "slots": 26,
+    "sustained_required": true,
+    "variants": [
+      {
+        "label": "direct_entry_trim_byte",
+        "spec": "direct_entry_trim_byte=pc:/workspace/kernels/review-entry/direct_entry_trim_byte.s:198:0x2008:info0=0",
+        "sha256": "1ef2ffd6f85c01c5ee60e3716f77cb21c13685c308785cc842808c1903ce3d30",
+        "kind": "hand-patched assembly",
+        "historical_label": "nt",
+        "hazard_scan": {
+          "sites": 0,
+          "counts": {}
+        },
+        "audit_parent": "kernels/review-entry/direct_entry_byte.s",
+        "parent_sha256": "1a9fc32498465355f04b3943b0259645467db6b2886eeae493d5aee3015a528c"
+      },
+      {
+        "label": "guarded_direct_route",
+        "spec": "guarded_direct_route=pc:/workspace/kernels/review-route-v2/guarded_direct_route.s:198:0x2008:info0=0",
+        "sha256": "31b5f790dc891f058a73d302eea118c230a8c1df6c66948e31ba650df863c40b",
+        "kind": "hand-patched assembly",
+        "historical_label": "nt",
+        "hazard_scan": {
+          "sites": 0,
+          "counts": {}
+        },
+        "audit_parent": "kernels/review-entry/direct_entry_trim_byte.s",
+        "parent_sha256": "1ef2ffd6f85c01c5ee60e3716f77cb21c13685c308785cc842808c1903ce3d30"
+      },
+      {
+        "label": "forced_generic_route",
+        "spec": "forced_generic_route=pc:/workspace/kernels/review-route-v2/forced_generic_route.s:198:0x2008:info0=0",
+        "sha256": "2e5623a6742173ac414a954a5d69967696da565e046141f79cc2ffa5dc870157",
+        "kind": "hand-patched assembly",
+        "historical_label": "nt",
+        "hazard_scan": {
+          "sites": 0,
+          "counts": {}
+        },
+        "audit_parent": "kernels/review-entry/direct_entry_trim_byte.s",
+        "parent_sha256": "1ef2ffd6f85c01c5ee60e3716f77cb21c13685c308785cc842808c1903ce3d30"
+      }
+    ],
+    "path_rows": [],
+    "final": "direct_entry_trim_byte",
+    "tuned_label": "n2048b-original-chain_base",
+    "source_commit": "0abe81bc9dd26a0f2a942c8f2e74c7bcc3eb2ba6",
+    "physical_gpu": 7,
+    "bdf": "0000:f5:00.0",
+    "source_task": "sepopt",
+    "orders": 3,
+    "native_removed": {
+      "lds_read_prefetch_only": "Basic double-buffered LDS prefetch/interleave now present at first re-emission; no extra waits/barriers or dependent.",
+      "load_spread_even2": "Even broad spreading is native; baseline uses first available MFMA slot. The former one-slot offset adds no necessary independent feature; all descendants retain their weight/copy ordering.",
+      "n2048b-final1_d": "Eligible generated NLL already enters terminal store directly; original direct branch changed only partial tiles, now handled by correct generic fallback."
+    },
+    "candidate_path_rows": [
+      {
+        "label": "prod",
+        "description": "hipBLASLt default (`hipb_mm`, fresh selected-kernel replay)",
+        "produced_by": "shipped develop library",
+        "kernel_path": "kernels/default/2048_5120_1152.disasm"
+      },
+      {
+        "label": "n2048b-original-chain_base",
+        "description": "`tuned-kernels`: FlyDSL's orientation, MT128x96x256, 4 waves (`MIWaveTile` [2,6], `MIWaveGroup` [4,1]), PGR2, grid 198",
+        "produced_by": "TensileLite on requested branch, recovered config, source defaults; hazard padding only",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_base.s"
+      },
+      {
+        "label": "preshuffle_lds",
+        "description": "AIHPBLAS-5998-preshuffle: COL16_4R16 weights delivered through LDS; original LDS lane map, reads and issue placement retained",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-preshuffle_lds.s"
+      },
+      {
+        "label": "n2048b-original-chain_Pdtv",
+        "description": "preshuffle-to-registers: move COL16_4R16 weights from LDS delivery to direct register loads, retaining the existing weight issue schedule",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Pdtv.s"
+      },
+      {
+        "label": "n2048b-original-chain_Px4",
+        "description": "wide-output-store: paired 16-byte lane stores with register lane swaps and a direct scalar address map; preserve generated terminal MFMA/read/store order",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Px4.s"
+      },
+      {
+        "label": "n2048b-final1_ds",
+        "description": "+ `whole-line-output-store` (replaces the lane swap): tile staged in LDS, every store instruction writes 4 whole 256-byte token rows (FlyDSL's `store_tile`)",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-final1_ds.s"
+      },
+      {
+        "label": "decoupled_barriers",
+        "description": "decoupled-weight-waits: one publication/reuse barrier per K tile and one-tile weight lookahead; preserve double-buffered LDS read interleave, broad native GR spreading, aligned group scales and fused terminal store",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-decoupled_barriers.s"
+      },
+      {
+        "label": "n2048b-final1_e2t",
+        "description": "prefetch-lookahead: two-tile weight lookahead in three register buffers; preserve LDS prefetch/interleave, GR spreading, aligned scales and fused terminal store",
+        "produced_by": "hand-written loop (assembly)",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2t.s"
+      },
+      {
+        "label": "n2048b-final1_e2d",
+        "description": "+ `scale-preload`: whole-K scale panels in LDS, per-tile scale loads removed",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2d.s"
+      },
+      {
+        "label": "n2048b-final1_e3ws",
+        "description": "+ `specialized-prologue`: generic prologue replaced by closed-form setup, first two weight K tiles issued first",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e3ws.s"
+      },
+      {
+        "label": "rotgap-timex1-chain-n2048_b2",
+        "description": "lds-ring: final 4-stage activation ring, relocated scale panels and output staging; applied once from 2 stages",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/2048_5120_1152-rotgap-timex1-chain-n2048_b2.s"
+      },
+      {
+        "label": "widerow-JN-fwd_w1_fixed",
+        "description": "+ `wide-row-activation-copies`: 6 copies per wave of 4 token rows \u00d7 the whole 256-byte K tile, instead of 8 rows \u00d7 the generated layout's 128-byte K halves",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1_fixed.s",
+        "correctness_fix": "Activation setup scratch v194 is disjoint from pending W(1) v160:191; this repairs the earliest failing wide-row implementation."
+      },
+      {
+        "label": "widerow-JN-fwd_w1f_fixed",
+        "description": "+ `copy-issue-order`: weight loads before the activation copies within the spread (FlyDSL's weights-first order)",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1f_fixed.s"
+      },
+      {
+        "label": "widerow-JN-fwd_w1fc_fixed",
+        "description": "AIHPBLAS-5999-compact-scales: aligned compact scale dwords with both lane-byte selections at the current LDS frontier before next-tile reads; preserve native PLR and fused terminal store",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1fc_fixed.s"
+      },
+      {
+        "label": "nt2048-r1-2048_5120_1152_nt_fixed",
+        "description": "+ `output-store-hint`: non-temporal output stores",
+        "produced_by": "hand-written loop",
+        "kernel_path": "kernels/fixed-chain/nt2048-r1-2048_5120_1152_nt_fixed.s"
+      },
+      {
+        "label": "final_load_spread_fixed",
+        "description": "load-spread: move ordered global-read cohorts one MFMA later while preserving native PLR and fused terminal store",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/fixed-chain/final_load_spread_fixed.s"
+      },
+      {
+        "label": "epilogue_overlap_fixed",
+        "description": "epilogue-argument-overlap: issue live raw-ABI argument reads before K tile18 after the last operand refills; distribute unchanged setup across tile18 MFMAs; retain terminal generated MFMA/read/store interleave (beyond FlyDSL)",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/fixed-chain/epilogue_overlap_fixed.s"
+      },
+      {
+        "label": "specialized_epilogue",
+        "description": "specialized-epilogue: launch-specialize argument reads and generated store setup; keep generated fused terminal stores and generic fallback",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/fixed-chain/specialized_epilogue.s"
+      },
+      {
+        "label": "terminal_address_overlap",
+        "description": "terminal-address-overlap: move unchanged generated output address setup after first terminal MFMA group to cover accumulator-read latency (beyond FlyDSL)",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/fixed-chain/terminal_address_overlap.s"
+      },
+      {
+        "label": "terminal_pack_direct",
+        "description": "terminal-pack-direct: convert finite terminal accumulators directly to BF16, matching FlyDSL; retain generated MFMA/read/pack/LDS/store interleave",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/fixed-chain/terminal_pack_direct.s"
+      },
+      {
+        "label": "terminal_pack_byte_sa",
+        "description": "compact-SA-byte-reads: replace aligned compact SA reads and lane shifts with byte reads; retain SB alignment and PLR",
+        "produced_by": "hand-patched assembly",
+        "kernel_path": "kernels/fixed-chain/terminal_pack_byte_sa.s"
+      }
+    ],
+    "final_candidates": [
+      "direct_entry_trim_aligned",
+      "direct_entry_trim_priority_aligned",
+      "direct_entry_trim_byte",
+      "direct_entry_trim_priority_byte",
+      "fused_tail",
+      "fused_tail_byte"
+    ],
+    "fused_tail": false,
+    "final_removal_controls": {},
+    "path_options": {
+      "direct_entry_trim_aligned": [
+        {
+          "label": "prod",
+          "description": "hipBLASLt default (`hipb_mm`)",
+          "produced_by": "shipped develop library",
+          "kernel_path": "kernels/default/2048_5120_1152.disasm"
+        },
+        {
+          "label": "n2048b-original-chain_base",
+          "description": "`tuned-kernels`: FlyDSL's orientation, MT128x96x256, 4 waves (`MIWaveTile` [2,6], `MIWaveGroup` [4,1]), PGR2, grid 198",
+          "produced_by": "TensileLite on requested branch, recovered config, source defaults; hazard padding only",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_base.s"
+        },
+        {
+          "label": "preshuffle_lds",
+          "description": "AIHPBLAS-5998-preshuffle: COL16_4R16 weights delivered through LDS; original LDS lane map, reads and issue placement retained",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-preshuffle_lds.s"
+        },
+        {
+          "label": "n2048b-original-chain_Pdtv",
+          "description": "preshuffle-to-registers: move COL16_4R16 weights from LDS delivery to direct register loads, retaining the existing weight issue schedule",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Pdtv.s"
+        },
+        {
+          "label": "n2048b-original-chain_Px4",
+          "description": "wide-output-store: paired 16-byte lane stores with register lane swaps and a direct scalar address map; preserve generated terminal MFMA/read/store order",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Px4.s"
+        },
+        {
+          "label": "n2048b-final1_ds",
+          "description": "whole-line-output-store: stage the tile in LDS and write four whole 256-byte token rows per store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_ds.s"
+        },
+        {
+          "label": "decoupled_barriers",
+          "description": "decoupled-weight-waits: one publication/reuse barrier per K tile and one-tile weight lookahead; preserve double-buffered LDS read interleave, broad native GR spreading, aligned group scales and fused terminal store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-decoupled_barriers.s"
+        },
+        {
+          "label": "n2048b-final1_e2t",
+          "description": "prefetch-lookahead: two-tile weight lookahead in three register buffers; preserve LDS prefetch/interleave, GR spreading, aligned scales and fused terminal store",
+          "produced_by": "hand-written loop (assembly)",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2t.s"
+        },
+        {
+          "label": "n2048b-final1_e2d",
+          "description": "+ `scale-preload`: whole-K scale panels in LDS, per-tile scale loads removed",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2d.s"
+        },
+        {
+          "label": "n2048b-final1_e3ws",
+          "description": "+ `specialized-prologue`: generic prologue replaced by closed-form setup, first two weight K tiles issued first",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e3ws.s"
+        },
+        {
+          "label": "rotgap-timex1-chain-n2048_b2",
+          "description": "lds-ring: final 4-stage activation ring, relocated scale panels and output staging; applied once from 2 stages",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/2048_5120_1152-rotgap-timex1-chain-n2048_b2.s"
+        },
+        {
+          "label": "widerow-JN-fwd_w1_fixed",
+          "description": "+ `wide-row-activation-copies`: 6 copies per wave of 4 token rows \u00d7 the whole 256-byte K tile, instead of 8 rows \u00d7 the generated layout's 128-byte K halves",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1_fixed.s",
+          "correctness_fix": "Activation setup scratch v194 is disjoint from pending W(1) v160:191; this repairs the earliest failing wide-row implementation."
+        },
+        {
+          "label": "widerow-JN-fwd_w1f_fixed",
+          "description": "+ `copy-issue-order`: weight loads before the activation copies within the spread (FlyDSL's weights-first order)",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1f_fixed.s"
+        },
+        {
+          "label": "widerow-JN-fwd_w1fc_fixed",
+          "description": "AIHPBLAS-5999-compact-scales: aligned compact scale dwords with both lane-byte selections at the current LDS frontier before next-tile reads; preserve native PLR and fused terminal store",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1fc_fixed.s"
+        },
+        {
+          "label": "nt2048-r1-2048_5120_1152_nt_fixed",
+          "description": "+ `output-store-hint`: non-temporal output stores",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/nt2048-r1-2048_5120_1152_nt_fixed.s"
+        },
+        {
+          "label": "final_load_spread_fixed",
+          "description": "load-spread: move ordered global-read cohorts one MFMA later while preserving native PLR and fused terminal store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/fixed-chain/final_load_spread_fixed.s"
+        },
+        {
+          "label": "lean_reload_aligned",
+          "description": "lean-epilogue: replace the generated terminal MFMA/store interleave with completed terminal MFMAs and the clipped hand store; direct BF16 packing is intrinsic to this store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-entry/lean_reload_aligned.s"
+        },
+        {
+          "label": "direct_entry_aligned",
+          "description": "direct-epilogue-entry: fall through from the final MFMA into the hand store using live prologue D/stride/token state; omit generic argument restoration and dispatch",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-entry/direct_entry_aligned.s"
+        },
+        {
+          "label": "direct_entry_trim_aligned",
+          "description": "epilogue-trim: move hand-store address setup under the terminal MFMA-to-ACC-read dependency and remove the covered fixed padding",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-entry/direct_entry_trim_aligned.s"
+        }
+      ],
+      "direct_entry_trim_priority_aligned": [
+        {
+          "label": "prod",
+          "description": "hipBLASLt default (`hipb_mm`)",
+          "produced_by": "shipped develop library",
+          "kernel_path": "kernels/default/2048_5120_1152.disasm"
+        },
+        {
+          "label": "n2048b-original-chain_base",
+          "description": "`tuned-kernels`: FlyDSL's orientation, MT128x96x256, 4 waves (`MIWaveTile` [2,6], `MIWaveGroup` [4,1]), PGR2, grid 198",
+          "produced_by": "TensileLite on requested branch, recovered config, source defaults; hazard padding only",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_base.s"
+        },
+        {
+          "label": "preshuffle_lds",
+          "description": "AIHPBLAS-5998-preshuffle: COL16_4R16 weights delivered through LDS; original LDS lane map, reads and issue placement retained",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-preshuffle_lds.s"
+        },
+        {
+          "label": "n2048b-original-chain_Pdtv",
+          "description": "preshuffle-to-registers: move COL16_4R16 weights from LDS delivery to direct register loads, retaining the existing weight issue schedule",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Pdtv.s"
+        },
+        {
+          "label": "n2048b-original-chain_Px4",
+          "description": "wide-output-store: paired 16-byte lane stores with register lane swaps and a direct scalar address map; preserve generated terminal MFMA/read/store order",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Px4.s"
+        },
+        {
+          "label": "n2048b-final1_ds",
+          "description": "whole-line-output-store: stage the tile in LDS and write four whole 256-byte token rows per store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_ds.s"
+        },
+        {
+          "label": "decoupled_barriers",
+          "description": "decoupled-weight-waits: one publication/reuse barrier per K tile and one-tile weight lookahead; preserve double-buffered LDS read interleave, broad native GR spreading, aligned group scales and fused terminal store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-decoupled_barriers.s"
+        },
+        {
+          "label": "n2048b-final1_e2t",
+          "description": "prefetch-lookahead: two-tile weight lookahead in three register buffers; preserve LDS prefetch/interleave, GR spreading, aligned scales and fused terminal store",
+          "produced_by": "hand-written loop (assembly)",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2t.s"
+        },
+        {
+          "label": "n2048b-final1_e2d",
+          "description": "+ `scale-preload`: whole-K scale panels in LDS, per-tile scale loads removed",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2d.s"
+        },
+        {
+          "label": "n2048b-final1_e3ws",
+          "description": "+ `specialized-prologue`: generic prologue replaced by closed-form setup, first two weight K tiles issued first",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e3ws.s"
+        },
+        {
+          "label": "rotgap-timex1-chain-n2048_b2",
+          "description": "lds-ring: final 4-stage activation ring, relocated scale panels and output staging; applied once from 2 stages",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/2048_5120_1152-rotgap-timex1-chain-n2048_b2.s"
+        },
+        {
+          "label": "widerow-JN-fwd_w1_fixed",
+          "description": "+ `wide-row-activation-copies`: 6 copies per wave of 4 token rows \u00d7 the whole 256-byte K tile, instead of 8 rows \u00d7 the generated layout's 128-byte K halves",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1_fixed.s",
+          "correctness_fix": "Activation setup scratch v194 is disjoint from pending W(1) v160:191; this repairs the earliest failing wide-row implementation."
+        },
+        {
+          "label": "widerow-JN-fwd_w1f_fixed",
+          "description": "+ `copy-issue-order`: weight loads before the activation copies within the spread (FlyDSL's weights-first order)",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1f_fixed.s"
+        },
+        {
+          "label": "widerow-JN-fwd_w1fc_fixed",
+          "description": "AIHPBLAS-5999-compact-scales: aligned compact scale dwords with both lane-byte selections at the current LDS frontier before next-tile reads; preserve native PLR and fused terminal store",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1fc_fixed.s"
+        },
+        {
+          "label": "nt2048-r1-2048_5120_1152_nt_fixed",
+          "description": "+ `output-store-hint`: non-temporal output stores",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/nt2048-r1-2048_5120_1152_nt_fixed.s"
+        },
+        {
+          "label": "final_load_spread_fixed",
+          "description": "load-spread: move ordered global-read cohorts one MFMA later while preserving native PLR and fused terminal store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/fixed-chain/final_load_spread_fixed.s"
+        },
+        {
+          "label": "lean_reload_aligned",
+          "description": "lean-epilogue: replace the generated terminal MFMA/store interleave with completed terminal MFMAs and the clipped hand store; direct BF16 packing is intrinsic to this store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-entry/lean_reload_aligned.s"
+        },
+        {
+          "label": "direct_entry_aligned",
+          "description": "direct-epilogue-entry: fall through from the final MFMA into the hand store using live prologue D/stride/token state; omit generic argument restoration and dispatch",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-entry/direct_entry_aligned.s"
+        },
+        {
+          "label": "direct_entry_trim_aligned",
+          "description": "epilogue-trim: move hand-store address setup under the terminal MFMA-to-ACC-read dependency and remove the covered fixed padding",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-entry/direct_entry_trim_aligned.s"
+        },
+        {
+          "label": "direct_entry_trim_priority_aligned",
+          "description": "local-read-priority: issue existing LDS scale/operand reads before future-tile global refills within the same MFMA cohort; publication and reuse waits stay intact",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-chain/direct_entry_trim_priority_aligned.s"
+        }
+      ],
+      "direct_entry_trim_byte": [
+        {
+          "label": "prod",
+          "description": "hipBLASLt default (`hipb_mm`)",
+          "produced_by": "shipped develop library",
+          "kernel_path": "kernels/default/2048_5120_1152.disasm"
+        },
+        {
+          "label": "n2048b-original-chain_base",
+          "description": "`tuned-kernels`: FlyDSL's orientation, MT128x96x256, 4 waves (`MIWaveTile` [2,6], `MIWaveGroup` [4,1]), PGR2, grid 198",
+          "produced_by": "TensileLite on requested branch, recovered config, source defaults; hazard padding only",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_base.s"
+        },
+        {
+          "label": "preshuffle_lds",
+          "description": "AIHPBLAS-5998-preshuffle: COL16_4R16 weights delivered through LDS; original LDS lane map, reads and issue placement retained",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-preshuffle_lds.s"
+        },
+        {
+          "label": "n2048b-original-chain_Pdtv",
+          "description": "preshuffle-to-registers: move COL16_4R16 weights from LDS delivery to direct register loads, retaining the existing weight issue schedule",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Pdtv.s"
+        },
+        {
+          "label": "n2048b-original-chain_Px4",
+          "description": "wide-output-store: paired 16-byte lane stores with register lane swaps and a direct scalar address map; preserve generated terminal MFMA/read/store order",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Px4.s"
+        },
+        {
+          "label": "n2048b-final1_ds",
+          "description": "whole-line-output-store: stage the tile in LDS and write four whole 256-byte token rows per store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_ds.s"
+        },
+        {
+          "label": "decoupled_barriers",
+          "description": "decoupled-weight-waits: one publication/reuse barrier per K tile and one-tile weight lookahead; preserve double-buffered LDS read interleave, broad native GR spreading, aligned group scales and fused terminal store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-decoupled_barriers.s"
+        },
+        {
+          "label": "n2048b-final1_e2t",
+          "description": "prefetch-lookahead: two-tile weight lookahead in three register buffers; preserve LDS prefetch/interleave, GR spreading, aligned scales and fused terminal store",
+          "produced_by": "hand-written loop (assembly)",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2t.s"
+        },
+        {
+          "label": "n2048b-final1_e2d",
+          "description": "+ `scale-preload`: whole-K scale panels in LDS, per-tile scale loads removed",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2d.s"
+        },
+        {
+          "label": "n2048b-final1_e3ws",
+          "description": "+ `specialized-prologue`: generic prologue replaced by closed-form setup, first two weight K tiles issued first",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e3ws.s"
+        },
+        {
+          "label": "rotgap-timex1-chain-n2048_b2",
+          "description": "lds-ring: final 4-stage activation ring, relocated scale panels and output staging; applied once from 2 stages",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/2048_5120_1152-rotgap-timex1-chain-n2048_b2.s"
+        },
+        {
+          "label": "widerow-JN-fwd_w1_fixed",
+          "description": "+ `wide-row-activation-copies`: 6 copies per wave of 4 token rows \u00d7 the whole 256-byte K tile, instead of 8 rows \u00d7 the generated layout's 128-byte K halves",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1_fixed.s",
+          "correctness_fix": "Activation setup scratch v194 is disjoint from pending W(1) v160:191; this repairs the earliest failing wide-row implementation."
+        },
+        {
+          "label": "widerow-JN-fwd_w1f_fixed",
+          "description": "+ `copy-issue-order`: weight loads before the activation copies within the spread (FlyDSL's weights-first order)",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1f_fixed.s"
+        },
+        {
+          "label": "widerow-JN-fwd_w1fc_fixed",
+          "description": "AIHPBLAS-5999-compact-scales: aligned compact scale dwords with both lane-byte selections at the current LDS frontier before next-tile reads; preserve native PLR and fused terminal store",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1fc_fixed.s"
+        },
+        {
+          "label": "compact_byte",
+          "description": "byte-scale-reads: replace generator aligned SA dwords and lane shifts with FlyDSL-style single-byte reads; SB alignment and PLR stay intact",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-chain/compact_byte.s"
+        },
+        {
+          "label": "output_hint_byte",
+          "description": "output-store-hint: mark the existing whole-line stores non-temporal",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-chain/output_hint_byte.s"
+        },
+        {
+          "label": "load_spread_byte",
+          "description": "load-spread: move each existing global-read cohort one MFMA later",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-chain/load_spread_byte.s"
+        },
+        {
+          "label": "lean_reload_byte",
+          "description": "lean-epilogue: replace the generated terminal MFMA/store interleave with completed terminal MFMAs and the clipped hand store; direct BF16 packing is intrinsic to this store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-entry/lean_reload_byte.s"
+        },
+        {
+          "label": "direct_entry_byte",
+          "description": "direct-epilogue-entry: fall through from the final MFMA into the hand store using live prologue D/stride/token state; omit generic argument restoration and dispatch",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-entry/direct_entry_byte.s"
+        },
+        {
+          "label": "direct_entry_trim_byte",
+          "description": "epilogue-trim: move hand-store address setup under the terminal MFMA-to-ACC-read dependency and remove the covered fixed padding",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-entry/direct_entry_trim_byte.s"
+        }
+      ],
+      "direct_entry_trim_priority_byte": [
+        {
+          "label": "prod",
+          "description": "hipBLASLt default (`hipb_mm`)",
+          "produced_by": "shipped develop library",
+          "kernel_path": "kernels/default/2048_5120_1152.disasm"
+        },
+        {
+          "label": "n2048b-original-chain_base",
+          "description": "`tuned-kernels`: FlyDSL's orientation, MT128x96x256, 4 waves (`MIWaveTile` [2,6], `MIWaveGroup` [4,1]), PGR2, grid 198",
+          "produced_by": "TensileLite on requested branch, recovered config, source defaults; hazard padding only",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_base.s"
+        },
+        {
+          "label": "preshuffle_lds",
+          "description": "AIHPBLAS-5998-preshuffle: COL16_4R16 weights delivered through LDS; original LDS lane map, reads and issue placement retained",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-preshuffle_lds.s"
+        },
+        {
+          "label": "n2048b-original-chain_Pdtv",
+          "description": "preshuffle-to-registers: move COL16_4R16 weights from LDS delivery to direct register loads, retaining the existing weight issue schedule",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Pdtv.s"
+        },
+        {
+          "label": "n2048b-original-chain_Px4",
+          "description": "wide-output-store: paired 16-byte lane stores with register lane swaps and a direct scalar address map; preserve generated terminal MFMA/read/store order",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Px4.s"
+        },
+        {
+          "label": "n2048b-final1_ds",
+          "description": "whole-line-output-store: stage the tile in LDS and write four whole 256-byte token rows per store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_ds.s"
+        },
+        {
+          "label": "decoupled_barriers",
+          "description": "decoupled-weight-waits: one publication/reuse barrier per K tile and one-tile weight lookahead; preserve double-buffered LDS read interleave, broad native GR spreading, aligned group scales and fused terminal store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-decoupled_barriers.s"
+        },
+        {
+          "label": "n2048b-final1_e2t",
+          "description": "prefetch-lookahead: two-tile weight lookahead in three register buffers; preserve LDS prefetch/interleave, GR spreading, aligned scales and fused terminal store",
+          "produced_by": "hand-written loop (assembly)",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2t.s"
+        },
+        {
+          "label": "n2048b-final1_e2d",
+          "description": "+ `scale-preload`: whole-K scale panels in LDS, per-tile scale loads removed",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2d.s"
+        },
+        {
+          "label": "n2048b-final1_e3ws",
+          "description": "+ `specialized-prologue`: generic prologue replaced by closed-form setup, first two weight K tiles issued first",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e3ws.s"
+        },
+        {
+          "label": "rotgap-timex1-chain-n2048_b2",
+          "description": "lds-ring: final 4-stage activation ring, relocated scale panels and output staging; applied once from 2 stages",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/2048_5120_1152-rotgap-timex1-chain-n2048_b2.s"
+        },
+        {
+          "label": "widerow-JN-fwd_w1_fixed",
+          "description": "+ `wide-row-activation-copies`: 6 copies per wave of 4 token rows \u00d7 the whole 256-byte K tile, instead of 8 rows \u00d7 the generated layout's 128-byte K halves",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1_fixed.s",
+          "correctness_fix": "Activation setup scratch v194 is disjoint from pending W(1) v160:191; this repairs the earliest failing wide-row implementation."
+        },
+        {
+          "label": "widerow-JN-fwd_w1f_fixed",
+          "description": "+ `copy-issue-order`: weight loads before the activation copies within the spread (FlyDSL's weights-first order)",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1f_fixed.s"
+        },
+        {
+          "label": "widerow-JN-fwd_w1fc_fixed",
+          "description": "AIHPBLAS-5999-compact-scales: aligned compact scale dwords with both lane-byte selections at the current LDS frontier before next-tile reads; preserve native PLR and fused terminal store",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1fc_fixed.s"
+        },
+        {
+          "label": "compact_byte",
+          "description": "byte-scale-reads: replace generator aligned SA dwords and lane shifts with FlyDSL-style single-byte reads; SB alignment and PLR stay intact",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-chain/compact_byte.s"
+        },
+        {
+          "label": "output_hint_byte",
+          "description": "output-store-hint: mark the existing whole-line stores non-temporal",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-chain/output_hint_byte.s"
+        },
+        {
+          "label": "load_spread_byte",
+          "description": "load-spread: move each existing global-read cohort one MFMA later",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-chain/load_spread_byte.s"
+        },
+        {
+          "label": "lean_reload_byte",
+          "description": "lean-epilogue: replace the generated terminal MFMA/store interleave with completed terminal MFMAs and the clipped hand store; direct BF16 packing is intrinsic to this store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-entry/lean_reload_byte.s"
+        },
+        {
+          "label": "direct_entry_byte",
+          "description": "direct-epilogue-entry: fall through from the final MFMA into the hand store using live prologue D/stride/token state; omit generic argument restoration and dispatch",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-entry/direct_entry_byte.s"
+        },
+        {
+          "label": "direct_entry_trim_byte",
+          "description": "epilogue-trim: move hand-store address setup under the terminal MFMA-to-ACC-read dependency and remove the covered fixed padding",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-entry/direct_entry_trim_byte.s"
+        },
+        {
+          "label": "direct_entry_trim_priority_byte",
+          "description": "local-read-priority: issue existing LDS scale/operand reads before future-tile global refills within the same MFMA cohort; publication and reuse waits stay intact",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-chain/direct_entry_trim_priority_byte.s"
+        }
+      ],
+      "fused_tail": [
+        {
+          "label": "prod",
+          "description": "hipBLASLt default (`hipb_mm`)",
+          "produced_by": "shipped develop library",
+          "kernel_path": "kernels/default/2048_5120_1152.disasm"
+        },
+        {
+          "label": "n2048b-original-chain_base",
+          "description": "`tuned-kernels`: FlyDSL's orientation, MT128x96x256, 4 waves (`MIWaveTile` [2,6], `MIWaveGroup` [4,1]), PGR2, grid 198",
+          "produced_by": "TensileLite on requested branch, recovered config, source defaults; hazard padding only",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_base.s"
+        },
+        {
+          "label": "preshuffle_lds",
+          "description": "AIHPBLAS-5998-preshuffle: COL16_4R16 weights delivered through LDS; original LDS lane map, reads and issue placement retained",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-preshuffle_lds.s"
+        },
+        {
+          "label": "n2048b-original-chain_Pdtv",
+          "description": "preshuffle-to-registers: move COL16_4R16 weights from LDS delivery to direct register loads, retaining the existing weight issue schedule",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Pdtv.s"
+        },
+        {
+          "label": "n2048b-original-chain_Px4",
+          "description": "wide-output-store: paired 16-byte lane stores with register lane swaps and a direct scalar address map; preserve generated terminal MFMA/read/store order",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Px4.s"
+        },
+        {
+          "label": "n2048b-final1_ds",
+          "description": "whole-line-output-store: stage the tile in LDS and write four whole 256-byte token rows per store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_ds.s"
+        },
+        {
+          "label": "decoupled_barriers",
+          "description": "decoupled-weight-waits: one publication/reuse barrier per K tile and one-tile weight lookahead; preserve double-buffered LDS read interleave, broad native GR spreading, aligned group scales and fused terminal store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-decoupled_barriers.s"
+        },
+        {
+          "label": "n2048b-final1_e2t",
+          "description": "prefetch-lookahead: two-tile weight lookahead in three register buffers; preserve LDS prefetch/interleave, GR spreading, aligned scales and fused terminal store",
+          "produced_by": "hand-written loop (assembly)",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2t.s"
+        },
+        {
+          "label": "n2048b-final1_e2d",
+          "description": "+ `scale-preload`: whole-K scale panels in LDS, per-tile scale loads removed",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2d.s"
+        },
+        {
+          "label": "n2048b-final1_e3ws",
+          "description": "+ `specialized-prologue`: generic prologue replaced by closed-form setup, first two weight K tiles issued first",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e3ws.s"
+        },
+        {
+          "label": "rotgap-timex1-chain-n2048_b2",
+          "description": "lds-ring: final 4-stage activation ring, relocated scale panels and output staging; applied once from 2 stages",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/2048_5120_1152-rotgap-timex1-chain-n2048_b2.s"
+        },
+        {
+          "label": "widerow-JN-fwd_w1_fixed",
+          "description": "+ `wide-row-activation-copies`: 6 copies per wave of 4 token rows \u00d7 the whole 256-byte K tile, instead of 8 rows \u00d7 the generated layout's 128-byte K halves",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1_fixed.s",
+          "correctness_fix": "Activation setup scratch v194 is disjoint from pending W(1) v160:191; this repairs the earliest failing wide-row implementation."
+        },
+        {
+          "label": "widerow-JN-fwd_w1f_fixed",
+          "description": "+ `copy-issue-order`: weight loads before the activation copies within the spread (FlyDSL's weights-first order)",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1f_fixed.s"
+        },
+        {
+          "label": "widerow-JN-fwd_w1fc_fixed",
+          "description": "AIHPBLAS-5999-compact-scales: aligned compact scale dwords with both lane-byte selections at the current LDS frontier before next-tile reads; preserve native PLR and fused terminal store",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1fc_fixed.s"
+        },
+        {
+          "label": "nt2048-r1-2048_5120_1152_nt_fixed",
+          "description": "+ `output-store-hint`: non-temporal output stores",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/nt2048-r1-2048_5120_1152_nt_fixed.s"
+        },
+        {
+          "label": "final_load_spread_fixed",
+          "description": "load-spread: move ordered global-read cohorts one MFMA later while preserving native PLR and fused terminal store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/fixed-chain/final_load_spread_fixed.s"
+        },
+        {
+          "label": "fused_overlap_pack",
+          "description": "epilogue-trim: overlap raw argument/store-address setup with final-tile math and remove redundant add-zero operations before BF16 conversion; generated stores remain",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/fused-tuning/fused_overlap_pack.s"
+        },
+        {
+          "label": "fused_tail",
+          "description": "specialized-epilogue: specialize fused-store eligibility for the validated launch to include its masked tail; the generated D SRD clips the nine 32-token tail tiles",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/fused-tail/fused_tail.s"
+        }
+      ],
+      "fused_tail_byte": [
+        {
+          "label": "prod",
+          "description": "hipBLASLt default (`hipb_mm`)",
+          "produced_by": "shipped develop library",
+          "kernel_path": "kernels/default/2048_5120_1152.disasm"
+        },
+        {
+          "label": "n2048b-original-chain_base",
+          "description": "`tuned-kernels`: FlyDSL's orientation, MT128x96x256, 4 waves (`MIWaveTile` [2,6], `MIWaveGroup` [4,1]), PGR2, grid 198",
+          "produced_by": "TensileLite on requested branch, recovered config, source defaults; hazard padding only",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_base.s"
+        },
+        {
+          "label": "preshuffle_lds",
+          "description": "AIHPBLAS-5998-preshuffle: COL16_4R16 weights delivered through LDS; original LDS lane map, reads and issue placement retained",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-preshuffle_lds.s"
+        },
+        {
+          "label": "n2048b-original-chain_Pdtv",
+          "description": "preshuffle-to-registers: move COL16_4R16 weights from LDS delivery to direct register loads, retaining the existing weight issue schedule",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Pdtv.s"
+        },
+        {
+          "label": "n2048b-original-chain_Px4",
+          "description": "wide-output-store: paired 16-byte lane stores with register lane swaps and a direct scalar address map; preserve generated terminal MFMA/read/store order",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-original-chain_Px4.s"
+        },
+        {
+          "label": "n2048b-final1_ds",
+          "description": "whole-line-output-store: stage the tile in LDS and write four whole 256-byte token rows per store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_ds.s"
+        },
+        {
+          "label": "decoupled_barriers",
+          "description": "decoupled-weight-waits: one publication/reuse barrier per K tile and one-tile weight lookahead; preserve double-buffered LDS read interleave, broad native GR spreading, aligned group scales and fused terminal store",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-decoupled_barriers.s"
+        },
+        {
+          "label": "n2048b-final1_e2t",
+          "description": "prefetch-lookahead: two-tile weight lookahead in three register buffers; preserve LDS prefetch/interleave, GR spreading, aligned scales and fused terminal store",
+          "produced_by": "hand-written loop (assembly)",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2t.s"
+        },
+        {
+          "label": "n2048b-final1_e2d",
+          "description": "+ `scale-preload`: whole-K scale panels in LDS, per-tile scale loads removed",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e2d.s"
+        },
+        {
+          "label": "n2048b-final1_e3ws",
+          "description": "+ `specialized-prologue`: generic prologue replaced by closed-form setup, first two weight K tiles issued first",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/2048_5120_1152-n2048b-final1_e3ws.s"
+        },
+        {
+          "label": "rotgap-timex1-chain-n2048_b2",
+          "description": "lds-ring: final 4-stage activation ring, relocated scale panels and output staging; applied once from 2 stages",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/2048_5120_1152-rotgap-timex1-chain-n2048_b2.s"
+        },
+        {
+          "label": "widerow-JN-fwd_w1_fixed",
+          "description": "+ `wide-row-activation-copies`: 6 copies per wave of 4 token rows \u00d7 the whole 256-byte K tile, instead of 8 rows \u00d7 the generated layout's 128-byte K halves",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1_fixed.s",
+          "correctness_fix": "Activation setup scratch v194 is disjoint from pending W(1) v160:191; this repairs the earliest failing wide-row implementation."
+        },
+        {
+          "label": "widerow-JN-fwd_w1f_fixed",
+          "description": "+ `copy-issue-order`: weight loads before the activation copies within the spread (FlyDSL's weights-first order)",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1f_fixed.s"
+        },
+        {
+          "label": "widerow-JN-fwd_w1fc_fixed",
+          "description": "AIHPBLAS-5999-compact-scales: aligned compact scale dwords with both lane-byte selections at the current LDS frontier before next-tile reads; preserve native PLR and fused terminal store",
+          "produced_by": "hand-written loop",
+          "kernel_path": "kernels/fixed-chain/widerow-JN-fwd_w1fc_fixed.s"
+        },
+        {
+          "label": "compact_byte",
+          "description": "byte-scale-reads: replace generator aligned SA dwords and lane shifts with FlyDSL-style single-byte reads; SB alignment and PLR stay intact",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-chain/compact_byte.s"
+        },
+        {
+          "label": "output_hint_byte",
+          "description": "output-store-hint: mark the existing whole-line stores non-temporal",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-chain/output_hint_byte.s"
+        },
+        {
+          "label": "load_spread_byte",
+          "description": "load-spread: move each existing global-read cohort one MFMA later",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-chain/load_spread_byte.s"
+        },
+        {
+          "label": "fused_trim_byte",
+          "description": "epilogue-trim: overlap raw argument/store-address setup with final-tile math and remove redundant add-zero operations before BF16 conversion; generated stores remain",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-chain/fused_trim_byte.s"
+        },
+        {
+          "label": "fused_tail_byte",
+          "description": "specialized-epilogue: specialize fused-store eligibility for the validated launch to include its masked tail; the generated D SRD clips the nine 32-token tail tiles",
+          "produced_by": "hand-patched assembly",
+          "kernel_path": "kernels/review-choice/fused_tail_byte.s"
+        }
+      ]
+    },
+    "bitwise_pairs": [
+      "guarded_direct_route=direct_entry_trim_byte"
+    ]
+  }
+]

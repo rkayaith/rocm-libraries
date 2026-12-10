@@ -1,0 +1,83 @@
+--- kernels/review-entry/direct_entry_byte.s
++++ kernels/review-entry/direct_entry_trim_byte.s
+@@ -2633,8 +2633,39 @@
+ label_SkipToEnd:
+ /* n2048b: direct lean store (launch-specific, see patch_direct.py) */
+ s_mov_b32 m0, 0x30000                        // DS clamp above every LDS address used here
+-s_nop 7
+-s_nop 7
++/* Terminal output setup covers the final MFMA-to-ACC-read dependency. */
++s_mul_i32 s8, s[sgprWorkGroup1], 96
++s_sub_u32 s9, s[sgprSizesFree+1], s8   // tokens left
++s_min_u32 s9, s9, 96
++s_mul_i32 s9, s9, s[sgprStridesD]
++s_lshl_b32 s14, s9, 1   // num_records
++s_mul_i32 s8, s8, s[sgprStridesD]
++s_mul_hi_u32 s9, s8, 2
++s_lshl_b32 s8, s8, 1
++s_add_u32 s12, s[sgprAddressD], s8
++s_addc_u32 s13, s[sgprAddressD+1], s9
++s_mov_b32 s15, Srd127_96
++v_and_b32 v192, 63, v[vgprSerial]
++v_and_b32 v194, 15, v192
++v_mul_u32_u24 v194, 272, v194
++v_lshrrev_b32 v193, 4, v192
++v_lshl_add_u32 v194, v193, 3, v194
++v_lshrrev_b32 v195, 6, v[vgprSerial]
++v_lshl_add_u32 v194, v195, 6, v194   // + 64*w bytes
++v_add_u32 v194, 135168, v194
++v_lshlrev_b32 v195, 6, v195
++v_add_u32 v192, v195, v192   // q for k = 0
++v_lshrrev_b32 v193, 4, v192
++v_and_b32 v196, 15, v192
++v_mul_u32_u24 v197, 272, v193
++v_lshl_add_u32 v197, v196, 4, v197   // LDS read address (k = 0)
++v_add_u32 v197, 135168, v197
++v_mul_lo_u32 v195, v193, s[sgprStridesD]
++s_lshl_b32 s8, s[sgprWorkGroup0], 7
++v_lshl_add_u32 v195, v196, 3, v195
++v_add_u32 v195, s8, v195
++v_lshlrev_b32 v195, 1, v195   // D byte offset (k = 0)
++s_mul_i32 s9, s[sgprStridesD], 32          // 16 tokens (bytes) per k step
+ v_accvgpr_read_b32 v120, acc0
+ v_accvgpr_read_b32 v121, acc1
+ v_accvgpr_read_b32 v122, acc2
+@@ -2683,38 +2714,6 @@
+ v_accvgpr_read_b32 v165, acc45
+ v_accvgpr_read_b32 v166, acc46
+ v_accvgpr_read_b32 v167, acc47
+-s_mul_i32 s8, s[sgprWorkGroup1], 96
+-s_sub_u32 s9, s[sgprSizesFree+1], s8   // tokens left
+-s_min_u32 s9, s9, 96
+-s_mul_i32 s9, s9, s[sgprStridesD]
+-s_lshl_b32 s14, s9, 1   // num_records
+-s_mul_i32 s8, s8, s[sgprStridesD]
+-s_mul_hi_u32 s9, s8, 2
+-s_lshl_b32 s8, s8, 1
+-s_add_u32 s12, s[sgprAddressD], s8
+-s_addc_u32 s13, s[sgprAddressD+1], s9
+-s_mov_b32 s15, Srd127_96
+-v_and_b32 v192, 63, v[vgprSerial]
+-v_and_b32 v194, 15, v192
+-v_mul_u32_u24 v194, 272, v194
+-v_lshrrev_b32 v193, 4, v192
+-v_lshl_add_u32 v194, v193, 3, v194
+-v_lshrrev_b32 v195, 6, v[vgprSerial]
+-v_lshl_add_u32 v194, v195, 6, v194   // + 64*w bytes
+-v_add_u32 v194, 135168, v194
+-v_lshlrev_b32 v195, 6, v195
+-v_add_u32 v192, v195, v192   // q for k = 0
+-v_lshrrev_b32 v193, 4, v192
+-v_and_b32 v196, 15, v192
+-v_mul_u32_u24 v197, 272, v193
+-v_lshl_add_u32 v197, v196, 4, v197   // LDS read address (k = 0)
+-v_add_u32 v197, 135168, v197
+-v_mul_lo_u32 v195, v193, s[sgprStridesD]
+-s_lshl_b32 s8, s[sgprWorkGroup0], 7
+-v_lshl_add_u32 v195, v196, 3, v195
+-v_add_u32 v195, s8, v195
+-v_lshlrev_b32 v195, 1, v195   // D byte offset (k = 0)
+-s_mul_i32 s9, s[sgprStridesD], 32          // 16 tokens (bytes) per k step
+ v_cvt_pk_bf16_f32 v168, v120, v121
+ v_cvt_pk_bf16_f32 v169, v122, v123
+ ds_write_b64 v194, v[168:169] offset:0

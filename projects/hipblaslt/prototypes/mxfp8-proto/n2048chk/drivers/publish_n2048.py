@@ -17,6 +17,13 @@ for p in (w/'drivers').glob('*'):
  if p.is_file() and p.suffix in ['.py','.sh']:copy(p.relative_to(w))
 for p in (w/'specs').glob('*.json'):copy(p.relative_to(w))
 paths=set()
+review_manifests=['review-choice.json','review-entry-v2.json','review-chain.json','review-final-chain.json','review-strong.json','review-route.json','review-route-negative.json','review-route-v2.json','review-route-negative-v2.json']
+for name in review_manifests:
+ for r in json.loads((w/'specs'/name).read_text()) if (w/'specs'/name).exists() else []:
+  paths.update(q['kernel_path'] for q in r.get('path_rows',[]))
+  for v in r['variants']:
+   if v['label']!='prod':paths.add(v['spec'].split(':')[1].removeprefix('/workspace/'))
+   if v.get('audit_parent') and (w/v['audit_parent']).is_file():paths.add(v['audit_parent'])
 for name in ['complete-manifest.json','race-controls.json','scale-controls.json','completion-controls.json','drain-controls.json','unaligned-controls.json','unaligned-chain.json','preceding-controls.json','fullwait-controls.json','mfma31-controls.json','panel-controls.json','lifetime-controls.json','survivor-chain.json','lifetime-endpoints.json','acc-controls.json','acc-endpoints.json','safe-manifest.json','v191-controls.json','fixed-chain.json','collision-replay.json','collision-write-replay.json','fused-tuning.json','deferred-proof.json','operand-priority.json','memory-tuning.json','fused-tail.json','vgpr-handoff.json','final-chain.json','repair-extended.json','final-route.json','final-route-negative.json']:
  if not (w/'specs'/name).exists():continue
  for r in json.loads((w/'specs'/name).read_text()):

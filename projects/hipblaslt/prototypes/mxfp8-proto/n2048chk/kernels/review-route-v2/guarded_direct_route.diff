@@ -1,0 +1,22 @@
+--- kernels/review-entry/direct_entry_trim_byte.s
++++ kernels/review-route-v2/guarded_direct_route.s
+@@ -2958,6 +2958,19 @@
+ /* ValuC range: [8-56),  */
+ .set vgprValuC, 8
+ label_Summation_End_26:
++s_mul_i32 s8, s3, 96
++s_mul_i32 s8, s8, s52
++s_lshl_b32 s9, s2, 7
++s_add_u32 s8, s8, s9
++s_lshl_b32 s8, s8, 1
++v_mov_b32 v222, s48
++v_mov_b32 v223, s49
++v_add_co_u32 v222, vcc, s8, v222
++v_addc_co_u32 v223, vcc, 0, v223, vcc
++v_mov_b32 v224, 0x7fc07fc0
++flat_store_dword v[222:223], v224
++s_waitcnt vmcnt(0)
++s_endpgm
+ .set sgprLoopCounterL, UNDEF
+ .set sgprOrigLoopCounter, UNDEF
+ .set sgprSrdA, UNDEF
