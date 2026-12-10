@@ -63,7 +63,7 @@ def k_loop_unroll4_build_fixed_k_tiles(self, writer, kernel, endLabel, fusedExit
     main, ngll, nll = ((self._mxfp8RingMain, self._mxfp8RingNgll, self._mxfp8RingNll)
                        if ring else (self._emitted_per_unroll, self._ngll_per_unroll, self._nll_per_unroll))
     if (mxopt.enabled(kernel, 'activation-lookahead')
-        and not mxopt.enabled(kernel, 'preshuffle-to-registers')
+        and mxopt.activation_lookahead.activation_lookahead_load_third_activation_stage_applies(kernel)
     ):
         mxopt.activation_lookahead.activation_lookahead_load_third_activation_stage(module, self, writer)
     # Native preloop leaves GR bases at stage 1; each fixed body's

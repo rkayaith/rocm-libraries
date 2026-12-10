@@ -48,15 +48,18 @@ def aihpblas_5998_preshuffle_build_weight_byte_offset(colBytes, colId, module, r
 
 
 
-def aihpblas_5998_preshuffle_can_reject_incompatible_weight_layout(printRejectionReason, state):
+def aihpblas_5998_preshuffle_validate_dependencies(printRejectionReason, state):
     """Select the reject incompatible weight layout path."""
     return (mxopt.enabled(
         state,
         'AIHPBLAS-5998-preshuffle',
-    ) and (not (not state['ProblemType'].get('SwizzleTensorA', False) and ((state.get('MxDescriptorM', 4096) == 8192 or state.get('MxDescriptorN', 32) == 128) and state['MIWaveGroup'] == [2, 1] and mxopt.enabled(
+    ) and (not (not state['ProblemType'].get('SwizzleTensorA', False) and (mxopt.enabled(
+            state,
+            'activation-lookahead',
+        ) and state['MIWaveGroup'] == [1, 1] or ((state.get('MxDescriptorM', 4096) == 8192 or state.get('MxDescriptorN', 32) == 128) and state['MIWaveGroup'] == [2, 1] and mxopt.enabled(
             state,
             'scale-preload',
-        ))))) and mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_reject_incompatible_weight_layout(
+        )))))) and mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_reject_incompatible_weight_layout(
             printRejectionReason,
             state,
         )

@@ -59,7 +59,9 @@ def kernarg_preload_loads_track_preloaded_requests(acceptedPreloop, em, ki, self
     if em.opType == 'gr' and (preloop or fixed is not None):
         role = em.source.tensor
         tile = em.source.mtIteration + (0 if preloop else fixed)
-        if role == 'B' and fixed is not None and mxopt.enabled(self.kernel, 'activation-lookahead'):
+        if (mxopt.enabled(self.kernel, 'activation-lookahead')
+            and mxopt.activation_lookahead.activation_lookahead_advance_activation_stage_applies(role, fixed)
+        ):
             tile = mxopt.activation_lookahead.activation_lookahead_advance_activation_stage(em, tile)
         half = 0 if role in ('SA','SB') else em.source.tiles.subIterK_start
         for inst in em.instructions:
