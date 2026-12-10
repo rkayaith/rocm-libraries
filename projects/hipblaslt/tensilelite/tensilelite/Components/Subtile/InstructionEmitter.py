@@ -926,7 +926,17 @@ class InstructionEmitter:
                     handler = self._dispatch.get(em.opType)
                     if handler:
                         em.instructions = handler(em, unroll_iter)
+                    if (mxopt.enabled(self.kernel, 'lds-ring')
+                            and mxopt.lds_ring.lds_ring_can_discard_overwrite_barriers(self, em)
+                    ):
+                        mxopt.lds_ring.lds_ring_discard_overwrite_barriers(byId, em)
+                    if (mxopt.enabled(self.kernel, 'lds-ring')
+                    ):
+                        mxopt.lds_ring.lds_ring_track_stage_requests(byId, em, ki, self)
+                    acceptedPreloop=getattr(self,'_mxfp8AcceptedPreloop',False)
+                    if acceptedPreloop and em.opType=='skip':
+                        em.instructions=[]
+
+from ...Components.Subtile import mxopt
 
 from tensilelite.Components.Subtile.mxopt.common import common_has_a_panel
-
-from tensilelite.Components.Subtile import mxopt
