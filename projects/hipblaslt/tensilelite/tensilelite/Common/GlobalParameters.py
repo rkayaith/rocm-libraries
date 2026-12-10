@@ -757,6 +757,7 @@ defaultBenchmarkCommonParameters = [
 
 defaultBenchmarkCommonParameters.append({"Mxfp8GenDescriptorM": [4096]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenDescriptorN": [32]})
+defaultBenchmarkCommonParameters.append({"Mxfp8GenWideStore": [False]})
 defaultBenchmarkCommonParameters.append({"Mxfp8GenLdsRing": [False]})
 
 

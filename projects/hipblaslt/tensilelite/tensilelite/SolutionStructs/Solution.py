@@ -2805,6 +2805,10 @@ class Solution(collections.abc.Mapping):
     dcpAutoSkip=None
   ):
     """Derive, stepping auto's pair ranking past a pair the LDS check refuses."""
+    if state.get("Mxfp8GenWideStore",False):
+      if not (state.get("Mxfp8GenDescriptorN",32)==128 and state.get("Mxfp8GenEpilogueTrim",False)):
+        reject(state,printRejectionReason,"Mxfp8GenWideStore requires exact N128 epilogue trim")
+        return
     if state.get("Mxfp8GenFullUnroll", False) or state.get("Mxfp8GenSpecializedGenerated", False):
       pt = state["ProblemType"]
       if not (tuple(state["ISA"]) == (9, 5, 0) and state["UseSubtileImpl"]

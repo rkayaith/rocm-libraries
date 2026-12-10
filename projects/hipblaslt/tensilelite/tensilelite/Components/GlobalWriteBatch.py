@@ -5537,6 +5537,13 @@ class GlobalWriteBatchWriter:
     VCvtPkF32to16 = VCvtPkF32toFP16 if isFp16 else VCvtPkF32toBF16
     module.addComment1(f"{typeStr} orphan subtile tt0={tt0}: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2")
 
+    if (self.kernel.get("Mxfp8GenWideStore",False)
+        and getattr(self.parentWriter,"_mxfp8FixedStoreOwner",False)
+        and self._fusedFullTileNoGuards()):
+      module.add(self._emitMxfp8WideOrphan([vc(i) for i in range(4)],vPack,vLGDelta,globalOffset,blockIdxN,isGlc,isSlc,isNT))
+      self._epilogScratchFree(tmpInrSgpr)
+      return module
+
     # Build per-lane vaddr:
     #   vaddr = (lane_id & 15) * StrideD1J * bpe   [N-col]
     #         + vLGDelta                            [LG*4 M-rows = LG*8 bytes]
@@ -5701,6 +5708,47 @@ class GlobalWriteBatchWriter:
 
     self._epilogScratchFree(tmpInrSgpr)
     return module
+
+  def _emitMxfp8WideOrphan(self,sources,vPack,vLGDelta,globalOffset,blockN,isGlc,isSlc,isNT):
+    """Native adjacent token-subtile packing; retain the fused NLL store owner."""
+    from rocisa.instruction import SSubU32,SSubBU32,VBfeU32,VLShiftLeftAddU32,SLShiftLeftB32
+    m=Module("Mxfp8 native wide orphan store")
+    writer=self.parentWriter
+    if blockN==0:
+      assert not hasattr(writer,"_mxfp8WidePack")
+      writer._mxfp8WidePack=writer.vgprPool.checkOutAligned(6,4,tag="mxfp8WideOrphanPack")
+    pack=writer._mxfp8WidePack
+    off=2 if blockN%2 else 0
+    m.add(VCvtPkF32toBF16(dst=vgpr(pack+off),src0=sources[0],src1=sources[1]))
+    m.add(VCvtPkF32toBF16(dst=vgpr(pack+off+1),src0=sources[2],src1=sources[3]))
+    if blockN%2==0:return m
+    m.add(VPermlane16SwapB32(dst=vgpr(pack),src=vgpr(pack+2)))
+    m.add(VPermlane16SwapB32(dst=vgpr(pack+1),src=vgpr(pack+3)))
+    addr=pack+4;tmp=pack+5
+    if blockN==1:
+      # Two adjacent token subtiles share one address across both wide stores.
+      m.add(VAndB32(dst=vgpr(addr),src0=15,src1=vgpr("Serial")))
+      m.add(VLShiftLeftB32(dst=vgpr(addr),shiftHex=13,src=vgpr(addr)))
+      m.add(VBfeU32(dst=vgpr(tmp),src0=vgpr("Serial"),src1=4,src2=1))
+      m.add(VLShiftLeftAddU32(dst=vgpr(addr),src0=vgpr(tmp),shiftHex=17,src1=vgpr(addr)))
+      m.add(VBfeU32(dst=vgpr(tmp),src0=vgpr("Serial"),src1=5,src2=1))
+      m.add(VLShiftLeftAddU32(dst=vgpr(addr),src0=vgpr(tmp),shiftHex=4,src1=vgpr(addr)))
+      m.add(VLShiftRightB32(dst=vgpr(tmp),shiftHex=6,src=vgpr("Serial")))
+      m.add(VLShiftLeftAddU32(dst=vgpr(addr),src0=vgpr(tmp),shiftHex=5,src1=vgpr(addr)))
+      with writer.allocTmpSgpr(1,tag="mxfp8WideFeatureWG") as st:
+        m.add(SLShiftLeftB32(dst=sgpr(st.idx),src=sgpr("WorkGroup0"),shiftHex=6))
+        m.add(VAddU32(dst=vgpr(addr),src0=sgpr(st.idx),src1=vgpr(addr)))
+    with writer.allocTmpSgpr(4,alignment=4,tag="mxfp8WideOrphanSrd") as st:
+      m.add(SMovB64(dst=sgpr(st.idx,2),src=sgpr("SrdD",2)))
+      m.add(SMovB64(dst=sgpr(st.idx+2,2),src=sgpr("SrdD+2",2)))
+      m.add(SSubU32(dst=sgpr(st.idx),src0=sgpr(st.idx),src1=131072))
+      m.add(SSubBU32(dst=sgpr(st.idx+1),src0=sgpr(st.idx+1),src1=0))
+      m.add(SNop(0))
+      m.add(BufferStoreB128(src=vgpr(pack,4),vaddr=vgpr(addr),saddr=sgpr(st.idx,4),soffset=0,mubuf=MUBUFModifiers(offen=True,offset12=globalOffset,glc=isGlc,slc=isSlc,nt=isNT)))
+    if blockN==3:
+      writer.vgprPool.checkIn(pack)
+      del writer._mxfp8WidePack
+    return m
 
   def _emitAtomicAdd(self, module: Module):
     # The GSU slices accumulating into one D element run on different CUs, so on
