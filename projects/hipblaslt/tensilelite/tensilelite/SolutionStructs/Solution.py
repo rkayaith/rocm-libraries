@@ -2814,7 +2814,7 @@ class Solution(collections.abc.Mapping):
     pass
     pass
     pass
-    pass
+    if mxopt.lds_ring.lds_ring_validate_dependencies(printRejectionReason, state): return
 
     if state["ProblemType"].get("OutputPeerD", False):
       unmet = Solution.outputPeerDUnmet(state)
@@ -8561,6 +8561,9 @@ class Solution(collections.abc.Mapping):
         reject(state, printRejectionReason, "_WaveTileContiguousA: unsupported read/store layout or padding phase")
         return
 
+    if (mxopt.enabled(state, 'lds-ring')
+    ):
+        ldsNumBytes = mxopt.lds_ring.lds_ring_reserve_five_lds_stages(ldsNumBytes, state)
     state["LdsNumBytes"] = ldsNumBytes
     if state["_SeparateEpilogueLds"]:
       overlap = separateEpilogueLdsOverlap(state, epilogueSize)
