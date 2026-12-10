@@ -5815,7 +5815,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
     if mxopt.enabled(kernel, 'specialized-prologue'): ready = mxopt.specialized_prologue.specialized_prologue_kernelbodysubtile_5820(_lraModule, _lraScaleModule, _lraSwapModule, kernel, module, mxfp8GeneratedAtoms, self)
 
     module.add(self.calculateLoopNumIter(kernel, tensorParametersA, tensorParametersB, self.states.unrollIdx))
-    pass
+    if mxopt.enabled(kernel, 'kernarg-preload-loads') and (not mxopt.enabled(kernel, 'lds-ring')): mxopt.kernarg_preload_loads.kernarg_preload_loads_kernelbodysubtile_5838(module, ready)
 
     # Apply StreamK K-offset to TDM global addresses.
     # calculateLoopNumIter sets StreamKLocalStart; offset Address{A,B} so

@@ -971,12 +971,12 @@ class InstructionEmitter:
                     pass
                     pass
                     if mxopt.enabled(self.kernel, 'lds-ring') and getattr(self, '_mxfp8WholeK', False) and (not getattr(self, '_mxfp8Preloop', False)) and (em.opType == 'sync'): mxopt.lds_ring.lds_ring_populate_1052(byId, em)
-                    if mxopt.enabled(self.kernel, 'lds-ring'): mxopt.lds_ring.lds_ring_populate_1060(byId, em, ki, self)
-                    pass
+                    if mxopt.enabled(self.kernel, 'lds-ring') and (not mxopt.enabled(self.kernel, 'kernarg-preload-loads')): mxopt.lds_ring.lds_ring_populate_1060(byId, em, ki, self)
+                    if mxopt.enabled(self.kernel, 'kernarg-preload-loads') and getattr(self, '_mxfp8FixedTile', None) is not None and (ki == 0): mxopt.kernarg_preload_loads.kernarg_preload_loads_populate_1083(byId, em)
                     acceptedPreloop=getattr(self,'_mxfp8AcceptedPreloop',False)
                     if acceptedPreloop and em.opType=='skip':
                         em.instructions=[]
                     pass
-                    pass
+                    if mxopt.enabled(self.kernel, 'kernarg-preload-loads'): mxopt.kernarg_preload_loads.kernarg_preload_loads_populate_1095(acceptedPreloop, em, ki, self)
 
 from ...Components.Subtile import mxopt

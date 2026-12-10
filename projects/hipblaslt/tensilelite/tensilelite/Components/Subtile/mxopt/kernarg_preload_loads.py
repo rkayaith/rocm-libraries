@@ -1,0 +1,234 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
+"""Native kernarg-preload-loads emission hooks."""
+from tensilelite.Components.Subtile import mxopt
+
+from rocisa.code import Module, Label
+from rocisa.container import sgpr, vgpr, mgpr, MUBUFModifiers
+from rocisa.instruction import (SMovB32, SMulI32, SAddU32, SAddCU32, SNop,
+    VAndB32, VAddU32, VLShiftLeftB32, VLShiftRightB32, VMulLOU32,
+    VReadfirstlaneB32, BufferLoadB128, SCmpEQU32, SCBranchSCC0, SBranch, SWaitCnt)
+def kernarg_preload_loads_kernelbodysubtile_5838(module, ready):
+    module.add(ready)
+
+def kernarg_preload_loads_defineandresources_4020(module, self):
+    module.add(self.defineSgpr('Mxfp8EarlyA', 1))
+
+def kernarg_preload_loads_defineandresources_4139(moduleArgs):
+    from tensilelite.KernelWriterAssembly import SMovB32, sgpr
+    moduleArgs.add(SMovB32(dst=sgpr('Mxfp8EarlyA'),src=0))
+
+def kernarg_preload_loads_computepostloopfusedstore_20765(module, self):
+    from tensilelite.KernelWriterAssembly import Label, Module, SCBranchSCC1, SCmpEQU32, sgpr
+    accepted=Label(self.labels.getNameInc('Mxfp8EntryEligibilityReady'),'')
+    guarded=Module('native entry eligibility reuse')
+    guarded.add(SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1))
+    guarded.add(SCBranchSCC1(labelName=accepted.getLabelName()))
+    guarded.add(module)
+    guarded.add(accepted)
+    return guarded
+
+def kernarg_preload_loads_assignderivedparameters_2869(printRejectionReason, state):
+    from tensilelite.SolutionStructs.Solution import reject
+    reject(state, printRejectionReason, "kernarg-preload-loads requires native preload entry and whole-K ring")
+    return True
+
+def kernarg_preload_loads_emitgeneratedprologue_232(module):
+    from rocisa.instruction import SMovB32, SWaitCnt
+    from rocisa.container import sgpr
+    module.add(SWaitCnt(vlcnt=0))
+    module.add(SMovB32(dst=sgpr('Mxfp8EarlyA'),src=0))
+
+def kernarg_preload_loads_emitgeneratedprologue_77(kernel, module, n128, rawWg, writer):
+    from rocisa.instruction import VMovB32
+    from rocisa.container import vgpr
+    from tensilelite.Components.Subtile.mxopt.kernarg_preload_loads import kernarg_preload_loads_emit_early_weights
+    module.add(VMovB32(dst=vgpr('Serial'),src=vgpr(0)))
+    module.add(kernarg_preload_loads_emit_early_weights(writer,kernel,writer.sgprs['WorkGroup0'] if n128 else rawWg))
+
+def kernarg_preload_loads_populate_1083(byId, em):
+    if em.opType=='wait_gr' or em.opType=='sync' and byId.get(em.before) is not None and byId[em.before].opType=='wait_gr':
+        em.instructions=[]
+
+def kernarg_preload_loads_populate_1095(acceptedPreloop, em, ki, self):
+    from tensilelite.Components.Subtile.InstructionEmitter import SWaitCnt
+    from tensilelite.Components.Subtile.mxopt.common import common_has_a_panel
+    from rocisa.instruction import BufferLoadB128, SBranch
+    fixed = getattr(self,'_mxfp8FixedTile',None)
+    preloop = getattr(self,'_mxfp8Preloop',False)
+    if em.opType == 'gr' and (preloop or fixed is not None):
+        role = em.source.tensor
+        tile = em.source.mtIteration + (0 if preloop else fixed)
+        if role == 'B' and fixed is not None and mxopt.enabled(self.kernel, 'activation-lookahead'): tile = mxopt.activation_lookahead.activation_lookahead_populate_1102(em, tile)
+        half = 0 if role in ('SA','SB') else em.source.tiles.subIterK_start
+        for inst in em.instructions:
+            if isinstance(inst,BufferLoadB128):
+                self.writer._mxfp8Requests[id(inst)] = (inst,(role,tile,half))
+        if preloop and role == 'B' and mxopt.enabled(self.kernel, 'entry-fill'): mxopt.entry_fill.entry_fill_populate_1110(em, self, tile)
+        from tensilelite.Components.Subtile.mxopt.common import common_early_weight_count
+        if role == 'A' and tile < common_early_weight_count(self.kernel) or (mxopt.enabled(self.kernel, 'scale-preload') and role in ('SA', 'SB')) or (role == 'SA' and common_has_a_panel(self.kernel)) or (mxopt.enabled(self.kernel, 'entry-fill') and role == 'B' and preloop and (tile < 2)): mxopt.kernarg_preload_loads.kernarg_preload_loads_skip_loaded_requests(acceptedPreloop, em, fixed, self)
+    if em.opType == 'wait_gr' and (preloop or fixed is not None):
+        # Native PLR1 reads the current tile's high half in slot 0,
+        # then the next tile's low half in slot 1. Cross-half
+        # prefetch also consumes the next tile's high half.
+        target = ((0,1) if preloop else
+                  (fixed,1) if ki==0 else
+                  (fixed+1,1))
+        for inst in em.instructions:
+            if isinstance(inst,SWaitCnt):
+                self.writer._mxfp8WaitTargets[id(inst)] = (inst,target)
+
+def kernarg_preload_loads_emitpreloopphase_7654(writer):
+    writer._mxfp8AcceptedIssued=list(writer._mxfp8Issued)
+
+def kernarg_preload_loads_emitpreloopphase_7688(done, module):
+    module.add(done)
+
+def kernarg_preload_loads_emitpreloopphase_7427(preloop_emitted, self, writer):
+    from tensilelite.Components.Subtile.mxopt.common import common_copy_requests
+    common_copy_requests(writer,self._preloop_emitted,preloop_emitted)
+
+def kernarg_preload_loads_emitloop_5665(label, module, writer):
+    from tensilelite.Components.Subtile.mxopt.kernarg_preload_loads import kernarg_preload_loads_recount_early_waits
+    if label in ('PRELOOP','MXFP8_ACCEPTED_PRELOOP'):
+        writer._mxfp8Issued = list(writer._mxfp8PreloadedRequests)
+    if label in ('PRELOOP','MXFP8_ACCEPTED_PRELOOP') or label.startswith('MXFP8_FIXED'):
+        module = kernarg_preload_loads_recount_early_waits(writer,module,accepted=label.startswith("MXFP8_"))
+    return module
+
+def kernarg_preload_loads_populate_instructions_8422(emitter, self, writer):
+    from tensilelite.Components.Subtile.LogicalScheduler import copy
+    self._mxfp8AcceptedPreloop=copy.deepcopy(self._preloop_emitted)
+    emitter._mxfp8AcceptedPreloop=True
+    emitter._mxfp8WholeK=True
+    writer._mxfp8FixedStoreOwner=True
+    emitter.populate(self._mxfp8AcceptedPreloop,unroll_iter=0)
+    writer._mxfp8FixedStoreOwner=False
+    emitter._mxfp8AcceptedPreloop=False
+    emitter._mxfp8WholeK=False
+
+def kernarg_preload_loads_emitpreloopphase_7660(Label, Module, SBranch, SCmpEQU32, kernel, module, self, sgpr, writer):
+    from tensilelite.Components.Subtile.LogicalScheduler import copy
+    ordinary=Label(writer.labels.getNameInc('Mxfp8OrdinaryPreloop'),'')
+    done=Label(writer.labels.getNameInc('Mxfp8PreloopReady'),'')
+    accepted=Module('native accepted preloop')
+    from rocisa.instruction import SCBranchSCC0
+    accepted.add(SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1))
+    accepted.add(SCBranchSCC0(labelName=ordinary.getLabelName()))
+    accepted.add(SCmpEQU32(src0=sgpr('LoopCounterL'),src1=5))
+    accepted.add(SCBranchSCC0(labelName=ordinary.getLabelName()))
+    exact=copy.deepcopy(self._mxfp8AcceptedPreloop)
+    from tensilelite.Components.Subtile.mxopt.common import common_copy_requests
+    common_copy_requests(writer,self._mxfp8AcceptedPreloop,exact)
+    accepted.add(self._emitLoop(writer,kernel,'MXFP8_ACCEPTED_PRELOOP',exact,schedule=False))
+    accepted.add(SBranch(labelName=done.getLabelName()))
+    accepted.add(ordinary)
+    accepted.add(module)
+    module=accepted
+    return done, module
+
+def kernarg_preload_loads_emitpreloopphase_7621(self, writer):
+    from tensilelite.Components.Subtile.LogicalScheduler import copy
+    exact=copy.deepcopy(self._mxfp8AcceptedPreloop)
+    from tensilelite.Components.Subtile.mxopt.common import common_copy_requests
+    common_copy_requests(writer,self._mxfp8AcceptedPreloop,exact)
+    return exact
+
+def kernarg_preload_loads_emit_early_weights(writer, kernel, rawWg):
+    if mxopt.enabled(kernel, 'preshuffle-to-registers'): return mxopt.preshuffle_to_registers.preshuffle_to_registers_emitearlyweights_12(kernel, rawWg, writer)
+    from tensilelite.Components.Subtile.mxopt.common import common_lds_offset, common_stage_stride
+    module = Module('Mxfp8 native precomputed early A')
+    writer._mxfp8PreloadedRequests = []
+    shuffled=mxopt.enabled(kernel, "AIHPBLAS-5998-preshuffle")
+    from rocisa.instruction import (VBfeU32,VXorB32,VLShiftLeftAddU32,
+        VMulU32U24,SLShiftLeftB32)
+    with writer.allocTmpSgpr(6,alignment=4,tag='mxfp8EarlyAResource') as st:
+        srd,wave,tmp=st.idx,st.idx+4,st.idx+5
+        v=writer.vgprPool.checkOut(7,tag='mxfp8EarlyAPrecomputedGeometry')
+        addr0,addr1,lane,col,row,bit,rot=range(v,v+7)
+        module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(rawWg),src1=kernel['MacroTile0']*1280))
+        module.add(SAddU32(dst=sgpr(srd),src0=sgpr(writer.sgprs['AddressA']),src1=sgpr(tmp)))
+        module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
+        module.add(SMovB32(dst=sgpr(srd+2),src=kernel['MacroTile0']*1280))
+        module.add(SMovB32(dst=sgpr(srd+3),src='Srd127_96'))
+        module.add(VAndB32(dst=vgpr(lane),src0=63,src1=vgpr('Serial')))
+        module.add(VAndB32(dst=vgpr(col),src0=7,src1=vgpr(lane)))
+        module.add(VBfeU32(dst=vgpr(bit),src0=vgpr(lane),src1=4,src2=1))
+        module.add(VLShiftLeftB32(dst=vgpr(bit),shiftHex=2,src=vgpr(bit)))
+        module.add(VXorB32(dst=vgpr(col),src0=vgpr(col),src1=vgpr(bit)))
+        module.add(VLShiftRightB32(dst=vgpr(row),shiftHex=3,src=vgpr(lane)))
+        module.add(VLShiftRightB32(dst=vgpr(bit),shiftHex=6,src=vgpr('Serial')))
+        module.add(SNop(waitState=1,comment='native wave to scalar spacing'))
+        module.add(VReadfirstlaneB32(dst=sgpr(wave),src=vgpr(bit)))
+        module.add(SLShiftLeftB32(dst=sgpr(wave),shiftHex=11,src=sgpr(wave)))
+        module.add(VLShiftLeftAddU32(dst=vgpr(row),src0=vgpr(bit),shiftHex=4,src1=vgpr(row)))
+        module.add(VMulU32U24(dst=vgpr(row),src0=16 if shuffled else 1280,src1=vgpr(row)))
+        if shuffled and (kernel.get('MxDescriptorM',4096)==8192 or kernel.get('MxDescriptorN',32)==128):
+            module.add(VMulU32U24(dst=vgpr(bit),src0=20224,src1=vgpr(bit)))
+            module.add(VAddU32(dst=vgpr(row),src0=vgpr(row),src1=vgpr(bit)))
+        module.add(VLShiftLeftAddU32(dst=vgpr(addr0),src0=vgpr(col),shiftHex=8 if shuffled else 4,src1=vgpr(row)))
+        module.add(VAndB32(dst=vgpr(bit),src0=4,src1=vgpr(col)))
+        module.add(VAndB32(dst=vgpr(rot),src0=3,src1=vgpr(col)))
+        module.add(VAddU32(dst=vgpr(rot),src0=2,src1=vgpr(rot)))
+        module.add(VAndB32(dst=vgpr(rot),src0=3,src1=vgpr(rot)))
+        module.add(VAddU32(dst=vgpr(rot),src0=vgpr(rot),src1=vgpr(bit)))
+        module.add(VAddU32(dst=vgpr(row),src0=128 if shuffled else 10240,src1=vgpr(row)))
+        module.add(VLShiftLeftAddU32(dst=vgpr(addr1),src0=vgpr(rot),shiftHex=8 if shuffled else 4,src1=vgpr(row)))
+        for tile in range(3):
+            module.add(SMovB32(dst=sgpr(tmp),src=tile*(4096 if shuffled else 256)))
+            for read,addr in enumerate((addr0,addr1)):
+                for half in range(2):
+                    module.add(SAddU32(dst=mgpr(0),src0=sgpr(wave),src1=common_lds_offset(writer,'A')+tile*common_stage_stride(writer,'A')+read*1024+half*(kernel['MacroTile0']*128-(2048 if shuffled else 128))))
+                    module.add(SNop(waitState=0))
+                    module.add(BufferLoadB128(dst=None,vaddr=vgpr(addr),saddr=sgpr(srd,4),soffset=sgpr(tmp),
+                        mubuf=MUBUFModifiers(offen=True,lds=True,nt=True,offset12=half*(2048 if shuffled else 128))))
+                    writer._mxfp8PreloadedRequests.append(('A',tile,half))
+        writer.vgprPool.checkIn(v)
+    module.add(SMovB32(dst=sgpr('Mxfp8EarlyA'),src=1))
+    return module
+
+def kernarg_preload_loads_recount_early_waits(writer, module, accepted=False):
+    """Recount accepted-path VMEM using the emitter's exact request identities."""
+    from tensilelite.Components.Subtile.mxopt.common import common_early_weight_count
+    from tensilelite.Components.Subtile.mxopt.common import common_has_a_panel
+    out = []
+    for inst in module.flatitems():
+        record = writer._mxfp8Requests.get(id(inst))
+        request = record[1] if record else None
+        if request and not (request[0] == 'A' and request[1] < common_early_weight_count(writer.states.kernel) and not (mxopt.enabled(writer.states.kernel, "prefetch-lookahead") and request[1]==4) or mxopt.enabled(writer.states.kernel, "scale-preload") and request[0] in ('SA','SB') or request[0]=='SA' and common_has_a_panel(writer.states.kernel) or mxopt.enabled(writer.states.kernel, "entry-fill") and request[0]=='B' and request[1]<2):
+            writer._mxfp8Issued.append(request)
+        record = writer._mxfp8WaitTargets.get(id(inst))
+        target = record[1] if record else None
+        if target is not None:
+            last = max((i for i,q in enumerate(writer._mxfp8Issued)
+                        if q[1] < target[0] or q[1] == target[0] and q[2] <= target[1]),default=-1)
+            cnt = min(63,len(writer._mxfp8Issued)-last-1)
+            if accepted:
+                out.append(SWaitCnt(vlcnt=cnt,comment='native accepted request recount'))
+                continue
+            ordinary = Label(writer.labels.getNameInc('Mxfp8OrdinaryWait'), '')
+            done = Label(writer.labels.getNameInc('Mxfp8EarlyWaitDone'), '')
+            out.extend([SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1),
+                        SCBranchSCC0(labelName=ordinary.getLabelName()),
+                        SWaitCnt(vlcnt=cnt,comment='native early-A request recount'),
+                        SBranch(labelName=done.getLabelName()),ordinary,inst,done])
+        else:
+            out.append(inst)
+    module.setItems(out)
+    return module
+
+
+from .common import common_copy_requests, common_lds_offset, common_stage_stride
+
+from .common import common_has_a_panel, common_early_weight_count
+
+def kernarg_preload_loads_skip_loaded_requests(acceptedPreloop, em, fixed, self):
+    from tensilelite.Components.Subtile.InstructionEmitter import Label, SCBranchSCC1, SCmpEQU32, sgpr
+    if fixed is not None or acceptedPreloop:
+        # The fixed owner is admitted only after the
+        # specialized entry's early-A predicate.
+        em.instructions = []
+    else:
+        skip = Label(self.writer.labels.getNameInc('Mxfp8EarlyAConsumed'), '')
+        em.instructions = [SCmpEQU32(src0=sgpr('Mxfp8EarlyA'),src1=1),
+            SCBranchSCC1(labelName=skip.getLabelName()),*em.instructions,skip]

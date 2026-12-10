@@ -4012,7 +4012,7 @@ class KernelWriterAssembly(KernelWriter):
     pass
     pass
     pass
-    pass
+    if mxopt.enabled(kernel, 'kernarg-preload-loads'): mxopt.kernarg_preload_loads.kernarg_preload_loads_defineandresources_4020(module, self)
     if mxopt.enabled(kernel, 'lds-ring'): mxopt.lds_ring.lds_ring_defineandresources_4022(self)
 
     tPM = tPA["tpsMetadata"] if tPA["is_sparse"] else tPB["tpsMetadata"]
@@ -4129,7 +4129,7 @@ class KernelWriterAssembly(KernelWriter):
           for i in range(64 - total_inst_dwords):
             moduleArgs.add(SNop(waitState=0, comment=""))
         moduleArgs.add(Label("Preload_Offset_Start", ""))
-        pass
+        if mxopt.enabled(kernel, 'kernarg-preload-loads'): mxopt.kernarg_preload_loads.kernarg_preload_loads_defineandresources_4139(moduleArgs)
         if mxopt.enabled(kernel, 'specialized-prologue') and mxopt.variant(kernel, 'specialized-prologue') != 'geometry': mxopt.specialized_prologue.specialized_prologue_defineandresources_4141(moduleArgs, self)
 
         # Common args preload
@@ -20719,7 +20719,7 @@ class KernelWriterAssembly(KernelWriter):
                                                       ContinuousRegister(divTmp.idx, 4), 0))
         module.add(SCmpLtU32(src0=sgpr(wgSgpr), src1=sgpr(off), comment="full-tile in %s ?" % dimName))
         module.add(SCSelectB32(dst=sgpr(flag), src0=sgpr(flag), src1=0, comment="partial %s tile -> not fused" % dimName))
-    pass
+    if mxopt.enabled(kernel, 'kernarg-preload-loads') and (mxopt.enabled(kernel, 'specialized-prologue') and mxopt.variant(kernel, 'specialized-prologue') != 'geometry'): return mxopt.kernarg_preload_loads.kernarg_preload_loads_computepostloopfusedstore_20765(module, self)
     return module
 
   ##############################################################################

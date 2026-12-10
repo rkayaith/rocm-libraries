@@ -5653,8 +5653,8 @@ class LogicalScheduler:
             scaleInfo = self._emitter.tileInfoMap
             checkScaleFixOrder(module, {scaleInfo[t].scalePermSelVgpr for t in self.config.scaleGroupReadTensors},
                                "%s: %s" % (writer.states.kernelName, label))
-        if (mxopt.enabled(kernel, 'lds-ring')) and (label == 'MXFP8_ACCEPTED_PRELOOP' or label.startswith('MXFP8_FIXED')): module = mxopt.lds_ring.lds_ring_emitloop_5661(label, module, writer)
-        pass
+        if mxopt.enabled(kernel, 'lds-ring') and (not mxopt.enabled(kernel, 'kernarg-preload-loads')) and (label == 'MXFP8_ACCEPTED_PRELOOP' or label.startswith('MXFP8_FIXED')): module = mxopt.lds_ring.lds_ring_emitloop_5661(label, module, writer)
+        if mxopt.enabled(kernel, 'kernarg-preload-loads'): module = mxopt.kernarg_preload_loads.kernarg_preload_loads_emitloop_5665(label, module, writer)
         return module
 
     def _emit_pgr2_tail_lw_align(self, kernel):
@@ -7398,7 +7398,7 @@ class LogicalScheduler:
         # Operate on a copy so self._preloop_emitted (read by PAP and per-unroll copies)
         # stays untouched.
         preloop_emitted = copy.deepcopy(self._preloop_emitted)
-        pass
+        if mxopt.enabled(kernel, 'kernarg-preload-loads'): mxopt.kernarg_preload_loads.kernarg_preload_loads_emitpreloopphase_7427(preloop_emitted, self, writer)
 
         # ── Instruction-level filler interleave (clustered preloop) ────────────
         # Single-DU only: rewrite the fast-path preloop into clusters with
@@ -7583,12 +7583,12 @@ class LogicalScheduler:
                                                         Label("SkipToNLL", ""))]))
 
         if mxopt.enabled(kernel, 'lds-ring'): done, module = mxopt.lds_ring.lds_ring_emitpreloopphase_7613(Label, Module, SBranch, kernel, module, self, writer)
-        pass
+        elif mxopt.enabled(kernel, 'kernarg-preload-loads'): done, module = mxopt.kernarg_preload_loads.kernarg_preload_loads_emitpreloopphase_7660(Label, Module, SBranch, SCmpEQU32, kernel, module, self, sgpr, writer)
         module.add(self._emitLoop(writer, kernel, "PRELOOP",
                                   preloop_emitted, schedule=False))
-        if (mxopt.enabled(kernel, 'lds-ring')) and (False): mxopt.lds_ring.lds_ring_emitpreloopphase_7681(writer)
+        if mxopt.enabled(kernel, 'lds-ring') and mxopt.enabled(kernel, 'kernarg-preload-loads'): mxopt.lds_ring.lds_ring_emitpreloopphase_7681(writer)
         if mxopt.enabled(kernel, 'lds-ring'): mxopt.lds_ring.lds_ring_emitpreloopphase_7685(SBranch, done, module, writer)
-        pass
+        elif mxopt.enabled(kernel, 'kernarg-preload-loads'): mxopt.kernarg_preload_loads.kernarg_preload_loads_emitpreloopphase_7688(done, module)
         return module
 
     def _emitMainloopPhase(self, writer, kernel, plsin, isGfx1250, exitLabels):
@@ -8219,7 +8219,7 @@ class LogicalScheduler:
 
         writer._mxfp8NativeEntryB={}
         emitter._mxfp8Preloop = True
-        pass
+        if mxopt.enabled(kernel, 'kernarg-preload-loads'): mxopt.kernarg_preload_loads.kernarg_preload_loads_populate_instructions_8422(emitter, self, writer)
         writer._mxfp8NativeEntryB={}
         emitter.populate(self._preloop_emitted, unroll_iter=0)
         emitter._mxfp8Preloop = False
