@@ -339,9 +339,9 @@ class InstructionEmitter:
                 vdst = next(iter(vgprTilesScale[tile_map[groupKey]]))
                 if mxSubtileCompact(self.kernel, tc):
                     assert dsOffset == 0, "compact scale prototype supports one scale group per wave"
-                    if self.kernel.get('Mxfp8GenAlignedScaleHoist',False) and getattr(self,'_mxfp8FixedTile',None) is not None:
+                    if self.kernel.get('Mxfp8GenAlignedScaleHoist',False) and (getattr(self,'_mxfp8FixedTile',None) is not None or getattr(self,'_mxfp8AcceptedPreloop',False)):
                         from rocisa.instruction import DSLoadB64
-                        tile=self._mxfp8FixedTile+placement.mtIteration
+                        tile=(getattr(self,'_mxfp8FixedTile',None) or 0)+placement.mtIteration
                         module.add(DSLoadB64(dst=vgpr(vdst,2),src=vgpr(self.writer._mxfp8ScaleAddress),ds=DSModifiers(offset=tile*8),comment='hoisted aligned compact K-half pair'))
                     elif self.kernel.get('Mxfp8GenCompactScales',False):
                         # Keep aligned dword scale groups. Byte selection occurs
