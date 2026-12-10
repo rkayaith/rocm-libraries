@@ -1760,7 +1760,7 @@ def emitSingleBufferLoad(tileInfo, kernel, sId0, sId1, writer=None, ldsStage=Non
     else:
       if ldsStage is not None:
         from tensilelite.Components.Subtile.mxopt.common import common_lds_offset, common_stage_stride
-        assert (tc == 'B') and (False)
+        assert tc == 'B' and mxopt.enabled(kernel, "preshuffle-to-registers")
         if kernel.get('MxDescriptorM',4096)==8192 or kernel.get('MxDescriptorN',32)==128:
           module.add(SAddU32(dst=mgpr(0),src0=sgpr(WriteBaseAddr),src1=ldsStage*common_stage_stride(writer,tc)+m0Offset-offsetK))
         else:

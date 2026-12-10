@@ -2815,7 +2815,7 @@ class Solution(collections.abc.Mapping):
     pass
     pass
     pass
-    pass
+    if (mxopt.enabled(state, 'preshuffle-to-registers') and (not mxopt.enabled(state, 'AIHPBLAS-5998-preshuffle'))) and mxopt.preshuffle_to_registers.preshuffle_to_registers_assignderivedparameters_2854(printRejectionReason, state): return
     if ((mxopt.enabled(state, 'AIHPBLAS-5998-preshuffle')) and (not ((not state['ProblemType'].get('SwizzleTensorA', False)) and ((state.get('MxDescriptorM', 4096) == 8192 or state.get('MxDescriptorN', 32) == 128) and state['MIWaveGroup'] == [2, 1] and mxopt.enabled(state, 'scale-preload'))))) and (mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_assignderivedparameters_2857(printRejectionReason, state)): return
     pass
     if (mxopt.enabled(state, 'scale-preload') and (not mxopt.enabled(state, 'AIHPBLAS-5999-compact-scales'))) and mxopt.scale_preload.scale_preload_assignderivedparameters_2863(printRejectionReason, state): return

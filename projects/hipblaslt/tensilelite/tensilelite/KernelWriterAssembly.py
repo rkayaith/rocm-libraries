@@ -4010,8 +4010,8 @@ class KernelWriterAssembly(KernelWriter):
     moduleRegInit = Module("Init regs")
     pass
     pass
-    pass
-    pass
+    if mxopt.enabled(kernel, 'preshuffle-to-registers'): mxopt.preshuffle_to_registers.preshuffle_to_registers_defineandresources_4016(self)
+    if mxopt.enabled(kernel, 'preshuffle-to-registers'): mxopt.preshuffle_to_registers.preshuffle_to_registers_defineandresources_4018(self)
     if mxopt.enabled(kernel, 'kernarg-preload-loads'): mxopt.kernarg_preload_loads.kernarg_preload_loads_defineandresources_4020(module, self)
     if mxopt.enabled(kernel, 'lds-ring'): mxopt.lds_ring.lds_ring_defineandresources_4022(self)
 
@@ -20752,7 +20752,7 @@ class KernelWriterAssembly(KernelWriter):
     site keeps the default short branches (its targetLabel is adjacent).
     """
     module = Module("FusedStoreGuard")
-    pass
+    if mxopt.enabled(kernel, 'preshuffle-to-registers') and (mxopt.enabled(kernel, 'specialized-prologue') and mxopt.variant(kernel, 'specialized-prologue') != 'geometry') and getattr(self, '_mxfp8FixedStoreOwner', False): return mxopt.preshuffle_to_registers.preshuffle_to_registers_emitfusedstoreguard_20806(module)
     depthU = kernel["DepthU"]
     assert (depthU & (depthU - 1)) == 0, \
       "PostLoopStoreInNll assumes DepthU is a power of two"

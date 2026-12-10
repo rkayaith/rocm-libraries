@@ -189,7 +189,7 @@ class InstructionEmitter:
             groupA = (a // self.config.lrA.mn) * self.config.lrA.mn
             groupB = (b // self.config.lrB.mn) * self.config.lrB.mn
             aTile = self.vgprTilesA[tile_maps['A'][groupA]]
-            pass
+            if mxopt.enabled(self.kernel, 'preshuffle-to-registers') and getattr(self, '_mxfp8FixedTile', None) is not None: aTile = mxopt.preshuffle_to_registers.preshuffle_to_registers_emit_mfma_192(self, subIterK)
             bTile = self.vgprTilesB[tile_maps['B'][groupB]]
             pass
             dTile = self.dtileInfo.vgprTiles[a + b * self.dtileInfo.localMMATileGrid[0]]
@@ -248,7 +248,7 @@ class InstructionEmitter:
         """Emit LR (ds_read) instructions from LRPlacement."""
         module = Module()
         tensor = placement.tensor
-        if (tensor == 'A') and (False): return mxopt.preshuffle_to_registers.preshuffle_to_registers_emit_lr_257()
+        if tensor == 'A' and mxopt.enabled(self.kernel, 'preshuffle-to-registers') and (getattr(self, '_mxfp8FixedTile', None) is not None): return mxopt.preshuffle_to_registers.preshuffle_to_registers_emit_lr_257()
         tile_map = placement.vgpr_tile_map[unroll_iter] if placement.vgpr_tile_map else {}
 
         if tensor in ('A', 'B'):
@@ -395,7 +395,7 @@ class InstructionEmitter:
         """Emit GR (buffer_load) instructions from GRPlacement."""
         module = Module()
         tensor = placement.tensor
-        if (tensor == 'A') and (False): return mxopt.preshuffle_to_registers.preshuffle_to_registers_emit_gr_432(placement, self)
+        if tensor == 'A' and mxopt.enabled(self.kernel, 'preshuffle-to-registers') and (getattr(self, '_mxfp8FixedTile', None) is not None): return mxopt.preshuffle_to_registers.preshuffle_to_registers_emit_gr_432(placement, self)
         if tensor in ('A', 'B'):
             ti = self.tileInfoMap[tensor]
             grGran = self.config.grA if tensor == 'A' else self.config.grB
@@ -405,7 +405,7 @@ class InstructionEmitter:
                 for k in range(placement.tiles.subIterK_start, placement.tiles.subIterK_end, grGran.k):
                     subtileK = (k - uid_k_base) // subtileShapeK
                     stage=None
-                    if (tensor == 'B') and (False): stage = mxopt.preshuffle_to_registers.preshuffle_to_registers_emit_gr_444(placement, self)
+                    if tensor == 'B' and mxopt.enabled(self.kernel, 'preshuffle-to-registers'): stage = mxopt.preshuffle_to_registers.preshuffle_to_registers_emit_gr_444(placement, self)
                     module.add(emitSingleBufferLoad(ti, self.kernel, tileId, subtileK,
                                                     writer=self.writer, ldsStage=stage))
         elif tensor in ('SA', 'SB'):
@@ -513,7 +513,7 @@ class InstructionEmitter:
     def emit_lr_inc(self, source, unroll_iter=0):
         """Emit localReadLDSBufferSwap for a single tensor."""
         tensor = source.tensor
-        if (tensor == 'A') and (False): return mxopt.preshuffle_to_registers.preshuffle_to_registers_emit_lr_inc_565()
+        if tensor == 'A' and mxopt.enabled(self.kernel, 'preshuffle-to-registers') and (getattr(self, '_mxfp8FixedTile', None) is not None): return mxopt.preshuffle_to_registers.preshuffle_to_registers_emit_lr_inc_565()
         tc = {'A': 'A', 'B': 'B', 'SA': 'MXSA', 'SB': 'MXSB'}.get(tensor, tensor)
         module = Module()
         # Dual-period MXFP8: the scale LDS double-buffer is driven on the 256-K
@@ -558,10 +558,11 @@ class InstructionEmitter:
                                             getattr(source, 'tightenLimit', False)))
         if getattr(self, '_mxfp8WholeK', False):
             from tensilelite.Components.Subtile.mxopt.common import common_stage_stride
-            module.add(SAddU32(dst=sgpr('LocalWriteBaseAddr'+tc),
-                              src0=sgpr('LocalWriteBaseAddr'+tc),
-                              src1=common_stage_stride(self.writer, tc),
-                              comment='whole-K native GR stage advance'))
+            if not (mxopt.enabled(self.kernel, "preshuffle-to-registers") and (tensor=='B' or tensor=='A' and getattr(self,'_mxfp8FixedTile',None) is not None)):
+                module.add(SAddU32(dst=sgpr('LocalWriteBaseAddr'+tc),
+                                  src0=sgpr('LocalWriteBaseAddr'+tc),
+                                  src1=common_stage_stride(self.writer, tc),
+                                  comment='whole-K native GR stage advance'))
         else:
             module.add(globalReadLDSBufferSwap(tc, self.writer, self.kernel))
         return list(module.flatitems())
@@ -978,7 +979,7 @@ class InstructionEmitter:
                     acceptedPreloop=getattr(self,'_mxfp8AcceptedPreloop',False)
                     if acceptedPreloop and em.opType=='skip':
                         em.instructions=[]
-                    pass
+                    if (mxopt.enabled(self.kernel, 'preshuffle-to-registers') and getattr(self, '_mxfp8Preloop', False) and (em.opType == 'lr') and (em.source.tensor == 'A')) and mxopt.preshuffle_to_registers.preshuffle_to_registers_skip_preloop_lr(self, em, acceptedPreloop): continue
                     if mxopt.enabled(self.kernel, 'kernarg-preload-loads'): mxopt.kernarg_preload_loads.kernarg_preload_loads_populate_1095(acceptedPreloop, em, ki, self)
 
 from ...Components.Subtile import mxopt
