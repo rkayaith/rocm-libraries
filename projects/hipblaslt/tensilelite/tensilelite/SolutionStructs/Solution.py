@@ -2806,7 +2806,7 @@ class Solution(collections.abc.Mapping):
     if mxopt_error:
       reject(state, printRejectionReason, mxopt_error)
       return
-    pass
+    if (mxopt.enabled(state, 'wide-output-store')) and mxopt.wide_output_store.wide_output_store_assignderivedparameters_2808(printRejectionReason, state): return
     if (mxopt.enabled(state, 'k-loop-unroll4') or mxopt.enabled(state, 'specialized-prologue')) and mxopt.common.common_assignderivedparameters_2812(printRejectionReason, state): return
     if (mxopt.enabled(state, 'entry-fill') and (not mxopt.enabled(state, 'specialized-epilogue'))) and mxopt.entry_fill.entry_fill_assignderivedparameters_2833(printRejectionReason, state): return
     if (mxopt.enabled(state, 'prefetch-lookahead') and (not mxopt.enabled(state, 'entry-fill'))) and mxopt.prefetch_lookahead.prefetch_lookahead_assignderivedparameters_2836(printRejectionReason, state): return
