@@ -354,3 +354,11 @@ def common_advance_global_read_stage(self, tensor, tc, module):
 
 def common_has_fixed_stage(emitter):
     return getattr(emitter, "_mxfp8WholeK", False)
+
+
+def common_capture_entry_atom(atoms, module, writer=None):
+    """Retain native address atoms for specialized entry and disjoint LDS stages."""
+    atom = module.items()[-1]
+    atoms.append(atom)
+    if writer is not None:
+        writer._mxfp8EntryGraAtom = atom
