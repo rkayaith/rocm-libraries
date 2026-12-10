@@ -13,7 +13,7 @@ from rocisa.container import sgpr
 from rocisa.instruction import SCmpEQU32, SCBranchSCC0, SBranch
 from rocisa.container import vgpr, mgpr, MUBUFModifiers
 from rocisa.instruction import SMovB32, VAndB32, VLShiftRightB32, VLShiftLeftB32, BufferLoadB32, BufferLoadB128
-from tensilelite.Components.Subtile.SubtileScaleEmit import VAddU32, VXorB32, _applyScaleWavePartitionLROffset, _scaleGroupReadSetup, emitAddLsuVgprOffset, ldsGroupStride
+from tensilelite.Components.Subtile.SubtileScaleEmit import VAddU32, VXorB32, _applyScaleWavePartitionLROffset, _scaleGroupReadSetup, aihpblas_5999_compact_scales_is_compact_subtile, emitAddLsuVgprOffset, ldsGroupStride
 
 
 # Preserve accepted assembly symbols while removing the former Solution flags.
@@ -363,6 +363,11 @@ def common_can_apply_issue_spacing(kernel):
     return mxopt.enabled(kernel, 'k-loop-unroll4') or mxopt.enabled(kernel, 'specialized-prologue')
 
 
+def common_shrinks_scale_buffer_limit(kernel, tc):
+    """Select the emit scalegr ptr update path."""
+    return kernel.get('_DualPeriodMXFP8') or (mxopt.enabled(kernel, 'AIHPBLAS-5999-compact-scales') and tc == 'MXSA')
+
+
 def common_map_accumulator_lease(kernel, spilled_base, source_index, destination_index, write):
     """Map fixed-owner D from its lease instead of the rotating store window."""
     from rocisa.container import Holder
@@ -402,8 +407,11 @@ def common_build_scale_read_addresses(writer, kernel):
     writer.vgprPool.checkIn(waveIdVgpr)
   laneOffset = writer.vgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_laneOffset")
   module.add(VAndB32(dst=vgpr(laneOffset), src0=vgpr("Serial"), src1=wavesize-1, comment="scale: laneId"))
+  if aihpblas_5999_compact_scales_is_compact_subtile(kernel, 'MXSA'):
+      mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_add_lane_offset(module, writer, tiA_, laneOffset)
   module.add(VLShiftLeftB32(dst=vgpr(laneOffset), shiftHex=hex(2), src=vgpr(laneOffset), comment="scale: laneId * 4"))
-  module.add(VAddU32(dst=vgpr(tiA_.sharedVgprLROffset[0]), src0=vgpr(laneOffset), src1=vgpr(tiA_.sharedVgprLROffset[0]), comment="scaleA: lrOffset = laneId * 4"))
+  if not aihpblas_5999_compact_scales_is_compact_subtile(kernel, 'MXSA'):
+    module.add(VAddU32(dst=vgpr(tiA_.sharedVgprLROffset[0]), src0=vgpr(laneOffset), src1=vgpr(tiA_.sharedVgprLROffset[0]), comment="scaleA: lrOffset = laneId * 4"))
   module.add(VAddU32(dst=vgpr(tiB_.sharedVgprLROffset[0]), src0=vgpr(laneOffset), src1=vgpr(tiB_.sharedVgprLROffset[0]), comment="scaleB: lrOffset = laneId * 4"))
   tmpSgpr = writer.sgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_tmpSgpr")
   module.add(SMovB32(dst=sgpr(tmpSgpr), src=hex(writer.ldsStartOffsetMXSA), comment="scale: LDS offset for A scale"))
@@ -454,3 +462,11 @@ def common_capture_entry_atom(atoms, module, writer=None):
     atoms.append(atom)
     if writer is not None:
         writer._mxfp8EntryGraAtom = atom
+
+
+def common_can_advance_scale_panel(self, tensor):
+    return (getattr(self, "_mxfp8WholeK", False) or getattr(self, "_mxfp8Preloop", False)) and (tensor == "SA" and common_has_a_panel(self.kernel))
+
+
+def common_can_skip_scale_pointer_updates(self, tensor):
+    return tensor == "SA" and common_has_a_panel(self.kernel) and getattr(self, "_mxfp8WholeK", False)
