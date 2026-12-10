@@ -18,6 +18,7 @@ def exactStageStride(writer, tc):
 
 def globalAddresses(writer, kernel, bOnly=False):
     m=Module('native exact five-tile GR geometry')
+    bOnly = bOnly or kernel.get('Mxfp8GenRegisterWeights', False)
     v=writer.vgprPool.checkOut(7,tag='mxfp8ExactGRGeometry')
     lane,col,bit,row,wave,rot,base=range(v,v+7)
     m.add(VAndB32(dst=vgpr(lane),src0=63,src1=vgpr('Serial')))
@@ -80,11 +81,13 @@ def localAddresses(writer, kernel):
     m.add(VLShiftLeftOrB32(dst=vgpr(c0),src0=vgpr(bit),shiftHex=2,src1=vgpr(group)))
     m.add(VXorB32(dst=vgpr(c1),src0=4,src1=vgpr(c0)))
     m.add(VLShiftLeftB32(dst=vgpr(base),shiftHex=7,src=vgpr(lane)))
-    m.add(VLShiftRightB32(dst=vgpr(bit),shiftHex=6,src=vgpr('Serial')))
-    m.add(VLShiftLeftAddU32(dst=vgpr(bit),src0=vgpr(bit),shiftHex=11,src1=vgpr(base)))
-    for i,reg in enumerate(writer.states.a.tileInfo.sharedVgprLROffset):
-        m.add(VLShiftLeftAddU32(dst=vgpr(reg),src0=vgpr(c0 if i==0 else c1),shiftHex=4,src1=vgpr(bit)))
-    m.add(VAddU32(dst=vgpr(base),src0=exactLdsOffset(writer, 'B'),src1=vgpr(base)))
+    if not kernel.get('Mxfp8GenRegisterWeights', False):
+        m.add(VLShiftRightB32(dst=vgpr(bit),shiftHex=6,src=vgpr('Serial')))
+        m.add(VLShiftLeftAddU32(dst=vgpr(bit),src0=vgpr(bit),shiftHex=11,src1=vgpr(base)))
+        for i,reg in enumerate(writer.states.a.tileInfo.sharedVgprLROffset):
+            m.add(VLShiftLeftAddU32(dst=vgpr(reg),src0=vgpr(c0 if i==0 else c1),shiftHex=4,src1=vgpr(bit)))
+    if exactLdsOffset(writer, 'B'):
+        m.add(VAddU32(dst=vgpr(base),src0=exactLdsOffset(writer, 'B'),src1=vgpr(base)))
     for i,reg in enumerate(writer.states.b.tileInfo.sharedVgprLROffset):
         m.add(VLShiftLeftAddU32(dst=vgpr(reg),src0=vgpr(c0 if i==0 else c1),shiftHex=4,src1=vgpr(base)))
     writer.vgprPool.checkIn(v)
@@ -93,6 +96,8 @@ def localAddresses(writer, kernel):
 
 def scaleGlobalAddresses(writer, kernel):
     m=Module('native exact five-tile scale GR geometry')
+    if kernel.get('Mxfp8GenRegisterWeights', False):
+        return m
     v=writer.vgprPool.checkOut(2,tag='mxfp8ExactScaleGR')
     for ti in (writer.states.mxsa.tileInfo,writer.states.mxsb.tileInfo):
         reg=ti.sharedVgprGROffset[0]
@@ -110,6 +115,11 @@ def scaleGlobalAddresses(writer, kernel):
 
 def localWriteAddresses(writer, kernel):
     m=Module('native exact five-tile LDS write bases')
+    if kernel.get('Mxfp8GenRegisterWeights', False):
+        assert kernel['NumThreads'] == 64
+        for tc in ('A', 'B', 'MXSA', 'MXSB'):
+            m.add(SMovB32(dst=sgpr('LocalWriteBaseAddr'+tc), src=exactLdsOffset(writer, tc)))
+        return m
     v=writer.vgprPool.checkOut(1,tag='mxfp8ExactLW')
     from rocisa.instruction import VReadfirstlaneB32, SNop, SLShiftLeftB32, SAddU32
     with writer.allocTmpSgpr(1,tag='mxfp8ExactLWWave') as st:
@@ -137,7 +147,7 @@ def scaleLocalAddresses(writer, kernel):
     else:
         m.add(VMovB32(dst=vgpr(v),src=vgpr(v+1)))
     m.add(VAddU32(dst=vgpr(ti.sharedVgprLROffset[0]),src0=exactLdsOffset(writer, 'MXSA'),src1=vgpr(v)))
-    if ti.scalePermSelVgpr is not None:
+    if ti.scalePermSelVgpr is not None and not kernel.get('Mxfp8GenRegisterWeights', False):
         if kernel['MacroTile0']==16 and kernel['NumThreads']==64:
             m.add(VAndB32(dst=vgpr(ti.scalePermSelVgpr),src0=1,src1=sgpr('PersistentIterationEnd')))
         else:
