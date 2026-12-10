@@ -541,7 +541,7 @@ class InstructionEmitter:
     def emit_gr_inc(self, source, unroll_iter=0):
         """Emit globalReadPtrUpdates + globalReadLDSBufferSwap for a single tensor."""
         tensor = source.tensor
-        if (tensor == 'A') and (False): return mxopt.prefetch_lookahead.prefetch_lookahead_emit_gr_inc_608()
+        if tensor == 'A' and mxopt.enabled(self.kernel, 'prefetch-lookahead') and (getattr(self, '_mxfp8FixedTile', None) is not None): return mxopt.prefetch_lookahead.prefetch_lookahead_emit_gr_inc_608()
         tc = {'A': 'A', 'B': 'B', 'SA': 'MXSA', 'SB': 'MXSB'}.get(tensor, tensor)
         if (mxopt.enabled(self.kernel, 'scale-preload') and tensor in ('SA', 'SB') or (tensor == 'SA' and common_has_a_panel(self.kernel))) and getattr(self, '_mxfp8WholeK', False): return mxopt.scale_preload.scale_preload_emit_gr_inc_611()
         hold = getattr(source, 'holdOnLastIter', False)
