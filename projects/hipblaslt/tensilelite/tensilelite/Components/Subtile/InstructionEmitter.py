@@ -466,6 +466,10 @@ class InstructionEmitter:
                          comment="Wait for LR to complete")]
 
     def emit_sync(self):
+        if (mxopt.enabled(self.kernel, 'k-loop-unroll4')
+                and mxopt.k_loop_unroll4.k_loop_unroll4_can_skip_one_wave_barrier(self)
+        ):
+            return []
         return [SBarrier(comment="Barrier")]
 
     def emit_inline(self, source):
