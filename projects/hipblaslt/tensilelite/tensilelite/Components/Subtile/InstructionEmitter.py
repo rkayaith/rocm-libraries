@@ -338,6 +338,8 @@ class InstructionEmitter:
                     srcReg = ti.sharedVgprLROffset[0]
                     what = f"group{scaleGroupIdx}"
                 dsOffset = int(ti.lrSubtileSize) * (scaleGroupIdx * numKGroups + kGroupIdx)
+                if tensor=="SB" and self.kernel.get("Mxfp8GenDescriptorN",32)==128 and self.kernel.get("Mxfp8GenScalePreload",False) and getattr(self,"_mxfp8WholeK",False):
+                    dsOffset=scaleGroupIdx*2048+kGroupIdx*256
                 vdst = next(iter(vgprTilesScale[tile_map[groupKey]]))
                 if mxSubtileCompact(self.kernel, tc):
                     assert dsOffset == 0, "compact scale prototype supports one scale group per wave"
