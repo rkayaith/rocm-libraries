@@ -1,0 +1,114 @@
+# Copyright Advanced Micro Devices, Inc., or its affiliates.
+# SPDX-License-Identifier: MIT
+"""Native AIHPBLAS-5998-preshuffle emission hooks."""
+from rocisa.container import vgpr
+from rocisa.instruction import VLShiftLeftB32, VLShiftRightB32, VMulLOU32, VAddU32, SMovB32
+from rocisa.container import mgpr, MUBUFModifiers
+from rocisa.instruction import SNop, BufferLoadB128
+from rocisa.instruction import SAndB32
+from rocisa.instruction import SLShiftLeftB32
+from rocisa.instruction import SLShiftRightB32
+
+from rocisa.container import sgpr
+from rocisa.instruction import SAddU32, VAndB32, VMulU32U24
+from tensilelite.Components.Subtile import mxopt
+
+
+def aihpblas_5998_preshuffle_reject_incompatible_weight_layout(printRejectionReason, state):
+    from tensilelite.SolutionStructs.Solution import reject
+    reject(state,printRejectionReason,"AIHPBLAS-5998-preshuffle requires native one-wave activation-lookahead and COL16_4R16 host weights")
+    return True
+
+def aihpblas_5998_preshuffle_weight_panel_records(mt0, kernel):
+    records=mt0*mxopt.common.common_exact_shape_k(kernel)
+    return records
+
+def aihpblas_5998_preshuffle_map_n128_weight_rows(module, raw, row, token):
+    module.add(SAndB32(dst=sgpr(row),src0=sgpr(raw),src1=7))
+    module.add(SLShiftLeftB32(dst=sgpr(row),src=sgpr(row),shiftHex=5))
+    module.add(SLShiftRightB32(dst=sgpr(token),src=sgpr(raw),shiftHex=3))
+    module.add(SAddU32(dst=sgpr(row),src0=sgpr(row),src1=sgpr(token)))
+    module.add(SAndB32(dst=sgpr(token),src0=sgpr(row),src1=1))
+    module.add(SLShiftRightB32(dst=sgpr(row),src=sgpr(row),shiftHex=1))
+
+def aihpblas_5998_preshuffle_weight_half_offset(offsetK):
+    offsetK *= 16
+    return offsetK
+
+def aihpblas_5998_preshuffle_build_weight_byte_offset(colBytes, colId, module, rowId, tmpVgpr, writer):
+    from tensilelite.Components.Subtile.SubtileGREmit import VAddU32, VLShiftLeftB32, VLShiftRightB32, vgpr
+    if mxopt.common.common_uses_two_wave_layout(writer.states.kernel):
+      extra=writer.vgprPool.checkOut(1,tag='mxfp8ShuffledWave')
+      module.add(VAndB32(dst=vgpr(tmpVgpr),src0=15,src1=vgpr(rowId)))
+      module.add(VLShiftLeftB32(dst=vgpr(tmpVgpr),shiftHex=4,src=vgpr(tmpVgpr)))
+      module.add(VLShiftRightB32(dst=vgpr(extra),shiftHex=4,src=vgpr(rowId)))
+      module.add(VMulU32U24(dst=vgpr(extra),src0=16*mxopt.common.common_exact_shape_k(writer.states.kernel),src1=vgpr(extra)))
+      module.add(VAddU32(dst=vgpr(tmpVgpr),src0=vgpr(tmpVgpr),src1=vgpr(extra)))
+      writer.vgprPool.checkIn(extra)
+    else:
+      module.add(VLShiftLeftB32(dst=vgpr(tmpVgpr),shiftHex=4,src=vgpr(rowId),comment="COL16_4R16 row"))
+    module.add(VLShiftLeftB32(dst=vgpr(colBytes),shiftHex=8,src=vgpr(colId),comment="COL16_4R16 K fragment"))
+
+
+
+def aihpblas_5998_preshuffle_can_reject_incompatible_weight_layout(printRejectionReason, state):
+    if mxopt.variant(state, "AIHPBLAS-5998-preshuffle") == "mt128":
+        return False
+    """Select the reject incompatible weight layout path."""
+    return (mxopt.enabled(
+        state,
+        'AIHPBLAS-5998-preshuffle',
+    ) and (not (not state['ProblemType'].get('SwizzleTensorA', False) and (mxopt.enabled(
+            state,
+            'activation-lookahead',
+        ) and state['MIWaveGroup'] == [1, 1] or ((mxopt.common.common_uses_two_wave_layout(state)) and state['MIWaveGroup'] == [2, 1] and mxopt.enabled(
+            state,
+            'scale-preload',
+        )))))) and mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_reject_incompatible_weight_layout(
+            printRejectionReason,
+            state,
+        )
+
+
+def aihpblas_5998_preshuffle_can_build_weight_byte_offset(tc):
+    """Select the build weight byte offset path."""
+    return tc == 'A'
+
+
+def aihpblas_5998_preshuffle_can_weight_half_offset(tileInfo):
+    """Select the weight half offset path."""
+    return tileInfo.tc == 'A'
+
+
+def aihpblas_5998_preshuffle_mt128_addresses(writer, module, state):
+    address, wave, tmp = state['shuffle']
+    module.add(VAndB32(dst=vgpr(address), src0=63, src1=vgpr('Serial')))
+    module.add(VLShiftLeftB32(dst=vgpr(address), shiftHex=4, src=vgpr(address)))
+    module.add(VLShiftRightB32(dst=vgpr(wave), shiftHex=6, src=vgpr('Serial')))
+    module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=12, src=vgpr(wave)))
+    ti = state['emitter'].tileInfoMap['A']
+    module.add(VAddU32(dst=vgpr(ti.sharedVgprLROffset[0]), src0=vgpr(address), src1=vgpr(tmp)))
+    module.add(VAddU32(dst=vgpr(ti.sharedVgprLROffset[1]), src0=1024, src1=vgpr(ti.sharedVgprLROffset[0])))
+    module.add(VMulLOU32(dst=vgpr(tmp), src0=sgpr('StrideA0I'), src1=vgpr(wave)))
+    module.add(VLShiftLeftB32(dst=vgpr(tmp), shiftHex=5, src=vgpr(tmp)))
+    module.add(VAddU32(dst=vgpr(address), src0=vgpr(address), src1=vgpr(tmp)))
+    module.add(SMovB32(dst=sgpr(state['second_group']), src=16*6144))
+
+
+def aihpblas_5998_preshuffle_mt128_gr(writer, base, state):
+    groups = []
+    for group in range(2):
+        for half in range(2):
+            for chunk in range(2):
+                # DMA adds the 12-bit immediate to M0, so subtract the
+                # source half offset when placing the second K half in LDS.
+                lds_offset = group*2048 + half*16384 - half*2048
+                groups.append([
+                    SAddU32(dst=mgpr(0), src0=sgpr(base), src1=lds_offset),
+                    SNop(0),
+                    BufferLoadB128(dst=None, vaddr=vgpr(state['shuffle'][0]), saddr=sgpr('SrdA', 4),
+                        soffset=0 if group == 0 else sgpr(state['second_group']),
+                        mubuf=MUBUFModifiers(offen=True, nt=True, lds=True,
+                            offset12=half*2048+chunk*1024)),
+                ])
+    return groups
