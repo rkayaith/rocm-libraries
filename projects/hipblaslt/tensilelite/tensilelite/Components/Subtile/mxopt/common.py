@@ -14,6 +14,7 @@ from rocisa.instruction import SCmpEQU32, SCBranchSCC0, SBranch
 from rocisa.container import vgpr, mgpr, MUBUFModifiers
 from rocisa.instruction import SMovB32, VAndB32, VLShiftRightB32, VLShiftLeftB32, BufferLoadB32, BufferLoadB128
 from tensilelite.Components.Subtile.SubtileScaleEmit import VAddU32, VXorB32, _applyScaleWavePartitionLROffset, _scaleGroupReadSetup, aihpblas_5999_compact_scales_is_compact_subtile, emitAddLsuVgprOffset, ldsGroupStride
+from tensilelite.Components.Subtile.SubtileGREmit import VMulLOU32
 
 
 # Preserve accepted assembly symbols while removing the former Solution flags.
@@ -356,6 +357,11 @@ def common_can_apply_issue_spacing(kernel):
     return mxopt.enabled(kernel, 'k-loop-unroll4') or mxopt.enabled(kernel, 'specialized-prologue')
 
 
+def common_uses_preshuffled_row_stride(ti, tc, kernel):
+    """Select the emit lsu groupk offset path."""
+    return ti.isPreShuffled or (tc == 'A' and mxopt.enabled(kernel, 'AIHPBLAS-5998-preshuffle'))
+
+
 def common_shrinks_scale_buffer_limit(kernel, tc):
     """Select the emit scalegr ptr update path."""
     return kernel.get('_DualPeriodMXFP8') or (mxopt.enabled(kernel, 'AIHPBLAS-5999-compact-scales') and tc == 'MXSA')
@@ -435,6 +441,47 @@ def common_build_scale_read_addresses(writer, kernel):
 def common_uses_scale_address_override(kernel):
     return (mxopt.enabled(kernel, "k-loop-unroll4") and kernel["NumThreads"] == kernel["WavefrontSize"]
             or mxopt.enabled(kernel, "AIHPBLAS-5999-compact-scales"))
+
+
+
+def common_build_exact_read_offset(module, writer, tileInfo, colId, rowId, output):
+  tc = tileInfo.tc
+  bpeBits = int(8*tileInfo.bpe)
+  tmpVgpr = writer.vgprPool.checkOut(2, tag="_grComputeOffset_legacy_tmpVgpr")
+  colBytes = tmpVgpr + 1
+  loadWidth = tileInfo.loadWidthGR
+  module.add(VLShiftLeftB32(dst=vgpr(colBytes), shiftHex=hex(loadWidth.bit_length()-1), src=vgpr(colId), comment="scale col_id by load_width"))
+  if (mxopt.enabled(writer.states.kernel, 'AIHPBLAS-5998-preshuffle')
+          and mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_can_build_weight_byte_offset(tc)
+  ):
+      mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_build_weight_byte_offset(
+          colBytes,
+          colId,
+          module,
+          rowId,
+          tmpVgpr,
+          writer,
+      )
+  elif tileInfo.isPreShuffled:
+    # The GR enumeration covers one K-subtile at a time, so a row step is that
+    # subtile's K-extent, not the whole DepthU window.  They are equal only when
+    # localSubtileGrid[1] == 1.
+    subIterKBytes = tileInfo.subIterKBytes
+    module.add(VLShiftLeftB32(dst=vgpr(tmpVgpr), shiftHex=hex(subIterKBytes.bit_length()-1),
+                              src=vgpr(rowId), comment="%s: rowId * subIterKBytes"%tc))
+  else:
+    strideRef = "StrideA0I" if tc == 'A' else "StrideB1J"
+    module.add(VMulLOU32(dst=vgpr(tmpVgpr), src0=sgpr(strideRef), src1=vgpr(rowId), comment="%s: rowId * stride"%tc))
+    module.add(VLShiftLeftB32(dst=vgpr(tmpVgpr), shiftHex=hex(bpeBits.bit_length()-1), src=vgpr(tmpVgpr), comment="%s: rowId*stride*bpe"%tc))
+    module.add(VLShiftRightB32(dst=vgpr(tmpVgpr), shiftHex=hex(3), src=vgpr(tmpVgpr), comment="to bytes"))
+  module.add(VAddU32(dst=vgpr(output), src0=vgpr(colBytes), src1=vgpr(tmpVgpr), comment="%s: GR row_offset"%tc))
+  writer.vgprPool.checkIn(tmpVgpr)
+
+
+def common_uses_exact_read_offset(writer, tile_info):
+    kernel = writer.states.kernel
+    return (tile_info.tc == "A" and mxopt.enabled(kernel, "AIHPBLAS-5998-preshuffle")
+            or tile_info.tc == "B" and getattr(writer, "_mxfp8ExactEntry", False))
 
 
 def common_can_advance_scale_panel(self, tensor):
