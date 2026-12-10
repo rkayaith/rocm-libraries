@@ -122,7 +122,13 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+2),src=39936))
             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+3),src='Srd127_96'))
             module.add(SMovB32(dst=sgpr('LocalWriteBaseAddrB'),src=exactLdsOffset(writer, 'B')))
-            module.add(writer._mxfp8AcceptedGraAtom)
+            if kernel.get("Mxfp8GenRegisterWeights",False):
+                # The SMEM overlap already emitted both exact B vector addresses.
+                # Restore only the cooperative scalar strip after saving raw WG.
+                for i,rl in enumerate(writer.states.b.tileInfo.localSubtilesRegister):
+                    for index in rl:module.add(SMovB32(dst=sgpr(index),src=i*20480))
+            else:
+                module.add(writer._mxfp8AcceptedGraAtom)
             writer._mxfp8EntryBModule=Module('native early interleaved window requests')
             module.add(writer._mxfp8EntryBModule)
             module.add(SMovB32(dst=sgpr(rawWg),src=sgpr(writer._mxfp8EntrySavedWg)))
