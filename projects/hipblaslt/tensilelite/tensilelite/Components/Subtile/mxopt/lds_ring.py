@@ -76,7 +76,9 @@ def lds_ring_reserve_stage_layout(kernel, layout, writer):
         )
     else:
       kernel["LdsNumBytes"] = max(kernel["LdsNumBytes"], 5 * int(layout.totalSize))
-      if kernel.get('MxDescriptorM', 4096) == 8192 and mxopt.enabled(kernel, 'AIHPBLAS-5999-compact-scales'):
+      if (mxopt.enabled(kernel, 'AIHPBLAS-5999-compact-scales')
+          and mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_place_m8192_scale_panels_applies(kernel)
+      ):
           mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_place_m8192_scale_panels(
               kernel,
               layout,
