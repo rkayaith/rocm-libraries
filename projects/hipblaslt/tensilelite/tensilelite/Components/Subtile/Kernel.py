@@ -1769,6 +1769,9 @@ def mainLoop(writer, kernel):
     module.add(SNop(waitState=0, comment="nop after SSetReg"))
 
   module.add(scheduler.emitMainAndExitLoops(writer, kernel, tensorParametersA, tensorParametersB))
+  if (mxopt.enabled(kernel, 'aligned-scale-reads')
+  ):
+      mxopt.aligned_scale_reads.aligned_scale_reads_release_scale_address(writer)
   if (mxopt.enabled(kernel, 'cross-tile-lds-prefetch')
   ):
       mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_release_weight_half_buffers(writer)

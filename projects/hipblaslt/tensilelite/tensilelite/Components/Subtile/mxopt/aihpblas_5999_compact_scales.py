@@ -56,7 +56,9 @@ def aihpblas_5999_compact_scales_select_scale_bytes(module, r, self, ti):
     if mxopt.enabled(
         self.kernel,
         'aligned-scale-reads',
-    ) and getattr(self, '_mxfp8FixedTile', None) is not None: shift = mxopt.aligned_scale_reads.aligned_scale_reads_scale_byte_shift(
+    ) and mxopt.aligned_scale_reads.aligned_scale_reads_scale_byte_shift_applies(
+        self,
+    ): shift = mxopt.aligned_scale_reads.aligned_scale_reads_scale_byte_shift(
             self,
         )
     else:
@@ -104,6 +106,17 @@ def aihpblas_5999_compact_scales_load_subtile_scale(self, module, ti, vdst, dsOf
     from rocisa.container import DSModifiers
     assert dsOffset == 0, "compact scale prototype supports one scale group per wave"
     if mxopt.enabled(
+        self.kernel,
+        'aligned-scale-reads',
+    ) and mxopt.aligned_scale_reads.aligned_scale_reads_load_aligned_scale_pair_applies(
+        self,
+    ): mxopt.aligned_scale_reads.aligned_scale_reads_load_aligned_scale_pair(
+            module,
+            placement,
+            self,
+            vdst,
+        )
+    elif mxopt.enabled(
         self.kernel,
         'AIHPBLAS-5999-compact-scales',
     ): mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_load_scale_half_pair(
