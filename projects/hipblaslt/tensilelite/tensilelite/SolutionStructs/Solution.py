@@ -2825,13 +2825,12 @@ class Solution(collections.abc.Mapping):
     if (mxopt.preshuffle_to_registers.preshuffle_to_registers_validate_dependencies(printRejectionReason, state)
     ):
         return
-    if (mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_can_reject_incompatible_weight_layout(
-            printRejectionReason,
-            state,
-        )
+    if (mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_can_reject_incompatible_weight_layout(printRejectionReason, state)
     ):
         return
-    pass
+    if (mxopt.activation_lookahead.activation_lookahead_validate_dependencies(printRejectionReason, state)
+    ):
+        return
     if mxopt.scale_preload.scale_preload_validate_dependencies(printRejectionReason, state): return
     if (mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_validate_dependencies(
             printRejectionReason,
