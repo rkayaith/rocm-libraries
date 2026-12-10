@@ -124,6 +124,22 @@ def epilogue_trim_store_orphan_rows(self, addrCalc, sumIdx0: int, prefixOffset: 
   VCvtPkF32to16 = VCvtPkF32toFP16 if isFp16 else VCvtPkF32toBF16
   module.addComment1(f"{typeStr} orphan subtile tt0={tt0}: pack 4 M-rows (vc=0..3) at fixed N-col, store as 2x dwordx2")
 
+  if (mxopt.enabled(self.kernel, 'wide-output-store')
+      and mxopt.wide_output_store.wide_output_store_can_store_orphan_rows(self)
+  ):
+      return mxopt.wide_output_store.wide_output_store_store_adjacent_token_rows(
+          blockIdxN,
+          globalOffset,
+          isGlc,
+          isNT,
+          isSlc,
+          module,
+          self,
+          tmpInrSgpr,
+          vLGDelta,
+          vPack,
+          vc,
+      )
 
   # Build per-lane vaddr:
   #   vaddr = (lane_id & 15) * StrideD1J * bpe   [N-col]
