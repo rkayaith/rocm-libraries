@@ -2811,7 +2811,7 @@ class Solution(collections.abc.Mapping):
     pass
     pass
     pass
-    pass
+    if (mxopt.enabled(state, 'specialized-epilogue') and (not (mxopt.enabled(state, 'aligned-scale-reads') and state['ProblemType']['ActivationType'] == 'none'))) and mxopt.specialized_epilogue.specialized_epilogue_assignderivedparameters_2842(printRejectionReason, state): return
     if (mxopt.enabled(state, 'aligned-scale-reads') and (not (mxopt.enabled(state, 'cross-tile-lds-prefetch') or (state.get('MxDescriptorN', 32) == 128 and mxopt.enabled(state, 'mfma-lds-interleave'))))) and mxopt.aligned_scale_reads.aligned_scale_reads_assignderivedparameters_2845(printRejectionReason, state): return
     if (mxopt.enabled(state, 'cross-tile-lds-prefetch') and (not mxopt.enabled(state, 'mfma-lds-interleave'))) and mxopt.cross_tile_lds_prefetch.cross_tile_lds_prefetch_assignderivedparameters_2848(printRejectionReason, state): return
     if (mxopt.enabled(state, 'mfma-lds-interleave') and (not mxopt.enabled(state, 'preshuffle-to-registers'))) and mxopt.mfma_lds_interleave.mfma_lds_interleave_assignderivedparameters_2851(printRejectionReason, state): return

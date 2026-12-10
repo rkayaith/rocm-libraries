@@ -6177,9 +6177,11 @@ class LogicalScheduler:
         else:
             fusedBranchTarget = doneLabel
             fusedBranchComment = "PostLoopStoreInNll: FUSED done, skip PLAIN NLL (long)"
-        with writer.allocTmpSgpr(3, tag="fusedNllDone_longBranch") as tmpSgprInfo:
-            module.add(SLongBranchPositive(fusedBranchTarget, tmpSgprInfo,
-                       comment=fusedBranchComment))
+        if mxopt.enabled(kernel, 'specialized-epilogue') and getattr(writer, '_mxfp8FixedStoreOwner', False): mxopt.specialized_epilogue.specialized_epilogue_emitnllmaybefused_6201(module)
+        else:
+            with writer.allocTmpSgpr(3, tag="fusedNllDone_longBranch") as tmpSgprInfo:
+                module.add(SLongBranchPositive(fusedBranchTarget, tmpSgprInfo,
+                           comment=fusedBranchComment))
         module.add(plainLabel)
         module.add(plain)
         module.add(doneLabel)
