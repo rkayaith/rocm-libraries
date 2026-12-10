@@ -786,7 +786,7 @@ def _grComputeRowPartition_legacy(module, kernel, writer, tileInfo, waveId, rowO
   differ under the "modtile" ownership, where LDS partition p keeps its n
   strips but its pair part starts at global tile p*(n-1).
   """
-  pass
+  if mxopt.enabled(kernel, 'k-loop-unroll4') and kernel['NumThreads'] == kernel['WavefrontSize']: return mxopt.k_loop_unroll4.k_loop_unroll4_grcomputerowpartition_legacy_801(module, rowOffset)
   subIterKBytes = tileInfo.subIterKBytes
   wavesize = kernel["WavefrontSize"]
   loadWidth = tileInfo.loadWidthGR
@@ -1826,7 +1826,7 @@ def _globalReadDTLInitCommonSgpr_legacy(writer, kernel):
         _grDTLInitBase_rowMajor(writer, kernel, module, tc, ti)
       _grDTLInitSwap(writer, module, tc, kernel)
     return module
-  pass
+  if mxopt.enabled(kernel, 'k-loop-unroll4') and kernel['NumThreads'] == kernel['WavefrontSize']: return mxopt.k_loop_unroll4.k_loop_unroll4_globalreaddtlinitcommonsgpr_legacy_1844(module, writer)
   vgprWaveId = writer.vgprPool.checkOut(1, tag="_globalReadDTLInitCommonSgpr_legacy_vgprWaveId")
   module.addComment0("Compute shared offsets used by m0 in DTL loads")
   module.add(VLShiftRightB32(dst=vgpr(vgprWaveId), shiftHex=hex(wavesize.bit_length()-1), src=vgpr("Serial"), comment="Wave Id"))

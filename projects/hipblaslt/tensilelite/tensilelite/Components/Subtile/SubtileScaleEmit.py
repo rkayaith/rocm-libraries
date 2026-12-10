@@ -644,11 +644,13 @@ def _lraTileAssignmentScaleSwizzled_legacy(writer, kernel):
   tiB_ = writer.states.mxsb.tileInfo
   module.addComment0("LR Offset Calculation for Scale Tensors")
   wavesize = kernel["WavefrontSize"]
-  waveIdVgpr = writer.vgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_waveIdVgpr")
-  module.add(VLShiftRightB32(dst=vgpr(waveIdVgpr), shiftHex=hex(wavesize.bit_length()-1), src=vgpr("Serial"), comment="scale: waveId"))
-  _applyScaleWavePartitionLROffset(module, writer, kernel, tiA_, waveIdVgpr)
-  _applyScaleWavePartitionLROffset(module, writer, kernel, tiB_, waveIdVgpr)
-  writer.vgprPool.checkIn(waveIdVgpr)
+  if mxopt.enabled(kernel, 'k-loop-unroll4') and kernel['NumThreads'] == kernel['WavefrontSize']: mxopt.k_loop_unroll4.k_loop_unroll4_lratileassignmentscaleswizzled_legacy_647(module, tiA_, tiB_)
+  else:
+    waveIdVgpr = writer.vgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_waveIdVgpr")
+    module.add(VLShiftRightB32(dst=vgpr(waveIdVgpr), shiftHex=hex(wavesize.bit_length()-1), src=vgpr("Serial"), comment="scale: waveId"))
+    _applyScaleWavePartitionLROffset(module, writer, kernel, tiA_, waveIdVgpr)
+    _applyScaleWavePartitionLROffset(module, writer, kernel, tiB_, waveIdVgpr)
+    writer.vgprPool.checkIn(waveIdVgpr)
   laneOffset = writer.vgprPool.checkOut(1, tag="_lraTileAssignmentScaleSwizzled_legacy_laneOffset")
   module.add(VAndB32(dst=vgpr(laneOffset), src0=vgpr("Serial"), src1=wavesize-1, comment="scale: laneId"))
   if mxSubtileCompact(kernel, 'MXSA'):
@@ -835,7 +837,7 @@ def globalReadScalePtrUpdates(tc, writer, kernel, holdOnLastIter=False):
 def globalReadScaleSwizzledDTLInitCommonSgpr(writer, kernel):
   module = Module()
 
-  pass
+  if mxopt.enabled(kernel, 'k-loop-unroll4') and kernel['NumThreads'] == kernel['WavefrontSize']: return mxopt.k_loop_unroll4.k_loop_unroll4_globalreadscaleswizzleddtlinitcommonsgpr_842(module, writer)
   wavesize = kernel["WavefrontSize"]
   vgprWaveId = writer.vgprPool.checkOut(1, tag="globalReadScaleSwizzledDTLInitCommonSgpr_vgprWaveId")
   module.addComment0("Compute shared offsets used by m0 in DTL loads")

@@ -498,7 +498,7 @@ class InstructionEmitter:
                          comment="Wait for LR to complete")]
 
     def emit_sync(self):
-        pass
+        if mxopt.enabled(self.kernel, 'k-loop-unroll4') and self.kernel['NumThreads'] == self.kernel['WavefrontSize'] and (getattr(self, '_mxfp8FixedTile', None) is not None or getattr(self, '_mxfp8AcceptedPreloop', False)): return mxopt.k_loop_unroll4.k_loop_unroll4_emit_sync_546()
         return [SBarrier(comment="Barrier")]
 
     def emit_inline(self, source):

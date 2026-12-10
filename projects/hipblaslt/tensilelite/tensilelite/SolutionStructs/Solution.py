@@ -2807,7 +2807,7 @@ class Solution(collections.abc.Mapping):
       reject(state, printRejectionReason, mxopt_error)
       return
     pass
-    if (mxopt.enabled(state, 'specialized-prologue')) and (mxopt.common.common_assignderivedparameters_2812(printRejectionReason, state)): return
+    if (mxopt.enabled(state, 'k-loop-unroll4') or mxopt.enabled(state, 'specialized-prologue')) and mxopt.common.common_assignderivedparameters_2812(printRejectionReason, state): return
     pass
     pass
     pass

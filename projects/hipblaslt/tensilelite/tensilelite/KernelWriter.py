@@ -6105,7 +6105,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
     module.add(Label("ASM_End", "The end of the kernel"))
 
     moduleKernelBody.addBody(module)
-    if mxopt.enabled(kernel, 'specialized-prologue'): mxopt.common.common_apply_issue_spacing(moduleKernelBody, self)
+    if mxopt.enabled(kernel, 'k-loop-unroll4') or mxopt.enabled(kernel, 'specialized-prologue'): mxopt.common.common_apply_issue_spacing(moduleKernelBody, self)
     self.checkResources(kernel, moduleKernelBody) # check resource available or not
     self.applyOverflowVerdict(kernel, moduleKernelBody)
 
