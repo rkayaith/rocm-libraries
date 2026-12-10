@@ -2818,7 +2818,7 @@ class Solution(collections.abc.Mapping):
     pass
     pass
     pass
-    pass
+    if (mxopt.enabled(state, 'scale-preload') and (not mxopt.enabled(state, 'AIHPBLAS-5999-compact-scales'))) and mxopt.scale_preload.scale_preload_assignderivedparameters_2863(printRejectionReason, state): return
     if (mxopt.enabled(state, 'AIHPBLAS-5999-compact-scales') and (not mxopt.enabled(state, 'kernarg-preload-loads'))) and mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_assignderivedparameters_2866(printRejectionReason, state): return
     if (mxopt.enabled(state, 'kernarg-preload-loads') and (not ((mxopt.enabled(state, 'specialized-prologue') and mxopt.variant(state, 'specialized-prologue') != 'geometry') and mxopt.enabled(state, 'lds-ring')))) and mxopt.kernarg_preload_loads.kernarg_preload_loads_assignderivedparameters_2869(printRejectionReason, state): return
     if ((mxopt.enabled(state, 'specialized-prologue') and mxopt.variant(state, 'specialized-prologue') != 'geometry') and (not mxopt.enabled(state, 'specialized-prologue'))) and mxopt.specialized_prologue.specialized_prologue_assignderivedparameters_2872(printRejectionReason, state): return

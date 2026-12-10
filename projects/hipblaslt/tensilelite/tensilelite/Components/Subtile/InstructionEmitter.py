@@ -327,7 +327,7 @@ class InstructionEmitter:
                     srcReg = ti.sharedVgprLROffset[0]
                     what = f"group{scaleGroupIdx}"
                 dsOffset = int(ti.lrSubtileSize) * (scaleGroupIdx * numKGroups + kGroupIdx)
-                if (tensor == 'SB') and (self.kernel.get('MxDescriptorN', 32) == 128) and (False): dsOffset = mxopt.scale_preload.scale_preload_emit_lr_341(kGroupIdx, scaleGroupIdx)
+                if tensor == 'SB' and self.kernel.get('MxDescriptorN', 32) == 128 and mxopt.enabled(self.kernel, 'scale-preload') and getattr(self, '_mxfp8WholeK', False): dsOffset = mxopt.scale_preload.scale_preload_emit_lr_341(kGroupIdx, scaleGroupIdx)
                 vdst = next(iter(vgprTilesScale[tile_map[groupKey]]))
                 if mxSubtileCompact(self.kernel, tc):
                     assert dsOffset == 0, "compact scale prototype supports one scale group per wave"
@@ -525,7 +525,7 @@ class InstructionEmitter:
                 and unroll_iter > 0:
             return []
         scale_preload_advance = None
-        if (mxopt.enabled(self.kernel, "AIHPBLAS-5999-compact-scales")) and (tensor == 'SA' and common_has_a_panel(self.kernel)): scale_preload_advance = mxopt.common.common_scale_lr_advance(self, tensor, tc, module)
+        if (mxopt.enabled(self.kernel, "scale-preload") or mxopt.enabled(self.kernel, "AIHPBLAS-5999-compact-scales")) and (mxopt.enabled(self.kernel, 'scale-preload') and tensor in ('SA', 'SB') or (tensor == 'SA' and common_has_a_panel(self.kernel))): scale_preload_advance = mxopt.common.common_scale_lr_advance(self, tensor, tc, module)
         if scale_preload_advance is not None: return scale_preload_advance
         if getattr(self, '_mxfp8WholeK', False):
             from tensilelite.Components.Subtile.mxopt.common import common_stage_stride
@@ -542,7 +542,7 @@ class InstructionEmitter:
         tensor = source.tensor
         if (tensor == 'A') and (False): return mxopt.prefetch_lookahead.prefetch_lookahead_emit_gr_inc_608()
         tc = {'A': 'A', 'B': 'B', 'SA': 'MXSA', 'SB': 'MXSB'}.get(tensor, tensor)
-        if (tensor == 'SA' and common_has_a_panel(self.kernel)) and (getattr(self, '_mxfp8WholeK', False)): return mxopt.scale_preload.scale_preload_emit_gr_inc_611()
+        if (mxopt.enabled(self.kernel, 'scale-preload') and tensor in ('SA', 'SB') or (tensor == 'SA' and common_has_a_panel(self.kernel))) and getattr(self, '_mxfp8WholeK', False): return mxopt.scale_preload.scale_preload_emit_gr_inc_611()
         hold = getattr(source, 'holdOnLastIter', False)
         module = Module()
         if tensor in ('SA', 'SB'):

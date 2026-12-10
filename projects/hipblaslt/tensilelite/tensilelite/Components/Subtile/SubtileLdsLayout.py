@@ -153,7 +153,7 @@ def _mxScaleGroupStride(tileInfo, kernel: dict) -> int:
   """
   numWaves = kernel["MIWaveGroup"][0] * kernel["MIWaveGroup"][1]
   size = tileInfo.loadWidthGR * kernel["WavefrontSize"] * numWaves
-  pass
+  if mxopt.enabled(kernel, 'scale-preload') and tileInfo.tc == 'MXSB': size = mxopt.scale_preload.scale_preload_mxscalegroupstride_156(size)
   return size
 
 
