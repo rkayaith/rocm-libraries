@@ -1,0 +1,5698 @@
+{
+  "status": "DONE",
+  "kernel_commit": "114f3939b35c3eb5bb81828de67b700234761b01",
+  "generator_revision": "0dc576dd7fcbe34f99044e09748805557abd2e05",
+  "dimension_convention": "hipBLASLt descriptor dimensions; PyTorch Y[N,M]=X[N,K]@W[M,K].T",
+  "physical_gpus": [
+    7
+  ],
+  "shapes": [
+    {
+      "shape": "2048_5120_1152",
+      "M": 1152,
+      "N": 2048,
+      "K": 5120,
+      "physical_gpu": 7,
+      "rows": [
+        {
+          "label": "prod",
+          "description": "hipBLASLt default (`hipb_mm`, fresh selected-kernel replay)",
+          "produced_by": "shipped develop library",
+          "median_us": 31.779225055988018,
+          "paired_delta_vs_previous_us": null,
+          "paired_delta_spread_us": null,
+          "paired_percent_of_before": null,
+          "paired_delta_vs_flydsl_us": 9.60947641959557,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/default/2048_5120_1152.disasm",
+          "source_sha256": "b75e2133a0298be8d34dac8ed84400f65b8ade6b16fbecf427d611d414ce2e28"
+        },
+        {
+          "label": "n2048b-original-chain_base",
+          "description": "`tuned-kernels`: FlyDSL's orientation, MT128x96x256, 4 waves (`MIWaveTile` [2,6], `MIWaveGroup` [4,1]), PGR2, grid 198",
+          "produced_by": "TensileLite on requested branch, recovered config, source defaults; hazard padding only",
+          "median_us": 26.75749659538269,
+          "paired_delta_vs_previous_us": -5.025690335493817,
+          "paired_delta_spread_us": 0.021634652064399518,
+          "paired_percent_of_before": -15.829826165775227,
+          "paired_delta_vs_flydsl_us": 4.581148349321808,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/2048_5120_1152-n2048b-original-chain_base.s",
+          "source_sha256": "2c72d73aab887f1f52ae9c632f995d875a47aac584521b23810d6cbc318e8d7b"
+        },
+        {
+          "label": "preshuffle_lds",
+          "description": "AIHPBLAS-5998-preshuffle: COL16_4R16 weights delivered through LDS; original LDS lane map, reads and issue placement retained",
+          "produced_by": "hand-patched assembly",
+          "median_us": 30.013055067795975,
+          "paired_delta_vs_previous_us": 3.2867445395542987,
+          "paired_delta_spread_us": 0.05405957882220491,
+          "paired_percent_of_before": 12.278359881751841,
+          "paired_delta_vs_flydsl_us": 7.836706821735092,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/2048_5120_1152-preshuffle_lds.s",
+          "source_sha256": "767ea5d7238fc122d67a8a52f9a9d1817b520ba339a295908acd97efec5550f1",
+          "required_by": "preshuffle-to-registers requires the separately validated COL16_4R16 layout."
+        },
+        {
+          "label": "n2048b-original-chain_Pdtv",
+          "description": "preshuffle-to-registers: move COL16_4R16 weights from LDS delivery to direct register loads, retaining the existing weight issue schedule",
+          "produced_by": "hand-patched assembly",
+          "median_us": 25.626101860633263,
+          "paired_delta_vs_previous_us": -4.383317782328678,
+          "paired_delta_spread_us": 0.04125099915724917,
+          "paired_percent_of_before": -14.61681657283172,
+          "paired_delta_vs_flydsl_us": 3.44975361457238,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/2048_5120_1152-n2048b-original-chain_Pdtv.s",
+          "source_sha256": "1298718d972abb72371387eec17ad1ef2928597cbf96e18a286d31bd2e6920f9"
+        },
+        {
+          "label": "n2048b-original-chain_Px4",
+          "description": "wide-output-store: paired 16-byte lane stores with register lane swaps and a direct scalar address map; preserve generated terminal MFMA/read/store order",
+          "produced_by": "hand-patched assembly",
+          "median_us": 25.45710068482619,
+          "paired_delta_vs_previous_us": -0.17880934935349657,
+          "paired_delta_spread_us": 0.013077259063720703,
+          "paired_percent_of_before": -0.6984321515403088,
+          "paired_delta_vs_flydsl_us": 3.280752438765308,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/2048_5120_1152-n2048b-original-chain_Px4.s",
+          "source_sha256": "61cfff8d5fc303b056b888b9ff97334d3a2649cae7e0706e8bc8720cc0161fea"
+        },
+        {
+          "label": "n2048b-final1_ds",
+          "description": "+ `whole-line-output-store` (replaces the lane swap): tile staged in LDS, every store instruction writes 4 whole 256-byte token rows (FlyDSL's `store_tile`)",
+          "produced_by": "hand-patched assembly",
+          "median_us": 25.313712541873638,
+          "paired_delta_vs_previous_us": -0.135332804459793,
+          "paired_delta_spread_us": 0.020421926791851064,
+          "paired_percent_of_before": -0.5301439132935291,
+          "paired_delta_vs_flydsl_us": 3.1373642958127554,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/2048_5120_1152-n2048b-final1_ds.s",
+          "source_sha256": "4e284773746b6eae8981a789f221c1d469e5fd33af1eefcb4b543ca2b2f3264a"
+        },
+        {
+          "label": "decoupled_barriers",
+          "description": "decoupled-weight-waits: one publication/reuse barrier per K tile and one-tile weight lookahead; preserve double-buffered LDS read interleave, broad native GR spreading, aligned group scales and fused terminal store",
+          "produced_by": "hand-patched assembly",
+          "median_us": 28.991124263176552,
+          "paired_delta_vs_previous_us": 3.6774117213029136,
+          "paired_delta_spread_us": 0.05798202294570132,
+          "paired_percent_of_before": 14.527350404330395,
+          "paired_delta_vs_flydsl_us": 6.814776017115669,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/2048_5120_1152-decoupled_barriers.s",
+          "source_sha256": "835c4746a0cc47041ebb02372c229b78237d5df12320b483c067f5fdadfe7148",
+          "required_by": "prefetch-lookahead and later scale/ring scheduling use this whole-K loop and publication/reuse frontier."
+        },
+        {
+          "label": "n2048b-final1_e2t",
+          "description": "prefetch-lookahead: two-tile weight lookahead in three register buffers; preserve LDS prefetch/interleave, GR spreading, aligned scales and fused terminal store",
+          "produced_by": "hand-written loop (assembly)",
+          "median_us": 22.560234253223125,
+          "paired_delta_vs_previous_us": -6.440299290877121,
+          "paired_delta_spread_us": 0.012341370949378927,
+          "paired_percent_of_before": -22.19757780382865,
+          "paired_delta_vs_flydsl_us": 0.38388600716224275,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/2048_5120_1152-n2048b-final1_e2t.s",
+          "source_sha256": "26e759f3964a471c7d35b1ca04a4c2e47809e958ecf104bfc0569b259310d006"
+        },
+        {
+          "label": "n2048b-final1_e2d",
+          "description": "+ `scale-preload`: whole-K scale panels in LDS, per-tile scale loads removed",
+          "produced_by": "hand-written loop",
+          "median_us": 21.938970914253822,
+          "paired_delta_vs_previous_us": -0.6212633389693032,
+          "paired_delta_spread_us": 0.015384417313793364,
+          "paired_percent_of_before": -2.753798262890576,
+          "paired_delta_vs_flydsl_us": -0.23737733180706044,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/2048_5120_1152-n2048b-final1_e2d.s",
+          "source_sha256": "8a0edf9575305671573a8061444dcd14e8d9c981a9eeacff8130828b352cfcdc"
+        },
+        {
+          "label": "n2048b-final1_e3ws",
+          "description": "+ `specialized-prologue`: generic prologue replaced by closed-form setup, first two weight K tiles issued first",
+          "produced_by": "hand-patched assembly",
+          "median_us": 20.876478690367477,
+          "paired_delta_vs_previous_us": -1.0516281311328584,
+          "paired_delta_spread_us": 0.04470119109520709,
+          "paired_percent_of_before": -4.795799927888646,
+          "paired_delta_vs_flydsl_us": -1.2963418777172393,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/2048_5120_1152-n2048b-final1_e3ws.s",
+          "source_sha256": "b633903a1c30a66cd9e8a534b970545ef6b7b2cd39e18e1ba66ba2d9533abc91"
+        },
+        {
+          "label": "rotgap-timex1-chain-n2048_b2",
+          "description": "lds-ring: final 4-stage activation ring, relocated scale panels and output staging; applied once from 2 stages",
+          "produced_by": "hand-written loop",
+          "median_us": 20.543219951482918,
+          "paired_delta_vs_previous_us": -0.33992712314312357,
+          "paired_delta_spread_us": 0.029120078453647835,
+          "paired_percent_of_before": -1.6249163810035914,
+          "paired_delta_vs_flydsl_us": -1.6331282945779648,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/2048_5120_1152-rotgap-timex1-chain-n2048_b2.s",
+          "source_sha256": "938b9795d3223512de2bda9eeb6104d9e203e52d0deff47e720f6273a2047f9c"
+        },
+        {
+          "label": "widerow-JN-fwd_w1_fixed",
+          "description": "+ `wide-row-activation-copies`: 6 copies per wave of 4 token rows \u00d7 the whole 256-byte K tile, instead of 8 rows \u00d7 the generated layout's 128-byte K halves",
+          "produced_by": "hand-written loop",
+          "median_us": 19.99937020815336,
+          "paired_delta_vs_previous_us": -0.5457735978640059,
+          "paired_delta_spread_us": 0.02473088411184321,
+          "paired_percent_of_before": -2.6588368157117093,
+          "paired_delta_vs_flydsl_us": -2.1769780379075243,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fixed-chain/widerow-JN-fwd_w1_fixed.s",
+          "source_sha256": "31da6c20f7e298f5d0e308cfb78c9c84d5c94db1b533763bded9545f81df937d",
+          "correctness_fix": "Activation setup scratch v194 is disjoint from pending W(1) v160:191; this repairs the earliest failing wide-row implementation."
+        },
+        {
+          "label": "widerow-JN-fwd_w1f_fixed",
+          "description": "+ `copy-issue-order`: weight loads before the activation copies within the spread (FlyDSL's weights-first order)",
+          "produced_by": "hand-written loop",
+          "median_us": 19.897830944794872,
+          "paired_delta_vs_previous_us": -0.10049159710224131,
+          "paired_delta_spread_us": 0.016498565673831678,
+          "paired_percent_of_before": -0.5021777471305967,
+          "paired_delta_vs_flydsl_us": -2.276854331676777,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fixed-chain/widerow-JN-fwd_w1f_fixed.s",
+          "source_sha256": "dbc7d22e24713a0c022b3d655401e61682afbff5ca0493b493b16397030defa9"
+        },
+        {
+          "label": "widerow-JN-fwd_w1fc_fixed",
+          "description": "AIHPBLAS-5999-compact-scales: aligned compact scale dwords with both lane-byte selections at the current LDS frontier before next-tile reads; preserve native PLR and fused terminal store",
+          "produced_by": "hand-written loop",
+          "median_us": 19.679406514534584,
+          "paired_delta_vs_previous_us": -0.22874245276818073,
+          "paired_delta_spread_us": 0.01172194114098346,
+          "paired_percent_of_before": -1.1488436125072643,
+          "paired_delta_vs_flydsl_us": -2.4969417315262987,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fixed-chain/widerow-JN-fwd_w1fc_fixed.s",
+          "source_sha256": "656b0520beae76c066bce33df8e8d55c394bbcd0cebca227b0bdd3acceaa6918"
+        },
+        {
+          "label": "nt2048-r1-2048_5120_1152_nt_fixed",
+          "description": "+ `output-store-hint`: non-temporal output stores",
+          "produced_by": "hand-written loop",
+          "median_us": 19.209980964660645,
+          "paired_delta_vs_previous_us": -0.4639753928551329,
+          "paired_delta_spread_us": 0.01469071094806651,
+          "paired_percent_of_before": -2.359298498816874,
+          "paired_delta_vs_flydsl_us": -2.966367281400238,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fixed-chain/nt2048-r1-2048_5120_1152_nt_fixed.s",
+          "source_sha256": "75a2083e3cb326ac971b66ac2f9ac706cf710739443bdd44fd902bafed4f9699"
+        },
+        {
+          "label": "final_load_spread_fixed",
+          "description": "load-spread: move ordered global-read cohorts one MFMA later while preserving native PLR and fused terminal store",
+          "produced_by": "hand-patched assembly",
+          "median_us": 19.173809656730064,
+          "paired_delta_vs_previous_us": -0.03243776468130122,
+          "paired_delta_spread_us": 0.024533730286819377,
+          "paired_percent_of_before": -0.16885891110967194,
+          "paired_delta_vs_flydsl_us": -2.9988050460815394,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fixed-chain/final_load_spread_fixed.s",
+          "source_sha256": "10f952a6719cabb3d2f122818f0ef7506872034c348eb7f107fec300f0c7cb37"
+        },
+        {
+          "label": "epilogue_overlap_fixed",
+          "description": "epilogue-argument-overlap: issue live raw-ABI argument reads before K tile18 after the last operand refills; distribute unchanged setup across tile18 MFMAs; retain terminal generated MFMA/read/store interleave (beyond FlyDSL)",
+          "produced_by": "hand-patched assembly",
+          "median_us": 19.10338676892794,
+          "paired_delta_vs_previous_us": -0.07229401515080625,
+          "paired_delta_spread_us": 0.010424393873947224,
+          "paired_percent_of_before": -0.37697224507299826,
+          "paired_delta_vs_flydsl_us": -3.0710990612323457,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fixed-chain/epilogue_overlap_fixed.s",
+          "source_sha256": "b983ddc03537a603f845a2adf4ba207884386134a33b2f91d941383d4c7c34ed"
+        },
+        {
+          "label": "fused_address_overlap",
+          "description": "terminal-address-overlap: cover the first terminal accumulator-read dependency with unchanged generated output address setup (beyond FlyDSL); preserve terminal MFMA/read/pack/LDS/store order",
+          "produced_by": "hand-patched assembly",
+          "median_us": 19.07855639090905,
+          "paired_delta_vs_previous_us": -0.02527191088749703,
+          "paired_delta_spread_us": 0.01338536922747835,
+          "paired_percent_of_before": -0.13229021216595124,
+          "paired_delta_vs_flydsl_us": -3.093979450372551,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tuning/fused_address_overlap.s",
+          "source_sha256": "3b12bdf990163af63c6f2a2383cbf08313601eae1046f48bf830760133b7d7e9"
+        },
+        {
+          "label": "fused_overlap_pack",
+          "description": "terminal-pack-direct: convert finite MXFP8 terminal accumulators directly to BF16 as in FlyDSL, retaining generated terminal MFMA/read/pack/LDS/store interleave",
+          "produced_by": "hand-patched assembly",
+          "median_us": 19.014093967584465,
+          "paired_delta_vs_previous_us": -0.06446242332458496,
+          "paired_delta_spread_us": 0.021812549004184945,
+          "paired_percent_of_before": -0.3378789359309249,
+          "paired_delta_vs_flydsl_us": -3.1613569993239174,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tuning/fused_overlap_pack.s",
+          "source_sha256": "8490ca512f26d78806d57200d600ab76e894f314266e484769065a362b5315ca"
+        },
+        {
+          "label": "fused_tail",
+          "description": "fused-tail-store: allow the nine 32-token tail tiles to use the existing generated fused store; its dynamic D SRD clips masked stores to valid rows, matching FlyDSL masked-tail stores",
+          "produced_by": "hand-patched assembly",
+          "median_us": 18.86731111086332,
+          "paired_delta_vs_previous_us": -0.14678285672114555,
+          "paired_delta_spread_us": 0.021684628266552153,
+          "paired_percent_of_before": -0.7719687142147469,
+          "paired_delta_vs_flydsl_us": -3.3090371351975634,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tail/fused_tail.s",
+          "source_sha256": "b52e54d065b146f0d2f7f22b8f0e7854aa845579b2b3265b07509916ce7245a4"
+        }
+      ],
+      "removed_rows": [],
+      "default_us": 31.779225055988018,
+      "tuned_us": 26.75749659538269,
+      "final_us": 18.86731111086332,
+      "flydsl_us": 22.172820568084717,
+      "tuned_label": "n2048b-original-chain_base",
+      "final": "fused_tail",
+      "default_vs_flydsl_paired_delta_us": 9.60947641959557,
+      "tuned_vs_flydsl_paired_delta_us": 4.581148349321808,
+      "final_vs_flydsl_paired_delta_us": -3.3090371351975634,
+      "previous_final_us": 18.76645042346074,
+      "final_vs_previous_final": {
+        "paired_delta_us": 0.10322515781109232,
+        "paired_spread_us": 0.033289194107055664,
+        "order_deltas_us": [
+          0.10322515781109232,
+          0.12608399757971966,
+          0.092794803472664
+        ]
+      },
+      "historical_previous_final_us": 18.767,
+      "largest_paired_delta_spread_us": 0.11117550042959223,
+      "window_method": "3 s sustained, last 2 s",
+      "accepted_orders": 3,
+      "slots": 26,
+      "power_max_w": 1359.0,
+      "run_files": [
+        "results/final-chain-long-r1.json",
+        "results/final-chain-long-r2.json",
+        "results/final-chain-long-r3.json"
+      ],
+      "final_removal_controls": {
+        "terminal_address_overlap": {
+          "paired_delta_us": -0.059929260840782206,
+          "paired_spread_us": 0.011237309529228412,
+          "order_deltas_us": [
+            -0.0679602989783632,
+            -0.056722989449134786,
+            -0.059929260840782206
+          ]
+        },
+        "terminal_pack_direct": {
+          "paired_delta_us": -0.08715391159057617,
+          "paired_spread_us": 0.01482734313377776,
+          "order_deltas_us": [
+            -0.08715391159057617,
+            -0.07329949965843952,
+            -0.08812684279221727
+          ]
+        }
+      },
+      "fused_store_eligibility": "All 198 tiles, including nine 32-token tail tiles, use the generated fused arm; D SRD num_records clips stores to valid rows.",
+      "runtime_fused_evidence": "results/extended-final-route.json"
+    }
+  ],
+  "complete_paired_set": true,
+  "short_validation": {
+    "head": true,
+    "tail": true,
+    "negative": true
+  },
+  "root_cause": {
+    "root_cause": "Prefetched W(1) v[188:191] aliases v191 address scratch used after issue and before tile1 consumes W(1). Early completion corrupts address scratch or later scratch writes corrupt the weight word. The wide-row rewrite moved W(1) ahead of that setup, introducing the overlap.",
+    "repair": "Use v194 for all post-W(1) preloop address scratch. v194 is disjoint from all prefetched W banks and is reinitialized before terminal stores.",
+    "cause_reproduced": true,
+    "deterministic_trigger": "Wait for W(1) before old scratch setup:450482 wrong elements in the first all-slot check. The same wait with disjoint scratch returns the correct captured output.",
+    "passing_orders": 3,
+    "strict_slot_checks_per_positive": 234000,
+    "stress_launches_per_positive": 150000,
+    "orders": [
+      {
+        "run_file": "results/extended-v191-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "expected_negative": "epilogue_overlap_v191_trigger",
+        "positive_labels": [
+          "epilogue_overlap_v191_fixed",
+          "epilogue_overlap_v191_fixed_trigger"
+        ],
+        "checks": {
+          "epilogue_overlap_v191_fixed": {
+            "ok": true,
+            "rel_l2": 0.0016603816766291857,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.4821814000606537,
+            "strict_slot_checks": 78000,
+            "all_slot_rounds": 3000,
+            "slot_order": "forward",
+            "deterministic": true,
+            "repeat": 20,
+            "bitwise_equal_capture": true,
+            "out_sha256": "cf30b0b7f69c8951",
+            "stress_reference": "production",
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_v191_trigger": {
+            "ok": false,
+            "rel_l2": 0.045042701065540314,
+            "bad_elems": 450482,
+            "max_err_over_bound": 882.6643676757812,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.045042701065540314,
+              "bad_elems": 450482,
+              "max_err_over_bound": 882.6643676757812
+            },
+            "strict_slot_checks": 1,
+            "all_slot_rounds": 3000,
+            "slot_order": "forward",
+            "deterministic": true,
+            "repeat": 20,
+            "bitwise_equal_capture": false,
+            "out_sha256": "372104a787a0d60b",
+            "stress_reference": "own slot-0 output",
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_v191_fixed_trigger": {
+            "ok": true,
+            "rel_l2": 0.0016603816766291857,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.4821814000606537,
+            "strict_slot_checks": 78000,
+            "all_slot_rounds": 3000,
+            "slot_order": "forward",
+            "deterministic": true,
+            "repeat": 20,
+            "bitwise_equal_capture": true,
+            "out_sha256": "cf30b0b7f69c8951",
+            "stress_reference": "production",
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "rel_l2": 0.0016603816766291857,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.4821814000606537,
+            "equal_to_unbound_fixture": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0,
+            "kernel_name": null
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-v191-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "expected_negative": "epilogue_overlap_v191_trigger",
+        "positive_labels": [
+          "epilogue_overlap_v191_fixed",
+          "epilogue_overlap_v191_fixed_trigger"
+        ],
+        "checks": {
+          "epilogue_overlap_v191_fixed": {
+            "ok": true,
+            "rel_l2": 0.0016603816766291857,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.4821814000606537,
+            "strict_slot_checks": 78000,
+            "all_slot_rounds": 3000,
+            "slot_order": "reverse",
+            "deterministic": true,
+            "repeat": 20,
+            "bitwise_equal_capture": true,
+            "out_sha256": "cf30b0b7f69c8951",
+            "stress_reference": "production",
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_v191_trigger": {
+            "ok": false,
+            "rel_l2": 0.045042701065540314,
+            "bad_elems": 450482,
+            "max_err_over_bound": 882.6643676757812,
+            "failing_slot": 25,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.045042701065540314,
+              "bad_elems": 450482,
+              "max_err_over_bound": 882.6643676757812
+            },
+            "strict_slot_checks": 1,
+            "all_slot_rounds": 3000,
+            "slot_order": "reverse",
+            "deterministic": true,
+            "repeat": 20,
+            "bitwise_equal_capture": false,
+            "out_sha256": "372104a787a0d60b",
+            "stress_reference": "own slot-0 output",
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_v191_fixed_trigger": {
+            "ok": true,
+            "rel_l2": 0.0016603816766291857,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.4821814000606537,
+            "strict_slot_checks": 78000,
+            "all_slot_rounds": 3000,
+            "slot_order": "reverse",
+            "deterministic": true,
+            "repeat": 20,
+            "bitwise_equal_capture": true,
+            "out_sha256": "cf30b0b7f69c8951",
+            "stress_reference": "production",
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "rel_l2": 0.0016603816766291857,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.4821814000606537,
+            "equal_to_unbound_fixture": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0,
+            "kernel_name": null
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-v191-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "expected_negative": "epilogue_overlap_v191_trigger",
+        "positive_labels": [
+          "epilogue_overlap_v191_fixed",
+          "epilogue_overlap_v191_fixed_trigger"
+        ],
+        "checks": {
+          "epilogue_overlap_v191_fixed": {
+            "ok": true,
+            "rel_l2": 0.0016603816766291857,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.4821814000606537,
+            "strict_slot_checks": 78000,
+            "all_slot_rounds": 3000,
+            "slot_order": "random",
+            "deterministic": true,
+            "repeat": 20,
+            "bitwise_equal_capture": true,
+            "out_sha256": "cf30b0b7f69c8951",
+            "stress_reference": "production",
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_v191_trigger": {
+            "ok": false,
+            "rel_l2": 0.045042701065540314,
+            "bad_elems": 450482,
+            "max_err_over_bound": 882.6643676757812,
+            "failing_slot": 6,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.045042701065540314,
+              "bad_elems": 450482,
+              "max_err_over_bound": 882.6643676757812
+            },
+            "strict_slot_checks": 1,
+            "all_slot_rounds": 3000,
+            "slot_order": "random",
+            "deterministic": true,
+            "repeat": 20,
+            "bitwise_equal_capture": false,
+            "out_sha256": "372104a787a0d60b",
+            "stress_reference": "own slot-0 output",
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_v191_fixed_trigger": {
+            "ok": true,
+            "rel_l2": 0.0016603816766291857,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.4821814000606537,
+            "strict_slot_checks": 78000,
+            "all_slot_rounds": 3000,
+            "slot_order": "random",
+            "deterministic": true,
+            "repeat": 20,
+            "bitwise_equal_capture": true,
+            "out_sha256": "cf30b0b7f69c8951",
+            "stress_reference": "production",
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "rel_l2": 0.0016603816766291857,
+            "bad_elems": 0,
+            "max_err_over_bound": 0.4821814000606537,
+            "equal_to_unbound_fixture": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0,
+            "kernel_name": null
+          }
+        }
+      }
+    ],
+    "independent_schedule_repair": [
+      {
+        "run_file": "results/extended-deferred-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        }
+      },
+      {
+        "run_file": "results/extended-deferred-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        }
+      },
+      {
+        "run_file": "results/extended-deferred-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        }
+      }
+    ],
+    "supplementary_static_audit": "results/scratch-lifetime-audit.json",
+    "intermittent_first_failure": "results/failure-analysis.json",
+    "intermittent_wave_analysis": "results/tagged-failure-wave-analysis.json",
+    "collision_replay_analysis": "results/collision-replay-analysis.json",
+    "limitation": "Targeted write-arrival replays are separate causal probes. They need not reproduce the exact originally observed bit pattern; see the retained tensor comparisons."
+  },
+  "original_diagnostic_contrasts": {
+    "terminal_store": {
+      "paired_delta_us": -0.1527644120729903,
+      "paired_spread_us": 0.034703658177303254,
+      "order_deltas_us": [
+        -0.1527644120729903,
+        -0.16426948400644292,
+        -0.12956582582913967
+      ],
+      "after_label": "direct_terminal",
+      "before_label": "epilogue_overlap",
+      "after_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/rebuilt/direct_terminal.s",
+      "before_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/rebuilt/epilogue_overlap.s"
+    },
+    "byte_scale_reads": {
+      "paired_delta_us": -0.05719294914832673,
+      "paired_spread_us": 0.019769485180194835,
+      "order_deltas_us": [
+        -0.06338312075688535,
+        -0.05719294914832673,
+        -0.04361363557669051
+      ],
+      "after_label": "epilogue_overlap_unaligned",
+      "before_label": "epilogue_overlap",
+      "after_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/unaligned/epilogue_overlap_unaligned.s",
+      "before_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/rebuilt/epilogue_overlap.s"
+    },
+    "byte_reads_plus_direct_store": {
+      "paired_delta_us": -0.18442227290226754,
+      "paired_spread_us": 0.03320849858797459,
+      "order_deltas_us": [
+        -0.18442227290226754,
+        -0.1984412853534394,
+        -0.16523278676546482
+      ],
+      "after_label": "direct_terminal_unaligned",
+      "before_label": "epilogue_overlap",
+      "after_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/unaligned/direct_terminal_unaligned.s",
+      "before_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/rebuilt/epilogue_overlap.s"
+    },
+    "previous_final_regression": {
+      "paired_delta_us": 0.3089111584883497,
+      "paired_spread_us": 0.0371446976294898,
+      "order_deltas_us": [
+        0.3089111584883497,
+        0.32279995771554937,
+        0.28565526008605957
+      ],
+      "after_label": "epilogue_overlap",
+      "before_label": "previous_final",
+      "after_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/rebuilt/epilogue_overlap.s",
+      "before_kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/previous/2048_5120_1152-nt2048-r1-2048_5120_1152_nt.s"
+    }
+  },
+  "tuning_investigations": {
+    "fused-tuning": {
+      "base_label": "epilogue_overlap_fixed",
+      "run_files": [
+        "results/fused-tuning-long-r1.json",
+        "results/fused-tuning-long-r2.json",
+        "results/fused-tuning-long-r3.json"
+      ],
+      "comparisons": {
+        "epilogue_overlap_fixed": {
+          "paired_delta_us": 0.0,
+          "paired_spread_us": 0.0,
+          "order_deltas_us": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "median_us": 19.08461359831003,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fixed-chain/epilogue_overlap_fixed.s"
+        },
+        "fused_byte_sa": {
+          "paired_delta_us": -0.05411368149977491,
+          "paired_spread_us": 0.0006982913384021572,
+          "order_deltas_us": [
+            -0.05411368149977491,
+            -0.05476933259230066,
+            -0.0540710412538985
+          ],
+          "median_us": 19.029844265717728,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tuning/fused_byte_sa.s"
+        },
+        "fused_address_overlap": {
+          "paired_delta_us": -0.024345287909874003,
+          "paired_spread_us": 0.008233693929824426,
+          "order_deltas_us": [
+            -0.01634542758647939,
+            -0.024345287909874003,
+            -0.024579121516303815
+          ],
+          "median_us": 19.060268310400154,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tuning/fused_address_overlap.s"
+        },
+        "fused_overlap_pack": {
+          "paired_delta_us": -0.08291372886071002,
+          "paired_spread_us": 0.02245215269235956,
+          "order_deltas_us": [
+            -0.08291372886071002,
+            -0.06858889873210927,
+            -0.09104105142446883
+          ],
+          "median_us": 19.003003377180832,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tuning/fused_overlap_pack.s"
+        },
+        "fused_overlap_pack_byte": {
+          "paired_delta_us": -0.0732325590573808,
+          "paired_spread_us": 0.012001165976887052,
+          "order_deltas_us": [
+            -0.06511578193077838,
+            -0.07711694790766543,
+            -0.0732325590573808
+          ],
+          "median_us": 19.007496650402363,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tuning/fused_overlap_pack_byte.s"
+        },
+        "fused_setup_only": {
+          "paired_delta_us": -0.01757511725792682,
+          "paired_spread_us": 0.012693038353557284,
+          "order_deltas_us": [
+            -0.01757511725792682,
+            -0.008423053301296335,
+            -0.02111609165485362
+          ],
+          "median_us": 19.068341988783615,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tuning/fused_setup_only.s"
+        },
+        "fused_setup_overlap": {
+          "paired_delta_us": -0.03446248861459722,
+          "paired_spread_us": 0.01392364501953125,
+          "order_deltas_us": [
+            -0.03134608268737793,
+            -0.04526972770690918,
+            -0.03446248861459722
+          ],
+          "median_us": 19.04542583685655,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tuning/fused_setup_overlap.s"
+        },
+        "fused_setup_overlap_pack": {
+          "paired_delta_us": -0.054539166964019614,
+          "paired_spread_us": 0.004074665216304396,
+          "order_deltas_us": [
+            -0.055422232701229035,
+            -0.05134756748492464,
+            -0.054539166964019614
+          ],
+          "median_us": 19.030494873340313,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tuning/fused_setup_overlap_pack.s"
+        },
+        "fused_setup_overlap_pack_byte": {
+          "paired_delta_us": -0.07880009137667088,
+          "paired_spread_us": 0.018845613186179833,
+          "order_deltas_us": [
+            -0.07880009137667088,
+            -0.07704083736125966,
+            -0.0958864505474395
+          ],
+          "median_us": 19.00711701466487,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tuning/fused_setup_overlap_pack_byte.s"
+        },
+        "fused_pack_only": {
+          "paired_delta_us": -0.04761585822472014,
+          "paired_spread_us": 0.013772799418521942,
+          "order_deltas_us": [
+            -0.03430659954364401,
+            -0.04761585822472014,
+            -0.04807939896216595
+          ],
+          "median_us": 19.036997740085308,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tuning/fused_pack_only.s"
+        }
+      }
+    },
+    "operand-priority": {
+      "base_label": "epilogue_overlap_fixed",
+      "run_files": [
+        "results/operand-priority-long-r1.json",
+        "results/operand-priority-long-r2.json",
+        "results/operand-priority-long-r3.json"
+      ],
+      "comparisons": {
+        "epilogue_overlap_fixed": {
+          "paired_delta_us": 0.0,
+          "paired_spread_us": 0.0,
+          "order_deltas_us": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "median_us": 19.11511971400334,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fixed-chain/epilogue_overlap_fixed.s"
+        },
+        "fused_byte_sa": {
+          "paired_delta_us": -0.04334862415607432,
+          "paired_spread_us": 0.0056881171006430975,
+          "order_deltas_us": [
+            -0.04334862415607432,
+            -0.042177163637600046,
+            -0.04786528073824314
+          ],
+          "median_us": 19.072247927005474,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tuning/fused_byte_sa.s"
+        },
+        "epilogue_overlap_fixed_operand_priority": {
+          "paired_delta_us": 0.011961276714618663,
+          "paired_spread_us": 0.022233907993019386,
+          "order_deltas_us": [
+            0.011961276714618663,
+            0.018000144224899373,
+            -0.0042337637681200135
+          ],
+          "median_us": 19.130770976726826,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/operand-priority/epilogue_overlap_fixed_operand_priority.s"
+        },
+        "fused_byte_sa_operand_priority": {
+          "paired_delta_us": -0.043042806478645446,
+          "paired_spread_us": 0.009117676661567486,
+          "order_deltas_us": [
+            -0.045578296367938975,
+            -0.03646061970637149,
+            -0.043042806478645446
+          ],
+          "median_us": 19.073231403644268,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/operand-priority/fused_byte_sa_operand_priority.s"
+        },
+        "fused_address_overlap_operand_priority": {
+          "paired_delta_us": -0.0196897066556474,
+          "paired_spread_us": 0.015946076466491377,
+          "order_deltas_us": [
+            -0.0196897066556474,
+            -0.006596400187561358,
+            -0.022542476654052734
+          ],
+          "median_us": 19.09911999335656,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/operand-priority/fused_address_overlap_operand_priority.s"
+        },
+        "fused_overlap_pack_byte_operand_priority": {
+          "paired_delta_us": -0.05772984944857029,
+          "paired_spread_us": 0.013347772451545836,
+          "order_deltas_us": [
+            -0.056192049613365214,
+            -0.05772984944857029,
+            -0.06953982206491105
+          ],
+          "median_us": 19.056695241194504,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/operand-priority/fused_overlap_pack_byte_operand_priority.s"
+        }
+      }
+    },
+    "memory-tuning": {
+      "base_label": "fused_overlap_pack",
+      "run_files": [
+        "results/memory-tuning-long-r1.json",
+        "results/memory-tuning-long-r2.json",
+        "results/memory-tuning-long-r3.json"
+      ],
+      "comparisons": {
+        "fused_overlap_pack": {
+          "paired_delta_us": 0.0,
+          "paired_spread_us": 0.0,
+          "order_deltas_us": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "median_us": 19.069655583455013,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tuning/fused_overlap_pack.s"
+        },
+        "fused_overlap_pack_byte_operand_priority": {
+          "paired_delta_us": 0.003115488932682098,
+          "paired_spread_us": 0.00557349278376762,
+          "order_deltas_us": [
+            0.001385578742393534,
+            0.0069590715261611535,
+            0.003115488932682098
+          ],
+          "median_us": 19.072771072387695,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/operand-priority/fused_overlap_pack_byte_operand_priority.s"
+        },
+        "fused_overlap_pack_w_nt": {
+          "paired_delta_us": 3.539995046762318,
+          "paired_spread_us": 0.16245979529160337,
+          "order_deltas_us": [
+            3.5147547721862793,
+            3.6772145674778827,
+            3.539995046762318
+          ],
+          "median_us": 22.60965063021733,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/memory-tuning/fused_overlap_pack_w_nt.s"
+        },
+        "fused_overlap_pack_b_nt": {
+          "paired_delta_us": 1.9300694649036139,
+          "paired_spread_us": 0.11238226523766315,
+          "order_deltas_us": [
+            2.0107278457054747,
+            1.8983455804678115,
+            1.9300694649036139
+          ],
+          "median_us": 20.999725048358627,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/memory-tuning/fused_overlap_pack_b_nt.s"
+        },
+        "fused_overlap_pack_prologue_trim": {
+          "paired_delta_us": 0.02152186173659487,
+          "paired_spread_us": 0.002257182047916473,
+          "order_deltas_us": [
+            0.02152186173659487,
+            0.022141291544983233,
+            0.01988410949706676
+          ],
+          "median_us": 19.08953969295208,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/memory-tuning/fused_overlap_pack_prologue_trim.s"
+        },
+        "fused_overlap_pack_trim_w_nt": {
+          "paired_delta_us": 3.572219151716965,
+          "paired_spread_us": 0.1322576632866479,
+          "order_deltas_us": [
+            3.572219151716965,
+            3.664945180599503,
+            3.532687517312855
+          ],
+          "median_us": 22.631632364713226,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/memory-tuning/fused_overlap_pack_trim_w_nt.s"
+        },
+        "fused_overlap_pack_byte_operand_priority_w_nt": {
+          "paired_delta_us": 3.640098296678982,
+          "paired_spread_us": 0.10490555029648618,
+          "order_deltas_us": [
+            3.6151950175945586,
+            3.720100567891045,
+            3.640098296678982
+          ],
+          "median_us": 22.709753880133995,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/memory-tuning/fused_overlap_pack_byte_operand_priority_w_nt.s"
+        },
+        "fused_overlap_pack_byte_operand_priority_b_nt": {
+          "paired_delta_us": 1.9798407187828637,
+          "paired_spread_us": 0.024620386270377992,
+          "order_deltas_us": [
+            1.9871134024399986,
+            1.9624930161696206,
+            1.9798407187828637
+          ],
+          "median_us": 21.04652661543626,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/memory-tuning/fused_overlap_pack_byte_operand_priority_b_nt.s"
+        },
+        "fused_overlap_pack_byte_operand_priority_prologue_trim": {
+          "paired_delta_us": 0.01530968225919338,
+          "paired_spread_us": 0.016626944908729513,
+          "order_deltas_us": [
+            0.01530968225919338,
+            0.03151251719548043,
+            0.014885572286750914
+          ],
+          "median_us": 19.084541155741764,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/memory-tuning/fused_overlap_pack_byte_operand_priority_prologue_trim.s"
+        },
+        "fused_overlap_pack_byte_operand_priority_trim_w_nt": {
+          "paired_delta_us": 3.624004584092358,
+          "paired_spread_us": 0.2399196991553616,
+          "order_deltas_us": [
+            3.5218353454883307,
+            3.7617550446436923,
+            3.624004584092358
+          ],
+          "median_us": 22.69366016754737,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/memory-tuning/fused_overlap_pack_byte_operand_priority_trim_w_nt.s"
+        }
+      }
+    },
+    "fused-tail": {
+      "base_label": "fused_overlap_pack",
+      "run_files": [
+        "results/fused-tail-long-r1.json",
+        "results/fused-tail-long-r2.json",
+        "results/fused-tail-long-r3.json"
+      ],
+      "comparisons": {
+        "fused_overlap_pack": {
+          "paired_delta_us": 0.0,
+          "paired_spread_us": 0.0,
+          "order_deltas_us": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "median_us": 19.03131970992455,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tuning/fused_overlap_pack.s"
+        },
+        "fused_tail": {
+          "paired_delta_us": -0.12384744790884383,
+          "paired_spread_us": 0.027599243017345287,
+          "order_deltas_us": [
+            -0.10997882256140912,
+            -0.1375780655787544,
+            -0.12384744790884383
+          ],
+          "median_us": 18.893741644345795,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tail/fused_tail.s"
+        },
+        "fused_tail_w_nt": {
+          "paired_delta_us": 3.491690984139076,
+          "paired_spread_us": 0.04873734254103468,
+          "order_deltas_us": [
+            3.5352899478032036,
+            3.491690984139076,
+            3.486552605262169
+          ],
+          "median_us": 22.523010694063625,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tail/fused_tail_w_nt.s"
+        },
+        "fused_tail_b_nt": {
+          "paired_delta_us": 2.012299574338474,
+          "paired_spread_us": 0.04276495713454054,
+          "order_deltas_us": [
+            2.0520393665020293,
+            2.012299574338474,
+            2.009274409367489
+          ],
+          "median_us": 21.043619284263023,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tail/fused_tail_b_nt.s"
+        }
+      }
+    },
+    "vgpr-handoff": {
+      "base_label": "fused_tail",
+      "run_files": [
+        "results/vgpr-handoff-long-r1.json",
+        "results/vgpr-handoff-long-r2.json",
+        "results/vgpr-handoff-long-r3.json"
+      ],
+      "comparisons": {
+        "fused_tail": {
+          "paired_delta_us": 0.0,
+          "paired_spread_us": 0.0,
+          "order_deltas_us": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "median_us": 18.88377253825848,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/fused-tail/fused_tail.s"
+        },
+        "fused_tail_vgpr_postcopy": {
+          "paired_delta_us": 0.013573353107158681,
+          "paired_spread_us": 0.0037839779487001124,
+          "order_deltas_us": [
+            0.011690304829524933,
+            0.013573353107158681,
+            0.015474282778225046
+          ],
+          "median_us": 18.89734589136564,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/vgpr-handoff/fused_tail_vgpr_postcopy.s"
+        },
+        "fused_tail_vgpr_overlap": {
+          "paired_delta_us": 0.007842137263370574,
+          "paired_spread_us": 0.032640420473537546,
+          "order_deltas_us": [
+            0.007842137263370574,
+            0.03157945779653559,
+            -0.0010609626770019531
+          ],
+          "median_us": 18.894384457514835,
+          "kernel_url": "https://github.com/rkayaith/rocm-libraries/blob/114f3939b35c3eb5bb81828de67b700234761b01/projects/hipblaslt/prototypes/mxfp8-proto/n2048chk/kernels/vgpr-handoff/fused_tail_vgpr_overlap.s"
+        }
+      }
+    }
+  },
+  "final_validation": {
+    "strong_run_files": [
+      "results/extended-repair-forward.json",
+      "results/extended-repair-reverse.json",
+      "results/extended-repair-random-load.json"
+    ],
+    "seed_run_files": [
+      "results/extended-final-seed1.json",
+      "results/extended-final-seed7.json",
+      "results/extended-final-seed31.json",
+      "results/extended-final-seed123.json",
+      "results/extended-final-seed2048.json"
+    ],
+    "strict_slot_checks": 624000,
+    "stress_launches": 300000,
+    "route_positive": "results/extended-final-route.json",
+    "route_negative": "results/extended-final-route-negative.json"
+  },
+  "extended_validation": {
+    "attempts": [
+      {
+        "run_file": "results/extended-acc-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "direct_terminal_acc64": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-acc-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "direct_terminal_acc64": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 4139,
+            "stress_launches": 50000,
+            "stress_mismatches": 0,
+            "failing_slot": 17,
+            "failing_round": 159,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.03231903538107872,
+              "bad_elems": 3059,
+              "max_err_over_bound": 1209.8201904296875
+            }
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-acc-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "direct_terminal_acc64": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-chain-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "prod": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-original-chain_base": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-original-chain_Pdtv": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-original-chain_Px4": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_ds": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_e2t": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_e2d": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_e3ws": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "rotgap-timex1-chain-n2048_b2": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1f": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1fc": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "nt2048-r1-2048_5120_1152_nt": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "preshuffle_lds": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "decoupled_barriers": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "final_load_spread": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "previous_final": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-chain-random-load.json",
+        "gate": {
+          "returncode": 134,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "prod": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-original-chain_base": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-original-chain_Pdtv": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-original-chain_Px4": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_ds": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_e2t": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_e2d": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_e3ws": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "rotgap-timex1-chain-n2048_b2": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1f": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1fc": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 946,
+            "stress_launches": 3000,
+            "stress_mismatches": 0,
+            "failing_slot": 5,
+            "failing_round": 36,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.023087946698069572,
+              "bad_elems": 3051,
+              "max_err_over_bound": 1060.9630126953125
+            }
+          },
+          "nt2048-r1-2048_5120_1152_nt": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "preshuffle_lds": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "decoupled_barriers": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "final_load_spread": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "previous_final": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-chain-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "direct_terminal": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "previous_final": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 127,
+            "stress_launches": 3000,
+            "stress_mismatches": 0,
+            "failing_slot": 3,
+            "failing_round": 4,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.020470447838306427,
+              "bad_elems": 3043,
+              "max_err_over_bound": 1270.421875
+            }
+          },
+          "final_load_spread": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "decoupled_barriers": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "preshuffle_lds": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "nt2048-r1-2048_5120_1152_nt": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1fc": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1f": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "rotgap-timex1-chain-n2048_b2": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_e3ws": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_e2d": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_e2t": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_ds": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-original-chain_Px4": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-original-chain_Pdtv": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "n2048b-original-chain_base": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "prod": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 1560,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 3000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-collision-replay.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "collision_replay_0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.03542724996805191,
+              "bad_elems": 3706,
+              "max_err_over_bound": 300.14892578125
+            }
+          },
+          "collision_replay_1": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.03542724996805191,
+              "bad_elems": 3706,
+              "max_err_over_bound": 300.14892578125
+            }
+          },
+          "collision_replay_2": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.035065632313489914,
+              "bad_elems": 3069,
+              "max_err_over_bound": 124.01988220214844
+            }
+          },
+          "collision_replay_3": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.03462393209338188,
+              "bad_elems": 3066,
+              "max_err_over_bound": 535.2854614257812
+            }
+          },
+          "collision_replay_4": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.030412212014198303,
+              "bad_elems": 3057,
+              "max_err_over_bound": 1010.7539672851562
+            }
+          },
+          "collision_replay_5": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.028988871723413467,
+              "bad_elems": 3062,
+              "max_err_over_bound": 1143.384033203125
+            }
+          },
+          "collision_replay_6": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.024353383108973503,
+              "bad_elems": 3048,
+              "max_err_over_bound": 1337.012939453125
+            }
+          },
+          "collision_replay_7": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.02222456783056259,
+              "bad_elems": 3041,
+              "max_err_over_bound": 1350.3311767578125
+            }
+          },
+          "collision_replay_8": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.02001945860683918,
+              "bad_elems": 3042,
+              "max_err_over_bound": 1270.421875
+            }
+          },
+          "collision_replay_9": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.015064839273691177,
+              "bad_elems": 2985,
+              "max_err_over_bound": 1510.14990234375
+            }
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 300,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-collision-write-replay.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "collision_write_replay_0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.003134112572297454,
+              "bad_elems": 823,
+              "max_err_over_bound": 449.40740966796875
+            }
+          },
+          "collision_write_replay_1": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.03542724996805191,
+              "bad_elems": 3706,
+              "max_err_over_bound": 300.14892578125
+            }
+          },
+          "collision_write_replay_2": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.003134112572297454,
+              "bad_elems": 823,
+              "max_err_over_bound": 449.40740966796875
+            }
+          },
+          "collision_write_replay_3": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": null,
+              "bad_elems": 2781,
+              "max_err_over_bound": null
+            }
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 300,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-completion-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "widerow-JN-fwd_w1fc_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1fc_regular_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_wait0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 4047,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 16,
+            "failing_round": 155,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.022348012775182724,
+              "bad_elems": 3046,
+              "max_err_over_bound": 1247.101806640625
+            }
+          },
+          "epilogue_overlap_regular_wait0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 42001,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 10,
+            "failing_round": 1615,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": null,
+              "bad_elems": 104922,
+              "max_err_over_bound": null
+            }
+          },
+          "direct_terminal_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_regular_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-completion-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "widerow-JN-fwd_w1fc_wait0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 5815,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 17,
+            "failing_round": 223,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.045038122683763504,
+              "bad_elems": 6113,
+              "max_err_over_bound": 1297.201171875
+            }
+          },
+          "widerow-JN-fwd_w1fc_regular_wait0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 5232,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 201,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.016708925366401672,
+              "bad_elems": 3034,
+              "max_err_over_bound": 892.2352294921875
+            }
+          },
+          "epilogue_overlap_wait0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 4797,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 24,
+            "failing_round": 184,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": null,
+              "bad_elems": 73724,
+              "max_err_over_bound": null
+            }
+          },
+          "epilogue_overlap_regular_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_wait0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 26471,
+            "stress_launches": 20000,
+            "stress_mismatches": 1,
+            "failing_slot": 5,
+            "failing_round": 1018,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.03157925233244896,
+              "bad_elems": 6949,
+              "max_err_over_bound": 1460.6070556640625
+            }
+          },
+          "direct_terminal_regular_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-completion-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "widerow-JN-fwd_w1fc_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1fc_regular_wait0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 3057,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 11,
+            "failing_round": 117,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.03962346538901329,
+              "bad_elems": 6120,
+              "max_err_over_bound": 985.4149169921875
+            }
+          },
+          "epilogue_overlap_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_regular_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_regular_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-deferred-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "epilogue_overlap_defer_w1_tail": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-deferred-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "epilogue_overlap_defer_w1_tail": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-deferred-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "epilogue_overlap_defer_w1_tail": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-drain-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "frontier_delay": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 1
+          },
+          "mfma_delay15": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 37882,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 25,
+            "failing_round": 1456,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.03939497843384743,
+              "bad_elems": 12105,
+              "max_err_over_bound": 2014.048828125
+            }
+          },
+          "mfma_delay31": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "lds_read_drain": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-drain-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "frontier_delay": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "mfma_delay15": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 38062,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 19,
+            "failing_round": 1463,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.09484584629535675,
+              "bad_elems": 39633,
+              "max_err_over_bound": 1935.7835693359375
+            }
+          },
+          "mfma_delay31": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "lds_read_drain": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 25012,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 17,
+            "failing_round": 961,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.010988111607730389,
+              "bad_elems": 3167,
+              "max_err_over_bound": 1222.016845703125
+            }
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-drain-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "frontier_delay": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "mfma_delay15": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 1
+          },
+          "mfma_delay31": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "lds_read_drain": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-endpoints-random.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "nt2048-r1-2048_5120_1152_nt": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 7800,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 7800,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "previous_final": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 7800,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 7800,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-endpoints-reverse-load.json",
+        "gate": {
+          "returncode": 134,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "nt2048-r1-2048_5120_1152_nt": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 7800,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 7800,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "previous_final": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 7800,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 7800,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-final-route-negative.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "negative_route_guard": {
+            "ok": false,
+            "deterministic": false,
+            "strict_slot_checks": 1,
+            "stress_launches": 300,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": null,
+              "bad_elems": 2356856,
+              "max_err_over_bound": null
+            }
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 300,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-final-route.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "fused_tail": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 2600,
+            "stress_launches": 300,
+            "stress_mismatches": 0
+          },
+          "guarded_fused_route": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 2600,
+            "stress_launches": 300,
+            "stress_mismatches": 0
+          },
+          "forced_generic_route": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 2600,
+            "stress_launches": 300,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 300,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-final-seed1.json",
+        "gate": {
+          "seed": 1,
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "fused_tail": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 30000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 30000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-final-seed123.json",
+        "gate": {
+          "seed": 123,
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "fused_tail": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 30000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 30000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-final-seed2048.json",
+        "gate": {
+          "seed": 2048,
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "fused_tail": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 30000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 30000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-final-seed31.json",
+        "gate": {
+          "seed": 31,
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "fused_tail": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 30000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 30000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-final-seed7.json",
+        "gate": {
+          "seed": 7,
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "fused_tail": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 30000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 30000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-fullwait-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "epilogue_overlap_lgkm0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_both0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_lgkm0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 1
+          },
+          "direct_terminal_both0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-fullwait-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "epilogue_overlap_lgkm0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_both0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_lgkm0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 2417,
+            "stress_launches": 50000,
+            "stress_mismatches": 0,
+            "failing_slot": 11,
+            "failing_round": 92,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.017600424587726593,
+              "bad_elems": 3030,
+              "max_err_over_bound": 974.268310546875
+            }
+          },
+          "direct_terminal_both0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 9390,
+            "stress_launches": 50000,
+            "stress_mismatches": 0,
+            "failing_slot": 23,
+            "failing_round": 361,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": null,
+              "bad_elems": 117088,
+              "max_err_over_bound": null
+            }
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-fullwait-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "epilogue_overlap_lgkm0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 41910,
+            "stress_launches": 50000,
+            "stress_mismatches": 0,
+            "failing_slot": 2,
+            "failing_round": 1611,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": null,
+              "bad_elems": 209244,
+              "max_err_over_bound": null
+            }
+          },
+          "epilogue_overlap_both0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_lgkm0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_both0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-lifetime-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "srd_lifetime_wait0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 50000,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.045042701065540314,
+              "bad_elems": 450482,
+              "max_err_over_bound": 882.6643676757812
+            }
+          },
+          "m0_lifetime_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-lifetime-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "srd_lifetime_wait0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 50000,
+            "stress_mismatches": 0,
+            "failing_slot": 6,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.045042701065540314,
+              "bad_elems": 450482,
+              "max_err_over_bound": 882.6643676757812
+            }
+          },
+          "m0_lifetime_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-lifetime-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "srd_lifetime_wait0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 50000,
+            "stress_mismatches": 0,
+            "failing_slot": 25,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.045042701065540314,
+              "bad_elems": 450482,
+              "max_err_over_bound": 882.6643676757812
+            }
+          },
+          "m0_lifetime_wait0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 37129,
+            "stress_launches": 50000,
+            "stress_mismatches": 1,
+            "failing_slot": 25,
+            "failing_round": 1428,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": null,
+              "bad_elems": 164618,
+              "max_err_over_bound": null
+            }
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-panel-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "epilogue_overlap_panel_regular": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_panel_regular": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-panel-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "epilogue_overlap_panel_regular": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 38782,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 1,
+            "failing_round": 1491,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": null,
+              "bad_elems": 138173,
+              "max_err_over_bound": null
+            }
+          },
+          "direct_terminal_panel_regular": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 44186,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 8,
+            "failing_round": 1699,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.023780688643455505,
+              "bad_elems": 3053,
+              "max_err_over_bound": 2014.048828125
+            }
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-panel-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "epilogue_overlap_panel_regular": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_panel_regular": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 35093,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 7,
+            "failing_round": 1349,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": null,
+              "bad_elems": 52581,
+              "max_err_over_bound": null
+            }
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-preceding-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "prod": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 130000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "n2048b-original-chain_base": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 130000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "preshuffle_lds": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 130000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "n2048b-original-chain_Pdtv": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 130000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "n2048b-original-chain_Px4": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 130000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_ds": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 130000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "decoupled_barriers": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 130000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_e2t": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 130000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_e2d": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 130000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "n2048b-final1_e3ws": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 130000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "rotgap-timex1-chain-n2048_b2": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 130000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 11320,
+            "stress_launches": 50000,
+            "stress_mismatches": 0,
+            "failing_slot": 1,
+            "failing_round": 435,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.015926780179142952,
+              "bad_elems": 3015,
+              "max_err_over_bound": 896.1639404296875
+            }
+          },
+          "widerow-JN-fwd_w1f": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 130000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "previous_final": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 130000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-race-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "epilogue_overlap": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 2448,
+            "stress_launches": 10000,
+            "stress_mismatches": 0,
+            "failing_slot": 3,
+            "failing_round": 94,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.01239329669624567,
+              "bad_elems": 2256,
+              "max_err_over_bound": 1305.3519287109375
+            }
+          },
+          "all_frontier_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 26000,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          },
+          "preloop_wait0": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 10723,
+            "stress_launches": 10000,
+            "stress_mismatches": 0,
+            "failing_slot": 10,
+            "failing_round": 412,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.022417068481445312,
+              "bad_elems": 3038,
+              "max_err_over_bound": 1136.6270751953125
+            }
+          },
+          "sa_publication_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 26000,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          },
+          "store_read_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 26000,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-race-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "epilogue_overlap": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 26000,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          },
+          "all_frontier_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 26000,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          },
+          "preloop_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 26000,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          },
+          "sa_publication_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 26000,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          },
+          "store_read_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 26000,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-race-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "epilogue_overlap": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 26000,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          },
+          "all_frontier_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 26000,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          },
+          "preloop_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 26000,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          },
+          "sa_publication_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 26000,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          },
+          "store_read_wait0": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 26000,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 10000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-repair-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "widerow-JN-fwd_w1_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1f_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1fc_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "nt2048-r1-2048_5120_1152_nt_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "final_load_spread_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "fused_address_overlap": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "fused_overlap_pack": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "fused_tail": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "previous_final_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-repair-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "widerow-JN-fwd_w1_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1f_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1fc_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "nt2048-r1-2048_5120_1152_nt_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "final_load_spread_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "fused_address_overlap": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "fused_overlap_pack": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "fused_tail": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "previous_final_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-repair-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": true
+        },
+        "checks": {
+          "widerow-JN-fwd_w1_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1f_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1fc_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "nt2048-r1-2048_5120_1152_nt_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "final_load_spread_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "fused_address_overlap": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "fused_overlap_pack": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "fused_tail": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "previous_final_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-scale-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "widerow-JN-fwd_w1fc": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 2197,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 12,
+            "failing_round": 84,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.014122432097792625,
+              "bad_elems": 2975,
+              "max_err_over_bound": 1439.8416748046875
+            }
+          },
+          "widerow-JN-fwd_w1fc_sa_wait": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1fc_sa_regular": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_sa_wait": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_sa_regular": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_sa_nop": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_sa_wait": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_sa_regular": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-scale-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "widerow-JN-fwd_w1fc": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 55314,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 19,
+            "failing_round": 2127,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.06389013677835464,
+              "bad_elems": 17624,
+              "max_err_over_bound": 1444.4931640625
+            }
+          },
+          "epilogue_overlap": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "widerow-JN-fwd_w1fc_sa_wait": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 4284,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 10,
+            "failing_round": 164,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.0016615756321698427,
+              "bad_elems": 150,
+              "max_err_over_bound": 7.93581485748291
+            }
+          },
+          "widerow-JN-fwd_w1fc_sa_regular": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_sa_wait": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_sa_regular": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 34023,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 1308,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.03078974410891533,
+              "bad_elems": 6106,
+              "max_err_over_bound": 1189.8150634765625
+            }
+          },
+          "epilogue_overlap_sa_nop": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 43484,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 5,
+            "failing_round": 1672,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.0068082064390182495,
+              "bad_elems": 4830,
+              "max_err_over_bound": 615.9486083984375
+            }
+          },
+          "direct_terminal_sa_wait": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_sa_regular": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-scale-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "widerow-JN-fwd_w1fc": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 54552,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 22,
+            "failing_round": 2098,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": null,
+              "bad_elems": 31845,
+              "max_err_over_bound": null
+            }
+          },
+          "widerow-JN-fwd_w1fc_sa_wait": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 62190,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 2,
+            "failing_round": 2391,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": null,
+              "bad_elems": 21600,
+              "max_err_over_bound": null
+            }
+          },
+          "widerow-JN-fwd_w1fc_sa_regular": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_sa_wait": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_sa_regular": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_sa_nop": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_sa_wait": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_sa_regular": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-unaligned-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "widerow-JN-fwd_w1fc_unaligned": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 42659,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 18,
+            "failing_round": 1640,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": null,
+              "bad_elems": 25601,
+              "max_err_over_bound": null
+            }
+          },
+          "epilogue_overlap_unaligned": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_unaligned": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-unaligned-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "widerow-JN-fwd_w1fc_unaligned": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_unaligned": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 40196,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 1,
+            "failing_round": 1545,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.03465628623962402,
+              "bad_elems": 3062,
+              "max_err_over_bound": 1191.3116455078125
+            }
+          },
+          "direct_terminal_unaligned": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-unaligned-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "widerow-JN-fwd_w1fc_unaligned": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 30490,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 8,
+            "failing_round": 1172,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.01922770030796528,
+              "bad_elems": 3024,
+              "max_err_over_bound": 1224.58740234375
+            }
+          },
+          "epilogue_overlap_unaligned": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 17262,
+            "stress_launches": 20000,
+            "stress_mismatches": 0,
+            "failing_slot": 2,
+            "failing_round": 663,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": null,
+              "bad_elems": 18967,
+              "max_err_over_bound": null
+            }
+          },
+          "direct_terminal_unaligned": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 52000,
+            "stress_launches": 20000,
+            "stress_mismatches": 1
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 20000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-v191-forward.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "epilogue_overlap_v191_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_v191_trigger": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 50000,
+            "stress_mismatches": 0,
+            "failing_slot": 0,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.045042701065540314,
+              "bad_elems": 450482,
+              "max_err_over_bound": 882.6643676757812
+            }
+          },
+          "epilogue_overlap_v191_fixed_trigger": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_v191_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-v191-random-load.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "epilogue_overlap_v191_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_v191_trigger": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 50000,
+            "stress_mismatches": 0,
+            "failing_slot": 6,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.045042701065540314,
+              "bad_elems": 450482,
+              "max_err_over_bound": 882.6643676757812
+            }
+          },
+          "epilogue_overlap_v191_fixed_trigger": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_v191_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      },
+      {
+        "run_file": "results/extended-v191-reverse.json",
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        },
+        "checks": {
+          "epilogue_overlap_v191_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "epilogue_overlap_v191_trigger": {
+            "ok": false,
+            "deterministic": true,
+            "strict_slot_checks": 1,
+            "stress_launches": 50000,
+            "stress_mismatches": 0,
+            "failing_slot": 25,
+            "failing_round": 0,
+            "slot_result": {
+              "ok": false,
+              "rel_l2": 0.045042701065540314,
+              "bad_elems": 450482,
+              "max_err_over_bound": 882.6643676757812
+            }
+          },
+          "epilogue_overlap_v191_fixed_trigger": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "direct_terminal_v191_fixed": {
+            "ok": true,
+            "deterministic": true,
+            "strict_slot_checks": 78000,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          },
+          "flydsl": {
+            "ok": true,
+            "deterministic": true,
+            "stress_launches": 50000,
+            "stress_mismatches": 0
+          }
+        }
+      }
+    ],
+    "retained_strict_slot_checks": 10931658,
+    "retained_stress_launches": 7916600,
+    "failures": [
+      {
+        "run_file": "results/extended-acc-random-load.json",
+        "label": "direct_terminal_acc64",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 4139,
+          "stress_launches": 50000,
+          "stress_mismatches": 0,
+          "failing_slot": 17,
+          "failing_round": 159,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.03231903538107872,
+            "bad_elems": 3059,
+            "max_err_over_bound": 1209.8201904296875
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-chain-random-load.json",
+        "label": "widerow-JN-fwd_w1fc",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 946,
+          "stress_launches": 3000,
+          "stress_mismatches": 0,
+          "failing_slot": 5,
+          "failing_round": 36,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.023087946698069572,
+            "bad_elems": 3051,
+            "max_err_over_bound": 1060.9630126953125
+          }
+        },
+        "gate": {
+          "returncode": 134,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-chain-reverse.json",
+        "label": "epilogue_overlap",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 127,
+          "stress_launches": 3000,
+          "stress_mismatches": 0,
+          "failing_slot": 3,
+          "failing_round": 4,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.020470447838306427,
+            "bad_elems": 3043,
+            "max_err_over_bound": 1270.421875
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-collision-replay.json",
+        "label": "collision_replay_0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.03542724996805191,
+            "bad_elems": 3706,
+            "max_err_over_bound": 300.14892578125
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-collision-replay.json",
+        "label": "collision_replay_1",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.03542724996805191,
+            "bad_elems": 3706,
+            "max_err_over_bound": 300.14892578125
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-collision-replay.json",
+        "label": "collision_replay_2",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.035065632313489914,
+            "bad_elems": 3069,
+            "max_err_over_bound": 124.01988220214844
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-collision-replay.json",
+        "label": "collision_replay_3",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.03462393209338188,
+            "bad_elems": 3066,
+            "max_err_over_bound": 535.2854614257812
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-collision-replay.json",
+        "label": "collision_replay_4",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.030412212014198303,
+            "bad_elems": 3057,
+            "max_err_over_bound": 1010.7539672851562
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-collision-replay.json",
+        "label": "collision_replay_5",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.028988871723413467,
+            "bad_elems": 3062,
+            "max_err_over_bound": 1143.384033203125
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-collision-replay.json",
+        "label": "collision_replay_6",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.024353383108973503,
+            "bad_elems": 3048,
+            "max_err_over_bound": 1337.012939453125
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-collision-replay.json",
+        "label": "collision_replay_7",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.02222456783056259,
+            "bad_elems": 3041,
+            "max_err_over_bound": 1350.3311767578125
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-collision-replay.json",
+        "label": "collision_replay_8",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.02001945860683918,
+            "bad_elems": 3042,
+            "max_err_over_bound": 1270.421875
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-collision-replay.json",
+        "label": "collision_replay_9",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.015064839273691177,
+            "bad_elems": 2985,
+            "max_err_over_bound": 1510.14990234375
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-collision-write-replay.json",
+        "label": "collision_write_replay_0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.003134112572297454,
+            "bad_elems": 823,
+            "max_err_over_bound": 449.40740966796875
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-collision-write-replay.json",
+        "label": "collision_write_replay_1",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.03542724996805191,
+            "bad_elems": 3706,
+            "max_err_over_bound": 300.14892578125
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-collision-write-replay.json",
+        "label": "collision_write_replay_2",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.003134112572297454,
+            "bad_elems": 823,
+            "max_err_over_bound": 449.40740966796875
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-collision-write-replay.json",
+        "label": "collision_write_replay_3",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": null,
+            "bad_elems": 2781,
+            "max_err_over_bound": null
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-completion-forward.json",
+        "label": "epilogue_overlap_wait0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 4047,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 16,
+          "failing_round": 155,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.022348012775182724,
+            "bad_elems": 3046,
+            "max_err_over_bound": 1247.101806640625
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-completion-forward.json",
+        "label": "epilogue_overlap_regular_wait0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 42001,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 10,
+          "failing_round": 1615,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": null,
+            "bad_elems": 104922,
+            "max_err_over_bound": null
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-completion-random-load.json",
+        "label": "widerow-JN-fwd_w1fc_wait0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 5815,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 17,
+          "failing_round": 223,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.045038122683763504,
+            "bad_elems": 6113,
+            "max_err_over_bound": 1297.201171875
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-completion-random-load.json",
+        "label": "widerow-JN-fwd_w1fc_regular_wait0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 5232,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 201,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.016708925366401672,
+            "bad_elems": 3034,
+            "max_err_over_bound": 892.2352294921875
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-completion-random-load.json",
+        "label": "epilogue_overlap_wait0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 4797,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 24,
+          "failing_round": 184,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": null,
+            "bad_elems": 73724,
+            "max_err_over_bound": null
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-completion-random-load.json",
+        "label": "direct_terminal_wait0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 26471,
+          "stress_launches": 20000,
+          "stress_mismatches": 1,
+          "failing_slot": 5,
+          "failing_round": 1018,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.03157925233244896,
+            "bad_elems": 6949,
+            "max_err_over_bound": 1460.6070556640625
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-completion-reverse.json",
+        "label": "widerow-JN-fwd_w1fc_regular_wait0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 3057,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 11,
+          "failing_round": 117,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.03962346538901329,
+            "bad_elems": 6120,
+            "max_err_over_bound": 985.4149169921875
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-drain-forward.json",
+        "label": "frontier_delay",
+        "check": {
+          "ok": true,
+          "deterministic": true,
+          "strict_slot_checks": 52000,
+          "stress_launches": 20000,
+          "stress_mismatches": 1
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-drain-forward.json",
+        "label": "mfma_delay15",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 37882,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 25,
+          "failing_round": 1456,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.03939497843384743,
+            "bad_elems": 12105,
+            "max_err_over_bound": 2014.048828125
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-drain-random-load.json",
+        "label": "mfma_delay15",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 38062,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 19,
+          "failing_round": 1463,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.09484584629535675,
+            "bad_elems": 39633,
+            "max_err_over_bound": 1935.7835693359375
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-drain-random-load.json",
+        "label": "lds_read_drain",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 25012,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 17,
+          "failing_round": 961,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.010988111607730389,
+            "bad_elems": 3167,
+            "max_err_over_bound": 1222.016845703125
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-drain-reverse.json",
+        "label": "mfma_delay15",
+        "check": {
+          "ok": true,
+          "deterministic": true,
+          "strict_slot_checks": 52000,
+          "stress_launches": 20000,
+          "stress_mismatches": 1
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-final-route-negative.json",
+        "label": "negative_route_guard",
+        "check": {
+          "ok": false,
+          "deterministic": false,
+          "strict_slot_checks": 1,
+          "stress_launches": 300,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": null,
+            "bad_elems": 2356856,
+            "max_err_over_bound": null
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-fullwait-forward.json",
+        "label": "direct_terminal_lgkm0",
+        "check": {
+          "ok": true,
+          "deterministic": true,
+          "strict_slot_checks": 78000,
+          "stress_launches": 50000,
+          "stress_mismatches": 1
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-fullwait-random-load.json",
+        "label": "direct_terminal_lgkm0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 2417,
+          "stress_launches": 50000,
+          "stress_mismatches": 0,
+          "failing_slot": 11,
+          "failing_round": 92,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.017600424587726593,
+            "bad_elems": 3030,
+            "max_err_over_bound": 974.268310546875
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-fullwait-random-load.json",
+        "label": "direct_terminal_both0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 9390,
+          "stress_launches": 50000,
+          "stress_mismatches": 0,
+          "failing_slot": 23,
+          "failing_round": 361,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": null,
+            "bad_elems": 117088,
+            "max_err_over_bound": null
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-fullwait-reverse.json",
+        "label": "epilogue_overlap_lgkm0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 41910,
+          "stress_launches": 50000,
+          "stress_mismatches": 0,
+          "failing_slot": 2,
+          "failing_round": 1611,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": null,
+            "bad_elems": 209244,
+            "max_err_over_bound": null
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-lifetime-forward.json",
+        "label": "srd_lifetime_wait0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 50000,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.045042701065540314,
+            "bad_elems": 450482,
+            "max_err_over_bound": 882.6643676757812
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-lifetime-random-load.json",
+        "label": "srd_lifetime_wait0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 50000,
+          "stress_mismatches": 0,
+          "failing_slot": 6,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.045042701065540314,
+            "bad_elems": 450482,
+            "max_err_over_bound": 882.6643676757812
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-lifetime-reverse.json",
+        "label": "srd_lifetime_wait0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 50000,
+          "stress_mismatches": 0,
+          "failing_slot": 25,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.045042701065540314,
+            "bad_elems": 450482,
+            "max_err_over_bound": 882.6643676757812
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-lifetime-reverse.json",
+        "label": "m0_lifetime_wait0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 37129,
+          "stress_launches": 50000,
+          "stress_mismatches": 1,
+          "failing_slot": 25,
+          "failing_round": 1428,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": null,
+            "bad_elems": 164618,
+            "max_err_over_bound": null
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-panel-random-load.json",
+        "label": "epilogue_overlap_panel_regular",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 38782,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 1,
+          "failing_round": 1491,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": null,
+            "bad_elems": 138173,
+            "max_err_over_bound": null
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-panel-random-load.json",
+        "label": "direct_terminal_panel_regular",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 44186,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 8,
+          "failing_round": 1699,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.023780688643455505,
+            "bad_elems": 3053,
+            "max_err_over_bound": 2014.048828125
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-panel-reverse.json",
+        "label": "direct_terminal_panel_regular",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 35093,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 7,
+          "failing_round": 1349,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": null,
+            "bad_elems": 52581,
+            "max_err_over_bound": null
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-preceding-random-load.json",
+        "label": "widerow-JN-fwd_w1",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 11320,
+          "stress_launches": 50000,
+          "stress_mismatches": 0,
+          "failing_slot": 1,
+          "failing_round": 435,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.015926780179142952,
+            "bad_elems": 3015,
+            "max_err_over_bound": 896.1639404296875
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-race-forward.json",
+        "label": "epilogue_overlap",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 2448,
+          "stress_launches": 10000,
+          "stress_mismatches": 0,
+          "failing_slot": 3,
+          "failing_round": 94,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.01239329669624567,
+            "bad_elems": 2256,
+            "max_err_over_bound": 1305.3519287109375
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-race-forward.json",
+        "label": "preloop_wait0",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 10723,
+          "stress_launches": 10000,
+          "stress_mismatches": 0,
+          "failing_slot": 10,
+          "failing_round": 412,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.022417068481445312,
+            "bad_elems": 3038,
+            "max_err_over_bound": 1136.6270751953125
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-scale-forward.json",
+        "label": "direct_terminal",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 2197,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 12,
+          "failing_round": 84,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.014122432097792625,
+            "bad_elems": 2975,
+            "max_err_over_bound": 1439.8416748046875
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-scale-random-load.json",
+        "label": "widerow-JN-fwd_w1fc",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 55314,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 19,
+          "failing_round": 2127,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.06389013677835464,
+            "bad_elems": 17624,
+            "max_err_over_bound": 1444.4931640625
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-scale-random-load.json",
+        "label": "widerow-JN-fwd_w1fc_sa_wait",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 4284,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 10,
+          "failing_round": 164,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.0016615756321698427,
+            "bad_elems": 150,
+            "max_err_over_bound": 7.93581485748291
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-scale-random-load.json",
+        "label": "epilogue_overlap_sa_regular",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 34023,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 1308,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.03078974410891533,
+            "bad_elems": 6106,
+            "max_err_over_bound": 1189.8150634765625
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-scale-random-load.json",
+        "label": "epilogue_overlap_sa_nop",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 43484,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 5,
+          "failing_round": 1672,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.0068082064390182495,
+            "bad_elems": 4830,
+            "max_err_over_bound": 615.9486083984375
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-scale-reverse.json",
+        "label": "direct_terminal",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 54552,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 22,
+          "failing_round": 2098,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": null,
+            "bad_elems": 31845,
+            "max_err_over_bound": null
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-scale-reverse.json",
+        "label": "widerow-JN-fwd_w1fc_sa_wait",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 62190,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 2,
+          "failing_round": 2391,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": null,
+            "bad_elems": 21600,
+            "max_err_over_bound": null
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-unaligned-forward.json",
+        "label": "widerow-JN-fwd_w1fc_unaligned",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 42659,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 18,
+          "failing_round": 1640,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": null,
+            "bad_elems": 25601,
+            "max_err_over_bound": null
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-unaligned-random-load.json",
+        "label": "epilogue_overlap_unaligned",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 40196,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 1,
+          "failing_round": 1545,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.03465628623962402,
+            "bad_elems": 3062,
+            "max_err_over_bound": 1191.3116455078125
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-unaligned-reverse.json",
+        "label": "widerow-JN-fwd_w1fc_unaligned",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 30490,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 8,
+          "failing_round": 1172,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.01922770030796528,
+            "bad_elems": 3024,
+            "max_err_over_bound": 1224.58740234375
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-unaligned-reverse.json",
+        "label": "epilogue_overlap_unaligned",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 17262,
+          "stress_launches": 20000,
+          "stress_mismatches": 0,
+          "failing_slot": 2,
+          "failing_round": 663,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": null,
+            "bad_elems": 18967,
+            "max_err_over_bound": null
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-unaligned-reverse.json",
+        "label": "direct_terminal_unaligned",
+        "check": {
+          "ok": true,
+          "deterministic": true,
+          "strict_slot_checks": 52000,
+          "stress_launches": 20000,
+          "stress_mismatches": 1
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-v191-forward.json",
+        "label": "epilogue_overlap_v191_trigger",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 50000,
+          "stress_mismatches": 0,
+          "failing_slot": 0,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.045042701065540314,
+            "bad_elems": 450482,
+            "max_err_over_bound": 882.6643676757812
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-v191-random-load.json",
+        "label": "epilogue_overlap_v191_trigger",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 50000,
+          "stress_mismatches": 0,
+          "failing_slot": 6,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.045042701065540314,
+            "bad_elems": 450482,
+            "max_err_over_bound": 882.6643676757812
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      },
+      {
+        "run_file": "results/extended-v191-reverse.json",
+        "label": "epilogue_overlap_v191_trigger",
+        "check": {
+          "ok": false,
+          "deterministic": true,
+          "strict_slot_checks": 1,
+          "stress_launches": 50000,
+          "stress_mismatches": 0,
+          "failing_slot": 25,
+          "failing_round": 0,
+          "slot_result": {
+            "ok": false,
+            "rel_l2": 0.045042701065540314,
+            "bad_elems": 450482,
+            "max_err_over_bound": 882.6643676757812
+          }
+        },
+        "gate": {
+          "returncode": 0,
+          "foreign_vram_max": 0,
+          "foreign_gfx_ns_growth": 0,
+          "pass_": false
+        }
+      }
+    ]
+  },
+  "container_stop_audit": {
+    "container": "rkayaith-aiter-custom-hipblaslt-image-proto-fullci-n2048chk-gpu7",
+    "container_stopped": true,
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-12-09T23:11:09.772620482Z",
+      "FinishedAt": "2026-12-10T00:27:53.415020804Z"
+    },
+    "image": "sha256:04d8773313bfc2661b799a554a024c67d0109964c7cddc2fc3bb5fc4f7e5fcb8",
+    "root_free_GiB": 154.77448654174805
+  },
+  "gpu_release_audit": {
+    "time_utc": "2026-12-10T00:27:53.640922+00:00",
+    "physical_gpu": 7,
+    "bdf": "0000:f5:00.0",
+    "busy": 0,
+    "vram_bytes": 297766912
+  }
+}
