@@ -8,12 +8,27 @@ from rocisa.instruction import (SCmpEQU32, SCmpLtU32, SCBranchSCC0, SBranch,
                                SXorB32, SOrB32, SCSelectB32, VMovB32)
 
 
+def mapN128(writer,kernel,module,raw,row,token):
+    from rocisa.instruction import SAndB32,SLShiftRightB32,SLShiftLeftB32
+    if kernel.get('Mxfp8GenPreshuffle',False):
+        module.add(SAndB32(dst=sgpr(row),src0=sgpr(raw),src1=7))
+        module.add(SLShiftLeftB32(dst=sgpr(row),src=sgpr(row),shiftHex=5))
+        module.add(SLShiftRightB32(dst=sgpr(token),src=sgpr(raw),shiftHex=3))
+        module.add(SAddU32(dst=sgpr(row),src0=sgpr(row),src1=sgpr(token)))
+        module.add(SAndB32(dst=sgpr(token),src0=sgpr(row),src1=1))
+        module.add(SLShiftRightB32(dst=sgpr(row),src=sgpr(row),shiftHex=1))
+    else:
+        module.add(SAndB32(dst=sgpr(token),src0=sgpr(raw),src1=1))
+        module.add(SLShiftRightB32(dst=sgpr(row),src=sgpr(raw),shiftHex=1))
+
+
 def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
     module = Module("Mxfp8GeneratedPrologue")
     terminal = kernel.get("Mxfp8GenEpilogueTrim",False) and writer.states.postLoopStoreInNll
     mt0=kernel["MacroTile0"]
     descriptorM=kernel.get("Mxfp8GenDescriptorM",4096)
-    groups=descriptorM//mt0
+    n128=kernel.get("Mxfp8GenDescriptorN",32)==128
+    groups=descriptorM//mt0*(2 if n128 else 1)
     fallback = Label(writer.labels.getNameInc('Mxfp8GeneratedReject'), '')
     rawFallback = entry.get('rawFallback', entry['ready'])
     direct = entry.get('direct', False)
@@ -35,10 +50,11 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
                 module.add(SOrB32(dst=sgpr(bad),src0=sgpr(rawWg+1),src1=sgpr(rawWg+2)))
             else:
                 module.add(SMovB32(dst=sgpr(bad), src=0))
-            for regIndex, value in [(entry['preload'],1), (entry['preload']+1,0), (entry['preload']+2,0x40010001),
+            commonChecks = [(entry['preload'],1), (entry['preload']+1,0), (entry['preload']+2,0x40010001),
                                     (entry['preload']+3,groups), (entry['preload']+4,descriptorM),
-                                    (entry['preload']+5,32), (entry['preload']+6,1),
-                                    (entry['preload']+7,1280)]:
+                                    (entry['preload']+5,128 if n128 else 32), (entry['preload']+6,1),
+                                    (entry['preload']+7,1280)]
+            for regIndex, value in commonChecks:
                 module.add(SXorB32(dst=sgpr(off),src0=sgpr(regIndex),src1=value))
                 module.add(SOrB32(dst=sgpr(bad),src0=sgpr(bad),src1=sgpr(off)))
             module.add(SCmpEQU32(src0=sgpr(bad),src1=0))
@@ -55,10 +71,13 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
                            for name in ('AddressScaleAlphaVec','AddressBias','AddressScaleA','AddressScaleB'))
             assert offsets==list(range(offsets[0],offsets[0]+32,8)), 'native optional pointers must form one 32-byte argument group'
             module.add(writer.argLoader.loadKernArg(tmp.idx,'KernArgAddress',sgprOffset=hex(offsets[0]),dword=8))
+        if n128:
+            from rocisa.instruction import SAndB32,SLShiftRightB32
+            mapN128(writer,kernel,module,rawWg,writer.sgprs['WorkGroup0'],writer.sgprs['WorkGroup1'])
         if kernel.get('Mxfp8GenKernargPreloadLoads',False):
             from .Mxfp8EarlyWeights import emitEarlyWeights
             module.add(VMovB32(dst=vgpr('Serial'),src=vgpr(0)))
-            module.add(emitEarlyWeights(writer,kernel,rawWg))
+            module.add(emitEarlyWeights(writer,kernel,writer.sgprs['WorkGroup0'] if n128 else rawWg))
         if overlapGeometry:
             module.add(SMovB32(dst=sgpr('PersistentIterationEnd'),src=sgpr(rawWg)))
             module.add(SMovB32(dst=sgpr('PersistentIteration'),src=sgpr(entry['argType'])))
@@ -83,7 +102,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
         module.add(SMovB32(dst=sgpr(bad), src=0))
         fields = [(entry['argType'], 0), (entry['gemms'], 1),
                   (entry['preload']+2, 0x40010001), (entry['preload']+3, groups),
-                  ('SizeI', descriptorM), ('SizeJ', 32), ('SizeK', 1), ('SizesSum', 1280),
+                  ('SizeI', descriptorM), ('SizeJ', 128 if n128 else 32), ('SizeK', 1), ('SizesSum', 1280),
                   ('StrideA0I', 1280), ('StrideB1J', 1280), ('StrideD1J', descriptorM)]
         if direct:
             fields = fields[-3:]
@@ -113,20 +132,30 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             if mt0==16:
                 module.add(SLShiftRightB32(dst=sgpr(bad),shiftHex=1,src=sgpr(writer._mxfp8EntrySavedWg)))
             else:
-                module.add(SMovB32(dst=sgpr(bad),src=sgpr(writer._mxfp8EntrySavedWg)))
+                if n128:
+                    mapN128(writer,kernel,module,writer._mxfp8EntrySavedWg,bad,off)
+                else:module.add(SMovB32(dst=sgpr(bad),src=sgpr(writer._mxfp8EntrySavedWg)))
             module.add(SMulI32(dst=sgpr(bad),src0=sgpr(bad),src1=40))
             module.add(SAddU32(dst=sgpr(writer.sgprs['SrdMXSA']),src0=sgpr(writer.sgprs['AddressMXSA']),src1=sgpr(bad)))
             module.add(SAddCU32(dst=sgpr(writer.sgprs['SrdMXSA']+1),src0=sgpr(writer.sgprs['AddressMXSA']+1),src1=0))
             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSA']+2),src=40))
             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSA']+3),src='Srd127_96'))
             module.add(SMovB64(dst=sgpr(writer.sgprs['SrdMXSB'],2),src=sgpr(writer.sgprs['AddressMXSB'],2)))
-            module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+2),src=1280))
+            if n128:
+                module.add(SMulI32(dst=sgpr(off),src0=sgpr('WorkGroup1'),src1=2560))
+                module.add(SAddU32(dst=sgpr(writer.sgprs['SrdMXSB']),src0=sgpr(writer.sgprs['SrdMXSB']),src1=sgpr(off)))
+                module.add(SAddCU32(dst=sgpr(writer.sgprs['SrdMXSB']+1),src0=sgpr(writer.sgprs['SrdMXSB']+1),src1=0))
+            module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+2),src=2560 if n128 else 1280))
             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdMXSB']+3),src='Srd127_96'))
             module.add(emitScalePanels(writer,kernel))
             module.add(SMovB64(dst=sgpr(writer.sgprs['SrdB'],2),src=sgpr(writer.sgprs['AddressB'],2)))
-            module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+2),src=39936))
+            if n128:
+                module.add(SMulI32(dst=sgpr(off),src0=sgpr('WorkGroup1'),src1=81920))
+                module.add(SAddU32(dst=sgpr(writer.sgprs['SrdB']),src0=sgpr(writer.sgprs['SrdB']),src1=sgpr(off)))
+                module.add(SAddCU32(dst=sgpr(writer.sgprs['SrdB']+1),src0=sgpr(writer.sgprs['SrdB']+1),src1=0))
+            module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+2),src=80896 if n128 else 39936))
             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+3),src='Srd127_96'))
-            if kernel.get('Mxfp8GenDescriptorM',4096)==4096:
+            if kernel.get('Mxfp8GenDescriptorM',4096)==4096 and not n128:
                 module.add(SMovB32(dst=sgpr('LocalWriteBaseAddrB'),src=exactLdsOffset(writer, 'B')))
             if kernel.get("Mxfp8GenRegisterWeights",False):
                 # The SMEM overlap already emitted both exact B vector addresses.
@@ -146,21 +175,24 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
             module.add(VMovB32(dst=vgpr(writer.states.persistentConstVgprs[name]), src=sgpr(source)))
         if not terminal and 'PersistentWorkGroupIndex' in getattr(writer.states, 'persistentConstVgprs', {}):
             module.add(VMovB32(dst=vgpr(writer.states.persistentConstVgprs['PersistentWorkGroupIndex']), src=sgpr(rawWg)))
-        module.add(SMovB32(dst=reg('WorkGroup0'), src=sgpr(rawWg)))
+        if n128:
+            from rocisa.instruction import SAndB32,SLShiftRightB32
+            mapN128(writer,kernel,module,rawWg,writer.sgprs['WorkGroup0'],writer.sgprs['WorkGroup1'])
+        else:module.add(SMovB32(dst=reg('WorkGroup0'), src=sgpr(rawWg)))
         if overlapGeometry:
             for i,rl in enumerate(writer.states.b.tileInfo.localSubtilesRegister):
                 for index in rl:module.add(SMovB32(dst=sgpr(index),src=i*20480))
         for name, value in [('WorkGroup1',0),('WorkGroup2',0),('ArgType',0),
-                            ('StaggerU',0),('WGM',0x40010001),('NumWorkGroups0',groups),
-                            ('NumWorkGroups1',1),('StreamKLocalStart',0),('StreamKLocalEnd',5),
+                            ('StaggerU',0),('WGM',0x40010001),('NumWorkGroups0',descriptorM//mt0),
+                            ('NumWorkGroups1',2 if n128 else 1),('StreamKLocalStart',0),('StreamKLocalEnd',5),
                             ('StridesMXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280),('StridesMXSB',1280)]:
-            if not terminal or name in ('WorkGroup1','WorkGroup2'):
+            if (not terminal or name in ('WorkGroup1','WorkGroup2')) and not (n128 and name in ('WorkGroup0','WorkGroup1')):
                 module.add(SMovB32(dst=reg(name), src=value))
         if not terminal:
-            module.add(SMulI32(dst=reg('PersistentIterationEnd'), src0=reg('WorkGroup0'), src1=5))
+            module.add(SMulI32(dst=reg('PersistentIterationEnd'), src0=sgpr(rawWg) if n128 else reg('WorkGroup0'), src1=5))
             module.add(SAddU32(dst=reg('PersistentIterationEnd'), src0=reg('PersistentIterationEnd'), src1=5))
             module.add(SMovB32(dst=reg('PersistentIteration'), src=reg('PersistentIterationEnd')))
-        for tc, mult, records in [('A',mt0*1280,(mt0-1)*1280+256),('MXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280,40 if kernel.get('Mxfp8GenCompactScales',False) else 256),('B',0,39936),('MXSB',0,256)]:
+        for tc, mult, records in [('A',mt0*1280,(mt0-1)*1280+256),('MXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280,40 if kernel.get('Mxfp8GenCompactScales',False) else 256),('B',64*1280 if n128 else 0,80896 if n128 else 39936),('MXSB',2560 if n128 else 0,2560 if n128 else 256)]:
             if kernel.get('Mxfp8GenEntryFill',False) and tc in ('B','MXSA','MXSB'):
                 continue
             if tc=='A' and kernel.get('Mxfp8GenPreshuffle',False):
@@ -170,7 +202,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
                 module.add(SLShiftRightB32(dst=sgpr(off),shiftHex=1,src=reg('WorkGroup0')))
                 module.add(SMulI32(dst=sgpr(off),src0=sgpr(off),src1=mult))
             else:
-                module.add(SMulI32(dst=sgpr(off), src0=reg('WorkGroup0'), src1=mult))
+                module.add(SMulI32(dst=sgpr(off), src0=reg('WorkGroup1' if n128 and tc in ('B','MXSB') else 'WorkGroup0'), src1=mult))
             module.add(SAddU32(dst=reg('Srd'+tc), src0=reg('Address'+tc), src1=sgpr(off)))
             module.add(SAddCU32(dst=reg('Srd'+tc,1), src0=reg('Address'+tc,1), src1=0))
             module.add(SMovB32(dst=reg('Srd'+tc,2), src=records))

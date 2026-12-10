@@ -13,6 +13,8 @@ def exactLdsOffset(writer, tc):
 
 
 def exactStageStride(writer, tc):
+    if tc=='B' and writer.states.kernel.get('Mxfp8GenDescriptorN',32)==128 and hasattr(writer,'_mxfp8ExactBStageStride'):
+        return writer._mxfp8ExactBStageStride
     if tc in ('A','B') and hasattr(writer,'_mxfp8ExactABStageStride'):
         return writer._mxfp8ExactABStageStride
     return getattr(writer, '_mxfp8ExactBStageStride', writer.ldsTotalSize) if tc == 'B' else writer.ldsTotalSize
@@ -35,7 +37,7 @@ def globalAddresses(writer, kernel, bOnly=False):
         shuffled=kernel.get('Mxfp8GenPreshuffle',False)
         m.add(VLShiftLeftAddU32(dst=vgpr(base),src0=vgpr(wave),shiftHex=4,src1=vgpr(row)))
         m.add(VMulU32U24(dst=vgpr(base),src0=16 if shuffled else 1280,src1=vgpr(base)))
-        if shuffled and kernel.get('Mxfp8GenDescriptorM',4096)==8192:
+        if shuffled and (kernel.get('Mxfp8GenDescriptorM',4096)==8192 or kernel.get('Mxfp8GenDescriptorN',32)==128):
             m.add(VMulU32U24(dst=vgpr(bit),src0=20224,src1=vgpr(wave)))
             m.add(VAddU32(dst=vgpr(base),src0=vgpr(base),src1=vgpr(bit)))
         m.add(VLShiftLeftAddU32(dst=vgpr(ti.sharedVgprGROffset[0]),src0=vgpr(col),shiftHex=8 if shuffled else 4,src1=vgpr(base)))
@@ -128,6 +130,20 @@ def localWriteAddresses(writer, kernel):
         return m
     v=writer.vgprPool.checkOut(1,tag='mxfp8ExactLW')
     from rocisa.instruction import VReadfirstlaneB32, SNop, SLShiftLeftB32, SAddU32
+    if kernel.get('Mxfp8GenDescriptorN',32)==128:
+        # Keep the wave in its named write-base destination: released argument
+        # temporaries may still have pending SMEM writes during entry overlap.
+        m.add(VLShiftRightB32(dst=vgpr(v),shiftHex=6,src=vgpr('Serial')))
+        m.add(SNop(1,comment='native VALU to readfirstlane spacing'))
+        m.add(VReadfirstlaneB32(dst=sgpr('LocalWriteBaseAddrB'),src=vgpr(v)))
+        m.add(SLShiftLeftB32(dst=sgpr('LocalWriteBaseAddrA'),src=sgpr('LocalWriteBaseAddrB'),shiftHex=11))
+        if exactLdsOffset(writer,'A'):
+            m.add(SAddU32(dst=sgpr('LocalWriteBaseAddrA'),src0=exactLdsOffset(writer,'A'),src1=sgpr('LocalWriteBaseAddrA')))
+        m.add(SLShiftLeftB32(dst=sgpr('LocalWriteBaseAddrB'),src=sgpr('LocalWriteBaseAddrB'),shiftHex=10))
+        for tc in ('MXSA','MXSB','B'):
+            m.add(SAddU32(dst=sgpr('LocalWriteBaseAddr'+tc),src0=exactLdsOffset(writer,tc),src1=sgpr('LocalWriteBaseAddrB')))
+        writer.vgprPool.checkIn(v)
+        return m
     with writer.allocTmpSgpr(1,tag='mxfp8ExactLWWave') as st:
         m.add(VLShiftRightB32(dst=vgpr(v),shiftHex=6,src=vgpr('Serial')))
         m.add(SNop(1,comment='native VALU to readfirstlane spacing'))
