@@ -340,10 +340,14 @@ def common_advance_global_read_stage(self, tensor, tc, module):
     from tensilelite.Components.Subtile.SubtileGREmit import globalReadLDSBufferSwap
     if getattr(self, '_mxfp8WholeK', False):
         from tensilelite.Components.Subtile.mxopt.common import common_stage_stride
-        module.add(SAddU32(dst=sgpr('LocalWriteBaseAddr'+tc),
-                          src0=sgpr('LocalWriteBaseAddr'+tc),
-                          src1=common_stage_stride(self.writer, tc),
-                          comment='whole-K native GR stage advance'))
+        if not (mxopt.enabled(
+            self.kernel,
+            'preshuffle-to-registers',
+        ) and (tensor=='B' or tensor=='A' and getattr(self,'_mxfp8FixedTile',None) is not None)):
+            module.add(SAddU32(dst=sgpr('LocalWriteBaseAddr'+tc),
+                              src0=sgpr('LocalWriteBaseAddr'+tc),
+                              src1=common_stage_stride(self.writer, tc),
+                              comment='whole-K native GR stage advance'))
     else:
         module.add(globalReadLDSBufferSwap(tc, self.writer, self.kernel))
 
