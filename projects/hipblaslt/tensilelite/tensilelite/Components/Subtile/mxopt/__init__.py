@@ -32,11 +32,9 @@ _VARIANTS = {
     'specialized-prologue': {'', 'geometry', 'mt128'},
     'k-loop-unroll4': {'', 'full', 'mt128'},
     **{name: {''} for name in (
-        'kernarg-preload-loads',
-
- 'mfma-lds-interleave', 'cross-tile-lds-prefetch',
+        'kernarg-preload-loads', 'mfma-lds-interleave', 'cross-tile-lds-prefetch',
         'aligned-scale-reads', 'specialized-epilogue', 'entry-fill',
- 'wide-output-store')},
+        'wide-output-store')},
 }
 
 def validate(opts):
