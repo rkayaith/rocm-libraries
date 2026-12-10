@@ -822,3 +822,5 @@ def globalReadScaleSwizzledDTLInitCommonSgpr(writer, kernel):
 
   writer.vgprPool.checkIn(vgprWaveId)
   return module
+
+from ...Components.Subtile import mxopt
