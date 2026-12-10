@@ -214,6 +214,16 @@ class InstructionEmitter:
                     mSelB = b % SCALE_SUBTILES_PER_GROUP
                 sAsel = mSelA + mShapeA * (scalePhase % kShapeA)
                 sBsel = mSelB + mShapeB * (scalePhase % kShapeB)
+                # PROTOTYPE (compress): compact 32x32 A scales: one VGPR per
+                # MFMA K step holding that step's byte in byte 0 (as FlyDSL feeds
+                # one scale byte per MFMA with opsel 0); both 16-row halves share
+                # the 32-row group.
+                if aihpblas_5999_compact_scales_is_compact_subtile(self.kernel, 'MXSA'):
+                    scaleAVgpr, sAsel = mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_mfma_scale_register(
+                            scaleAVgpr,
+                            scalePhase,
+                            kShapeA,
+                        )
             else:
                 scaleAVgpr = scaleBVgpr = -1
                 sAsel = sBsel = 0
@@ -307,6 +317,16 @@ class InstructionEmitter:
                     what = f"group{scaleGroupIdx}"
                 dsOffset = int(ti.lrSubtileSize) * (scaleGroupIdx * numKGroups + kGroupIdx)
                 vdst = next(iter(vgprTilesScale[tile_map[groupKey]]))
+                if aihpblas_5999_compact_scales_is_compact_subtile(self.kernel, tc):
+                    mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_load_subtile_scale(
+                        self,
+                        module,
+                        ti,
+                        vdst,
+                        dsOffset,
+                        placement,
+                    )
+                    continue
                 module.add(DSLoadB32(
                     dst=vgpr(vdst),
                     src=vgpr(srcReg),
@@ -353,6 +373,17 @@ class InstructionEmitter:
             tiles = self.vgprTilesSA if tensor == 'SA' else self.vgprTilesSB
             for i, dstId, srcId in perUnroll[unroll_iter % len(perUnroll)]:
                 r, nxt = next(iter(tiles[dstId])), next(iter(tiles[srcId]))
+                if (mxopt.enabled(self.kernel, 'AIHPBLAS-5999-compact-scales')
+                        and mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_can_select_scale_bytes(
+                                tensor,
+                            )
+                ):
+                    mxopt.aihpblas_5999_compact_scales.aihpblas_5999_compact_scales_select_scale_bytes(
+                        module,
+                        r,
+                        self,
+                        ti,
+                    ); continue
                 module.add(VPermB32(
                     dst=vgpr(r), src0=vgpr(nxt), src1=vgpr(r), src2=vgpr(ti.scalePermSelVgpr),
                     comment=(f"scale{ti.tc}[modtile]: byte fix-up for the 2nd half of the shared group"
@@ -492,6 +523,8 @@ class InstructionEmitter:
         if tensor in ('SA', 'SB') and getattr(self.config, 'dualPeriodScale', False) \
                 and unroll_iter > 0:
             return []
+        if mxopt.common.common_can_advance_scale_panel(self, tensor):
+            return mxopt.common.common_scale_lr_advance(self, tensor, tc, module)
         if mxopt.common.common_has_fixed_stage(self):
             mxopt.common.common_advance_local_read_stage(self, tensor, tc, module)
             return list(module.flatitems())
@@ -502,7 +535,7 @@ class InstructionEmitter:
         """Emit globalReadPtrUpdates + globalReadLDSBufferSwap for a single tensor."""
         tensor = source.tensor
         tc = {'A': 'A', 'B': 'B', 'SA': 'MXSA', 'SB': 'MXSB'}.get(tensor, tensor)
-        if (tensor == 'SA' and common_has_a_panel(self.kernel)) and (getattr(self, '_mxfp8WholeK', False)): return []
+        if mxopt.common.common_can_skip_scale_pointer_updates(self, tensor): return []
         hold = getattr(source, 'holdOnLastIter', False)
         module = Module()
         if tensor in ('SA', 'SB'):
@@ -954,5 +987,7 @@ class InstructionEmitter:
                         )
 
 from ...Components.Subtile import mxopt
+
+from tensilelite.Components.Subtile.mxopt.aihpblas_5999_compact_scales import aihpblas_5999_compact_scales_is_compact_subtile
 
 from tensilelite.Components.Subtile.mxopt.common import common_has_a_panel
