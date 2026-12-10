@@ -267,7 +267,23 @@ def applyLdsLayout(writer, kernel: dict) -> SubtileLdsLayout:
   kernel["LdsNumBytes"] = max(1, int(layout.totalSize * kernel["NumLdsBlk"]),
                               lsuReductionBytes(kernel))
   if kernel.get("Mxfp8GenLdsRing", False):
-    if kernel.get("Mxfp8GenRegisterWeights", False):
+    if kernel.get("Mxfp8GenDescriptorN",32)==128:
+      if kernel.get("Mxfp8GenRegisterWeights",False):
+        writer._mxfp8ExactLdsOffsets={"A":0,"B":16384,"MXSA":4096,"MXSB":0}
+        writer._mxfp8ExactBStageStride=16384
+        kernel["LdsNumBytes"]=max(kernel["LdsNumBytes"],98304)
+      elif kernel.get("Mxfp8GenScalePreload",False):
+        writer._mxfp8ExactLdsOffsets={"A":98304,"B":16384,"MXSA":4096,"MXSB":0}
+        writer._mxfp8ExactABStageStride=8192
+        writer._mxfp8ExactBStageStride=16384
+        kernel["LdsNumBytes"]=max(kernel["LdsNumBytes"],139264)
+      else:
+        kernel["LdsNumBytes"]=max(kernel["LdsNumBytes"],5*int(layout.totalSize))
+        if kernel.get("Mxfp8GenCompactScales",False):
+          panel=5*int(layout.totalSize)
+          writer._mxfp8ExactLdsOffsets={"A":layout.offsets["A"],"B":layout.offsets["B"],"MXSA":panel,"MXSB":layout.offsets["MXSB"]}
+          kernel["LdsNumBytes"]=max(kernel["LdsNumBytes"],panel+2048)
+    elif kernel.get("Mxfp8GenRegisterWeights", False):
       # Exact accepted owner keeps A in VGPRs. Five 8-KiB B stages and
       # full scale panels fit in 48 KiB; generic double buffering is intact.
       writer._mxfp8ExactLdsOffsets = {"A": 0, "B": 0, "MXSA": 40960, "MXSB": 43008}
