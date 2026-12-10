@@ -1,0 +1,18 @@
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8RegisterWeights.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8RegisterWeights.py
+index 50ec214e21..bd4d2059ef 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8RegisterWeights.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8RegisterWeights.py
+@@ -49,8 +49,11 @@ def emitRegisterRead(writer,kernel,placement,fixed):
+     module=Module('Mxfp8 native spread register weight read')
+     v=writer._mxfp8WindowAddress
+     h=placement.tiles.subIterK_start
+-    for i in range(2):
+-        module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+t*16+h*8+i*4,4),vaddr=vgpr(v),saddr=sgpr('SrdA',4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=h*2048+i*1024)))
++    # The exact owner can issue the whole register tile at its first native
++    # spread placement. Its second placement then has no remaining request.
++    if h:return []
++    for i in range(4):
++        module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+t*16+i*4,4),vaddr=vgpr(v),saddr=sgpr('SrdA',4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024)))
+     return list(module.flatitems())
+ 
+ 

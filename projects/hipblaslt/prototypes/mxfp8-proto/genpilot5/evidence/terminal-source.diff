@@ -1,0 +1,132 @@
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
+index af7580746c..95b5a0f2e5 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
+@@ -7642,7 +7642,7 @@ class LogicalScheduler:
+                             if em.opType=='skip':em.instructions=[]
+                             if em.moduleId==getattr(self,'_mxfp8FoldModuleId',None):
+                                 em.instructions=([] if kernel.get('Mxfp8GenPreloadEntry',False) else [writer.computePostLoopFusedStore(kernel)])
+-            if kernel.get('Mxfp8GenRegisterWeights',False) and not kernel.get('Mxfp8GenWeightWindow',False):
++            if kernel.get('Mxfp8GenRegisterWeights',False):
+                 # The third activation stage belongs before the first LDS
+                 # readiness frontier, so B2 latency overlaps tile-0 reads.
+                 group=exact[0][0]
+@@ -7769,6 +7769,10 @@ class LogicalScheduler:
+                     if record and isinstance(inst,BufferLoadB128):
+                         writer._mxfp8Requests[id(inst)]=(inst,('B',2,gr.tiles.subIterK_start))
+         emitter._mxfp8BSeedStage=None
++        if kernel.get("Mxfp8GenWeightWindow",False):
++            from .Mxfp8RegisterWeights import emitRemainingEntryRegisters
++            with writer.allocTmpSgpr(5,alignment=4,tag="mxfp8FinalWindowWeight") as st:
++                module.add(emitRemainingEntryRegisters(writer,kernel,4,st.idx,initialize=True,record=False))
+         return module
+ 
+     def _emitMxfp8FixedFiveTiles(self, writer, kernel, endLabel, fusedExitLabel):
+@@ -7796,7 +7800,7 @@ class LogicalScheduler:
+         ring = kernel.get('Mxfp8GenLdsRing', False)
+         main, ngll, nll = ((self._mxfp8RingMain, self._mxfp8RingNgll, self._mxfp8RingNll)
+                            if ring else (self._emitted_per_unroll, self._ngll_per_unroll, self._nll_per_unroll))
+-        if kernel.get('Mxfp8GenActivationLookahead',False) and (not kernel.get('Mxfp8GenRegisterWeights',False) or kernel.get('Mxfp8GenWeightWindow',False)):
++        if kernel.get('Mxfp8GenActivationLookahead',False) and not kernel.get('Mxfp8GenRegisterWeights',False):
+             # Seed B tile 2 with the native mapped atoms, then retain SPREAD
+             # in the fixed bodies while advancing B one extra tile ahead.
+             emitter=self._emitter
+@@ -8447,7 +8451,7 @@ class LogicalScheduler:
+                             writer._mxfp8PreloadedRequests.append(writer._mxfp8Requests[id(inst)][1])
+                     if kernel.get('Mxfp8GenWeightWindow',False):
+                         from .Mxfp8RegisterWeights import emitRemainingEntryRegisters
+-                        for t in ([2] if tile==0 else [3,4]):
++                        for t in ([] if tile==0 else [2,3]):
+                             m.add(emitRemainingEntryRegisters(writer,kernel,t,st.idx))
+             writer._mxfp8PreloadedRequests.extend(savedRequests[prefix:])
+             m.add(SSubU32(dst=sgpr('SrdB'),src0=sgpr('SrdB'),src1=256))
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8EarlyWeights.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8EarlyWeights.py
+index 8ca0625254..1421b83d21 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8EarlyWeights.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8EarlyWeights.py
+@@ -67,7 +67,7 @@ def recountEarlyWaits(writer, module, accepted=False):
+     for inst in module.flatitems():
+         record = writer._mxfp8Requests.get(id(inst))
+         request = record[1] if record else None
+-        if request and not (request[0] == 'A' and request[1] < earlyCount(writer.states.kernel) or writer.states.kernel.get('Mxfp8GenScalePreload',False) and request[0] in ('SA','SB') or writer.states.kernel.get('Mxfp8GenEntryFill',False) and request[0]=='B' and request[1]<2):
++        if request and not (request[0] == 'A' and request[1] < earlyCount(writer.states.kernel) and not (writer.states.kernel.get('Mxfp8GenWeightWindow',False) and request[1]==4) or writer.states.kernel.get('Mxfp8GenScalePreload',False) and request[0] in ('SA','SB') or writer.states.kernel.get('Mxfp8GenEntryFill',False) and request[0]=='B' and request[1]<2):
+             writer._mxfp8Issued.append(request)
+         record = writer._mxfp8WaitTargets.get(id(inst))
+         target = record[1] if record else None
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8GeneratedPrologue.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8GeneratedPrologue.py
+index b8b88de6d8..13027a5da8 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8GeneratedPrologue.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8GeneratedPrologue.py
+@@ -10,6 +10,7 @@ from rocisa.instruction import (SCmpEQU32, SCmpLtU32, SCBranchSCC0, SBranch,
+ 
+ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
+     module = Module("Mxfp8GeneratedPrologue")
++    terminal = kernel.get("Mxfp8GenEpilogueTrim",False) and writer.states.postLoopStoreInNll
+     mt0=kernel["MacroTile0"]
+     groups=4096//mt0
+     fallback = Label(writer.labels.getNameInc('Mxfp8GeneratedReject'), '')
+@@ -136,9 +137,9 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
+             return sgpr(writer.sgprs[name]+offset)
+         module.add(VMovB32(dst=vgpr('Serial'), src=vgpr(0)))
+         # Preserve the native persistent constants before SRDs reuse their SGPRs.
+-        for name, source in entry['consts'].items():
++        for name, source in ([] if terminal else entry['consts'].items()):
+             module.add(VMovB32(dst=vgpr(writer.states.persistentConstVgprs[name]), src=sgpr(source)))
+-        if 'PersistentWorkGroupIndex' in getattr(writer.states, 'persistentConstVgprs', {}):
++        if not terminal and 'PersistentWorkGroupIndex' in getattr(writer.states, 'persistentConstVgprs', {}):
+             module.add(VMovB32(dst=vgpr(writer.states.persistentConstVgprs['PersistentWorkGroupIndex']), src=sgpr(rawWg)))
+         module.add(SMovB32(dst=reg('WorkGroup0'), src=sgpr(rawWg)))
+         if overlapGeometry:
+@@ -148,10 +149,12 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
+                             ('StaggerU',0),('WGM',0x40010001),('NumWorkGroups0',groups),
+                             ('NumWorkGroups1',1),('StreamKLocalStart',0),('StreamKLocalEnd',5),
+                             ('StridesMXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280),('StridesMXSB',1280)]:
+-            module.add(SMovB32(dst=reg(name), src=value))
+-        module.add(SMulI32(dst=reg('PersistentIterationEnd'), src0=reg('WorkGroup0'), src1=5))
+-        module.add(SAddU32(dst=reg('PersistentIterationEnd'), src0=reg('PersistentIterationEnd'), src1=5))
+-        module.add(SMovB32(dst=reg('PersistentIteration'), src=reg('PersistentIterationEnd')))
++            if not terminal or name in ('WorkGroup1','WorkGroup2'):
++                module.add(SMovB32(dst=reg(name), src=value))
++        if not terminal:
++            module.add(SMulI32(dst=reg('PersistentIterationEnd'), src0=reg('WorkGroup0'), src1=5))
++            module.add(SAddU32(dst=reg('PersistentIterationEnd'), src0=reg('PersistentIterationEnd'), src1=5))
++            module.add(SMovB32(dst=reg('PersistentIteration'), src=reg('PersistentIterationEnd')))
+         for tc, mult, records in [('A',mt0*1280,(mt0-1)*1280+256),('MXSA',40 if kernel.get('Mxfp8GenCompactScales',False) else 1280,40 if kernel.get('Mxfp8GenCompactScales',False) else 256),('B',0,39936),('MXSB',0,256)]:
+             if kernel.get('Mxfp8GenEntryFill',False) and tc in ('B','MXSA','MXSB'):
+                 continue
+@@ -183,7 +186,7 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
+     if kernel.get("Mxfp8GenScalePreload",False):
+         from .Mxfp8ScalePanels import emitPanelReadBases
+         module.add(emitPanelReadBases(writer))
+-    if kernel.get('Mxfp8GenLdsRing',False):
++    if kernel.get('Mxfp8GenLdsRing',False) and not terminal:
+         module.add(SMovB32(dst=sgpr('LoopCounterL'),src=5))
+         module.add(SMovB32(dst=sgpr('OrigLoopCounter'),src=5))
+     module.add(SBranch(labelName=ready.getLabelName()))
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8RegisterWeights.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8RegisterWeights.py
+index bd4d2059ef..bb9ca9c696 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8RegisterWeights.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8RegisterWeights.py
+@@ -57,11 +57,11 @@ def emitRegisterRead(writer,kernel,placement,fixed):
+     return list(module.flatitems())
+ 
+ 
+-def emitRemainingEntryRegisters(writer,kernel,tile,srd):
++def emitRemainingEntryRegisters(writer,kernel,tile,srd,initialize=False,record=True):
+     """Fill a native register tile between initial activation request groups."""
+     module=Module('native interleaved entry register weights')
+     tmp=srd+4
+-    if tile==2:
++    if tile==2 or initialize:
+         module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(writer._mxfp8EntrySavedWg),src1=20480))
+         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(writer.sgprs['AddressA']),src1=sgpr(tmp)))
+         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
+@@ -74,5 +74,7 @@ def emitRemainingEntryRegisters(writer,kernel,tile,srd):
+         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(srd+1),src1=0))
+     for i in range(4):
+         module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+tile*16+i*4,4),vaddr=vgpr(writer._mxfp8WindowAddress),saddr=sgpr(srd,4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024)))
+-        writer._mxfp8PreloadedRequests.append(('A',tile,i//2))
++        inst=module.items()[-1]
++        if record:writer._mxfp8PreloadedRequests.append(('A',tile,i//2))
++        else:writer._mxfp8Requests[id(inst)]=(inst,('A',tile,i//2))
+     return module

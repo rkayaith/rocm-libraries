@@ -1,0 +1,57 @@
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py
+index 12bce6c9bc..87d5c33ab6 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py
+@@ -339,9 +339,9 @@ class InstructionEmitter:
+                 vdst = next(iter(vgprTilesScale[tile_map[groupKey]]))
+                 if mxSubtileCompact(self.kernel, tc):
+                     assert dsOffset == 0, "compact scale prototype supports one scale group per wave"
+-                    if self.kernel.get('Mxfp8GenAlignedScaleHoist',False) and getattr(self,'_mxfp8FixedTile',None) is not None:
++                    if self.kernel.get('Mxfp8GenAlignedScaleHoist',False) and (getattr(self,'_mxfp8FixedTile',None) is not None or getattr(self,'_mxfp8AcceptedPreloop',False)):
+                         from rocisa.instruction import DSLoadB64
+-                        tile=self._mxfp8FixedTile+placement.mtIteration
++                        tile=(getattr(self,'_mxfp8FixedTile',None) or 0)+placement.mtIteration
+                         module.add(DSLoadB64(dst=vgpr(vdst,2),src=vgpr(self.writer._mxfp8ScaleAddress),ds=DSModifiers(offset=tile*8),comment='hoisted aligned compact K-half pair'))
+                     elif self.kernel.get('Mxfp8GenCompactScales',False):
+                         # Keep aligned dword scale groups. Byte selection occurs
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
+index 905975c2bd..af7580746c 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
+@@ -7642,7 +7642,7 @@ class LogicalScheduler:
+                             if em.opType=='skip':em.instructions=[]
+                             if em.moduleId==getattr(self,'_mxfp8FoldModuleId',None):
+                                 em.instructions=([] if kernel.get('Mxfp8GenPreloadEntry',False) else [writer.computePostLoopFusedStore(kernel)])
+-            if kernel.get('Mxfp8GenRegisterWeights',False) and not kernel.get('Mxfp8GenEntryFill',False):
++            if kernel.get('Mxfp8GenRegisterWeights',False) and not kernel.get('Mxfp8GenWeightWindow',False):
+                 # The third activation stage belongs before the first LDS
+                 # readiness frontier, so B2 latency overlaps tile-0 reads.
+                 group=exact[0][0]
+@@ -7796,7 +7796,7 @@ class LogicalScheduler:
+         ring = kernel.get('Mxfp8GenLdsRing', False)
+         main, ngll, nll = ((self._mxfp8RingMain, self._mxfp8RingNgll, self._mxfp8RingNll)
+                            if ring else (self._emitted_per_unroll, self._ngll_per_unroll, self._nll_per_unroll))
+-        if kernel.get('Mxfp8GenActivationLookahead',False) and (not kernel.get('Mxfp8GenRegisterWeights',False) or kernel.get('Mxfp8GenEntryFill',False)):
++        if kernel.get('Mxfp8GenActivationLookahead',False) and (not kernel.get('Mxfp8GenRegisterWeights',False) or kernel.get('Mxfp8GenWeightWindow',False)):
+             # Seed B tile 2 with the native mapped atoms, then retain SPREAD
+             # in the fixed bodies while advancing B one extra tile ahead.
+             emitter=self._emitter
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8GeneratedPrologue.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8GeneratedPrologue.py
+index a2a5c7f495..b8b88de6d8 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8GeneratedPrologue.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8GeneratedPrologue.py
+@@ -122,7 +122,13 @@ def emitGeneratedPrologue(writer, kernel, entry, atoms, ready):
+             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+2),src=39936))
+             module.add(SMovB32(dst=sgpr(writer.sgprs['SrdB']+3),src='Srd127_96'))
+             module.add(SMovB32(dst=sgpr('LocalWriteBaseAddrB'),src=exactLdsOffset(writer, 'B')))
+-            module.add(writer._mxfp8AcceptedGraAtom)
++            if kernel.get("Mxfp8GenRegisterWeights",False):
++                # The SMEM overlap already emitted both exact B vector addresses.
++                # Restore only the cooperative scalar strip after saving raw WG.
++                for i,rl in enumerate(writer.states.b.tileInfo.localSubtilesRegister):
++                    for index in rl:module.add(SMovB32(dst=sgpr(index),src=i*20480))
++            else:
++                module.add(writer._mxfp8AcceptedGraAtom)
+             writer._mxfp8EntryBModule=Module('native early interleaved window requests')
+             module.add(writer._mxfp8EntryBModule)
+             module.add(SMovB32(dst=sgpr(rawWg),src=sgpr(writer._mxfp8EntrySavedWg)))

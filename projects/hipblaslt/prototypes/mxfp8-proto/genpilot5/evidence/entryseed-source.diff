@@ -1,0 +1,89 @@
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py
+index 12bce6c9bc..87d5c33ab6 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/InstructionEmitter.py
+@@ -339,9 +339,9 @@ class InstructionEmitter:
+                 vdst = next(iter(vgprTilesScale[tile_map[groupKey]]))
+                 if mxSubtileCompact(self.kernel, tc):
+                     assert dsOffset == 0, "compact scale prototype supports one scale group per wave"
+-                    if self.kernel.get('Mxfp8GenAlignedScaleHoist',False) and getattr(self,'_mxfp8FixedTile',None) is not None:
++                    if self.kernel.get('Mxfp8GenAlignedScaleHoist',False) and (getattr(self,'_mxfp8FixedTile',None) is not None or getattr(self,'_mxfp8AcceptedPreloop',False)):
+                         from rocisa.instruction import DSLoadB64
+-                        tile=self._mxfp8FixedTile+placement.mtIteration
++                        tile=(getattr(self,'_mxfp8FixedTile',None) or 0)+placement.mtIteration
+                         module.add(DSLoadB64(dst=vgpr(vdst,2),src=vgpr(self.writer._mxfp8ScaleAddress),ds=DSModifiers(offset=tile*8),comment='hoisted aligned compact K-half pair'))
+                     elif self.kernel.get('Mxfp8GenCompactScales',False):
+                         # Keep aligned dword scale groups. Byte selection occurs
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
+index 905975c2bd..af7580746c 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/LogicalScheduler.py
+@@ -7642,7 +7642,7 @@ class LogicalScheduler:
+                             if em.opType=='skip':em.instructions=[]
+                             if em.moduleId==getattr(self,'_mxfp8FoldModuleId',None):
+                                 em.instructions=([] if kernel.get('Mxfp8GenPreloadEntry',False) else [writer.computePostLoopFusedStore(kernel)])
+-            if kernel.get('Mxfp8GenRegisterWeights',False) and not kernel.get('Mxfp8GenEntryFill',False):
++            if kernel.get('Mxfp8GenRegisterWeights',False) and not kernel.get('Mxfp8GenWeightWindow',False):
+                 # The third activation stage belongs before the first LDS
+                 # readiness frontier, so B2 latency overlaps tile-0 reads.
+                 group=exact[0][0]
+@@ -7796,7 +7796,7 @@ class LogicalScheduler:
+         ring = kernel.get('Mxfp8GenLdsRing', False)
+         main, ngll, nll = ((self._mxfp8RingMain, self._mxfp8RingNgll, self._mxfp8RingNll)
+                            if ring else (self._emitted_per_unroll, self._ngll_per_unroll, self._nll_per_unroll))
+-        if kernel.get('Mxfp8GenActivationLookahead',False) and (not kernel.get('Mxfp8GenRegisterWeights',False) or kernel.get('Mxfp8GenEntryFill',False)):
++        if kernel.get('Mxfp8GenActivationLookahead',False) and (not kernel.get('Mxfp8GenRegisterWeights',False) or kernel.get('Mxfp8GenWeightWindow',False)):
+             # Seed B tile 2 with the native mapped atoms, then retain SPREAD
+             # in the fixed bodies while advancing B one extra tile ahead.
+             emitter=self._emitter
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8SpecializedEpilogue.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8SpecializedEpilogue.py
+index c2d7f45aa4..9980cc69ec 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8SpecializedEpilogue.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/Mxfp8SpecializedEpilogue.py
+@@ -40,3 +40,23 @@ def unusedFusedArgs(writer,normal):
+     # This is called only inside the native fused arm: its existing predicate
+     # also proves alpha1/beta0/null optional pointers. Allocations stay native.
+     return guarded(writer,normal,Module('Mxfp8 unused native fused epilogue loads'))
++
++
++def storeCoordinates(writer,kernel,normal):
++    """Exact one-wave coordinate atoms using the native store's allocations."""
++    if not getattr(writer,"_mxfp8FixedStoreOwner",False):return normal
++    from rocisa.container import vgpr
++    from rocisa.instruction import VAndB32,VLShiftRightB32,VLShiftLeftB32,VMulLOU32,SLShiftLeftB32,VAddU32
++    exact=Module('Mxfp8 exact native store coordinates')
++    assert kernel['NumThreads']==64 and kernel['MacroTile0']==16 and kernel['MacroTile1']==32
++    row,col=writer.vgprs.coord0,writer.vgprs.coord1
++    exact.add(VAndB32(dst=vgpr(col),src0=15,src1=vgpr('Serial')))
++    if not writer.states.postLoopStoreInNll:
++        exact.add(VMulLOU32(dst=vgpr(writer.vgprs.cinRowPtr),src0=vgpr(col),src1=sgpr('StrideC1J')))
++    exact.add(VLShiftLeftB32(dst=vgpr(writer.vgprs.coutRowPtrD),shiftHex=12,src=vgpr(col)))
++    exact.add(VLShiftRightB32(dst=vgpr(row),shiftHex=4,src=vgpr('Serial')))
++    exact.add(VLShiftLeftB32(dst=vgpr(row),shiftHex=2,src=vgpr(row)))
++    with writer.allocTmpSgpr(1,tag='mxfp8ExactStoreWG') as st:
++        exact.add(SLShiftLeftB32(dst=sgpr(st.idx),shiftHex=4,src=sgpr('WorkGroup0')))
++        exact.add(VAddU32(dst=vgpr(row),src0=sgpr(st.idx),src1=vgpr(row)))
++    return exact
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+index 5690aff219..ff39f1f469 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+@@ -18143,6 +18143,9 @@ class KernelWriterAssembly(KernelWriter):
+         module.add(component(self, kernel))
+       else:
+         module.add(component(self, kernel, divisor, tid0Scale, tid1Scale))
++    if kernel.get("Mxfp8GenSpecializedEpilogue",False):
++      from .Components.Subtile.Mxfp8SpecializedEpilogue import storeCoordinates
++      return storeCoordinates(self,kernel,module)
+     return module
+ 
+   ##############################################################################
+@@ -19007,7 +19010,7 @@ class KernelWriterAssembly(KernelWriter):
+       # common numIter>=PGR path keeps the latency-hidden hoisted coords and pays only
+       # a scalar compare + (not-taken) branch.
+       pgr = kernel["PrefetchGlobalRead"]
+-      if pgr >= 2 and not kernel.get("Mxfp8GenEpilogueTrim", False):
++      if pgr >= 2 and not (kernel.get("Mxfp8GenEpilogueTrim", False) or kernel.get("Mxfp8GenSpecializedEpilogue",False) and getattr(self,"_mxfp8FixedStoreOwner",False)):
+         depthU = kernel["DepthU"]
+         skipRecompute = Label(label=self.labels.getNameInc("PLSIN_coordsValid"), comment="")
+         module.addComment1("PLSIN numIter<PGR: refill hoisted store coords when NGLL was skipped")
