@@ -755,6 +755,9 @@ defaultBenchmarkCommonParameters = [
 # dictionary of defaults comprised of default option for each parameter
 
 
+defaultBenchmarkCommonParameters.append({"MxOpts": [[]]})
+defaultBenchmarkCommonParameters.append({"MxDescriptorM": [4096]})
+defaultBenchmarkCommonParameters.append({"MxDescriptorN": [32]})
 
 
 
