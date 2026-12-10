@@ -57,11 +57,11 @@ def emitRegisterRead(writer,kernel,placement,fixed):
     return list(module.flatitems())
 
 
-def emitRemainingEntryRegisters(writer,kernel,tile,srd):
+def emitRemainingEntryRegisters(writer,kernel,tile,srd,initialize=False,record=True):
     """Fill a native register tile between initial activation request groups."""
     module=Module('native interleaved entry register weights')
     tmp=srd+4
-    if tile==2:
+    if tile==2 or initialize:
         module.add(SMulI32(dst=sgpr(tmp),src0=sgpr(writer._mxfp8EntrySavedWg),src1=20480))
         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(writer.sgprs['AddressA']),src1=sgpr(tmp)))
         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(writer.sgprs['AddressA']+1),src1=0))
@@ -73,6 +73,8 @@ def emitRemainingEntryRegisters(writer,kernel,tile,srd):
         module.add(SAddU32(dst=sgpr(srd),src0=sgpr(srd),src1=4096))
         module.add(SAddCU32(dst=sgpr(srd+1),src0=sgpr(srd+1),src1=0))
     for i in range(4):
-        module.add(BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+tile*16+i*4,4),vaddr=vgpr(writer._mxfp8WindowAddress),saddr=sgpr(srd,4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024)))
-        writer._mxfp8PreloadedRequests.append(('A',tile,i//2))
+        inst=BufferLoadB128(dst=vgpr(writer._mxfp8WeightRegs+tile*16+i*4,4),vaddr=vgpr(writer._mxfp8WindowAddress),saddr=sgpr(srd,4),soffset=0,mubuf=MUBUFModifiers(offen=True,nt=True,offset12=i*1024))
+        module.add(inst)
+        if record:writer._mxfp8PreloadedRequests.append(('A',tile,i//2))
+        else:writer._mxfp8Requests[id(inst)]=(inst,('A',tile,i//2))
     return module

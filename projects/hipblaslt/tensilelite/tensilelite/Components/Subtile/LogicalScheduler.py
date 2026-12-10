@@ -7642,7 +7642,7 @@ class LogicalScheduler:
                             if em.opType=='skip':em.instructions=[]
                             if em.moduleId==getattr(self,'_mxfp8FoldModuleId',None):
                                 em.instructions=([] if kernel.get('Mxfp8GenPreloadEntry',False) else [writer.computePostLoopFusedStore(kernel)])
-            if kernel.get('Mxfp8GenRegisterWeights',False) and not kernel.get('Mxfp8GenWeightWindow',False):
+            if kernel.get('Mxfp8GenRegisterWeights',False):
                 # The third activation stage belongs before the first LDS
                 # readiness frontier, so B2 latency overlaps tile-0 reads.
                 group=exact[0][0]
@@ -7769,6 +7769,10 @@ class LogicalScheduler:
                     if record and isinstance(inst,BufferLoadB128):
                         writer._mxfp8Requests[id(inst)]=(inst,('B',2,gr.tiles.subIterK_start))
         emitter._mxfp8BSeedStage=None
+        if kernel.get("Mxfp8GenWeightWindow",False):
+            from .Mxfp8RegisterWeights import emitRemainingEntryRegisters
+            with writer.allocTmpSgpr(5,alignment=4,tag="mxfp8FinalWindowWeight") as st:
+                module.add(emitRemainingEntryRegisters(writer,kernel,4,st.idx,initialize=True,record=False))
         return module
 
     def _emitMxfp8FixedFiveTiles(self, writer, kernel, endLabel, fusedExitLabel):
@@ -7796,7 +7800,7 @@ class LogicalScheduler:
         ring = kernel.get('Mxfp8GenLdsRing', False)
         main, ngll, nll = ((self._mxfp8RingMain, self._mxfp8RingNgll, self._mxfp8RingNll)
                            if ring else (self._emitted_per_unroll, self._ngll_per_unroll, self._nll_per_unroll))
-        if kernel.get('Mxfp8GenActivationLookahead',False) and (not kernel.get('Mxfp8GenRegisterWeights',False) or kernel.get('Mxfp8GenWeightWindow',False)):
+        if kernel.get('Mxfp8GenActivationLookahead',False) and not kernel.get('Mxfp8GenRegisterWeights',False):
             # Seed B tile 2 with the native mapped atoms, then retain SPREAD
             # in the fixed bodies while advancing B one extra tile ahead.
             emitter=self._emitter
@@ -8447,7 +8451,7 @@ class LogicalScheduler:
                             writer._mxfp8PreloadedRequests.append(writer._mxfp8Requests[id(inst)][1])
                     if kernel.get('Mxfp8GenWeightWindow',False):
                         from .Mxfp8RegisterWeights import emitRemainingEntryRegisters
-                        for t in ([2] if tile==0 else [3,4]):
+                        for t in ([] if tile==0 else [2,3]):
                             m.add(emitRemainingEntryRegisters(writer,kernel,t,st.idx))
             writer._mxfp8PreloadedRequests.extend(savedRequests[prefix:])
             m.add(SSubU32(dst=sgpr('SrdB'),src0=sgpr('SrdB'),src1=256))
