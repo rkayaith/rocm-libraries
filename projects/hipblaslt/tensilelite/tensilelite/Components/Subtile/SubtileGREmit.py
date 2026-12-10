@@ -420,7 +420,7 @@ def _emitGRPtrUpdate_TLU0(tag, tile, ti, writer, kernel, holdOnLastIter=False,
   module = Module(f"GR Ptr Update ({tc})")
   # Host-pre-shuffled data interleaves one K tile across all rows of an MFMA
   # tile, so advancing one DepthU consumes 16 contiguous row fragments.
-  rowMultiplier = ti.mmaTileShape[0] if ti.isPreShuffled else 1
+  rowMultiplier = ti.mmaTileShape[0] if mxopt.common.common_uses_preshuffled_row_stride(ti, tc, kernel) else 1
   inc = int(ti.loopDepthUBytes * rowMultiplier)
   emitSrdAdvance(module, tc, inc, writer, kernel, holdOnLastIter, tightenLimit)
   return module
@@ -499,7 +499,7 @@ def emitLsuGroupKOffset(writer, kernel):
     assert not kernel.get("enableTDM%s" % tc, False), \
         "TDM with LocalSplitU>1 is rejected in Solution.py; the TDM descriptor " \
         "carries its own copy of the global address and is not displaced here"
-    rowMultiplier = ti.mmaTileShape[0] if ti.isPreShuffled else 1
+    rowMultiplier = ti.mmaTileShape[0] if mxopt.common.common_uses_preshuffled_row_stride(ti, tc, kernel) else 1
     groupBytes = int(ti.depthUBytes * rowMultiplier)
     strideK = writer.strideRef(tc, kernel["ProblemType"]["IndexUnroll"])
     emitLsuGlobalKOffset(writer, kernel, module, tc, groupBytes,
@@ -697,6 +697,8 @@ def _preShuffledKStepBytes(tileInfo, offsetK):
 
 
 def _grComputeOffset_legacy(module, writer, tileInfo, colId, rowId, output):
+  if mxopt.common.common_uses_exact_read_offset(writer, tileInfo):
+    return mxopt.common.common_build_exact_read_offset(module, writer, tileInfo, colId, rowId, output)
   tc = tileInfo.tc
   bpeBits = int(8*tileInfo.bpe)
   tmpVgpr = writer.vgprPool.checkOut(2, tag="_grComputeOffset_legacy_tmpVgpr")
@@ -1692,6 +1694,10 @@ def emitSingleBufferLoad(tileInfo, kernel, sId0, sId1, writer=None):
   offsetK = sId1 * int(tileInfo.mmaTileShape[1] * tileInfo.subtileShape[1] * tileInfo.bpe)
   if tileInfo.isPreShuffled:
     offsetK = _preShuffledKStepBytes(tileInfo, offsetK)
+  if (mxopt.enabled(kernel, 'AIHPBLAS-5998-preshuffle', exclude_variants=('mt16',))
+          and mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_can_weight_half_offset(tileInfo)
+  ):
+      offsetK = mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_weight_half_offset(offsetK)
 
   subtileOffset = int(math.ceil(tileInfo.loadRatioGR*tileInfo.subtileSize))
   # loadRatioGR folds in grLoadWaves, so subtileOffset is the bytes one

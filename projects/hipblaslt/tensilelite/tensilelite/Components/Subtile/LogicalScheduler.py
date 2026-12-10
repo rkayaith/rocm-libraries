@@ -7606,6 +7606,9 @@ class LogicalScheduler:
                                self,
                                writer,
                            )
+        if (mxopt.enabled(kernel, "AIHPBLAS-5998-preshuffle")
+                and mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_mt16_gate(kernel)):
+            module.add(mxopt.aihpblas_5998_preshuffle.aihpblas_5998_preshuffle_mt16_loop(writer, kernel))
         module.add(self._emitLoop(writer, kernel, "PRELOOP",
                                   preloop_emitted, schedule=False))
         if (mxopt.enabled(kernel, 'lds-ring')
