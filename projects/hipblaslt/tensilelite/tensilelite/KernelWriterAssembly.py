@@ -19024,7 +19024,7 @@ class KernelWriterAssembly(KernelWriter):
       # common numIter>=PGR path keeps the latency-hidden hoisted coords and pays only
       # a scalar compare + (not-taken) branch.
       pgr = kernel["PrefetchGlobalRead"]
-      if mxopt.specialized_epilogue.specialized_epilogue_can_build_subtile_fused_store(pgr, kernel, self):
+      if mxopt.epilogue_trim.epilogue_trim_can_build_subtile_fused_store(pgr, kernel, self):
         depthU = kernel["DepthU"]
         skipRecompute = Label(label=self.labels.getNameInc("PLSIN_coordsValid"), comment="")
         module.addComment1("PLSIN numIter<PGR: refill hoisted store coords when NGLL was skipped")
@@ -20472,7 +20472,11 @@ class KernelWriterAssembly(KernelWriter):
     # groups; the fused arm is the weaving one, so key off that.
     weaveHint = True if self.states.subtileFusedFullTileStore else None
     vPermAddr = getattr(cvtVgprStruct, "vgprPermAddr", -1)
-    if vPermAddr >= 0 and plsinStorePermlane16Active(kernel, weaveHint):
+    orphanOnly = (mxopt.enabled(kernel, 'epilogue-trim') and mxopt.epilogue_trim.epilogue_trim_can_skip_store_lane_math(
+            self,
+            kernel,
+        ))
+    if vPermAddr >= 0 and plsinStorePermlane16Active(kernel, weaveHint) and not orphanOnly:
       bpeDest = self.states.bpeCexternalGSU1
       module.add(VLShiftRightB32(dst=vgpr(vPermAddr), shiftHex=3, src=vgpr(vLGDelta),
                                  comment="lane_group = vgprLaneGroupDelta >> 3"))
