@@ -7651,6 +7651,8 @@ class LogicalScheduler:
                     moduleId=max(em.moduleId for em in group)+1,
                     instructions=list(self._emitMxfp8ActivationSeed(writer,kernel,record=True).flatitems())))
             accepted.add(self._emitLoop(writer,kernel,'MXFP8_ACCEPTED_PRELOOP',exact,schedule=False))
+            if kernel.get('Mxfp8GenKernargPreloadLoads',False):
+                writer._mxfp8AcceptedIssued=list(writer._mxfp8Issued)
             accepted.add(SBranch(labelName=done.getLabelName()))
             accepted.add(ordinary)
             accepted.add(module)
@@ -7676,6 +7678,10 @@ class LogicalScheduler:
             module=accepted
         module.add(self._emitLoop(writer, kernel, "PRELOOP",
                                   preloop_emitted, schedule=False))
+        if kernel.get('Mxfp8GenLdsRing',False) and kernel.get('Mxfp8GenKernargPreloadLoads',False):
+            # Emitting the unused generic preloop must not replace the accepted
+            # request history that determines the fixed owner's VMEM frontiers.
+            writer._mxfp8Issued=list(writer._mxfp8AcceptedIssued)
         if kernel.get('Mxfp8GenLdsRing',False):
             module.add(SBranch(labelName=writer._mxfp8FixedFallbackLabel.getLabelName()))
             module.add(done)
