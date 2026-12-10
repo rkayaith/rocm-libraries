@@ -7753,6 +7753,7 @@ class LogicalScheduler:
         for inst in emitter.emit_gr_inc(GRIncOp(tensor='B')):
             module.add(inst)
         emitter._mxfp8WholeK=False
+        emitter._mxfp8BSeedStage=2
         for gr in self._make_gr_all_tensors(2, {
                 'A': MFMATileRange(0,self.config.numSubIterK,0,self.config.numMFMATilesM),
                 'B': MFMATileRange(0,self.config.numSubIterK,0,self.config.numMFMATilesN)}):
@@ -7761,6 +7762,7 @@ class LogicalScheduler:
                     module.add(inst)
                     if record and isinstance(inst,BufferLoadB128):
                         writer._mxfp8Requests[id(inst)]=(inst,('B',2,gr.tiles.subIterK_start))
+        emitter._mxfp8BSeedStage=None
         return module
 
     def _emitMxfp8FixedFiveTiles(self, writer, kernel, endLabel, fusedExitLabel):
@@ -7796,6 +7798,7 @@ class LogicalScheduler:
             for inst in emitter.emit_gr_inc(GRIncOp(tensor='B')):
                 module.add(inst)
             emitter._mxfp8WholeK=False
+            emitter._mxfp8BSeedStage=2
             for gr in self._make_gr_all_tensors(2, {'A': MFMATileRange(0,self.config.numSubIterK,0,self.config.numMFMATilesM), 'B': MFMATileRange(0,self.config.numSubIterK,0,self.config.numMFMATilesN)}):
                 if isinstance(gr,GRPlacement) and gr.tensor=='B':
                     insts=emitter.emit_gr(gr)
@@ -7803,6 +7806,7 @@ class LogicalScheduler:
                         module.add(inst)
                     from rocisa.instruction import BufferLoadB128
                     writer._mxfp8Issued.extend(('B',2,gr.tiles.subIterK_start) for i in insts if isinstance(i,BufferLoadB128))
+            emitter._mxfp8BSeedStage=None
         # Native preloop leaves GR bases at stage 1; each fixed body's
         # native GR advance selects stage 2, then 3, then 4.
         for tile in range(3):

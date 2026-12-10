@@ -1643,7 +1643,7 @@ def _addPreShuffleCorrectionToGROffsets(module, writer, kernel, tile, rowOffset)
 ##################################################
 # Subroutine to generate GR load code
 #
-def emitSingleBufferLoad(tileInfo, kernel, sId0, sId1, writer=None):
+def emitSingleBufferLoad(tileInfo, kernel, sId0, sId1, writer=None, ldsStage=None):
   """Emit buffer_load instructions for a single subtile (sId0, sId1).
 
   When loadRatioGR > 1, multiple local subtiles share the same global read.
@@ -1763,7 +1763,12 @@ def emitSingleBufferLoad(tileInfo, kernel, sId0, sId1, writer=None):
       mubuf = MUBUFModifiers(offen=True, glc=isGlc, slc=isSlc, nt=isNT, lds=True)
       soffset = sgpr(kWindowSoffset) if kWindowSoffset is not None else baseSoffset
     else:
-      module.add(SAddU32(dst=mgpr(0), src0=sgpr(WriteBaseAddr), src1=(m0Offset - offsetK)))
+      if ldsStage is not None:
+        from .Mxfp8ExactGeometry import exactLdsOffset, exactStageStride
+        assert tc == 'B' and kernel.get('Mxfp8GenRegisterWeights',False)
+        module.add(SMovB32(dst=mgpr(0),src=exactLdsOffset(writer,tc)+ldsStage*exactStageStride(writer,tc)+m0Offset-offsetK))
+      else:
+        module.add(SAddU32(dst=mgpr(0), src0=sgpr(WriteBaseAddr), src1=(m0Offset - offsetK)))
       mubuf = MUBUFModifiers(offen=True, offset12=offsetK, glc=isGlc, slc=isSlc, nt=isNT, lds=True)
       soffset = baseSoffset
     voff = tileInfo.sharedVgprGROffset[i] if useSgpr or len(regList) == 0 else regList.indices[i]

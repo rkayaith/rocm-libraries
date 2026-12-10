@@ -436,8 +436,17 @@ class InstructionEmitter:
             for tileId in range(placement.tiles.tileId_start, placement.tiles.tileId_end, grGran.mn):
                 for k in range(placement.tiles.subIterK_start, placement.tiles.subIterK_end, grGran.k):
                     subtileK = (k - uid_k_base) // subtileShapeK
+                    stage=None
+                    if tensor=='B' and self.kernel.get('Mxfp8GenRegisterWeights',False):
+                        fixed=getattr(self,'_mxfp8FixedTile',None)
+                        if fixed is not None:
+                            stage=fixed+placement.mtIteration+1
+                        elif getattr(self,'_mxfp8AcceptedPreloop',False):
+                            stage=placement.mtIteration
+                        seed=getattr(self,'_mxfp8BSeedStage',None)
+                        if seed is not None:stage=seed
                     module.add(emitSingleBufferLoad(ti, self.kernel, tileId, subtileK,
-                                                    writer=self.writer))
+                                                    writer=self.writer, ldsStage=stage))
         elif tensor in ('SA', 'SB'):
             # Dual-period MXFP8: one scale epoch (256 K) feeds scaleReuse data
             # iterations.  Prefetch the next epoch's scales (SRD advance + DTL
@@ -612,7 +621,7 @@ class InstructionEmitter:
                                             getattr(source, 'tightenLimit', False)))
         if getattr(self, '_mxfp8WholeK', False):
             from .Mxfp8ExactGeometry import exactStageStride
-            if not (tensor=='A' and self.kernel.get('Mxfp8GenRegisterWeights',False) and getattr(self,'_mxfp8FixedTile',None) is not None):
+            if not (self.kernel.get('Mxfp8GenRegisterWeights',False) and (tensor=='B' or tensor=='A' and getattr(self,'_mxfp8FixedTile',None) is not None)):
                 module.add(SAddU32(dst=sgpr('LocalWriteBaseAddr'+tc),
                                   src0=sgpr('LocalWriteBaseAddr'+tc),
                                   src1=exactStageStride(self.writer, tc),
