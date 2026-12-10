@@ -1840,3 +1840,5 @@ def mainLoop(writer, kernel):
       writer.vgprPool.checkIn(unitScaleVgpr)
 
   return module
+
+from ...Components.Subtile import mxopt
