@@ -4564,6 +4564,8 @@ class GlobalWriteBatchWriter:
     between the phases, this method must not clobber any register the MFMA schedule
     depends on (it only writes the shared cvtVgpr scratch block + tmp SGPRs).
     """
+    if mxopt.enabled(self.kernel, 'whole-line-output-store') and mxopt.whole_line_output_store.whole_line_output_store_mt128_gate(self):
+      return mxopt.whole_line_output_store.whole_line_output_store_mt128_pack(self, sumIdx0, sumIdx1, prefixOffset, blockIdxN, vPackOverride)
     module = Module("16bitSubtilePairedStorePhase1")
     isFp16 = self.kernel["ProblemType"]["DestDataType"].isHalf()
 
@@ -4719,6 +4721,8 @@ class GlobalWriteBatchWriter:
 
     Consumes the vPack / vgprAddrScratch / align8-mask state produced by Phase 1.
     """
+    if mxopt.enabled(self.kernel, 'whole-line-output-store') and mxopt.whole_line_output_store.whole_line_output_store_mt128_gate(self):
+      return mxopt.whole_line_output_store.whole_line_output_store_mt128_commit(self)
     module = Module("16bitSubtilePairedStorePhase2")
 
     ntd = self._epilogueNtd()
