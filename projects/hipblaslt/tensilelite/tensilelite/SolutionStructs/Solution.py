@@ -2800,8 +2800,11 @@ class Solution(collections.abc.Mapping):
       reject(state, printRejectionReason, mxopt_error)
       return
     pass
-    pass
-    pass
+    if (mxopt.enabled(state, 'specialized-prologue')
+            and mxopt.specialized_prologue.specialized_prologue_can_assign_derived_parameters(
+                printRejectionReason, state)
+    ):
+        return
     pass
     pass
     pass

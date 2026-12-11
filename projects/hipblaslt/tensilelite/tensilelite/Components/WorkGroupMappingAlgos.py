@@ -110,6 +110,9 @@ def wgmXCC(writer, kernel, tmpSgprNumWorkGroups):
     ##                   distributes K-last positions across XCDs.
     ##
     module = Module("WGMXCC")
+    if (mxopt.enabled(kernel, "specialized-prologue")
+            and mxopt.specialized_prologue.specialized_prologue_mt16_gate(kernel)):
+        module.add(mxopt.specialized_prologue.specialized_prologue_mt16_map(writer, kernel))
     module.addComment1("remap workgroup to XCCs")
 
     sgprWGM = "WGM"
