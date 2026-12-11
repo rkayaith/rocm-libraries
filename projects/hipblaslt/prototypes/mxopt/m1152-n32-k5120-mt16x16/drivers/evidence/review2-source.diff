@@ -1,0 +1,53 @@
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/__init__.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/__init__.py
+index 013416588eb..1533347d692 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/__init__.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/__init__.py
+@@ -18,7 +18,7 @@ def __getattr__(name):
+ 
+ # "geometry" preserves the early pilot5 row before entry preload was folded.
+ _VARIANTS = {
+-    'lean-epilogue': {''},
++    'custom-store-epilogue': {'mt16'},
+     'kernarg-preload-loads': {'', 'mt16'},
+     'AIHPBLAS-5998-preshuffle': {'', 'mt128', 'mt16'},
+     'preshuffle-to-registers': {'', 'mt128', 'mt16'},
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/lean_epilogue.py b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/custom_store_epilogue.py
+similarity index 89%
+rename from projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/lean_epilogue.py
+rename to projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/custom_store_epilogue.py
+index f3b6c7a7a67..6f11c3c2cdd 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/lean_epilogue.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/Components/Subtile/mxopt/custom_store_epilogue.py
+@@ -10,12 +10,13 @@ from rocisa.instruction import (SCmpEQU32, SCmpEQU64, SCBranchSCC0, SAndB32,
+     SWaitCnt, SMovB64, SMovB32, VCvtPkF32toBF16, SNop, BufferStoreB64, SEndpgm)
+ 
+ 
+-def lean_epilogue_mt16_gate(kernel):
+-    return mxopt.common.common_mt16_config(kernel)
++def custom_store_epilogue_mt16_gate(kernel):
++    return mxopt.variant(kernel, 'custom-store-epilogue') == 'mt16' and mxopt.common.common_mt16_config(kernel)
+ 
+ 
+-def lean_epilogue_mt16_store(writer, kernel):
+-    module = Module('lean-epilogue MT16 direct store')
++def custom_store_epilogue_mt16_store(writer, kernel):
++    module = Module('custom-store-epilogue MT16 direct store')
++    # Preserve the historical assembly label so the renamed hack emits identical bytes.
+     fallback = Label(writer.labels.getNameInc('MxoptLeanGeneric'), '')
+     # This join follows the native operand drain. The generic store remains intact.
+     for register, value in [('ArgType',0), ('GSU',1), ('Alpha',0x3f800000),
+diff --git a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+index 8d4a1cac1ae..21b8567c7cc 100644
+--- a/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
++++ b/projects/hipblaslt/tensilelite/tensilelite/KernelWriterAssembly.py
+@@ -12167,8 +12167,8 @@ class KernelWriterAssembly(KernelWriter):
+ 
+     module.add(Label((self.labels.getUniqueNamePrefix("Summation_End") if label is None else label), ""))
+ 
+-    if mxopt.enabled(kernel, 'lean-epilogue') and mxopt.lean_epilogue.lean_epilogue_mt16_gate(kernel):
+-        module.add(mxopt.lean_epilogue.lean_epilogue_mt16_store(self, kernel))
++    if mxopt.enabled(kernel, 'custom-store-epilogue') and mxopt.custom_store_epilogue.custom_store_epilogue_mt16_gate(kernel):
++        module.add(mxopt.custom_store_epilogue.custom_store_epilogue_mt16_store(self, kernel))
+ 
+     if kernel["StorePriorityOpt"]:
+       module.add(SSetPrior(prior=0, comment="optimization store"))
