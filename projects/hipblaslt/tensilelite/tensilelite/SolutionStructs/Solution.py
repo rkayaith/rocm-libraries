@@ -2823,7 +2823,10 @@ class Solution(collections.abc.Mapping):
             and mxopt.prefetch_lookahead.prefetch_lookahead_validate_dependencies(
                 printRejectionReason, state)
     ): return
-    pass
+    if (mxopt.enabled(state, 'epilogue-trim')
+            and mxopt.epilogue_trim.epilogue_trim_validate_dependencies(
+                printRejectionReason, state)
+    ): return
     if (mxopt.enabled(state, 'specialized-epilogue')
             and mxopt.specialized_epilogue.specialized_epilogue_validate_dependencies(
                 printRejectionReason, state)
