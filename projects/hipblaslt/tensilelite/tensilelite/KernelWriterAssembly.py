@@ -12189,6 +12189,9 @@ class KernelWriterAssembly(KernelWriter):
     module.add(self.storeShuffleForLDSTrVW(kernel))
 
     keptSgprs = []
+    if (mxopt.enabled(kernel, 'specialized-epilogue')
+    ):
+        mxopt.specialized_epilogue.specialized_epilogue_retain_early_load_flag(keptSgprs)
     # FP32 to FP8 SR without v_prng_b32 needs RNDSeed sgpr preserved
     if kernel["ProblemType"]["DestDataType"].is8bitFloat() and kernel["ProblemType"]["StochasticRounding"] and not self.states.asmCaps["v_prng_b32"]:
       keptSgprs.append("RNDSeed")
@@ -18109,6 +18112,14 @@ class KernelWriterAssembly(KernelWriter):
     if noMultipleBuffer:
       if srdWsAvailableCtx:
         self.removeSgprVarFromPool("SrdWS")
+      if (mxopt.enabled(kernel, 'specialized-epilogue')
+      ):
+          module = mxopt.specialized_epilogue.specialized_epilogue_zero_store_batch_origin(
+                       kernel,
+                       module,
+                       self,
+                       srdTcList,
+                   )
       return module
 
     gsuComponent = Component.GSU.find(self)
@@ -18133,6 +18144,14 @@ class KernelWriterAssembly(KernelWriter):
     if srdWsAvailableCtx:
       self.removeSgprVarFromPool("SrdWS")
 
+    if (mxopt.enabled(kernel, 'specialized-epilogue')
+    ):
+        module = mxopt.specialized_epilogue.specialized_epilogue_zero_store_batch_origin_copy(
+                     kernel,
+                     module,
+                     self,
+                     srdTcList,
+                 )
     return module
 
   ##############################################################################
@@ -18150,6 +18169,9 @@ class KernelWriterAssembly(KernelWriter):
         module.add(component(self, kernel))
       else:
         module.add(component(self, kernel, divisor, tid0Scale, tid1Scale))
+    if (mxopt.enabled(kernel, 'specialized-epilogue')
+    ):
+        return mxopt.specialized_epilogue.specialized_epilogue_replace_store_coordinates(kernel, module, self)
     return module
 
   ##############################################################################
@@ -18892,6 +18914,9 @@ class KernelWriterAssembly(KernelWriter):
                           or self.states.useBias != DataDirection.NONE)
     if fusedNeedsEpilogue:
       _epMod, fusedEpilogueArgs = self.loadFusedEpilogueStoreSgprs(kernel)
+      if (mxopt.enabled(kernel, 'specialized-epilogue')
+      ):
+          _epMod = mxopt.specialized_epilogue.specialized_epilogue_remove_unused_fused_arguments(_epMod, self)
       module.add(_epMod)
 
     fusedDefinedSrdD = "SrdD" not in self.sgprs
@@ -19008,7 +19033,10 @@ class KernelWriterAssembly(KernelWriter):
       # common numIter>=PGR path keeps the latency-hidden hoisted coords and pays only
       # a scalar compare + (not-taken) branch.
       pgr = kernel["PrefetchGlobalRead"]
-      if pgr >= 2:
+      recomputeCoords = pgr >= 2
+      if mxopt.enabled(kernel, 'specialized-epilogue') or mxopt.enabled(kernel, 'epilogue-trim'):
+        recomputeCoords = mxopt.specialized_epilogue.specialized_epilogue_can_build_subtile_fused_store(pgr, kernel, self)
+      if recomputeCoords:
         depthU = kernel["DepthU"]
         skipRecompute = Label(label=self.labels.getNameInc("PLSIN_coordsValid"), comment="")
         module.addComment1("PLSIN numIter<PGR: refill hoisted store coords when NGLL was skipped")
@@ -19434,6 +19462,9 @@ class KernelWriterAssembly(KernelWriter):
     module.add(SMovB32(dst=sgpr("Srd%s+3"%ch), src="Srd127_96", comment="Set bits 127_96 in post-loop SRD"))
     module.add(self.shiftSrd(ch))
     module.addSpaceLine()
+    if (mxopt.enabled(kernel, 'specialized-epilogue')
+    ):
+        module = mxopt.specialized_epilogue.specialized_epilogue_initialize_regular_store_srd(ch, module, self)
     return module
 
   def allocPostLoopSrdSuppressRaw(self, ch: str, chAddress: str, labelStr: str, sgprLength) -> Module:
