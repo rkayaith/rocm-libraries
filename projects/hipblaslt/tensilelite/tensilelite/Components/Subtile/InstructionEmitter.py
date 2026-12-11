@@ -257,7 +257,7 @@ class InstructionEmitter:
                     dstTile = vgprTiles[tile_map[tileId]]
                     swizzled = self.writer.states.subtileLdsSwizzle
                     module.add(emitSingleDsRead(
-                        ti, tileId, subtileK, subIterK_within, dstTile, swizzled=swizzled))
+                        ti, tileId, subtileK, subIterK_within, dstTile, swizzled=swizzled, kernel=self.kernel))
         elif tensor in ('SA', 'SB'):
             # Dual-period MXFP8: one scale dword covers both K phases of the
             # epoch and lives in a globally-colored VGPR that survives across
@@ -466,6 +466,10 @@ class InstructionEmitter:
                          comment="Wait for LR to complete")]
 
     def emit_sync(self):
+        if (mxopt.enabled(self.kernel, 'k-loop-unroll4')
+                and mxopt.k_loop_unroll4.k_loop_unroll4_can_skip_one_wave_barrier(self)
+        ):
+            return []
         return [SBarrier(comment="Barrier")]
 
     def emit_inline(self, source):

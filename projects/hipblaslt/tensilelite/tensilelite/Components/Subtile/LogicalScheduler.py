@@ -7736,6 +7736,17 @@ class LogicalScheduler:
             plsinFusedExitLabel = Label("SkipPostLoopStore", "")
 
         module.add(self._emitPreloopPhase(writer, kernel, plsin, endLabel))
+        if (mxopt.enabled(kernel, 'k-loop-unroll4')
+        ):
+            mxopt.k_loop_unroll4.k_loop_unroll4_append_fixed_k_tiles(
+                endLabel,
+                kernel,
+                module,
+                plsin,
+                plsinFusedExitLabel,
+                self,
+                writer,
+            )
 
         exitLabels = [Label(f"ExitC{ui}", "") for ui in range(uf - 1)]
         module.add(self._emitMainloopPhase(writer, kernel, plsin,
