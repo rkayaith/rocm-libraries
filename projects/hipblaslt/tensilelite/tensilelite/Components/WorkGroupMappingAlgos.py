@@ -402,6 +402,9 @@ def DefaultWGM(writer, kernel, sgprWGM, wg0="WorkGroup0", wg1="WorkGroup1"):
                 module.add(SBranch(wgmLabel.getLabelName()))
 
     module.add(wgmLabel)
+    if (mxopt.enabled(kernel, "prologue-trim")
+            and mxopt.prologue_trim.prologue_trim_mt16_gate(kernel)):
+        module.add(mxopt.prologue_trim.prologue_trim_mt16_setup(writer, kernel))
 
     writer.sgprPool.checkIn(tmpWGM)
     tmpVgprRes = None
