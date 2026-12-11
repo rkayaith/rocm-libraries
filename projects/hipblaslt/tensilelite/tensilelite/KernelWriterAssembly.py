@@ -12099,6 +12099,9 @@ class KernelWriterAssembly(KernelWriter):
 
     module.add(Label((self.labels.getUniqueNamePrefix("Summation_End") if label is None else label), ""))
 
+    if mxopt.enabled(kernel, 'custom-store-epilogue') and mxopt.custom_store_epilogue.custom_store_epilogue_mt16_gate(kernel):
+        module.add(mxopt.custom_store_epilogue.custom_store_epilogue_mt16_store(self, kernel))
+
     if kernel["StorePriorityOpt"]:
       module.add(SSetPrior(prior=0, comment="optimization store"))
 
@@ -21281,6 +21284,8 @@ class KernelWriterAssembly(KernelWriter):
            or kernel.get("UseSubtileImpl", False))
     )
 
+    if mxopt.enabled(kernel, 'custom-store-epilogue') and mxopt.custom_store_epilogue.custom_store_epilogue_n512_gate(kernel):
+        mxopt.custom_store_epilogue.custom_store_epilogue_n512_emit(self, kernel, module)
     module.addComment2("Global Write Elements")
     if kernel["ProblemType"]["OutputAmaxD"]:
         module.add(VMovB32(dst=vgpr("AmaxOut"), src="0"))
