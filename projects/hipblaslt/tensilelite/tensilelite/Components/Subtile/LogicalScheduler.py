@@ -8281,7 +8281,10 @@ class LogicalScheduler:
             self._ngll_per_unroll.append(ngll_copy)
 
             nll_copy = copy.deepcopy(self._nll_emitted)
-            emitter.populate(nll_copy, unroll_iter=ui)
+            if mxopt.enabled(kernel, 'preshuffle-to-registers') and mxopt.preshuffle_to_registers.preshuffle_to_registers_n512_gate(kernel, 'A'):
+                mxopt.preshuffle_to_registers.preshuffle_to_registers_n512_populate_final(emitter, nll_copy, ui)
+            else:
+                emitter.populate(nll_copy, unroll_iter=ui)
             self._nll_per_unroll.append(nll_copy)
 
         if mxopt.enabled(kernel, 'lds-ring'): mxopt.lds_ring.lds_ring_populate_ring_schedules(emitter, kernel, self)
