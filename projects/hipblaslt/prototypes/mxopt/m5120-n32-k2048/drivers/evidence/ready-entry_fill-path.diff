@@ -1,0 +1,1355 @@
+--- hand
++++ generated
+@@ -1,691 +1,676 @@
+-s_mov_b32 s92, 0
+-s_xor_b32 s94, s2, 1
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s6, 5120
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s7, 32
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s8, 1
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s9, 2048
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s4, 0x40010001
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s5, 160
+-s_or_b32 s92, s92, s94
+-s_cmp_eq_u32 s92, 0
+-s_cbranch_scc0 label_FP_Fallback_Pre // preloaded args differ: generic code, nothing issued
+-s_add_u32 s86, s0, 0x10
+-s_addc_u32 s87, s1, 0
+-s_load_dword s23, s[86:87], 28
+-s_load_dwordx16 s[24:39], s[86:87], 32
+-s_load_dwordx16 s[40:55], s[86:87], 96
+-s_load_dwordx8 s[68:75], s[86:87], 160 // scaleA/B, SAV, bias pointers (guarded zero)
+-s_load_dword s67, s[86:87], 208 // activation type (guarded zero)
+-s_mul_i32 s94, s13, 65536 // tile * rows * K (units: wg * waves * units * 4 KB)
+-s_add_u32 s88, s10, s94
+-s_addc_u32 s89, s11, 0
+-s_mul_i32 s90, s6, s9 // SizeI * K
+-s_sub_u32 s90, s90, s94
+-s_cselect_b32 s90, 0, s90 // clamp (borrow)
+-s_mov_b32 s91, Srd127_96
+-v_lshrrev_b32 v20, 6, v0
+-v_mul_u32_u24 v20, 32768, v20 // wave * 16 rows * K
+-v_and_b32 v100, 63, v0
+-v_lshrrev_b32 v101, 4, v100
+-v_and_b32 v100, 15, v100
+-v_lshlrev_b32 v100, 4, v100
+-v_lshl_add_u32 v20, v101, 8, v20
+-v_add_u32 v20, v20, v100 // + 256*(lane/16) + 16*(lane%16)
+-buffer_load_dwordx4 v[128:131], v20, s[88:91], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[132:135], v20, s[88:91], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[136:139], v20, s[88:91], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[140:143], v20, s[88:91], 0 offen offset:3072 nt
+-s_add_u32 s88, s88, 4096
+-s_addc_u32 s89, s89, 0
+-buffer_load_dwordx4 v[144:147], v20, s[88:91], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[148:151], v20, s[88:91], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[152:155], v20, s[88:91], 0 offen offset:2048 nt
+-buffer_load_dwordx4 v[156:159], v20, s[88:91], 0 offen offset:3072 nt
+-s_add_u32 s88, s88, 4096
+-s_addc_u32 s89, s89, 0
+-v_and_b32 v100, 63, v0 // lane
+-v_and_b32 v101, 7, v100 // col
+-v_lshrrev_b32 v102, 3, v100 // row
+-v_bfe_u32 v103, v100, 4, 1 // (row>>1)&1
+-v_lshlrev_b32 v103, 2, v103
+-v_xor_b32 v101, v101, v103 // colA = col ^ 4*((row>>1)&1)
+-v_and_b32 v103, 4, v101 // colA & 4
+-v_lshrrev_b32 v104, 6, v0 // wave
+-v_and_b32 v105, 1, v104
+-v_lshlrev_b32 v105, 1, v105 // rotation 2*(w&1)
+-v_and_b32 v106, 3, v101
+-v_add_u32 v106, v106, v105
+-v_and_b32 v106, 3, v106
+-v_add_u32 v106, v106, v103 // colB
+-v_lshl_add_u32 v105, v104, 3, v102 // 8w + row
+-v_mul_u32_u24 v105, 2048, v105
+-v_lshl_add_u32 v7, v106, 4, v105 // B GR offset (role None)
+-v_and_b32 v101, 15, v0 // lane16
+-v_bfe_u32 v102, v0, 4, 2 // grp
+-v_lshrrev_b32 v103, 3, v101
+-v_lshl_add_u32 v102, v103, 1, v102
+-v_and_b32 v102, 3, v102 // fin
+-v_bfe_u32 v103, v101, 1, 1
+-v_lshl_or_b32 v102, v103, 2, v102 // c0
+-v_xor_b32 v103, 4, v102 // c1
+-v_lshlrev_b32 v104, 7, v101
+-v_add_u32 v104, 0x2000, v104
+-v_lshl_add_u32 v8, v102, 4, v104 // B LR offset 0
+-v_lshl_add_u32 v10, v103, 4, v104 // B LR offset 1
+-v_lshrrev_b32 v12, 4, v0
+-v_mul_u32_u24 v12, 2048, v12
+-v_and_b32 v101, 15, v0
+-v_lshl_add_u32 v12, v101, 4, v12 // MXSA/MXSB GR offset
+-v_and_b32 v101, 63, v0
+-v_lshlrev_b32 v101, 2, v101
+-v_bfe_u32 v13, v0, 6, 1 // wave byte
+-s_mov_b32 s94, 0x4000
+-v_add3_u32 v13, v13, v101, s94 // MXSA LR offset
+-v_add_u32 v16, 0x4800, v101 // MXSB LR offset
+-v_bfe_u32 v13, v0, 4, 2 // lane/16
+-v_lshrrev_b32 v101, 6, v0
+-v_lshl_add_u32 v13, v101, 8, v13 // + 0x100*wave
+-v_add_u32 v13, 0x1000, v13 // compact MXSA LR offset
+-v_and_b32 v108, 0xfffffffc, v13 // aligned-scale-reads: hoisted compact group address
+-v_and_b32 v109, 3, v13
+-v_lshlrev_b32 v109, 3, v109 // hoisted group byte selector
+-v_and_b32 v14, 63, v0
+-v_lshlrev_b32 v14, 2, v14 // compact MXSA GR offset 4*lane (K/128 lanes in range)
+-v_and_b32 v101, 63, v0
+-v_lshlrev_b32 v16, 2, v101
+-v_lshrrev_b32 v101, 6, v0
+-v_lshl_add_u32 v16, v101, 11, v16 // + 0x800*wave
+-v_and_b32 v15, 63, v0
+-v_lshlrev_b32 v15, 4, v15 // MXSB panel GR offset 16*lane
+-v_and_b32 v21, 15, v0
+-v_mul_u32_u24 v21, 5120, v21
+-v_bfe_u32 v101, v0, 4, 2
+-v_lshlrev_b32 v101, 2, v101
+-v_lshrrev_b32 v102, 6, v0
+-v_lshl_add_u32 v101, v102, 4, v101 // + 16*wave
+-s_sub_u32 s95, s13, 160 // units diag: WGs past the tiles store over tile wg - tiles
+-s_cselect_b32 s95, s13, s95
+-s_mul_i32 s95, s95, 32
+-v_add_u32 v101, s95, v101
+-v_add_lshl_u32 v21, v21, v101, 1 // store byte offset
+-v_lshrrev_b32 v101, 6, v0
+-s_nop 1 // VALU write -> readfirstlane
+-v_readfirstlane_b32 s93, v101
+-s_lshl_b32 s93, s93, 10
+-s_add_u32 s66, s93, 0x2000 // LWB B (own role)
+-s_add_u32 s65, s93, 0x4000 // LWB MXSA
+-s_add_u32 s64, s93, 0x4800 // LWB MXSB
+-s_waitcnt lgkmcnt(0) // kernargs
+-v_mov_b32 v24, 0 // retained parent accumulator zero initialization
+-v_mov_b32 v25, 0 // retained parent accumulator zero initialization
+-v_mov_b32 v26, 0 // retained parent accumulator zero initialization
+-v_mov_b32 v27, 0 // retained parent accumulator zero initialization
+-v_mov_b32 v28, 0 // retained parent accumulator zero initialization
+-v_mov_b32 v29, 0 // retained parent accumulator zero initialization
+-v_mov_b32 v30, 0 // retained parent accumulator zero initialization
+-v_mov_b32 v31, 0 // retained parent accumulator zero initialization
+-v_mov_b32 v24, 0 // inherited MIArchVgpr accumulator initialization // retained parent accumulator zero initialization
+-v_mov_b32 v25, 0 // inherited MIArchVgpr accumulator initialization // retained parent accumulator zero initialization
+-v_mov_b32 v26, 0 // inherited MIArchVgpr accumulator initialization // retained parent accumulator zero initialization
+-v_mov_b32 v27, 0 // inherited MIArchVgpr accumulator initialization // retained parent accumulator zero initialization
+-v_mov_b32 v28, 0 // inherited MIArchVgpr accumulator initialization // retained parent accumulator zero initialization
+-v_mov_b32 v29, 0 // inherited MIArchVgpr accumulator initialization // retained parent accumulator zero initialization
+-v_mov_b32 v30, 0 // inherited MIArchVgpr accumulator initialization // retained parent accumulator zero initialization
+-v_mov_b32 v31, 0 // inherited MIArchVgpr accumulator initialization // retained parent accumulator zero initialization
+-s_mov_b32 s92, 0
+-s_xor_b32 s94, s28, 2048
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s32, 2048
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s52, 5120
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s38, 8
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s41, 8
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s42, 160
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s43, 160
+-s_or_b32 s92, s92, s94
+-s_cmp_eq_u32 s92, 0
+-s_cbranch_scc0 label_FP_Fallback
+-s_or_b32 s92, s92, s68 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s69 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s70 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s71 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s72 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s73 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s74 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s75 // no scaleA/B, SAV, bias
+-s_or_b32 s92, s92, s67 // activation none
+-s_xor_b32 s94, s45, 0
+-s_or_b32 s92, s92, s94
+-s_xor_b32 s94, s44, 0x3f800000
+-s_or_b32 s92, s92, s94
+-s_mov_b64 s[76:77], s[24:25]
+-s_mov_b32 s78, 63744 // 31*K + 256
+-s_mov_b32 s79, Srd127_96
+-s_lshr_b32 s94, s13, 0 // 32-row tile
+-s_mul_i32 s94, s94, 2048 // * scale group span
+-s_lshr_b32 s94, s13, 0
+-s_mul_i32 s94, s94, 64 // compact row (K/32 bytes)
+-s_add_u32 s80, s12, s94 // AddressMXSA lo is preloaded in s12
++s_mov_b32 s[sgprMxfp8EarlyA], 0
++s_or_b32 s88, s14, s15
++s_xor_b32 s89, s2, 1
++s_or_b32 s88, s88, s89
++s_xor_b32 s89, s3, 0
++s_or_b32 s88, s88, s89
++s_xor_b32 s89, s4, 1073807361
++s_or_b32 s88, s88, s89
++s_xor_b32 s89, s5, 160
++s_or_b32 s88, s88, s89
++s_xor_b32 s89, s6, 5120
++s_or_b32 s88, s88, s89
++s_xor_b32 s89, s7, 32
++s_or_b32 s88, s88, s89
++s_xor_b32 s89, s8, 1
++s_or_b32 s88, s88, s89
++s_xor_b32 s89, s9, 2048
++s_or_b32 s88, s88, s89
++s_cmp_eq_u32 s88, 0
++s_cbranch_scc0 label_Mxfp8NativePreloadFallback
++s_add_u32 s[sgprKernArgAddress], s[sgprKernArgAddress], 16
++s_addc_u32 s[sgprKernArgAddress+1], s[sgprKernArgAddress+1], 0
++s_load_dword s23, s[sgprKernArgAddress:sgprKernArgAddress+1], 28 // 28
++s_load_dwordx16 s[24:39], s[sgprKernArgAddress:sgprKernArgAddress+1], 32 // 32
++s_load_dwordx16 s[40:55], s[sgprKernArgAddress:sgprKernArgAddress+1], 96 // 96
++s_mov_b64 s[16:17], s[6:7]                         // move preload data to correct sgpr
++s_mov_b64 s[18:19], s[8:9]                         // move preload data to correct sgpr
++s_mov_b64 s[20:21], s[10:11]                       // move preload data to correct sgpr
++s_mov_b32 s22, s12                                 // move preload data to correct sgpr
++s_mov_b32 s57, 0
++s_mov_b32 s56, 1
++s_load_dwordx8 s[88:95], s[sgprKernArgAddress:sgprKernArgAddress+1], 0xa0
++v_mov_b32 v[vgprSerial], v0
++s_mul_i32 s100, s13, 65536
++s_add_u32 s96, s20, s100
++s_addc_u32 s97, s21, 0
++s_mov_b32 s98, 65536
++s_mov_b32 s99, Srd127_96
++v_and_b32 v10, 63, v[vgprSerial]
++v_lshrrev_b32 v11, 4, v10
++v_and_b32 v10, 15, v10
++v_lshlrev_b32 v10, 4, v10
++v_lshlrev_b32 v11, 8, v11
++v_add_u32 v10, v10, v11
++v_lshrrev_b32 v11, 6, v[vgprSerial]
++v_mul_u32_u24 v11, 32768, v11
++v_add_u32 v10, v10, v11
++buffer_load_dwordx4 v[44:47], v10, s[96:99], 0 offen offset:0 nt
++buffer_load_dwordx4 v[48:51], v10, s[96:99], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[52:55], v10, s[96:99], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[56:59], v10, s[96:99], 0 offen offset:3072 nt
++s_add_u32 s96, s96, 4096
++s_addc_u32 s97, s97, 0
++buffer_load_dwordx4 v[60:63], v10, s[96:99], 0 offen offset:0 nt
++buffer_load_dwordx4 v[64:67], v10, s[96:99], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[68:71], v10, s[96:99], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[72:75], v10, s[96:99], 0 offen offset:3072 nt
++s_add_u32 s96, s96, 4096
++s_addc_u32 s97, s97, 0
++s_mov_b32 s[sgprMxfp8EarlyA], 1
++s_mov_b32 s[sgprPersistentIterationEnd], s13
++s_mov_b32 s[sgprPersistentIteration], s57
++s_mov_b32 s[sgprStreamKLocalStart], s56
++v_mov_b32 v[vgprSerial], v0
++v_lshrrev_b32 v142, 6, v[vgprSerial]
++s_nop 1                                            // native VALU to readfirstlane spacing
++v_readfirstlane_b32 s14, v142
++s_lshl_b32 s[sgprLocalWriteBaseAddrA], s14, 11
++s_lshl_b32 s14, s14, 10
++s_add_u32 s[sgprLocalWriteBaseAddrB], 0, s14
++s_add_u32 s[sgprLocalWriteBaseAddrMXSA], 65536, s14
++s_add_u32 s[sgprLocalWriteBaseAddrMXSB], 67584, s14
++v_and_b32 v142, 63, v[vgprSerial]
++v_and_b32 v143, 7, v142
++v_bfe_u32 v144, v142, 4, 1
++v_lshlrev_b32 v144, 2, v144
++v_xor_b32 v143, v143, v144
++v_lshrrev_b32 v145, 3, v142
++v_lshrrev_b32 v146, 6, v[vgprSerial]
++v_and_b32 v144, 4, v143
++v_and_b32 v147, 1, v146
++v_lshlrev_b32 v147, 1, v147
++v_and_b32 v143, 3, v143
++v_add_u32 v143, v143, v147
++v_and_b32 v143, 3, v143
++v_add_u32 v143, v143, v144
++v_lshl_add_u32 v148, v146, 3, v145
++v_mul_u32_u24 v148, 2048, v148
++v_lshl_add_u32 v130, v143, 4, v148
++s_mov_b32 s13, 32768
++v_and_b32 v142, 15, v[vgprSerial]
++v_bfe_u32 v143, v[vgprSerial], 4, 2
++v_lshrrev_b32 v144, 3, v142
++v_lshl_add_u32 v143, v144, 1, v143
++v_and_b32 v143, 3, v143
++v_bfe_u32 v144, v142, 1, 1
++v_lshl_or_b32 v146, v144, 2, v143
++v_xor_b32 v147, 4, v146
++v_lshlrev_b32 v145, 7, v142
++v_lshl_add_u32 v131, v146, 4, v145
++v_lshl_add_u32 v133, v147, 4, v145
++v_and_b32 v142, 63, v[vgprSerial]
++v_lshlrev_b32 v143, 2, v142
++v_add_u32 v140, 67584, v143
++v_lshrrev_b32 v142, 4, v142
++v_add_u32 v137, 65536, v142
++s_mov_b32 s13, s[sgprPersistentIterationEnd]
++s_mov_b32 s57, s[sgprPersistentIteration]
++s_mov_b32 s56, s[sgprStreamKLocalStart]
++s_waitcnt lgkmcnt(0)
++s_mov_b32 s[sgprPostLoopFusedStore], 0
++s_or_b32 s[sgprPostLoopFusedStore], s[sgprPostLoopFusedStore], s88
++s_or_b32 s[sgprPostLoopFusedStore], s[sgprPostLoopFusedStore], s89
++s_or_b32 s[sgprPostLoopFusedStore], s[sgprPostLoopFusedStore], s90
++s_or_b32 s[sgprPostLoopFusedStore], s[sgprPostLoopFusedStore], s91
++s_or_b32 s[sgprPostLoopFusedStore], s[sgprPostLoopFusedStore], s92
++s_or_b32 s[sgprPostLoopFusedStore], s[sgprPostLoopFusedStore], s93
++s_or_b32 s[sgprPostLoopFusedStore], s[sgprPostLoopFusedStore], s94
++s_or_b32 s[sgprPostLoopFusedStore], s[sgprPostLoopFusedStore], s95
++s_or_b32 s[sgprPostLoopFusedStore], s[sgprPostLoopFusedStore], s[sgprBeta]
++s_xor_b32 s89, s[sgprAlpha], 1065353216
++s_or_b32 s[sgprPostLoopFusedStore], s[sgprPostLoopFusedStore], s89
++s_cmp_eq_u32 s[sgprPostLoopFusedStore], 0
++s_cselect_b32 s[sgprPostLoopFusedStore], 1, 0
++s_mov_b32 s88, 0
++s_xor_b32 s89, s28, 2048
++s_or_b32 s88, s88, s89
++s_xor_b32 s89, s32, 2048
++s_or_b32 s88, s88, s89
++s_xor_b32 s89, s52, 5120
++s_or_b32 s88, s88, s89
++s_xor_b32 s89, s30, 64
++s_or_b32 s88, s88, s89
++s_xor_b32 s89, s44, 1065353216
++s_or_b32 s88, s88, s89
++s_xor_b32 s89, s10, 1
++s_or_b32 s88, s88, s89
++s_cmp_eq_u32 s88, 0
++s_cbranch_scc0 label_Mxfp8GeneratedReject
++s_cmp_lt_u32 s13, 160
++s_cbranch_scc0 label_Mxfp8GeneratedReject
++s_mov_b32 s2, s13
++s_mov_b32 s88, s2
++s_mul_i32 s88, s88, 64
++s_add_u32 s80, s22, s88
+ s_addc_u32 s81, s23, 0
+ s_mov_b32 s82, 64
+ s_mov_b32 s83, Srd127_96
+ s_mov_b64 s[84:85], s[26:27]
+ s_mov_b32 s86, 2048
+ s_mov_b32 s87, Srd127_96
+-s_mov_b64 s[60:61], s[48:49] // SrdD
+-s_mov_b32 s62, BufferOOB
+-s_mov_b32 s63, Srd127_96
+-s_mov_b32 s56, 32768 // B +16 rows soffset
+-s_lshr_b32 s94, s93, 2 // 0x100*wave
+-s_add_u32 m0, s94, 0x1000
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dword v14, s[80:83], 0 offen offset:0 lds // compact MXSA panel (64 B)
+-s_lshl_b32 s94, s93, 1 // 0x800*wave
+-s_mov_b32 m0, s94
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v15, s[84:87], 0 offen offset:0 lds // MXSB panel bytes 0-1023
+-buffer_load_dwordx4 v15, s[84:87], 0 offen offset:1024 lds // MXSB panel bytes 1024-2047
+-s_add_u32 m0, s66, 0
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
+-s_add_u32 m0, s66, 3968
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
+-s_add_u32 m0, s66, 2048
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
+-s_add_u32 m0, s66, 6016
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+-s_add_u32 s76, s76, 256
+-s_addc_u32 s77, s77, 0
+-s_add_u32 m0, s66, 8192
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
+-s_add_u32 m0, s66, 12160
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
+-s_add_u32 m0, s66, 10240
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
+-s_add_u32 m0, s66, 14208
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+-s_add_u32 s76, s76, 256
+-s_addc_u32 s77, s77, 0
+-s_add_u32 m0, s66, 16384
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
+-s_add_u32 m0, s66, 20352
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
+-s_add_u32 m0, s66, 18432
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
+-s_add_u32 m0, s66, 22400
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+-s_add_u32 s76, s76, 256
+-s_addc_u32 s77, s77, 0
+-s_add_u32 m0, s66, 24576
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
+-s_add_u32 m0, s66, 28544
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
+-s_add_u32 m0, s66, 26624
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
+-s_add_u32 m0, s66, 30592
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+-s_add_u32 s76, s76, 256
+-s_addc_u32 s77, s77, 0
+-s_add_u32 m0, s66, 32768
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
+-s_add_u32 m0, s66, 36736
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
+-s_add_u32 m0, s66, 34816
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
+-s_add_u32 m0, s66, 38784
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+-s_add_u32 s76, s76, 256
+-s_addc_u32 s77, s77, 0
+-s_add_u32 m0, s66, 40960
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
+-s_add_u32 m0, s66, 44928
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
+-s_add_u32 m0, s66, 43008
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
+-s_add_u32 m0, s66, 46976
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+-s_add_u32 s76, s76, 256
+-s_addc_u32 s77, s77, 0
+-s_waitcnt vmcnt(20) // weights + B/scales of K tile 0
+-s_barrier // native PLR cross-wave availability
+-v_add_u32 v1, 0, v8
+-v_add_u32 v2, 0, v10
+-ds_read_b64 v[18:19], v108 offset:0 // aligned scale group, both K halves
+-ds_read_b32 v68, v16 offset:0 // MXSB panel
+-ds_read_b128 v[36:39], v1 offset:0
+-ds_read_b128 v[40:43], v2 offset:0
+-ds_read_b128 v[44:47], v1 offset:2048
+-ds_read_b128 v[48:51], v2 offset:2048
+-s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 0
+-v_lshrrev_b32 v18, v109, v18
+-v_lshrrev_b32 v19, v109, v19
+-s_nop 1 // scale selector to MFMA
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[128:135], v[36:43], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-v_add_u32 v1, 0, v8
+-v_add_u32 v2, 0, v10
+-ds_read_b128 v[52:55], v1 offset:4096
+-ds_read_b128 v[56:59], v2 offset:4096
+-ds_read_b128 v[60:63], v1 offset:6144
+-ds_read_b128 v[64:67], v2 offset:6144
+-buffer_load_dwordx4 v[160:163], v20, s[88:91], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[164:167], v20, s[88:91], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[168:171], v20, s[88:91], 0 offen offset:2048 nt
+-s_waitcnt lgkmcnt(4) // native LDS reads of K tile 0 half 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[128:135], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[172:175], v20, s[88:91], 0 offen offset:3072 nt
+-s_add_u32 s88, s88, 4096
+-s_addc_u32 s89, s89, 0
+-s_add_u32 m0, s66, 49152
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
+-s_add_u32 m0, s66, 53120
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
+-s_waitcnt lgkmcnt(2) // native LDS reads of K tile 0 half 1
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[136:143], v[52:59], v[24:27], v19, v68 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_add_u32 m0, s66, 51200
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
+-s_add_u32 m0, s66, 55168
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+-s_add_u32 s76, s76, 256
+-s_addc_u32 s77, s77, 0
+-s_waitcnt vmcnt(24) // weights + B/scales of K tile 1
+-s_barrier // native PLR cross-wave availability
+-v_add_u32 v1, 8192, v8
+-v_add_u32 v2, 8192, v10
+-ds_read_b64 v[118:119], v108 offset:8 // aligned scale group, both K halves
+-ds_read_b32 v117, v16 offset:256 // MXSB panel
+-ds_read_b128 v[70:73], v1 offset:0
+-ds_read_b128 v[74:77], v2 offset:0
+-ds_read_b128 v[78:81], v1 offset:2048
+-ds_read_b128 v[82:85], v2 offset:2048
+-v_add_u32 v1, 8192, v8
+-v_add_u32 v2, 8192, v10
+-ds_read_b128 v[86:89], v1 offset:4096
+-ds_read_b128 v[90:93], v2 offset:4096
+-ds_read_b128 v[94:97], v1 offset:6144
+-ds_read_b128 v[98:101], v2 offset:6144
+-s_waitcnt lgkmcnt(10) // native LDS reads of K tile 0 half 1
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[136:143], v[60:67], v[28:31], v19, v68 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(6) // native LDS reads of K tile 1 half 0
+-v_lshrrev_b32 v118, v109, v118
+-v_lshrrev_b32 v119, v109, v119
+-s_nop 1 // scale selector to MFMA
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[144:151], v[70:77], v[24:27], v118, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[176:179], v20, s[88:91], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[180:183], v20, s[88:91], 0 offen offset:1024 nt
+-buffer_load_dwordx4 v[184:187], v20, s[88:91], 0 offen offset:2048 nt
+-s_waitcnt lgkmcnt(4) // native LDS reads of K tile 1 half 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[144:151], v[78:85], v[28:31], v118, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[188:191], v20, s[88:91], 0 offen offset:3072 nt
+-s_add_u32 s88, s88, 4096
+-s_addc_u32 s89, s89, 0
+-s_add_u32 m0, s66, 57344
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:0 lds
+-s_add_u32 m0, s66, 61312
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], 0 offen offset:128 lds
+-s_waitcnt lgkmcnt(2) // native LDS reads of K tile 1 half 1
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[152:159], v[86:93], v[24:27], v119, v117 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_add_u32 m0, s66, 59392
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:0 lds
+-s_add_u32 m0, s66, 63360
+-s_nop 0 // hazfix: m0-ldsdma
+-buffer_load_dwordx4 v7, s[76:79], s56 offen offset:128 lds
+-s_add_u32 s76, s76, 256
+-s_addc_u32 s77, s77, 0
+-s_waitcnt vmcnt(12) // weights + B/scales of K tile 2
+-s_barrier // native PLR cross-wave availability
+-v_add_u32 v1, 16384, v8
+-v_add_u32 v2, 16384, v10
+-ds_read_b64 v[18:19], v108 offset:16 // aligned scale group, both K halves
+-ds_read_b32 v68, v16 offset:512 // MXSB panel
+-ds_read_b128 v[36:39], v1 offset:0
+-ds_read_b128 v[40:43], v2 offset:0
+-ds_read_b128 v[44:47], v1 offset:2048
+-ds_read_b128 v[48:51], v2 offset:2048
+-v_add_u32 v1, 16384, v8
+-v_add_u32 v2, 16384, v10
+-ds_read_b128 v[52:55], v1 offset:4096
+-ds_read_b128 v[56:59], v2 offset:4096
+-ds_read_b128 v[60:63], v1 offset:6144
+-ds_read_b128 v[64:67], v2 offset:6144
+-s_waitcnt lgkmcnt(10) // native LDS reads of K tile 1 half 1
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[152:159], v[94:101], v[28:31], v119, v117 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(6) // native LDS reads of K tile 2 half 0
+-v_lshrrev_b32 v18, v109, v18
+-v_lshrrev_b32 v19, v109, v19
+-s_nop 1 // scale selector to MFMA
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[160:167], v[36:43], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[192:195], v20, s[88:91], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[196:199], v20, s[88:91], 0 offen offset:1024 nt
+-s_waitcnt lgkmcnt(4) // native LDS reads of K tile 2 half 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[160:167], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[200:203], v20, s[88:91], 0 offen offset:2048 nt
+-s_waitcnt lgkmcnt(2) // native LDS reads of K tile 2 half 1
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[168:175], v[52:59], v[24:27], v19, v68 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[204:207], v20, s[88:91], 0 offen offset:3072 nt
+-s_add_u32 s88, s88, 4096
+-s_addc_u32 s89, s89, 0
+-s_waitcnt vmcnt(8) // weights + B/scales of K tile 3
+-s_barrier // native PLR cross-wave availability
+-v_add_u32 v1, 24576, v8
+-v_add_u32 v2, 24576, v10
+-ds_read_b64 v[118:119], v108 offset:24 // aligned scale group, both K halves
+-ds_read_b32 v117, v16 offset:768 // MXSB panel
+-ds_read_b128 v[70:73], v1 offset:0
+-ds_read_b128 v[74:77], v2 offset:0
+-ds_read_b128 v[78:81], v1 offset:2048
+-ds_read_b128 v[82:85], v2 offset:2048
+-v_add_u32 v1, 24576, v8
+-v_add_u32 v2, 24576, v10
+-ds_read_b128 v[86:89], v1 offset:4096
+-ds_read_b128 v[90:93], v2 offset:4096
+-ds_read_b128 v[94:97], v1 offset:6144
+-ds_read_b128 v[98:101], v2 offset:6144
+-s_waitcnt lgkmcnt(10) // native LDS reads of K tile 2 half 1
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[168:175], v[60:67], v[28:31], v19, v68 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(6) // native LDS reads of K tile 3 half 0
+-v_lshrrev_b32 v118, v109, v118
+-v_lshrrev_b32 v119, v109, v119
+-s_nop 1 // scale selector to MFMA
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[176:183], v[70:77], v[24:27], v118, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[208:211], v20, s[88:91], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[212:215], v20, s[88:91], 0 offen offset:1024 nt
+-s_waitcnt lgkmcnt(4) // native LDS reads of K tile 3 half 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[176:183], v[78:85], v[28:31], v118, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[216:219], v20, s[88:91], 0 offen offset:2048 nt
+-s_waitcnt lgkmcnt(2) // native LDS reads of K tile 3 half 1
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[184:191], v[86:93], v[24:27], v119, v117 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[220:223], v20, s[88:91], 0 offen offset:3072 nt
+-s_add_u32 s88, s88, 4096
+-s_addc_u32 s89, s89, 0
+-s_waitcnt vmcnt(4) // weights + B/scales of K tile 4
+-s_barrier // native PLR cross-wave availability
+-v_add_u32 v1, 32768, v8
+-v_add_u32 v2, 32768, v10
+-ds_read_b64 v[18:19], v108 offset:32 // aligned scale group, both K halves
+-ds_read_b32 v68, v16 offset:1024 // MXSB panel
+-ds_read_b128 v[36:39], v1 offset:0
+-ds_read_b128 v[40:43], v2 offset:0
+-ds_read_b128 v[44:47], v1 offset:2048
+-ds_read_b128 v[48:51], v2 offset:2048
+-v_add_u32 v1, 32768, v8
+-v_add_u32 v2, 32768, v10
+-ds_read_b128 v[52:55], v1 offset:4096
+-ds_read_b128 v[56:59], v2 offset:4096
+-ds_read_b128 v[60:63], v1 offset:6144
+-ds_read_b128 v[64:67], v2 offset:6144
+-s_waitcnt lgkmcnt(10) // native LDS reads of K tile 3 half 1
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[184:191], v[94:101], v[28:31], v119, v117 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(6) // native LDS reads of K tile 4 half 0
+-v_lshrrev_b32 v18, v109, v18
+-v_lshrrev_b32 v19, v109, v19
+-s_nop 1 // scale selector to MFMA
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[192:199], v[36:43], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[224:227], v20, s[88:91], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[228:231], v20, s[88:91], 0 offen offset:1024 nt
+-s_waitcnt lgkmcnt(4) // native LDS reads of K tile 4 half 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[192:199], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[232:235], v20, s[88:91], 0 offen offset:2048 nt
+-s_waitcnt lgkmcnt(2) // native LDS reads of K tile 4 half 1
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[200:207], v[52:59], v[24:27], v19, v68 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[236:239], v20, s[88:91], 0 offen offset:3072 nt
+-s_add_u32 s88, s88, 4096
+-s_addc_u32 s89, s89, 0
+-s_waitcnt vmcnt(4) // weights + B/scales of K tile 5
+-s_barrier // native PLR cross-wave availability
+-v_add_u32 v1, 40960, v8
+-v_add_u32 v2, 40960, v10
+-ds_read_b64 v[118:119], v108 offset:40 // aligned scale group, both K halves
+-ds_read_b32 v117, v16 offset:1280 // MXSB panel
+-ds_read_b128 v[70:73], v1 offset:0
+-ds_read_b128 v[74:77], v2 offset:0
+-ds_read_b128 v[78:81], v1 offset:2048
+-ds_read_b128 v[82:85], v2 offset:2048
+-v_add_u32 v1, 40960, v8
+-v_add_u32 v2, 40960, v10
+-ds_read_b128 v[86:89], v1 offset:4096
+-ds_read_b128 v[90:93], v2 offset:4096
+-ds_read_b128 v[94:97], v1 offset:6144
+-ds_read_b128 v[98:101], v2 offset:6144
+-s_waitcnt lgkmcnt(10) // native LDS reads of K tile 4 half 1
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[200:207], v[60:67], v[28:31], v19, v68 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(6) // native LDS reads of K tile 5 half 0
+-v_lshrrev_b32 v118, v109, v118
+-v_lshrrev_b32 v119, v109, v119
+-s_nop 1 // scale selector to MFMA
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[208:215], v[70:77], v[24:27], v118, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[240:243], v20, s[88:91], 0 offen offset:0 nt
+-buffer_load_dwordx4 v[244:247], v20, s[88:91], 0 offen offset:1024 nt
+-s_waitcnt lgkmcnt(4) // native LDS reads of K tile 5 half 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[208:215], v[78:85], v[28:31], v118, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[248:251], v20, s[88:91], 0 offen offset:2048 nt
+-s_waitcnt lgkmcnt(2) // native LDS reads of K tile 5 half 1
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[216:223], v[86:93], v[24:27], v119, v117 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+-buffer_load_dwordx4 v[252:255], v20, s[88:91], 0 offen offset:3072 nt
+-s_add_u32 s88, s88, 4096
+-s_addc_u32 s89, s89, 0
+-s_waitcnt vmcnt(4) // weights + B/scales of K tile 6
+-s_barrier // native PLR cross-wave availability
+-v_add_u32 v1, 49152, v8
+-v_add_u32 v2, 49152, v10
+-ds_read_b64 v[18:19], v108 offset:48 // aligned scale group, both K halves
+-ds_read_b32 v68, v16 offset:1536 // MXSB panel
+-ds_read_b128 v[36:39], v1 offset:0
+-ds_read_b128 v[40:43], v2 offset:0
+-ds_read_b128 v[44:47], v1 offset:2048
+-ds_read_b128 v[48:51], v2 offset:2048
+-v_add_u32 v1, 49152, v8
+-v_add_u32 v2, 49152, v10
+-ds_read_b128 v[52:55], v1 offset:4096
+-ds_read_b128 v[56:59], v2 offset:4096
+-ds_read_b128 v[60:63], v1 offset:6144
+-ds_read_b128 v[64:67], v2 offset:6144
+-s_waitcnt lgkmcnt(10) // native LDS reads of K tile 5 half 1
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[216:223], v[94:101], v[28:31], v119, v117 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(6) // native LDS reads of K tile 6 half 0
+-v_lshrrev_b32 v18, v109, v18
+-v_lshrrev_b32 v19, v109, v19
+-s_nop 1 // scale selector to MFMA
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[224:231], v[36:43], v[24:27], v18, v68 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(4) // native LDS reads of K tile 6 half 0
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[224:231], v[44:51], v[28:31], v18, v68 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(2) // native LDS reads of K tile 6 half 1
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[232:239], v[52:59], v[24:27], v19, v68 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt vmcnt(0) // weights + B/scales of K tile 7
+-s_barrier // native PLR cross-wave availability
+-v_add_u32 v1, 57344, v8
+-v_add_u32 v2, 57344, v10
+-ds_read_b64 v[118:119], v108 offset:56 // aligned scale group, both K halves
+-ds_read_b32 v117, v16 offset:1792 // MXSB panel
+-ds_read_b128 v[70:73], v1 offset:0
+-ds_read_b128 v[74:77], v2 offset:0
+-ds_read_b128 v[78:81], v1 offset:2048
+-ds_read_b128 v[82:85], v2 offset:2048
+-v_add_u32 v1, 57344, v8
+-v_add_u32 v2, 57344, v10
+-ds_read_b128 v[86:89], v1 offset:4096
+-ds_read_b128 v[90:93], v2 offset:4096
+-ds_read_b128 v[94:97], v1 offset:6144
+-ds_read_b128 v[98:101], v2 offset:6144
+-s_waitcnt lgkmcnt(10) // native LDS reads of K tile 6 half 1
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[232:239], v[60:67], v[28:31], v19, v68 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(6) // native LDS reads of K tile 7 half 0
+-v_lshrrev_b32 v118, v109, v118
+-v_lshrrev_b32 v119, v109, v119
+-s_nop 1 // scale selector to MFMA
+-s_cmp_eq_u32 s92, 0
+-s_cbranch_scc0 label_PLSKEEP_GenericFinal
+-s_mov_b32 s2, s13 // specialized generated WG0
+-s_mov_b32 s3, 0 // generated coordinate WG1
+-s_mov_b32 s70, 0 // single whole-K owner exit
+-s_mov_b32 s71, 0
++v_and_b32 v142, 63, v[vgprSerial]
++v_lshlrev_b32 v142, 2, v142
++s_sub_u32 s14, s[sgprLocalWriteBaseAddrB], 0
++s_lshr_b32 s14, s14, 2
++s_add_u32 m0, s14, 65536
++s_nop 0
++buffer_load_dword v142, s[80:83], 0 offen offset:0 lds // full 40-byte MXSA panel
++v_lshlrev_b32 v142, 2, v142
++s_mov_b32 s86, 2048
++s_sub_u32 s14, s[sgprLocalWriteBaseAddrB], 0
++s_lshl_b32 s14, s14, 1
++s_add_u32 m0, s14, 67584
++s_nop 0
++buffer_load_dwordx4 v142, s[84:87], 0 offen offset:0 lds // full MXSB panel
++buffer_load_dwordx4 v142, s[84:87], 0 offen offset:1024 lds // full MXSB panel
++s_mov_b64 s[76:77], s[24:25]
++s_mov_b32 s78, 63744
++s_mov_b32 s79, Srd127_96
++s_mov_b32 s13, 32768
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 3968
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 2048
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:0 lds // grBaseId = 1, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 6016
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:128 lds // grBaseId = 3, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_add_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], 8192
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 0
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 2048
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:0 lds // grBaseId = 1, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 3968
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 6016
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:128 lds // grBaseId = 3, i= 0
++s_sub_u32 s[sgprSrdB], s[sgprSrdB], 256
++s_subb_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0
++s_sub_u32 s[sgprLocalWriteBaseAddrB], s[sgprLocalWriteBaseAddrB], 8192
++s_mov_b32 s13, s2
++v_mov_b32 v[vgprSerial], v0
++v_mov_b32 v1, s38
++v_mov_b32 v2, s39
++v_mov_b32 v3, s40
++v_mov_b32 v4, s41
++v_mov_b32 v5, s42
++v_mov_b32 v6, s43
++v_mov_b32 v7, s13
++s_mov_b32 s2, s13
++s_mov_b32 s13, 32768
++s_mov_b32 s3, 0
++s_mov_b32 s4, 0
++s_mov_b32 s5, 0
++s_mov_b32 s6, 0
++s_mov_b32 s7, 1073807361
++s_mov_b32 s11, 160
++s_mov_b32 s12, 1
++s_mov_b32 s69, 0
++s_mov_b32 s68, 8
++s_mov_b32 s30, 64
++s_mov_b32 s34, 2048
++s_mul_i32 s70, s2, 8
++s_add_u32 s70, s70, 8
++s_mov_b32 s71, s70
++s_mul_i32 s89, s2, 65536
++s_add_u32 s40, s20, s89
++s_addc_u32 s41, s21, 0
++s_mov_b32 s42, 65536
++s_mov_b32 s43, Srd127_96
++s_mul_i32 s13, 0x10, s[sgprStrideB1J]              // B: 16 rows offset, stride 16, 1
++v_and_b32 v137, 63, v[vgprSerial]
++v_lshrrev_b32 v137, 4, v137
++v_lshrrev_b32 v142, 6, v[vgprSerial]
++v_lshlrev_b32 v142, 8, v142
++v_add_u32 v137, v137, v142
++v_lshlrev_b32 v142, 3, v142
++v_add_u32 v140, v140, v142
++v_add_u32 v137, 65536, v137
++v_and_b32 v8, 0xfffffffc, v137
++v_and_b32 v9, 3, v137
++v_lshlrev_b32 v9, 3, v9
++s_mov_b32 s[sgprLoopCounterL], 8
++s_mov_b32 s[sgprOrigLoopCounter], 8
++s_branch label_Mxfp8ExactPreloop
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096           // A: advance SRD by 4096 bytes
++s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
++s_add_u32 s[sgprLocalWriteBaseAddrA], s[sgprLocalWriteBaseAddrA], 20480 // whole-K native GR stage advance
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++v_mov_b32 v144, 0                                  // initD zero-src v144
++v_mov_b32 v145, 0                                  // initD zero-src v145
++v_mov_b32 v146, 0                                  // initD zero-src v146
++v_mov_b32 v147, 0                                  // initD zero-src v147
++v_mov_b32 v148, 0                                  // initD zero-src v148
++v_mov_b32 v149, 0                                  // initD zero-src v149
++v_mov_b32 v150, 0                                  // initD zero-src v150
++v_mov_b32 v151, 0                                  // initD zero-src v151
++v_mov_b32 v144, 0                                  // initD
++v_mov_b32 v145, 0                                  // initD
++v_mov_b32 v146, 0                                  // initD
++v_mov_b32 v147, 0                                  // initD
++v_mov_b32 v148, 0                                  // initD
++v_mov_b32 v149, 0                                  // initD
++v_mov_b32 v150, 0                                  // initD
++v_mov_b32 v151, 0                                  // initD
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 16384
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 20352
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 18432
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:0 lds // grBaseId = 1, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 22400
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:128 lds // grBaseId = 3, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 24576
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 28544
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 26624
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:0 lds // grBaseId = 1, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 30592
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:128 lds // grBaseId = 3, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 32768
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 36736
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 34816
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:0 lds // grBaseId = 1, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 38784
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:128 lds // grBaseId = 3, i= 0
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 40960
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 44928
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 43008
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:0 lds // grBaseId = 1, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 46976
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:128 lds // grBaseId = 3, i= 0
++s_waitcnt vmcnt(20)                                // native accepted request recount
++s_barrier                                          // Barrier
++ds_read_b128 v[168:171], v131 offset:0             // SubtileB[0, 0] subIterK=0 read=0
++ds_read_b128 v[172:175], v133 offset:0             // SubtileB[0, 0] subIterK=0 read=1
++ds_read_b128 v[176:179], v131 offset:2048          // SubtileB[1, 0] subIterK=0 read=0
++ds_read_b128 v[180:183], v133 offset:2048          // SubtileB[1, 0] subIterK=0 read=1
++ds_read_b64 v[142:143], v8 offset:0                // hoisted aligned compact K-half pair
++ds_read_b32 v202, v140 offset:0                    // scaleMXSB[group0,K=0]: load 4B from LDS
++s_branch label_Mxfp8PreloopReady
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+-s_nop 1 // hazscan: valu-mfma-src
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[240:247], v[70:77], v[24:27], v118, v117 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(4) // native LDS reads of K tile 7 half 0
+-s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+-s_barrier                                          // Barrier
+-s_barrier                                          // Barrier
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[240:247], v[78:85], v[28:31], v118, v117 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(2) // native LDS reads of K tile 7 half 1
++v_lshrrev_b32 v142, v9, v142                       // compact scale lane-byte selector
++v_lshrrev_b32 v143, v9, v143                       // compact scale lane-byte selector
++s_nop 0                                            // gfx950 pilot dependency issue spacing
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[44:51], v[168:175], v[144:147], v142, v202 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++ds_read_b128 v[12:15], v131 offset:4096            // SubtileB[0, 1] subIterK=0 read=0
++ds_read_b128 v[16:19], v133 offset:4096            // SubtileB[0, 1] subIterK=0 read=1
++ds_read_b128 v[20:23], v131 offset:6144            // SubtileB[1, 1] subIterK=0 read=0
++ds_read_b128 v[24:27], v133 offset:6144            // SubtileB[1, 1] subIterK=0 read=1
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096           // A: advance SRD by 4096 bytes
++s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
++buffer_load_dwordx4 v[76:79], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt
++buffer_load_dwordx4 v[80:83], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[84:87], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[88:91], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:3072 nt
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 49152
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 51200
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:0 lds // grBaseId = 1, i= 0
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[44:51], v[176:183], v[148:151], v142, v202 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++s_waitcnt lgkmcnt(2)                               // native current operand LDS completion
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[52:59], v[12:19], v[144:147], v143, v202 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 53120
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 55168
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:128 lds // grBaseId = 3, i= 0
++s_waitcnt vmcnt(24)                                // native accepted request recount
++s_barrier                                          // Barrier
++v_add_u32 v131, 8192, v131                         // whole-K native LR stage advance
++v_add_u32 v133, 8192, v133                         // whole-K native LR stage advance
++v_add_u32 v137, 8, v137                            // native scale panel LR advance
++v_add_u32 v140, 256, v140                          // native scale panel LR advance
++ds_read_b128 v[168:171], v131 offset:0             // SubtileB[0, 0] subIterK=0 read=0
++ds_read_b128 v[172:175], v133 offset:0             // SubtileB[0, 0] subIterK=0 read=1
++ds_read_b128 v[176:179], v131 offset:2048          // SubtileB[1, 0] subIterK=0 read=0
++ds_read_b128 v[180:183], v133 offset:2048          // SubtileB[1, 0] subIterK=0 read=1
++ds_read_b64 v[200:201], v8 offset:8                // hoisted aligned compact K-half pair
++ds_read_b32 v203, v140 offset:0                    // scaleMXSB[group0,K=0]: load 4B from LDS
++ds_read_b128 v[28:31], v131 offset:4096            // SubtileB[0, 1] subIterK=0 read=0
++ds_read_b128 v[32:35], v133 offset:4096            // SubtileB[0, 1] subIterK=0 read=1
++ds_read_b128 v[36:39], v131 offset:6144            // SubtileB[1, 1] subIterK=0 read=0
++ds_read_b128 v[40:43], v133 offset:6144            // SubtileB[1, 1] subIterK=0 read=1
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[52:59], v[20:27], v[148:151], v143, v202 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1
++s_waitcnt lgkmcnt(4)                               // native current operand LDS completion
++v_lshrrev_b32 v200, v9, v200                       // compact scale lane-byte selector
++v_lshrrev_b32 v201, v9, v201                       // compact scale lane-byte selector
++s_nop 0                                            // gfx950 pilot dependency issue spacing
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[60:67], v[168:175], v[144:147], v200, v203 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096           // A: advance SRD by 4096 bytes
++s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
++buffer_load_dwordx4 v[92:95], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt
++buffer_load_dwordx4 v[96:99], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[100:103], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[104:107], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:3072 nt
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 57344
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:0 lds // grBaseId = 0, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 59392
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:0 lds // grBaseId = 1, i= 0
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[60:67], v[176:183], v[148:151], v200, v203 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++s_waitcnt lgkmcnt(2)                               // native current operand LDS completion
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[68:75], v[28:35], v[144:147], v201, v203 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 61312
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], 0 offen offset:128 lds // grBaseId = 2, i= 0
++s_add_u32 m0, s[sgprLocalWriteBaseAddrB], 63360
++s_nop 0                                            // gfx950 pilot M0 issue spacing
++buffer_load_dwordx4 v130, s[sgprSrdB:sgprSrdB+3], s13 offen offset:128 lds // grBaseId = 3, i= 0
++s_waitcnt vmcnt(12)                                // native accepted request recount
++s_barrier                                          // Barrier
++v_add_u32 v131, 8192, v131                         // whole-K native LR stage advance
++v_add_u32 v133, 8192, v133                         // whole-K native LR stage advance
++v_add_u32 v137, 8, v137                            // native scale panel LR advance
++v_add_u32 v140, 256, v140                          // native scale panel LR advance
++ds_read_b128 v[168:171], v131 offset:0             // SubtileB[0, 0] subIterK=0 read=0
++ds_read_b128 v[172:175], v133 offset:0             // SubtileB[0, 0] subIterK=0 read=1
++ds_read_b128 v[176:179], v131 offset:2048          // SubtileB[1, 0] subIterK=0 read=0
++ds_read_b128 v[180:183], v133 offset:2048          // SubtileB[1, 0] subIterK=0 read=1
++ds_read_b64 v[142:143], v8 offset:16               // hoisted aligned compact K-half pair
++ds_read_b32 v202, v140 offset:0                    // scaleMXSB[group0,K=0]: load 4B from LDS
++ds_read_b128 v[12:15], v131 offset:4096            // SubtileB[0, 1] subIterK=0 read=0
++ds_read_b128 v[16:19], v133 offset:4096            // SubtileB[0, 1] subIterK=0 read=1
++ds_read_b128 v[20:23], v131 offset:6144            // SubtileB[1, 1] subIterK=0 read=0
++ds_read_b128 v[24:27], v133 offset:6144            // SubtileB[1, 1] subIterK=0 read=1
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[68:75], v[36:43], v[148:151], v201, v203 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1
++s_waitcnt lgkmcnt(4)                               // native current operand LDS completion
++v_lshrrev_b32 v142, v9, v142                       // compact scale lane-byte selector
++v_lshrrev_b32 v143, v9, v143                       // compact scale lane-byte selector
++s_nop 0                                            // gfx950 pilot dependency issue spacing
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[76:83], v[168:175], v[144:147], v142, v202 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096           // A: advance SRD by 4096 bytes
++s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
++buffer_load_dwordx4 v[108:111], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt
++buffer_load_dwordx4 v[112:115], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[116:119], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[120:123], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:3072 nt
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[76:83], v[176:183], v[148:151], v142, v202 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++s_waitcnt lgkmcnt(2)                               // native current operand LDS completion
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[84:91], v[12:19], v[144:147], v143, v202 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_waitcnt vmcnt(8)                                 // native accepted request recount
++s_barrier                                          // Barrier
++v_add_u32 v131, 8192, v131                         // whole-K native LR stage advance
++v_add_u32 v133, 8192, v133                         // whole-K native LR stage advance
++v_add_u32 v137, 8, v137                            // native scale panel LR advance
++v_add_u32 v140, 256, v140                          // native scale panel LR advance
++ds_read_b128 v[168:171], v131 offset:0             // SubtileB[0, 0] subIterK=0 read=0
++ds_read_b128 v[172:175], v133 offset:0             // SubtileB[0, 0] subIterK=0 read=1
++ds_read_b128 v[176:179], v131 offset:2048          // SubtileB[1, 0] subIterK=0 read=0
++ds_read_b128 v[180:183], v133 offset:2048          // SubtileB[1, 0] subIterK=0 read=1
++ds_read_b64 v[200:201], v8 offset:24               // hoisted aligned compact K-half pair
++ds_read_b32 v203, v140 offset:0                    // scaleMXSB[group0,K=0]: load 4B from LDS
++ds_read_b128 v[28:31], v131 offset:4096            // SubtileB[0, 1] subIterK=0 read=0
++ds_read_b128 v[32:35], v133 offset:4096            // SubtileB[0, 1] subIterK=0 read=1
++ds_read_b128 v[36:39], v131 offset:6144            // SubtileB[1, 1] subIterK=0 read=0
++ds_read_b128 v[40:43], v133 offset:6144            // SubtileB[1, 1] subIterK=0 read=1
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[84:91], v[20:27], v[148:151], v143, v202 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1
++s_waitcnt lgkmcnt(4)                               // native current operand LDS completion
++v_lshrrev_b32 v200, v9, v200                       // compact scale lane-byte selector
++v_lshrrev_b32 v201, v9, v201                       // compact scale lane-byte selector
++s_nop 0                                            // gfx950 pilot dependency issue spacing
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[92:99], v[168:175], v[144:147], v200, v203 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096           // A: advance SRD by 4096 bytes
++s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
++buffer_load_dwordx4 v[44:47], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt
++buffer_load_dwordx4 v[48:51], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[52:55], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[56:59], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:3072 nt
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[92:99], v[176:183], v[148:151], v200, v203 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++s_waitcnt lgkmcnt(2)                               // native current operand LDS completion
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[100:107], v[28:35], v[144:147], v201, v203 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_waitcnt vmcnt(4)                                 // native accepted request recount
++s_barrier                                          // Barrier
++v_add_u32 v131, 8192, v131                         // whole-K native LR stage advance
++v_add_u32 v133, 8192, v133                         // whole-K native LR stage advance
++v_add_u32 v137, 8, v137                            // native scale panel LR advance
++v_add_u32 v140, 256, v140                          // native scale panel LR advance
++ds_read_b128 v[168:171], v131 offset:0             // SubtileB[0, 0] subIterK=0 read=0
++ds_read_b128 v[172:175], v133 offset:0             // SubtileB[0, 0] subIterK=0 read=1
++ds_read_b128 v[176:179], v131 offset:2048          // SubtileB[1, 0] subIterK=0 read=0
++ds_read_b128 v[180:183], v133 offset:2048          // SubtileB[1, 0] subIterK=0 read=1
++ds_read_b64 v[142:143], v8 offset:32               // hoisted aligned compact K-half pair
++ds_read_b32 v202, v140 offset:0                    // scaleMXSB[group0,K=0]: load 4B from LDS
++ds_read_b128 v[12:15], v131 offset:4096            // SubtileB[0, 1] subIterK=0 read=0
++ds_read_b128 v[16:19], v133 offset:4096            // SubtileB[0, 1] subIterK=0 read=1
++ds_read_b128 v[20:23], v131 offset:6144            // SubtileB[1, 1] subIterK=0 read=0
++ds_read_b128 v[24:27], v133 offset:6144            // SubtileB[1, 1] subIterK=0 read=1
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[100:107], v[36:43], v[148:151], v201, v203 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1
++s_waitcnt lgkmcnt(4)                               // native current operand LDS completion
++v_lshrrev_b32 v142, v9, v142                       // compact scale lane-byte selector
++v_lshrrev_b32 v143, v9, v143                       // compact scale lane-byte selector
++s_nop 0                                            // gfx950 pilot dependency issue spacing
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[108:115], v[168:175], v[144:147], v142, v202 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096           // A: advance SRD by 4096 bytes
++s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
++buffer_load_dwordx4 v[60:63], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt
++buffer_load_dwordx4 v[64:67], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[68:71], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[72:75], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:3072 nt
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[108:115], v[176:183], v[148:151], v142, v202 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++s_waitcnt lgkmcnt(2)                               // native current operand LDS completion
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[116:123], v[12:19], v[144:147], v143, v202 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_waitcnt vmcnt(4)                                 // native accepted request recount
++s_barrier                                          // Barrier
++v_add_u32 v131, 8192, v131                         // whole-K native LR stage advance
++v_add_u32 v133, 8192, v133                         // whole-K native LR stage advance
++v_add_u32 v137, 8, v137                            // native scale panel LR advance
++v_add_u32 v140, 256, v140                          // native scale panel LR advance
++ds_read_b128 v[168:171], v131 offset:0             // SubtileB[0, 0] subIterK=0 read=0
++ds_read_b128 v[172:175], v133 offset:0             // SubtileB[0, 0] subIterK=0 read=1
++ds_read_b128 v[176:179], v131 offset:2048          // SubtileB[1, 0] subIterK=0 read=0
++ds_read_b128 v[180:183], v133 offset:2048          // SubtileB[1, 0] subIterK=0 read=1
++ds_read_b64 v[200:201], v8 offset:40               // hoisted aligned compact K-half pair
++ds_read_b32 v203, v140 offset:0                    // scaleMXSB[group0,K=0]: load 4B from LDS
++ds_read_b128 v[28:31], v131 offset:4096            // SubtileB[0, 1] subIterK=0 read=0
++ds_read_b128 v[32:35], v133 offset:4096            // SubtileB[0, 1] subIterK=0 read=1
++ds_read_b128 v[36:39], v131 offset:6144            // SubtileB[1, 1] subIterK=0 read=0
++ds_read_b128 v[40:43], v133 offset:6144            // SubtileB[1, 1] subIterK=0 read=1
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[116:123], v[20:27], v[148:151], v143, v202 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1
++s_waitcnt lgkmcnt(4)                               // native current operand LDS completion
++v_lshrrev_b32 v200, v9, v200                       // compact scale lane-byte selector
++v_lshrrev_b32 v201, v9, v201                       // compact scale lane-byte selector
++s_nop 0                                            // gfx950 pilot dependency issue spacing
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[44:51], v[168:175], v[144:147], v200, v203 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096           // A: advance SRD by 4096 bytes
++s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
++buffer_load_dwordx4 v[76:79], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:0 nt
++buffer_load_dwordx4 v[80:83], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:1024 nt
++buffer_load_dwordx4 v[84:87], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:2048 nt
++buffer_load_dwordx4 v[88:91], v10, s[sgprSrdA:sgprSrdA+3], 0 offen offset:3072 nt
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[44:51], v[176:183], v[148:151], v200, v203 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++s_waitcnt lgkmcnt(2)                               // native current operand LDS completion
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[52:59], v[28:35], v[144:147], v201, v203 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_waitcnt vmcnt(4)                                 // native accepted request recount
++s_barrier                                          // Barrier
++v_add_u32 v131, 8192, v131                         // whole-K native LR stage advance
++v_add_u32 v133, 8192, v133                         // whole-K native LR stage advance
++v_add_u32 v137, 8, v137                            // native scale panel LR advance
++v_add_u32 v140, 256, v140                          // native scale panel LR advance
++ds_read_b128 v[168:171], v131 offset:0             // SubtileB[0, 0] subIterK=0 read=0
++ds_read_b128 v[172:175], v133 offset:0             // SubtileB[0, 0] subIterK=0 read=1
++ds_read_b128 v[176:179], v131 offset:2048          // SubtileB[1, 0] subIterK=0 read=0
++ds_read_b128 v[180:183], v133 offset:2048          // SubtileB[1, 0] subIterK=0 read=1
++ds_read_b64 v[142:143], v8 offset:48               // hoisted aligned compact K-half pair
++ds_read_b32 v202, v140 offset:0                    // scaleMXSB[group0,K=0]: load 4B from LDS
++ds_read_b128 v[12:15], v131 offset:4096            // SubtileB[0, 1] subIterK=0 read=0
++ds_read_b128 v[16:19], v133 offset:4096            // SubtileB[0, 1] subIterK=0 read=1
++ds_read_b128 v[20:23], v131 offset:6144            // SubtileB[1, 1] subIterK=0 read=0
++ds_read_b128 v[24:27], v133 offset:6144            // SubtileB[1, 1] subIterK=0 read=1
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[52:59], v[36:43], v[148:151], v201, v203 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++s_sub_u32 s[sgprLoopCounterL], s[sgprLoopCounterL], 1
++s_waitcnt lgkmcnt(4)                               // native current operand LDS completion
++v_lshrrev_b32 v142, v9, v142                       // compact scale lane-byte selector
++v_lshrrev_b32 v143, v9, v143                       // compact scale lane-byte selector
++s_nop 0                                            // gfx950 pilot dependency issue spacing
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[60:67], v[168:175], v[144:147], v142, v202 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++v_and_b32 v205, 15, v[vgprSerial]
++v_mul_lo_u32 v207, s[sgprStrideD1J], v205
++s_add_u32 s[sgprSrdA], s[sgprSrdA], 4096           // A: advance SRD by 4096 bytes
++s_addc_u32 s[sgprSrdA+1], s[sgprSrdA+1], 0         // A: carry
++s_add_u32 s[sgprSrdB], s[sgprSrdB], 256            // B: advance SRD by 256 bytes
++s_addc_u32 s[sgprSrdB+1], s[sgprSrdB+1], 0         // B: carry
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[60:67], v[176:183], v[148:151], v142, v202 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
++v_lshrrev_b32 v204, 4, v[vgprSerial]
++v_bfe_u32 v204, v[vgprSerial], 4, 2
++s_waitcnt lgkmcnt(2)                               // native current operand LDS completion
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[68:75], v[12:19], v[144:147], v143, v202 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++v_lshrrev_b32 v208, 6, v[vgprSerial]
++v_lshl_add_u32 v204, v208, 2, v204
++s_waitcnt vmcnt(0)                                 // native accepted request recount
++s_barrier                                          // Barrier
++v_add_u32 v131, 8192, v131                         // whole-K native LR stage advance
++v_add_u32 v133, 8192, v133                         // whole-K native LR stage advance
++v_add_u32 v137, 8, v137                            // native scale panel LR advance
++v_add_u32 v140, 256, v140                          // native scale panel LR advance
++ds_read_b128 v[168:171], v131 offset:0             // SubtileB[0, 0] subIterK=0 read=0
++ds_read_b128 v[172:175], v133 offset:0             // SubtileB[0, 0] subIterK=0 read=1
++ds_read_b128 v[176:179], v131 offset:2048          // SubtileB[1, 0] subIterK=0 read=0
++ds_read_b128 v[180:183], v133 offset:2048          // SubtileB[1, 0] subIterK=0 read=1
++ds_read_b64 v[200:201], v8 offset:56               // hoisted aligned compact K-half pair
++ds_read_b32 v203, v140 offset:0                    // scaleMXSB[group0,K=0]: load 4B from LDS
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[68:75], v[20:27], v[148:151], v143, v202 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
++v_lshlrev_b32 v204, 2, v204
++s_lshl_b32 s14, s[sgprWorkGroup0], 5
++v_add_u32 v204, s14, v204
++s_branch label_MXFP8_FIXED_NGLL_PostInitNGLL       // PostLoopStoreInNll: PostLoopInitInNGLL done, skip plainNGLL
++ds_read_b128 v[28:31], v131 offset:4096            // SubtileB[0, 1] subIterK=0 read=0
++ds_read_b128 v[32:35], v133 offset:4096            // SubtileB[0, 1] subIterK=0 read=1
++ds_read_b128 v[36:39], v131 offset:6144            // SubtileB[1, 1] subIterK=0 read=0
++ds_read_b128 v[40:43], v133 offset:6144            // SubtileB[1, 1] subIterK=0 read=1
++s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
++v_lshrrev_b32 v200, v9, v200                       // compact scale lane-byte selector
++v_lshrrev_b32 v201, v9, v201                       // compact scale lane-byte selector
++s_nop 0                                            // gfx950 pilot dependency issue spacing
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[76:83], v[168:175], v[144:147], v200, v203 op_sel:[0,0] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=0] * B[0,K=0]
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[76:83], v[176:183], v[148:151], v200, v203 op_sel:[0,1] op_sel_hi:[0,0] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=0] * B[1,K=0]
+ s_nop 1                                            // alpha >= numSgprPreload, wait for kern args before
+ s_waitcnt lgkmcnt(0)                               // Wait for LR to complete
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[24:27], v[248:255], v[86:93], v[24:27], v119, v117 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_waitcnt lgkmcnt(0) // native LDS reads of K tile 7 half 1
+-s_waitcnt vmcnt(0)                                 // Wait GR (per-subIterK): A=0 B=0 SA=0 SB=0
+-s_barrier                                          // Barrier
+-v_mfma_scale_f32_16x16x128_f8f6f4 v[28:31], v[248:255], v[94:101], v[28:31], v119, v117 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0
+-s_mov_b64 s[sgprSrdD+0:sgprSrdD+0+1], s[sgprAddressD+0:sgprAddressD+0+1] // init SRD base address
+-v_mov_b32 v104, 0 // PLSKEEP null-bias scratch initialization after final MFMA
+-v_mov_b32 v105, 0 // PLSKEEP null-bias scratch initialization after final MFMA
+-v_mov_b32 v106, 0 // PLSKEEP null-bias scratch initialization after final MFMA
+-v_mov_b32 v107, 0 // PLSKEEP null-bias scratch initialization after final MFMA
++v_mfma_scale_f32_16x16x128_f8f6f4 v[144:147], v[84:91], v[28:35], v[144:147], v201, v203 op_sel:[0,0] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,0] += A[0,K=1] * B[0,K=1]
++s_mov_b64 s[sgprSrdD:sgprSrdD+1], s[sgprAddressD:sgprAddressD+1]
++s_waitcnt vmcnt(0)                                 // native accepted request recount
++s_barrier                                          // Barrier
++v_add_u32 v131, 8192, v131                         // whole-K native LR stage advance
++v_add_u32 v133, 8192, v133                         // whole-K native LR stage advance
++v_add_u32 v137, 8, v137                            // native scale panel LR advance
++v_add_u32 v140, 256, v140                          // native scale panel LR advance
++v_mfma_scale_f32_16x16x128_f8f6f4 v[148:151], v[84:91], v[36:43], v[148:151], v201, v203 op_sel:[0,1] op_sel_hi:[0,1] cbsz:0 blgp:0 // MFMA C[0,1] += A[0,K=1] * B[1,K=1]
+ s_mov_b32 s[sgprSrdD+2], BufferOOB
+-s_mov_b32 s[sgprSrdD+3], Srd127_96                 // Set bits 127_96 in post-loop SRD
+-s_mov_b64 s[sgprAddressScaleA:sgprAddressScaleA+1], 0 // specialized null optional pointer
+-s_mov_b64 s[sgprAddressScaleB:sgprAddressScaleB+1], 0 // specialized null optional pointer
+-s_mov_b64 s[sgprAddressScaleAlphaVec:sgprAddressScaleAlphaVec+1], 0 // specialized null optional pointer
+-s_mov_b64 s[sgprAddressBias:sgprAddressBias+1], 0 // specialized null optional pointer
+-s_mov_b32 s[sgprBiasType], 0
+-s_mov_b32 s[sgprBiasStride], 0
+-s_mov_b32 s[sgprActivationType], 0 // guard proves activation none
++s_mov_b32 s[sgprSrdD+3], Srd127_96
+ s_waitcnt 0                                        // PostLoopStoreInNll: drain NLL DS/global traffic before fused store
+-v_lshrrev_b32 v82, 6, v[vgprSerial]                // 82 = Serial / 64
+-v_lshrrev_b32 v83, 1, v82                          // 83 = 82 / 2
+-v_lshlrev_b32 v79, 5, v83                          // wave coordination offset 1
+-v_and_b32 v83, 15, v[vgprSerial]                   // v83 = v[vgprSerial] % 16
+-v_add_lshl_u32 v79, v83, v79, 0                    // coordination 1 = vwB *(wave_id1 + tid1)
+-v_mul_lo_u32 v80, v79, s[sgprStrideC1J]            //  offset 1
+-v_mul_lo_u32 v81, v79, s[sgprStrideD1J]            //  offset 1
+-v_and_b32 v83, 1, v82                              // v83 = v82 % 2
+-v_lshlrev_b32 v83, 4, v83                          // wave coordination offset 0
+-v_and_b32 v78, 63, v[vgprSerial]                   // v78 = v[vgprSerial] % 64
+-v_lshrrev_b32 v78, 4, v78                          // 78 = 78 / 16
+-v_lshlrev_b32 v78, 2, v78                          // thread0 * continuous_output
+-v_add_lshl_u32 v78, v83, v78, 0                    // coordination 0 = vwA *(wave_id0 + tid0)
+-s_mul_i32 s14, 32, s[sgprWorkGroup0]               // wgp0 * MT0
+-v_add_u32 v78, s14, v78                            // coord 0 = (tid0/MI_m)*4 + waveG0*MIB_m + MT0*SG0
+-s_mul_i32 s14, 32, s[sgprWorkGroup1]               // wgp1 * MT1
+-v_add_u32 v79, s14, v79                            // coord 1 = (tid0%MI_m) + waveG1*MIB_n + MT1*SG1
+-v_and_b32 v97, 63, v[vgprSerial]                   // lane_id = Serial & (WS-1)
+-v_lshrrev_b32 v97, 4, v97                          // lane_group = lane_id >> 4
+-v_lshlrev_b32 v97, 3, v97                          // vgprLaneGroupDelta = lane_group * 8
+-v_lshrrev_b32 v96, 3, v97                          // lane_group = vgprLaneGroupDelta >> 3
+-v_and_b32 v96, 1, v96                              // lane_group & 1
+-v_mul_lo_u32 v96, v96, 24                          // (lane_group&1)*12 rows = permlane16 row-byte delta
+-s_mul_i32 s80, 32, s[sgprWorkGroup0]               // wgp0 * MT0
+-v_sub_u32 v85, v78, s80
+-v_lshlrev_b32 v85, 0x2, v85                        // Bias address scaled by BPE
+-s_waitcnt lgkmcnt(0)                               // Wait for LDS write
+-s_barrier                                          // LDS write barrier
+-v_add_lshl_u32 v82, v81, v78, 1                    // optSingleColVgpr scaleToBpe: sharedAddrVgpr <- cinRowPtr + coord0, scaled by BPE. BSHERE:coord0=78, coord0Vgpr=78 (multiple bpe)
+-s_waitcnt lgkmcnt(0)                               // dscnt(0) = 1 - 1 (bias) (interleaved)
+-v_mov_b32 v[vgprValuC+16], v24           // copy acc to vreg[0]
+-v_mov_b32 v[vgprValuC+17], v25           // copy acc to vreg[1]
+-v_mov_b32 v[vgprValuC+18], v26           // copy acc to vreg[2]
+-v_mov_b32 v[vgprValuC+19], v27           // copy acc to vreg[3]
+-v_pk_add_f32 v[86:87], v[104:105], v[vgprValuC+16:vgprValuC+16+1] // C += bias
+-v_pk_add_f32 v[88:89], v[106:107], v[vgprValuC+18:vgprValuC+18+1] // C += bias
+-v_mov_b64 v[100:101], v[86:87]
+-v_mov_b64 v[102:103], v[88:89]
+-v_and_b32 v94, 15, v[vgprSerial]                   // col_in_wave = lane_id & 15  (N-column index)
+-v_mul_lo_u32 v95, v94, s[sgprStrideD1J]            // col_in_wave * StrideD1J
+-v_lshlrev_b32 v94, 1, v95                          // N_col_off = col_in_wave * StrideD1J * 2
+-v_add_u32 v94, v94, v97                            // vaddr += LG_M_off (= vLGDelta = LG*4*bpe)
+-s_mul_i32 s80, s[sgprWorkGroup0], 64               // wg0_M_off = WorkGroup0 * MT0 * bpe
+-v_add_u32 v94, v94, s80                            // vaddr += wg0_M_off
+-v_lshrrev_b32 v95, 6, v[vgprSerial]                // waveId = Serial >> 6
+-v_and_b32 v95, 1, v95                              // waveId0 = waveId & 1
+-s_mov_b32 s80, 32                                  // waveM_stride_bpe=32
+-v_mul_lo_u32 v95, v95, s80                         // wave_M_off = waveId0 * 32
+-v_add_u32 v94, v94, v95                            // vaddr += wave_M_off
+-v_cvt_pk_bf16_f32 v92, v[vgprValuC+16], v[vgprValuC+17] // M-row+0/+1 -> bf16
+-v_cvt_pk_bf16_f32 v93, v[vgprValuC+18], v[vgprValuC+19] // M-row+2/+3 -> bf16
++s_waitcnt lgkmcnt(0)                               // wait for 40 bytes of kern args.
++v_and_b32 v219, 63, v[vgprSerial]                  // lane_id = Serial & (WS-1)
++v_lshrrev_b32 v219, 4, v219                        // lane_group = lane_id >> 4
++v_lshlrev_b32 v219, 3, v219                        // vgprLaneGroupDelta = lane_group * 8
++v_lshrrev_b32 v218, 3, v219                        // lane_group = vgprLaneGroupDelta >> 3
++v_and_b32 v218, 1, v218                            // lane_group & 1
++v_mul_lo_u32 v218, v218, 24                        // (lane_group&1)*12 rows = permlane16 row-byte delta
++v_add_lshl_u32 v209, v207, v204, 1                 // optSingleColVgpr scaleToBpe: sharedAddrVgpr <- cinRowPtr + coord0, scaled by BPE. BSHERE:coord0=204, coord0Vgpr=204 (multiple bpe)
++v_mov_b32 v[vgprValuC+16], v144                    // copy MI out reg to vreg[0]
++v_mov_b32 v[vgprValuC+17], v145                    // copy MI out reg to vreg[1]
++v_mov_b32 v[vgprValuC+18], v146                    // copy MI out reg to vreg[2]
++v_mov_b32 v[vgprValuC+19], v147                    // copy MI out reg to vreg[3]
++v_and_b32 v216, 15, v[vgprSerial]                  // col_in_wave = lane_id & 15  (N-column index)
++v_mul_lo_u32 v217, v216, s[sgprStrideD1J]          // col_in_wave * StrideD1J
++v_lshlrev_b32 v216, 1, v217                        // N_col_off = col_in_wave * StrideD1J * 2
++v_add_u32 v216, v216, v219                         // vaddr += LG_M_off (= vLGDelta = LG*4*bpe)
++s_mul_i32 s74, s[sgprWorkGroup0], 64               // wg0_M_off = WorkGroup0 * MT0 * bpe
++v_add_u32 v216, v216, s74                          // vaddr += wg0_M_off
++v_lshrrev_b32 v217, 6, v[vgprSerial]               // waveId = Serial >> 6
++v_and_b32 v217, 1, v217                            // waveId0 = waveId & 1
++s_mov_b32 s74, 32                                  // waveM_stride_bpe=32
++v_mul_lo_u32 v217, v217, s74                       // wave_M_off = waveId0 * 32
++v_add_u32 v216, v216, v217                         // vaddr += wave_M_off
++v_cvt_pk_bf16_f32 v214, v[vgprValuC+16], v[vgprValuC+17] // M-row+0/+1 -> bf16
++v_cvt_pk_bf16_f32 v215, v[vgprValuC+18], v[vgprValuC+19] // M-row+2/+3 -> bf16
+ s_nop 0                                            // delay after pk_bf16
+-buffer_store_dwordx2 v[92:93], v94, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
++buffer_store_dwordx2 v[214:215], v216, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
++v_mov_b32 v[vgprValuC+20], v148                    // copy MI out reg to vreg[4]
++v_mov_b32 v[vgprValuC+21], v149                    // copy MI out reg to vreg[5]
++v_mov_b32 v[vgprValuC+22], v150                    // copy MI out reg to vreg[6]
++v_mov_b32 v[vgprValuC+23], v151                    // copy MI out reg to vreg[7]
++s_mul_i32 s74, s[sgprStrideD1J], 32                // scale StrideD *= numRows(16) * bpe
++s_add_u32 s[sgprSrdD+0], s[sgprSrdD+0], s74        // incToNextRow(16): gra SRD += inc(lower)
++s_addc_u32 s[sgprSrdD+1], s[sgprSrdD+1], 0         // incToNextRow(16): gra SRD += inc(upper)
++v_and_b32 v216, 15, v[vgprSerial]                  // col_in_wave = lane_id & 15  (N-column index)
++v_mul_lo_u32 v217, v216, s[sgprStrideD1J]          // col_in_wave * StrideD1J
++v_lshlrev_b32 v216, 1, v217                        // N_col_off = col_in_wave * StrideD1J * 2
++v_add_u32 v216, v216, v219                         // vaddr += LG_M_off (= vLGDelta = LG*4*bpe)
++s_mul_i32 s74, s[sgprWorkGroup0], 64               // wg0_M_off = WorkGroup0 * MT0 * bpe
++v_add_u32 v216, v216, s74                          // vaddr += wg0_M_off
++v_lshrrev_b32 v217, 6, v[vgprSerial]               // waveId = Serial >> 6
++v_and_b32 v217, 1, v217                            // waveId0 = waveId & 1
++s_mov_b32 s74, 32                                  // waveM_stride_bpe=32
++v_mul_lo_u32 v217, v217, s74                       // wave_M_off = waveId0 * 32
++v_add_u32 v216, v216, v217                         // vaddr += wave_M_off
++v_cvt_pk_bf16_f32 v214, v[vgprValuC+20], v[vgprValuC+21] // M-row+0/+1 -> bf16
++v_cvt_pk_bf16_f32 v215, v[vgprValuC+22], v[vgprValuC+23] // M-row+2/+3 -> bf16
++s_nop 0                                            // delay after pk_bf16
++buffer_store_dwordx2 v[214:215], v216, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
+ s_waitcnt lgkmcnt(0)                               // drain bias/SAV LDS reads
+ s_barrier                                          // sync waves before subtile paired stores
+ s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+-s_waitcnt lgkmcnt(0)                               // dscnt(0) = 1 - 1 (bias) (interleaved)
+-v_mov_b32 v[vgprValuC+16], v28           // copy acc to vreg[4]
+-v_mov_b32 v[vgprValuC+17], v29           // copy acc to vreg[5]
+-v_mov_b32 v[vgprValuC+18], v30           // copy acc to vreg[6]
+-v_mov_b32 v[vgprValuC+19], v31           // copy acc to vreg[7]
+-v_pk_add_f32 v[86:87], v[104:105], v[vgprValuC+16:vgprValuC+16+1] // C += bias
+-v_pk_add_f32 v[88:89], v[106:107], v[vgprValuC+18:vgprValuC+18+1] // C += bias
+-v_mov_b64 v[100:101], v[86:87]
+-v_mov_b64 v[102:103], v[88:89]
+-s_mul_i32 s80, s[sgprStrideD1J], 32                // scale StrideD *= numRows(16) * bpe
+-s_add_u32 s[sgprSrdD+0], s[sgprSrdD+0], s80        // incToNextRow(16): gra SRD += inc(lower)
+-s_addc_u32 s[sgprSrdD+1], s[sgprSrdD+1], 0         // incToNextRow(16): gra SRD += inc(upper)
+-v_and_b32 v94, 15, v[vgprSerial]                   // col_in_wave = lane_id & 15  (N-column index)
+-v_mul_lo_u32 v95, v94, s[sgprStrideD1J]            // col_in_wave * StrideD1J
+-v_lshlrev_b32 v94, 1, v95                          // N_col_off = col_in_wave * StrideD1J * 2
+-v_add_u32 v94, v94, v97                            // vaddr += LG_M_off (= vLGDelta = LG*4*bpe)
+-s_mul_i32 s80, s[sgprWorkGroup0], 64               // wg0_M_off = WorkGroup0 * MT0 * bpe
+-v_add_u32 v94, v94, s80                            // vaddr += wg0_M_off
+-v_lshrrev_b32 v95, 6, v[vgprSerial]                // waveId = Serial >> 6
+-v_and_b32 v95, 1, v95                              // waveId0 = waveId & 1
+-s_mov_b32 s80, 32                                  // waveM_stride_bpe=32
+-v_mul_lo_u32 v95, v95, s80                         // wave_M_off = waveId0 * 32
+-v_add_u32 v94, v94, v95                            // vaddr += wave_M_off
+-v_cvt_pk_bf16_f32 v92, v[vgprValuC+16], v[vgprValuC+17] // M-row+0/+1 -> bf16
+-v_cvt_pk_bf16_f32 v93, v[vgprValuC+18], v[vgprValuC+19] // M-row+2/+3 -> bf16
+-s_nop 0                                            // delay after pk_bf16
+-buffer_store_dwordx2 v[92:93], v94, s[sgprSrdD:sgprSrdD+3], 0 offen offset:0 // orphan tt0=0 vc=0..3: 4 consecutive M-rows at fixed N-col
+-s_waitcnt lgkmcnt(0)                               // drain bias/SAV LDS reads
+-s_barrier                                          // sync waves before subtile paired stores
+-s_nop 0                                            // 1 wait state required when next inst writes vgprs held by previous dwordx4 store inst
+-s_branch label_GW_End_Preserved                              // jump to end
+-s_getpc_b64 s[56:57]                               // addr of next instr
+-s_add_i32 s58, label_SkipPostLoopStore, 4          // target branch offset
+-s_add_u32 s56, s56, s58                            // add target branch offset
+-s_addc_u32 s57, s57, 0                             // add high and carry
+-s_setpc_b64 s[56:57]                               // branch to label_SkipPostLoopStore
+-s_cmp_ge_u32 s[sgprPersistentIteration], s[sgprPersistentIterationEnd] // Check whether assigned work is exhausted
+-s_cbranch_scc1 label_StaticGrid_CloseDone
+-s_getpc_b64 s[64:65]                               // addr of next instr
+-s_add_i32 s66, label_KernelEnd, 4                  // target branch offset
+-s_add_u32 s64, s64, s66                            // add target branch offset
+-s_addc_u32 s65, s65, 0                             // add high and carry
+-s_setpc_b64 s[64:65]                               // branch to label_KernelEnd
+-s_endpgm                                           // Kernel End
++s_branch label_GW_End                              // jump to end
++s_endpgm                                           // native fixed owner exhausted after fused store
