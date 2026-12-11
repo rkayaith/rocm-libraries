@@ -12099,6 +12099,9 @@ class KernelWriterAssembly(KernelWriter):
 
     module.add(Label((self.labels.getUniqueNamePrefix("Summation_End") if label is None else label), ""))
 
+    if mxopt.enabled(kernel, 'custom-store-epilogue') and mxopt.custom_store_epilogue.custom_store_epilogue_mt16_gate(kernel):
+        module.add(mxopt.custom_store_epilogue.custom_store_epilogue_mt16_store(self, kernel))
+
     if kernel["StorePriorityOpt"]:
       module.add(SSetPrior(prior=0, comment="optimization store"))
 
